@@ -10,8 +10,8 @@
 
 use netvfs_tls::Anchors;
 use netvfs_vfs::{
-    Backend, CancelToken, Capability, Credentials, Disposition, Entry, EntryType, ListSink, Params, Progress,
-    Source, Status, Value, WriteOptions, Zeroizing,
+    Backend, CancelToken, Capability, Credentials, Disposition, Entry, EntryType, ErrorName, ListOptions,
+    ListSink, Params, Progress, RenameMode, Source, Status, Value, WriteOptions, Zeroizing,
 };
 use netvfs_webdav::backend::Webdav;
 use rustls::RootCertStore;
@@ -216,4 +216,40 @@ async fn an_account_on_a_subfolder_searches_below_itself() {
     let mut sub = s.signed_in(&format!("{HOME}/{top}/in")).await;
     assert_eq!(names(&mut sub, "", "harbour").await, ["deep/harbour.txt"]);
     assert_eq!(names(&mut sub, "deep", "harbour").await, ["harbour.txt"]);
+}
+
+#[tokio::test]
+async fn names_nextcloud_forbids_are_invalid_names_and_leave_nothing() {
+    let Some(s) = server() else { return };
+    let mut w = s.signed_in(HOME).await;
+    let top = unique("forbidden");
+    folders(&mut w, std::slice::from_ref(&top)).await;
+    let seed = format!("{top}/seed.txt");
+    file(&mut w, &seed).await;
+    let new = WriteOptions {
+        expected_size: Some(1),
+        disposition: Disposition::CreateNew,
+        ..WriteOptions::default()
+    };
+    let replace = WriteOptions {
+        expected_size: Some(1),
+        disposition: Disposition::Truncate,
+        ..WriteOptions::default()
+    };
+    for (name, options) in
+        [("a.PART", &new), ("a.filepart", &new), ("back\\slash.txt", &new), ("a.part", &replace)]
+    {
+        let path = format!("{top}/{name}");
+        let e = w.upload(path.as_bytes(), options, &mut OneByte(false), &mut Quiet, &c()).await.unwrap_err();
+        assert_eq!(e.name, ErrorName::InvalidName, "{name}: {e:?}");
+    }
+    let (moved, copied) = (format!("{top}/b.filepart"), format!("{top}/c.filepart"));
+    let e = w.rename(seed.as_bytes(), moved.as_bytes(), RenameMode::NoReplace, &c()).await.unwrap_err();
+    assert_eq!(e.name, ErrorName::InvalidName, "{e:?}");
+    let e = w.copy(seed.as_bytes(), copied.as_bytes(), false, RenameMode::NoReplace, &c()).await.unwrap_err();
+    assert_eq!(e.name, ErrorName::InvalidName, "{e:?}");
+    let mut sink = Collect::default();
+    w.list(top.as_bytes(), ListOptions::default(), &mut sink, &c()).await.unwrap();
+    let listed: Vec<_> = sink.0.into_iter().map(|e| String::from_utf8(e.name).unwrap()).collect();
+    assert_eq!(listed, ["seed.txt"]);
 }
