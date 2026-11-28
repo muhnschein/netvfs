@@ -863,6 +863,38 @@ async fn unresolved_paths_are_explained_by_their_parents() {
 }
 
 #[tokio::test]
+async fn a_bad_request_for_a_folder_where_a_file_is_means_the_name_is_taken() {
+    let fake = server(Cert::Trusted).await;
+    fake.put("/f", file(b"x"));
+    fake.put("/d", Node::Dir);
+    let mut w = signed_in(&fake, "").await;
+    let c = CancelToken::new();
+    let canned = |method: &[u8]| {
+        let method = Method::from_bytes(method).unwrap();
+        fake.with(|s| s.canned.push((method, StatusCode::BAD_REQUEST, vec![], "")));
+    };
+    for exclusive in [true, false] {
+        canned(b"MKCOL");
+        assert_eq!(w.make_dir(b"/f", exclusive, &c).await.unwrap_err().name, ErrorName::AlreadyExists);
+    }
+    for (method, name) in [(&b"MOVE"[..], "rename"), (b"COPY", "copy")] {
+        canned(method);
+        let e = if name == "rename" {
+            w.rename(b"/d", b"/f", RenameMode::NoReplace, &c).await
+        } else {
+            w.copy(b"/d", b"/f", true, RenameMode::NoReplace, &c).await
+        };
+        assert_eq!(e.unwrap_err().name, ErrorName::AlreadyExists, "{name}");
+    }
+    canned(b"MOVE");
+    let e = w.rename(b"/d", b"/new", RenameMode::NoReplace, &c).await.unwrap_err();
+    assert_eq!((e.name, e.detail.as_str()), (ErrorName::ProtocolError, "HTTP 400 Bad Request"));
+    canned(b"MOVE");
+    let e = w.rename(b"/f", b"/d", RenameMode::NoReplace, &c).await.unwrap_err();
+    assert_eq!(e.name, ErrorName::ProtocolError, "a file move keeps the server's answer");
+}
+
+#[tokio::test]
 async fn names_that_are_not_utf8_are_flagged() {
     let fake = server(Cert::Trusted).await;
     fake.with(|s| drop(s.tree.insert(b"/caf\xe9".to_vec(), file(b"x"))));

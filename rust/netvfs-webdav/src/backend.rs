@@ -350,7 +350,7 @@ impl Dav {
             Err(e) if e.name == ErrorName::AlreadyExists && !exclusive => {
                 if self.stat(path).await?.kind == EntryType::Directory { Ok(()) } else { Err(e) }
             }
-            Err(e) => Err(self.explain(path, e).await),
+            Err(e) => Err(self.taken(path, e).await),
             Ok(_) => Ok(()),
         }
     }
@@ -420,8 +420,16 @@ impl Dav {
         let moved = simple(&mut *self.http.lock().await, req, Op::Other).await;
         match moved {
             Ok(_) => Ok(()),
+            Err(e) if folder => Err(self.taken(to, e).await),
             Err(e) => Err(self.explain(to, e).await),
         }
+    }
+
+    async fn taken(&self, path: &[u8], e: Status) -> Status {
+        if unresolved(&e) && self.stat(path).await.is_ok() {
+            return Status::new(ErrorName::AlreadyExists, "The name is taken");
+        }
+        self.explain(path, e).await
     }
 
     async fn explain(&self, path: &[u8], e: Status) -> Status {
