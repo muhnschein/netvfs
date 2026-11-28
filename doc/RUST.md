@@ -95,7 +95,7 @@ Workspace `rust/Cargo.toml`: clippy `all`, `pedantic` deny plus picked nursery a
 `make check-rust` (in `make check`): fmt, clippy, `cargo nextest` (profile `ci`, no retries), doc tests, lockfile, 1.95, crypto fence. Needs `./tools/ci/cargo-tool.sh cargo-nextest 0.9.148`.
 
 - `make check-rust-ffi`: netvfs-bridge tests again with `NETVFS_BRIDGE_FFI`, `NETVFS_BRIDGE_FFI_FAKE`, `NETVFS_BACKEND_PATH` into build tree, so `ffi`, `backend`, `server`, `process`, `contract`, `notifications`, `accounts` run instead of skipping. `SANITIZE=1`: preloads gcc ASan/UBSan.
-- `rust/netvfs-bridge/tests/ffi.rs`: own harness (`init` needs main thread; 30 s hang fails).
+- `rust/netvfs-bridge/tests/ffi.rs`: own harness (`init` needs main thread; 30 s hang fails). `check-rust-ffi` runs it per test under nextest, then all tests in one process (`cargo test --test ffi`): no test may leave a thread running into next one's heap measure.
 - `rust/netvfs-backend/tests/ffi.rs`: table against `mem`, process per test.
 - `tests/bridge/accounts`: helper answers byte for byte vs C++ reference helper (`referencehelper.cpp`), read back by `referencedecoder.cpp`; live libaccounts-qt sees attention write.
 - `tests/bridge/contract` (`tst_contract`), `tests/bridge/process`, `tests/bridge/ffi`, `tests/backends/rs` (`tst_rsshim`, also `SANITIZE=1`), `tests/unit/sftp`: C++ side, `make check-unit`.
