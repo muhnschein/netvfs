@@ -109,9 +109,9 @@ fn main() -> ExitCode {
     let mut failed = 0;
     for (name, test) in tests {
         env.fake.reset();
-        let watchdog = watch(name);
+        let watchdog = Watchdog::start(name);
         let ok = catch_unwind(AssertUnwindSafe(|| test(&env))).is_ok();
-        drop(watchdog);
+        watchdog.stop();
         println!("test {name} ... {}", if ok { "ok" } else { "FAILED" });
         failed += usize::from(!ok);
     }
@@ -119,16 +119,28 @@ fn main() -> ExitCode {
     if failed == 0 { ExitCode::SUCCESS } else { ExitCode::FAILURE }
 }
 
-#[allow(clippy::exit)]
-fn watch(name: &'static str) -> mpsc::Sender<()> {
-    let (done, finished) = mpsc::channel::<()>();
-    thread::spawn(move || {
-        if finished.recv_timeout(HANG) == Err(mpsc::RecvTimeoutError::Timeout) {
-            println!("test {name} ... FAILED (hung for {HANG:?})");
-            std::process::exit(2);
-        }
-    });
-    done
+struct Watchdog {
+    done: mpsc::Sender<()>,
+    thread: thread::JoinHandle<()>,
+}
+
+impl Watchdog {
+    #[allow(clippy::exit)]
+    fn start(name: &'static str) -> Self {
+        let (done, finished) = mpsc::channel::<()>();
+        let thread = thread::spawn(move || {
+            if finished.recv_timeout(HANG) == Err(mpsc::RecvTimeoutError::Timeout) {
+                println!("test {name} ... FAILED (hung for {HANG:?})");
+                std::process::exit(2);
+            }
+        });
+        Self { done, thread }
+    }
+
+    fn stop(self) {
+        drop(self.done);
+        self.thread.join().unwrap();
+    }
 }
 
 struct QuitOnDrop(Ffi);
@@ -777,7 +789,7 @@ fn cancel_from_other_thread_during_list(env: &Env) {
     let cancel = conn.cancel_handle();
     let mut batches = 0;
     let (result, elapsed) = thread::scope(|s| {
-        s.spawn(|| {
+        let canceler = s.spawn(|| {
             while !started.load(Ordering::SeqCst) {
                 thread::sleep(Duration::from_millis(5));
             }
@@ -790,6 +802,7 @@ fn cancel_from_other_thread_during_list(env: &Env) {
             batches += 1;
             true
         });
+        canceler.join().unwrap();
         (result, canceled_at.lock().unwrap().map(|t| t.elapsed()))
     });
     assert_eq!(name_of(&result), Some(ErrorName::Canceled));
