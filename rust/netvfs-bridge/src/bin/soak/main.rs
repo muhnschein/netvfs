@@ -169,7 +169,6 @@ async fn soak(
         say(&format!("bridge log tail:\n{}", bridge.log_tail(LOG_LINES)));
         report.errors.push(e.clone());
     }
-    std::fs::copy(&bridge.log, options.out.join("bridge.log")).ok();
     Ok(())
 }
 
@@ -331,6 +330,7 @@ fn run(options: &Options) -> Result<bool, String> {
     let mut report = Report::default();
     runtime.block_on(soak(options, &work, &shared, &stats, &mut report))?;
     drop(runtime);
+    std::fs::copy(work.join("bridge.log"), options.out.join("bridge.log")).ok();
     std::fs::remove_dir_all(&work).ok();
     let samples = shared.samples();
     let mut errors = report.errors.clone();
