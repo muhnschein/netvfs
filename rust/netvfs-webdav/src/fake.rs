@@ -53,7 +53,7 @@ pub struct State {
     pub auth: Option<String>,
     pub no_ranges: bool,
     pub close: bool,
-    pub canned: Vec<(Method, StatusCode, Vec<(&'static str, &'static str)>, &'static str)>,
+    pub canned: Vec<(Method, StatusCode, Vec<(&'static str, &'static str)>, Bytes)>,
     pub quota: Option<(&'static str, &'static str)>,
     pub connections: usize,
     pub drop_after: Option<usize>,

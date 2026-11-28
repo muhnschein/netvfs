@@ -74,10 +74,6 @@ async fn empty_bodies_have_a_length_except_on_get_and_options() {
     assert_eq!(lengths, [None, None, Some(HeaderValue::from_static("0"))]);
 }
 
-fn leak(text: String) -> &'static str {
-    Box::leak(text.into_boxed_str())
-}
-
 #[tokio::test]
 async fn error_pages_up_to_64_kib_are_read_to_keep_the_connection() {
     let fake = Fake::start(Cert::Trusted).await;
@@ -85,7 +81,7 @@ async fn error_pages_up_to_64_kib_are_read_to_keep_the_connection() {
     round_trip(&mut http, options()).await;
     for (size, kept) in [(65_536, true), (65_537, false)] {
         let before = connections(&fake);
-        fake.with(|s| s.canned.push((Method::GET, StatusCode::FORBIDDEN, vec![], leak("x".repeat(size)))));
+        fake.with(|s| s.canned.push((Method::GET, StatusCode::FORBIDDEN, vec![], "x".repeat(size).into())));
         assert_eq!(round_trip(&mut http, Req::new(Method::GET, b"/".to_vec())).await, StatusCode::FORBIDDEN);
         round_trip(&mut http, options()).await;
         assert_eq!(connections(&fake) == before, kept, "{size} bytes");
@@ -107,7 +103,7 @@ async fn a_body_up_to_its_cap_is_read_whole_and_keeps_the_connection() {
     let fake = Fake::start(Cert::Trusted).await;
     let mut http = http_to(fake.addr, LONG, STALE_AFTER);
     round_trip(&mut http, options()).await;
-    fake.with(|s| s.canned.push((Method::GET, StatusCode::OK, vec![], leak("x".repeat(CAP)))));
+    fake.with(|s| s.canned.push((Method::GET, StatusCode::OK, vec![], "x".repeat(CAP).into())));
     assert_eq!(read_body(&mut http, CAP).await.unwrap().len(), CAP);
     round_trip(&mut http, options()).await;
     assert_eq!(connections(&fake), 1);
@@ -117,7 +113,7 @@ async fn a_body_up_to_its_cap_is_read_whole_and_keeps_the_connection() {
 async fn a_body_one_byte_over_its_cap_is_too_large_and_drops_the_connection() {
     let fake = Fake::start(Cert::Trusted).await;
     let mut http = http_to(fake.addr, LONG, STALE_AFTER);
-    fake.with(|s| s.canned.push((Method::GET, StatusCode::OK, vec![], leak("x".repeat(CAP + 1)))));
+    fake.with(|s| s.canned.push((Method::GET, StatusCode::OK, vec![], "x".repeat(CAP + 1).into())));
     let e = read_body(&mut http, CAP).await.unwrap_err();
     assert_eq!((e.name, e.detail.as_str()), (ErrorName::ProtocolError, "more than 1048576 bytes"));
     round_trip(&mut http, options()).await;
@@ -128,7 +124,7 @@ async fn a_body_one_byte_over_its_cap_is_too_large_and_drops_the_connection() {
 async fn a_body_left_unread_drops_the_connection() {
     let fake = Fake::start(Cert::Trusted).await;
     let mut http = http_to(fake.addr, LONG, STALE_AFTER);
-    fake.with(|s| s.canned.push((Method::GET, StatusCode::OK, vec![], "unread")));
+    fake.with(|s| s.canned.push((Method::GET, StatusCode::OK, vec![], "unread".into())));
     let (_, body) = http.send(Req::new(Method::GET, b"/".to_vec())).await.unwrap().into_parts();
     BodyReader::new(&mut http, body, CAP).finish(Ok(())).unwrap();
     round_trip(&mut http, options()).await;
