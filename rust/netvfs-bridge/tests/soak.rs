@@ -123,7 +123,7 @@ fn a_refused_sign_in_fails_the_soak() {
         run.summary
     );
     assert!(run.summary.contains("idle_exit: not seen"), "{}", run.summary);
-    assert!(idle_rows(&run.samples).is_empty());
+    assert_eq!(idle_rows(&run.samples), Vec::<Vec<String>>::new());
 }
 
 #[test]
