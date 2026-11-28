@@ -194,7 +194,7 @@ async fn search_finds_names_below_the_folder_asked() {
     assert_eq!(names(&mut w, &top, "100%_").await, ["a/b/Lakeside 100%_sunset.txt"]);
     assert!(names(&mut w, &top, "1_0").await.is_empty(), "an underscore matches itself only");
     assert!(names(&mut w, &top, "0%s").await.is_empty(), "a percent sign matches itself only");
-    assert!(names(&mut w, &top, "no such name").await.is_empty());
+    assert_eq!(names(&mut w, &top, "no such name").await, [""; 0]);
     assert_eq!(found(&mut w, &top, "lakeside", 1).await.len(), 1, "the limit");
 
     let hits = found(&mut w, &top, "lakeside", 100).await;

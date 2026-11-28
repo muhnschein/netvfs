@@ -150,7 +150,7 @@ mod tests {
         let mut failing = Found(entries(), Vec::new(), Some(ErrorName::Unsupported));
         let (outcome, items) = run(&mut failing, false);
         assert_eq!(outcome.result.unwrap_err().name, ErrorName::Unsupported);
-        assert!(items.is_empty());
+        assert_eq!(items, []);
         let budget = FlowBudget::new(usize::MAX);
         let cancel = AtomicBool::new(true);
         let mut stopped = Found(entries(), Vec::new(), None);
