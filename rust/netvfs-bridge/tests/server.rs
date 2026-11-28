@@ -547,7 +547,7 @@ fn a_folder_of_100000_entries_arrives_whole_in_list_batches(h: &Harness) {
             .expect("ListDone");
             match s {
                 Signal::ListBatch { entries, .. } => {
-                    assert!(!entries.is_empty());
+                    assert_ne!(entries.len(), 0);
                     names.extend(entries.into_iter().map(|e| e.name));
                 }
                 Signal::ListDone { error, .. } => {
