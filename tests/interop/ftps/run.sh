@@ -11,8 +11,11 @@ password=$(od -An -N16 -tx1 /dev/urandom | tr -d ' \n')
 port=$((20000 + $$ % 1200 * 10))
 first=$((port + 1))
 last=$((port + 9))
+keep=0
+[ "${NETVFS_FTPS_SERVERS_ONLY:-0}" != 1 ] || keep=1
 
 cleanup() {
+    [ "$keep" = 0 ] || return 0
     docker rm -f "$prefix" >/dev/null 2>&1 || true
     docker run --rm -v "$work:/w" "$image" sh -c 'rm -rf /w/ftp' >/dev/null 2>&1 || true
     rm -rf "$work"
@@ -41,6 +44,13 @@ until printf 'QUIT\r\n' | timeout 2 openssl s_client -quiet -starttls ftp -conne
     sleep 0.5
 done
 echo "proftpd: $(docker exec "$prefix" proftpd -v 2>&1 | head -n 1)"
+if [ "$keep" = 1 ]; then
+    echo "NETVFS_INTEROP_FTPS_PREFIX=$prefix"
+    echo "NETVFS_INTEROP_FTPS_WORK=$work"
+    echo "NETVFS_INTEROP_FTPS_PORT=$port"
+    echo "NETVFS_INTEROP_FTPS_PASSWORD=$password"
+    exit 0
+fi
 
 export NETVFS_INTEROP_FTPS_PORT=$port NETVFS_INTEROP_FTPS_PASSWORD=$password
 export UBSAN_OPTIONS="${UBSAN_OPTIONS:+$UBSAN_OPTIONS:}print_stacktrace=1:halt_on_error=1"

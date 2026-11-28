@@ -22,7 +22,9 @@ netvfs-vfs = { path = "../netvfs-vfs" }
 netvfs-webdav = { path = "../netvfs-webdav" }
 netvfs-ftps = { path = "../netvfs-ftps" }
 arbitrary = { version = "1", features = ["derive"] }
-tokio = { version = "1", default-features = false, features = ["io-util", "rt", "time"] }
+tokio = { version = "1", default-features = false, features = ["io-util", "rt", "time", "sync", "macros"] }
+futures-lite = { version = "2", default-features = false, features = ["std"] }
+libc = "0.2"
 
 [workspace]
 
@@ -145,6 +147,13 @@ bench = false
 [[bin]]
 name = "ftps_replies"
 path = "fuzz_targets/ftps_replies.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "live_bridge"
+path = "fuzz_targets/live_bridge.rs"
 test = false
 doc = false
 bench = false

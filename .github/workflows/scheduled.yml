@@ -90,3 +90,26 @@ jobs:
           CLANG_MAJOR=$major ./tools/ci/ffi-libs.sh build-ffi-asan --asan
       - name: Tests under ASan + LSan
         run: ./tools/ci/rust-sanitize.sh "$SANITIZER_NIGHTLY" build-ffi-asan
+
+  bridge-load:
+    name: Bridge load against the interop servers
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          submodules: recursive
+          persist-credentials: false
+      - name: Install dependencies
+        run: ./tools/ci/install-host-deps.sh
+      - name: Cache cargo-nextest
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
+        with:
+          path: ~/.cargo/bin/cargo-nextest
+          key: cargo-nextest-${{ env.NEXTEST_VERSION }}-ubuntu-24.04
+      - name: Install cargo-nextest
+        run: ./tools/ci/cargo-tool.sh cargo-nextest "$NEXTEST_VERSION"
+      - name: Build
+        run: make -j"$(nproc)"
+      - name: Three consumers at their limits against SFTP, SMB, WebDAV and FTPS
+        run: dbus-run-session -- ./tools/ci/bridge-load.sh build

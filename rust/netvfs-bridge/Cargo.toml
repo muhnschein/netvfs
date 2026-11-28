@@ -70,3 +70,7 @@ required-features = ["testing"]
 [[test]]
 name = "accounts"
 required-features = ["testing", "test-bins"]
+
+[[test]]
+name = "load"
+required-features = ["testing", "test-bins"]
