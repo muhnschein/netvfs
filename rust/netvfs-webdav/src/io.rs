@@ -273,8 +273,8 @@ impl ReadHandle for WebdavRead {
 
     fn read_ahead(&mut self, _offset: u64, _bytes: u64) {}
 
-    async fn close(self, _cancel: &CancelToken) -> Result<(), Status> {
-        Ok(())
+    fn close(self, _cancel: &CancelToken) -> impl Future<Output = Result<(), Status>> {
+        std::future::ready(Ok(()))
     }
 }
 
