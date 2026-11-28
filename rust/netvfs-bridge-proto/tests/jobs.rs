@@ -165,7 +165,7 @@ async fn deep_etags_change_with_anything_below_a_folder() {
     let job = p.check("account:1", &[known(b"t", b"", -1)], "").await.unwrap();
     let (results, _, _) = checked(&mut signals, job).await;
     let top = results[0].entry.etag.clone();
-    assert!(!top.is_empty());
+    assert_ne!(top, b"");
     let etag_of = |name: &[u8]| results[0].children.iter().find(|e| e.name == name).unwrap().etag.clone();
     let (a, b) = (etag_of(b"a"), etag_of(b"b"));
     assert_ne!(a, b);
