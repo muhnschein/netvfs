@@ -682,7 +682,8 @@ async fn make_dir_exclusive_or_not() {
     w.make_dir(b"/d", false, &c).await.unwrap();
     assert_eq!(w.make_dir(b"/f", false, &c).await.unwrap_err().name, ErrorName::AlreadyExists);
     assert_eq!(w.make_dir(b"/no/d", false, &c).await.unwrap_err().name, ErrorName::NotFound);
-    assert_eq!(fake.methods().first().unwrap(), "MKCOL");
+    let mkcol = fake.seen().into_iter().find(|s| s.method.as_str() == "MKCOL").unwrap();
+    assert_eq!(mkcol.path, b"/d/");
 }
 
 #[tokio::test]
@@ -725,6 +726,7 @@ async fn rename_modes() {
     );
     let mv = fake.seen().into_iter().find(|s| s.method.as_str() == "MOVE").unwrap();
     assert_eq!(mv.headers.get("overwrite").unwrap(), "F");
+    assert_eq!(mv.headers.get("depth").unwrap(), "infinity");
     let origin = format!("https://localhost:{}", fake.addr.port());
     assert_eq!(mv.headers.get("destination").unwrap().to_str().unwrap(), format!("{origin}/b"));
     w.rename(b"/a", b"/b", RenameMode::Replace, &c).await.unwrap();
@@ -750,7 +752,7 @@ async fn rename_modes() {
     assert_eq!((fake.get("/d/in"), fake.get("/d 2/in")), (None, Some(file(b"i"))));
     let mv = fake.seen().into_iter().find(|s| s.method.as_str() == "MOVE").unwrap();
     assert_eq!(mv.path, b"/d/");
-    assert_eq!(mv.headers.get("destination").unwrap().to_str().unwrap(), format!("{origin}/d%202"));
+    assert_eq!(mv.headers.get("destination").unwrap().to_str().unwrap(), format!("{origin}/d%202/"));
     fake.clear_seen();
     w.rename(b"/b", b"b", RenameMode::NoReplace, &c).await.unwrap();
     assert!(!fake.methods().contains(&"MOVE".to_owned()), "same path: nothing to do");
@@ -784,6 +786,8 @@ async fn copy_files_and_trees() {
     assert_eq!((fake.get("/d/in"), fake.get("/e/in")), (Some(file(b"i")), Some(file(b"i"))));
     let cp = fake.seen().into_iter().find(|s| s.method.as_str() == "COPY").unwrap();
     assert_eq!(cp.headers.get("depth").unwrap(), "infinity");
+    let origin = format!("https://localhost:{}", fake.addr.port());
+    assert_eq!(cp.headers.get("destination").unwrap().to_str().unwrap(), format!("{origin}/e/"));
     assert_eq!(
         w.copy(b"/a", b"/b", false, RenameMode::NoReplace, &c).await.unwrap_err().name,
         ErrorName::AlreadyExists

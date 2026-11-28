@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- On nginx WebDAV servers, making folders, renaming or moving files and folders, and copying folders now work. Before, they failed with "The parent folder does not exist" or "The server rejected the request as malformed".
 - Links to folders on SFTP servers now open as folders in apps such as Lautta, instead of showing as links that cannot be opened.
 - On SMB servers, junctions to folders open as folders in apps such as Lautta, and files kept by Windows features such as deduplication or OneDrive show as plain files instead of links. Windows symbolic links still show as links that cannot be opened.
 - WebDAV folders of up to 200,000 files now list, and big folders take far less memory on the phone. Before, folders of some 90,000 files or more failed with "The server's answer is too large".
