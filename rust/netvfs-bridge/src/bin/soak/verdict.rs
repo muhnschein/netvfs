@@ -62,12 +62,11 @@ pub fn rss_slope_mib_per_hour(samples: &[Sample]) -> Option<f64> {
     }
     let n = points.len() as f64;
     let mean_t = points.iter().map(|p| p.0).sum::<f64>() / n;
-    let mean_r = points.iter().map(|p| p.1).sum::<f64>() / n;
-    let spread: f64 = points.iter().map(|p| (p.0 - mean_t) * (p.0 - mean_t)).sum();
+    let spread: f64 = points.iter().map(|p| (p.0 - mean_t).powi(2)).sum();
     if spread <= 0.0 {
         return None;
     }
-    let covariance: f64 = points.iter().map(|p| (p.0 - mean_t) * (p.1 - mean_r)).sum();
+    let covariance: f64 = points.iter().map(|p| (p.0 - mean_t) * p.1).sum();
     Some(covariance / spread)
 }
 
@@ -179,6 +178,9 @@ mod tests {
         assert_eq!(rss_slope_mib_per_hour(&[idle(11, false, 5, 1, 1)]), None);
         assert_eq!(rss_slope_mib_per_hour(&[idle(11, false, 5, 1, 1), idle(11, false, 9, 1, 1)]), None);
         assert_eq!(rss_slope_mib_per_hour(&[idle(1, true, 5, 1, 1), idle(2, true, 9, 1, 1)]), None);
+        let two =
+            rss_slope_mib_per_hour(&[idle(11, false, 1024, 1, 1), idle(71, false, 2048, 1, 1)]).unwrap();
+        assert!((two - 1.0).abs() < 1e-9, "{two}");
     }
 
     #[test]

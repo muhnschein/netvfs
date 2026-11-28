@@ -1,10 +1,11 @@
 // SPDX-License-Identifier: LGPL-2.1-or-later
 
+use crate::deadline::Deadline;
 use netvfs_bridge_proto::Connection;
 use std::io;
 use std::path::{Path, PathBuf};
 use std::process::{Child, Command, ExitStatus, Stdio};
-use std::time::{Duration, Instant};
+use std::time::Duration;
 
 pub const CONSUMER: &str = "netvfs-soak";
 const POLL: Duration = Duration::from_millis(20);
@@ -62,7 +63,7 @@ impl Bridge {
     }
 
     pub async fn connect(&mut self, timeout: Duration) -> io::Result<Connection> {
-        let end = Instant::now().checked_add(timeout).unwrap_or_else(Instant::now);
+        let end = Deadline::after(timeout);
         loop {
             if let Some(status) = self.exited() {
                 return Err(io::Error::other(format!(
@@ -72,7 +73,7 @@ impl Bridge {
             if let Ok(conn) = netvfs_bridge_proto::connect(&self.socket).await {
                 return Ok(conn);
             }
-            if Instant::now() >= end {
+            if end.passed() {
                 return Err(io::Error::new(io::ErrorKind::TimedOut, "netvfs-bridge did not listen"));
             }
             tokio::time::sleep(POLL).await;
@@ -80,12 +81,12 @@ impl Bridge {
     }
 
     pub async fn wait_exit(&mut self, timeout: Duration) -> Option<ExitStatus> {
-        let end = Instant::now().checked_add(timeout).unwrap_or_else(Instant::now);
+        let end = Deadline::after(timeout);
         loop {
             if let Some(status) = self.exited() {
                 return Some(status);
             }
-            if Instant::now() >= end {
+            if end.passed() {
                 return None;
             }
             tokio::time::sleep(POLL).await;
@@ -113,6 +114,7 @@ impl Drop for Bridge {
 #[allow(clippy::arithmetic_side_effects, reason = "tests")]
 mod tests {
     use super::*;
+    use std::time::Instant;
 
     #[test]
     fn configuration_files() {

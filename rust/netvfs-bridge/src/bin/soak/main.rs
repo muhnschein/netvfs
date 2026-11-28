@@ -3,6 +3,7 @@
 
 mod bridge;
 mod data;
+mod deadline;
 mod options;
 mod procfs;
 mod router;
@@ -10,6 +11,7 @@ mod verdict;
 mod work;
 
 use bridge::Bridge;
+use deadline::Deadline;
 use options::{Length, Options};
 use procfs::{Process, Usage};
 use std::fmt::Write as _;
@@ -66,7 +68,7 @@ fn say(line: &str) {
 }
 
 async fn locations(client: &Client, want: usize) -> Result<Vec<netvfs_bridge_proto::WireLocation>, String> {
-    let end = Instant::now().checked_add(LOCATIONS_GUARD).unwrap_or_else(Instant::now);
+    let end = Deadline::after(LOCATIONS_GUARD);
     loop {
         let mut listed = client
             .conn
@@ -74,15 +76,23 @@ async fn locations(client: &Client, want: usize) -> Result<Vec<netvfs_bridge_pro
             .list_locations()
             .await
             .map_err(|e| format!("ListLocations: {}", work::bare_name(&e)))?;
-        if listed.len() == want {
-            listed.sort_by(|a, b| a.id.cmp(&b.id));
-            return Ok(listed);
-        }
-        if listed.len() > want || Instant::now() >= end {
+        let more = match listed.len().cmp(&want) {
+            std::cmp::Ordering::Equal => {
+                listed.sort_by(|a, b| a.id.cmp(&b.id));
+                return Ok(listed);
+            }
+            std::cmp::Ordering::Greater => true,
+            std::cmp::Ordering::Less => false,
+        };
+        if more || end.passed() {
             return Err(format!("{} locations listed, {want} expected", listed.len()));
         }
         tokio::time::sleep(POLL).await;
     }
+}
+
+fn judged_against(base: Option<verdict::Baseline>, warm_up: bool) -> Option<verdict::Baseline> {
+    if warm_up { None } else { base }
 }
 
 async fn idle_point(
@@ -99,15 +109,15 @@ async fn idle_point(
     let read = || process.usage().map_err(|e| format!("cannot read the bridge's /proc: {e}"));
     let warm_up = shared.length.is_warm_up(round, shared.started.elapsed());
     let base = verdict::baseline(&shared.samples());
-    let Some(base) = base.filter(|_| !warm_up) else {
+    let Some(base) = judged_against(base, warm_up) else {
         tokio::time::sleep(quiet).await;
         return Ok(shared.sample(Kind::Idle, round, true, read()?));
     };
-    let end = Instant::now().checked_add(SETTLE_GUARD).unwrap_or_else(Instant::now);
+    let end = Deadline::after(SETTLE_GUARD);
     loop {
         let usage = read()?;
         let settled = verdict::settled(&usage, &base);
-        if settled || Instant::now() >= end {
+        if settled || end.passed() {
             return Ok(shared.sample(Kind::Idle, round, settled, usage));
         }
         tokio::time::sleep(POLL).await;
@@ -361,5 +371,18 @@ fn main() -> ExitCode {
             say(&e);
             ExitCode::FAILURE
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn idle_points_are_judged_against_the_baseline_only_after_the_warm_up() {
+        let base = verdict::Baseline { fds: 9, threads: 4 };
+        assert_eq!(judged_against(Some(base), false), Some(base));
+        assert_eq!(judged_against(Some(base), true), None);
+        assert_eq!(judged_against(None, false), None);
     }
 }

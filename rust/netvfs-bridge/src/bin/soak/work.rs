@@ -2,11 +2,10 @@
 
 use crate::bridge::CONSUMER;
 use crate::data::{Checker, Compared, Stream};
+use crate::deadline::Deadline;
 use crate::router::{Key, Next, Router};
 use netvfs_bridge_proto::zvariant::Fd;
-use netvfs_bridge_proto::{
-    BridgeError, Connection, Opts, OptsBuilder, Signal, WireLocation, value_bytes, value_i64,
-};
+use netvfs_bridge_proto::{BridgeError, Connection, Opts, Signal, WireLocation, value_bytes, value_i64};
 use std::future::Future;
 use std::io::{self, PipeReader, PipeWriter, Read as _, Write as _};
 use std::os::fd::AsFd as _;
@@ -14,16 +13,15 @@ use std::path::Path;
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::mpsc;
 use std::thread::JoinHandle;
-use std::time::{Duration, Instant};
+use std::time::Duration;
 use tokio::sync::oneshot;
 
 pub const GUARD: Duration = Duration::from_mins(10);
-const CHUNK: usize = 64 * 1024;
+const CHUNK: usize = 1 << 16;
 pub const SMALL: u64 = 64 * 1024;
 pub const MEDIUM: u64 = 4 * 1024 * 1024;
 const FEED_BEFORE_CANCEL: u64 = 1024 * 1024;
 const READ_BEFORE_CANCEL: u64 = 256 * 1024;
-const READ_MAX: u32 = 1024 * 1024;
 const LIST_BATCH: u32 = 512;
 const BUSY: &str = "TooManyConnections";
 const CANCELED: &str = "Canceled";
@@ -68,12 +66,67 @@ pub fn start_path(location: &WireLocation) -> Vec<u8> {
 }
 
 pub fn seed(round: u32, index: usize, file: u8) -> u64 {
-    (u64::from(round) << 24) | ((u64::try_from(index).unwrap_or(0xFFFF) & 0xFFFF) << 8) | u64::from(file)
+    let index = u64::try_from(index).unwrap_or(0xFFFF) & 0xFFFF;
+    u64::from(round).wrapping_shl(24).wrapping_add(index.wrapping_shl(8)).wrapping_add(u64::from(file))
 }
 
 pub fn bare_name(e: &zbus::Error) -> String {
     let error = BridgeError::from(e.clone());
     error.netvfs_name().map_or_else(|| error.to_string(), str::to_owned)
+}
+
+pub fn busy_wait(error: &BridgeError) -> Option<Duration> {
+    match error {
+        BridgeError::Remote { retry_after_ms, .. } if error.netvfs_name() == Some(BUSY) => {
+            Some(retry_wait(*retry_after_ms))
+        }
+        _ => None,
+    }
+}
+
+pub fn retry_wait(retry_after_ms: Option<u64>) -> Duration {
+    Duration::from_millis(retry_after_ms.unwrap_or(100).clamp(10, 5000))
+}
+
+#[derive(Debug, PartialEq, Eq)]
+pub enum JobEnd {
+    Done,
+    Retry,
+    Failed,
+}
+
+pub fn job_end(error: &str, end: Deadline) -> JobEnd {
+    if error.is_empty() {
+        JobEnd::Done
+    } else if error == BUSY && !end.passed() {
+        JobEnd::Retry
+    } else {
+        JobEnd::Failed
+    }
+}
+
+pub fn removed(path: &[u8], result: Result<(), String>) -> Outcome<()> {
+    match result {
+        Ok(()) => Ok(()),
+        Err(name) if name == NOT_FOUND => Ok(()),
+        Err(name) => Err(format!("RemoveFile {}: {name}", shown(path))),
+    }
+}
+
+pub fn reads_handles(flags: &[String]) -> bool {
+    flags.iter().any(|f| f == "ReadHandles")
+}
+
+pub fn ended(what: &str, error: &str) -> Outcome<()> {
+    if error.is_empty() { Ok(()) } else { Err(format!("{what}: {error}")) }
+}
+
+pub fn gone(loc: &str, path: &[u8], stat: Result<(), String>) -> Outcome<()> {
+    match stat {
+        Err(name) if name == NOT_FOUND => Ok(()),
+        Err(name) => Err(format!("Stat {}: {name}", shown(path))),
+        Ok(()) => Err(format!("{} is left on {loc}", shown(path))),
+    }
 }
 
 fn shown(path: &[u8]) -> String {
@@ -103,24 +156,16 @@ impl Client {
         F: FnMut() -> Fut,
         Fut: Future<Output = zbus::Result<T>>,
     {
-        let end = Instant::now().checked_add(GUARD).unwrap_or_else(Instant::now);
+        let end = Deadline::after(GUARD);
         loop {
             match call().await {
                 Ok(v) => return Ok(v),
                 Err(e) => {
                     let error = BridgeError::from(e);
-                    let wait = match &error {
-                        BridgeError::Remote { retry_after_ms, .. } if error.netvfs_name() == Some(BUSY) => {
-                            Duration::from_millis(retry_after_ms.unwrap_or(100).clamp(10, 5000))
-                        }
-                        _ => {
-                            return Err(format!(
-                                "{what}: {}",
-                                error.netvfs_name().unwrap_or(&error.to_string())
-                            ));
-                        }
+                    let Some(wait) = busy_wait(&error) else {
+                        return Err(format!("{what}: {}", error.netvfs_name().unwrap_or(&error.to_string())));
                     };
-                    if Instant::now() >= end {
+                    if end.passed() {
                         return Err(format!("{what}: still {BUSY} after {GUARD:?}"));
                     }
                     tokio::time::sleep(wait).await;
@@ -154,25 +199,22 @@ impl Client {
         F: FnMut() -> Fut,
         Fut: Future<Output = zbus::Result<u32>>,
     {
-        let end = Instant::now().checked_add(GUARD).unwrap_or_else(Instant::now);
+        let end = Deadline::after(GUARD);
         loop {
             let job = self.retry_busy(what, &mut start).await?;
-            match self.job_end_retry(job, what).await? {
-                (error, _) if error.is_empty() => return Ok(()),
-                (error, retry) if error == BUSY && Instant::now() < end => {
-                    let ms = retry.and_then(|ms| u64::try_from(ms).ok()).unwrap_or(100).clamp(10, 5000);
-                    tokio::time::sleep(Duration::from_millis(ms)).await;
+            let (error, retry) = self.job_end_retry(job, what).await?;
+            match job_end(&error, end) {
+                JobEnd::Done => return Ok(()),
+                JobEnd::Retry => {
+                    tokio::time::sleep(retry_wait(retry.and_then(|ms| u64::try_from(ms).ok()))).await;
                 }
-                (error, _) => return Err(format!("{what}: {error}")),
+                JobEnd::Failed => return Err(format!("{what}: {error}")),
             }
         }
     }
 
     async fn job_ok(&self, job: u32, what: &str) -> Outcome<()> {
-        match self.job_end(job, what).await?.as_str() {
-            "" => Ok(()),
-            error => Err(format!("{what}: {error}")),
-        }
+        ended(what, &self.job_end(job, what).await?)
     }
 
     async fn list_names(&self, loc: &str, dir: &[u8]) -> Outcome<Vec<String>> {
@@ -185,11 +227,11 @@ impl Client {
                 Ok(Signal::ListBatch { entries, .. }) => {
                     names.extend(entries.into_iter().map(|e| String::from_utf8_lossy(&e.name).into_owned()));
                 }
-                Ok(Signal::ListDone { error, .. }) if error.is_empty() => {
+                Ok(Signal::ListDone { error, .. }) => {
+                    ended(&what, &error)?;
                     names.sort();
                     return Ok(names);
                 }
-                Ok(Signal::ListDone { error, .. }) => return Err(format!("{what}: {error}")),
                 Ok(_) => {}
                 Err(Next::Closed) => return Err(format!("{what}: the connection closed")),
                 Err(_) => return Err(format!("{what}: hang, no ListDone in {GUARD:?}")),
@@ -201,7 +243,7 @@ impl Client {
         let what = format!("Upload {}", shown(path));
         let (reader, writer) = io::pipe().map_err(|e| format!("{what}: pipe: {e}"))?;
         let feeder = feed_all(seed, len, writer);
-        let opts = no_opts();
+        let opts = Opts::default();
         let started = self
             .retry_busy(&what, || self.conn.proxy().upload(loc, path, Fd::from(reader.as_fd()), &opts))
             .await;
@@ -219,7 +261,7 @@ impl Client {
         let what = format!("Download {}", shown(path));
         let (reader, writer) = io::pipe().map_err(|e| format!("{what}: pipe: {e}"))?;
         let checker = drain_check(seed, len, reader);
-        let opts = no_opts();
+        let opts = Opts::default();
         let started = self
             .retry_busy(&what, || self.conn.proxy().download(loc, path, Fd::from(writer.as_fd()), &opts))
             .await;
@@ -275,9 +317,13 @@ impl Client {
 
     async fn read_range(&self, handle: u32, offset: usize, count: usize) -> Outcome<Vec<u8>> {
         let mut out = Vec::with_capacity(count);
-        while out.len() < count {
+        loop {
+            let left = count.saturating_sub(out.len());
+            if left == 0 {
+                break;
+            }
             let at = i64::try_from(offset.saturating_add(out.len())).map_err(|e| e.to_string())?;
-            let max = u32::try_from(count.saturating_sub(out.len())).unwrap_or(READ_MAX).min(READ_MAX);
+            let max = u32::try_from(left).map_err(|e| e.to_string())?;
             let data = self.retry_busy("Read", || self.conn.proxy().read(handle, at, max)).await?;
             if data.is_empty() {
                 break;
@@ -291,7 +337,7 @@ impl Client {
         let what = format!("canceled Upload {}", shown(path));
         let (reader, writer) = io::pipe().map_err(|e| format!("{what}: pipe: {e}"))?;
         let (held, fed, stop) = feed_then_hold(seed, FEED_BEFORE_CANCEL, writer);
-        let opts = no_opts();
+        let opts = Opts::default();
         let started = self
             .retry_busy(&what, || self.conn.proxy().upload(loc, path, Fd::from(reader.as_fd()), &opts))
             .await;
@@ -312,18 +358,14 @@ impl Client {
         drop(stop);
         held.join().map_err(|_e| format!("{what}: the feeding thread panicked"))?;
         result?;
-        match self.conn.proxy().remove_file(loc, path).await {
-            Ok(()) => Ok(()),
-            Err(e) if bare_name(&e) == NOT_FOUND => Ok(()),
-            Err(e) => Err(format!("RemoveFile {}: {}", shown(path), bare_name(&e))),
-        }
+        removed(path, self.conn.proxy().remove_file(loc, path).await.map_err(|e| bare_name(&e)))
     }
 
     async fn canceled_download(&self, loc: &str, path: &[u8]) -> Outcome<()> {
         let what = format!("canceled Download {}", shown(path));
         let (reader, writer) = io::pipe().map_err(|e| format!("{what}: pipe: {e}"))?;
         let (held, read, stop) = read_then_hold(READ_BEFORE_CANCEL, reader);
-        let opts = no_opts();
+        let opts = Opts::default();
         let started = self
             .retry_busy(&what, || self.conn.proxy().download(loc, path, Fd::from(writer.as_fd()), &opts))
             .await;
@@ -351,7 +393,7 @@ impl Client {
         let other = Self::open(socket).await.map_err(|e| format!("{what}: {e}"))?;
         let (reader, writer) = io::pipe().map_err(|e| format!("{what}: pipe: {e}"))?;
         let (held, read, stop) = read_then_hold(READ_BEFORE_CANCEL, reader);
-        let opts = no_opts();
+        let opts = Opts::default();
         let started = other
             .retry_busy(&what, || other.conn.proxy().download(loc, path, Fd::from(writer.as_fd()), &opts))
             .await;
@@ -401,7 +443,7 @@ impl Client {
 
         let copy = join(&there.run_dir, &format!("from-{}-r{round}.bin", here.index));
         let what = format!("CopyAcross {} to {} {}", shown(&medium), there.id, shown(&copy));
-        let opts = no_opts();
+        let opts = Opts::default();
         self.fdless_job(&what, || self.conn.proxy().copy_across(loc, &medium, &there.id, &copy, &opts))
             .await?;
         self.download_check(&there.id, &copy, medium_seed, MEDIUM).await?;
@@ -415,6 +457,7 @@ impl Client {
         Stats::add(&stats.cancels, 2);
         Self::vanishing_download(socket, loc, &medium).await?;
         Stats::add(&stats.disconnects, 1);
+        Stats::add(&stats.bytes, FEED_BEFORE_CANCEL.saturating_add(READ_BEFORE_CANCEL.saturating_mul(2)));
 
         let what = format!("RemoveTree {}", shown(&dir));
         self.fdless_job(&what, || self.conn.proxy().remove_tree(loc, &dir)).await?;
@@ -422,11 +465,8 @@ impl Client {
     }
 
     pub async fn expect_gone(&self, loc: &str, path: &[u8]) -> Outcome<()> {
-        match self.conn.proxy().stat(loc, path, false, "").await {
-            Err(e) if bare_name(&e) == NOT_FOUND => Ok(()),
-            Err(e) => Err(format!("Stat {}: {}", shown(path), bare_name(&e))),
-            Ok(_) => Err(format!("{} is left on {loc}", shown(path))),
-        }
+        let stat = self.conn.proxy().stat(loc, path, false, "").await.map(|_| ()).map_err(|e| bare_name(&e));
+        gone(loc, path, stat)
     }
 
     pub async fn place(&self, location: &WireLocation, index: usize, run: &str) -> Outcome<Place> {
@@ -441,7 +481,7 @@ impl Client {
             provider: location.provider.clone(),
             index,
             run_dir,
-            handles: caps.flags.iter().any(|f| f == "ReadHandles"),
+            handles: reads_handles(&caps.flags),
         })
     }
 
@@ -454,10 +494,6 @@ impl Client {
     pub async fn disconnect(&self, loc: &str) -> Outcome<()> {
         self.retry_busy("Disconnect", || self.conn.proxy().disconnect(loc)).await
     }
-}
-
-fn no_opts() -> Opts {
-    OptsBuilder::new().build()
 }
 
 fn feed_all(seed: u64, len: u64, mut writer: PipeWriter) -> JoinHandle<io::Result<()>> {
@@ -529,6 +565,83 @@ mod tests {
     use super::*;
     use std::collections::HashMap;
     use zbus::zvariant::{OwnedValue, Value};
+
+    fn remote(name: &str, retry_after_ms: Option<u64>) -> BridgeError {
+        BridgeError::Remote {
+            name: format!("org.netvfs.Error.{name}"),
+            message: String::new(),
+            detail: None,
+            retry_after_ms,
+        }
+    }
+
+    #[test]
+    fn only_too_many_connections_is_waited_out() {
+        assert_eq!(busy_wait(&remote(BUSY, Some(250))), Some(Duration::from_millis(250)));
+        assert_eq!(busy_wait(&remote(BUSY, None)), Some(Duration::from_millis(100)));
+        assert_eq!(busy_wait(&remote("RateLimited", Some(250))), None);
+        assert_eq!(busy_wait(&BridgeError::InvalidArgs("x".into())), None);
+    }
+
+    #[test]
+    fn retry_waits_are_clamped() {
+        assert_eq!(retry_wait(Some(0)), Duration::from_millis(10));
+        assert_eq!(retry_wait(Some(9_999)), Duration::from_secs(5));
+        assert_eq!(retry_wait(Some(10)), Duration::from_millis(10));
+        assert_eq!(retry_wait(Some(5000)), Duration::from_secs(5));
+    }
+
+    #[test]
+    fn only_busy_jobs_are_started_again_and_only_until_the_deadline() {
+        let later = || Deadline::after(Duration::from_hours(1));
+        assert_eq!(job_end("", later()), JobEnd::Done);
+        assert_eq!(job_end("", Deadline::after(Duration::ZERO)), JobEnd::Done);
+        assert_eq!(job_end(BUSY, later()), JobEnd::Retry);
+        assert_eq!(job_end("NotFound", later()), JobEnd::Failed);
+        assert_eq!(job_end(BUSY, Deadline::after(Duration::ZERO)), JobEnd::Failed);
+    }
+
+    #[test]
+    fn a_part_already_gone_counts_as_removed() {
+        assert_eq!(removed(b"/p", Ok(())), Ok(()));
+        assert_eq!(removed(b"/p", Err(NOT_FOUND.to_owned())), Ok(()));
+        assert_eq!(removed(b"/p", Err("ReadOnly".to_owned())), Err("RemoveFile /p: ReadOnly".to_owned()));
+    }
+
+    #[test]
+    fn ranged_reads_need_the_read_handles_flag() {
+        assert!(reads_handles(&["Search".to_owned(), "ReadHandles".to_owned()]));
+        assert!(!reads_handles(&["Search".to_owned()]));
+        assert!(!reads_handles(&[]));
+    }
+
+    #[test]
+    fn an_empty_error_is_success() {
+        assert_eq!(ended("List /a", ""), Ok(()));
+        assert_eq!(ended("List /a", "NotFound"), Err("List /a: NotFound".to_owned()));
+    }
+
+    #[test]
+    fn only_not_found_means_gone() {
+        assert_eq!(gone("account:1", b"/r1", Err(NOT_FOUND.to_owned())), Ok(()));
+        assert_eq!(
+            gone("account:1", b"/r1", Err("PermissionDenied".to_owned())),
+            Err("Stat /r1: PermissionDenied".to_owned())
+        );
+        assert_eq!(gone("account:1", b"/r1", Ok(())), Err("/r1 is left on account:1".to_owned()));
+    }
+
+    #[test]
+    fn seed_packs_round_place_and_file() {
+        assert_eq!(seed(1, 2, 3), 0x0100_0203);
+        assert_eq!(seed(0, 0x1_0005, 0), 0x0500);
+    }
+
+    #[test]
+    fn paths_in_messages() {
+        assert_eq!(shown(b"/r1/medium.bin"), "/r1/medium.bin");
+        assert_eq!(shown(b"a\xffb"), "a\u{fffd}b");
+    }
 
     #[test]
     fn paths() {

@@ -30,12 +30,18 @@ struct Run {
 }
 
 fn soak(dir: &TempDir, accounts: &str, seed: &str, args: &[&str]) -> Run {
+    soak_with(dir, Path::new(BRIDGE), accounts, seed, args)
+}
+
+fn soak_with(dir: &TempDir, bridge: &Path, accounts: &str, seed: &str, args: &[&str]) -> Run {
     let tmp = dir.join("tmp");
     std::fs::create_dir_all(&tmp).unwrap();
     let out = dir.join("out");
     let mut command = Command::new(SOAK);
     command
-        .args(["--bridge", BRIDGE, "--out"])
+        .arg("--bridge")
+        .arg(bridge)
+        .arg("--out")
         .arg(&out)
         .args(args)
         .env("HOME", dir.join("home"))
@@ -84,7 +90,7 @@ fn a_short_soak_on_two_fake_locations_passes() {
         "verdict: pass",
         "rounds: 3",
         "locations: account:1 fake, account:2 fake",
-        "moved: 101449728 bytes in 36 jobs, 12 cancels, 6 clients left mid-download",
+        "moved: 110886912 bytes in 36 jobs, 12 cancels, 6 clients left mid-download",
         "rss_limit_mib_per_hour: not judged",
     ] {
         assert!(run.summary.lines().any(|l| l == line), "{line}\n{}", run.summary);
@@ -96,6 +102,8 @@ fn a_short_soak_on_two_fake_locations_passes() {
         rows.iter().map(|r| (r[1].as_str(), r[3].as_str(), r[4].as_str())).collect();
     assert_eq!(rounds, [("0", "1", "1"), ("1", "0", "1"), ("2", "0", "1")]);
     assert!(rows.iter().all(|r| r[5].parse::<u64>().unwrap() > 0 && r[7].parse::<u64>().unwrap() > 0));
+    let after_warm_up = format!("rss_kib_after_warm_up: first {} last {}", rows[1][5], rows[2][5]);
+    assert!(run.summary.lines().any(|l| l == after_warm_up), "{after_warm_up}\n{}", run.summary);
     std::fs::read(dir.join("out/bridge.log")).unwrap();
 }
 
@@ -134,6 +142,37 @@ fn more_locations_than_expected_fail_before_any_write() {
         "{}",
         run.summary
     );
+}
+
+#[test]
+fn a_bridge_that_ends_with_an_error_instead_of_an_idle_exit_fails_the_soak() {
+    if !have_ffi() {
+        return;
+    }
+    let dir = TempDir::new();
+    let wrapper = dir.write("bridge", format!("#!/bin/sh\n'{BRIDGE}' \"$@\"\nexit 3\n"));
+    std::fs::set_permissions(&wrapper, std::os::unix::fs::PermissionsExt::from_mode(0o755)).unwrap();
+    let args = [
+        "--rounds",
+        "2",
+        "--warm-up-rounds",
+        "1",
+        "--quiet-seconds",
+        "1",
+        "--expect-locations",
+        "2",
+        "--no-rss-verdict",
+    ];
+    let run = soak_with(&dir, &wrapper, TWO_FAKES, "credentials user -\n", &args);
+    assert_eq!(run.code, Some(1), "{}\n{}", run.summary, run.stderr);
+    assert!(
+        run.summary
+            .lines()
+            .any(|l| l == "failure: netvfs-bridge ended with exit status: 3 instead of an idle exit"),
+        "{}",
+        run.summary
+    );
+    assert!(run.summary.contains("idle_exit: not seen"), "{}", run.summary);
 }
 
 #[test]
