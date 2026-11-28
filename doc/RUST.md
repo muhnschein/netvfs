@@ -46,7 +46,7 @@ Why each is here; new one → line here.
 - `sspi` 0.23 (default features off): NTLMv2 in SPNEGO, incl. RC4 of NTLM key exchange. No Kerberos.
 - `picky-asn1-der` 0.5.7 from `rust/vendor/picky-asn1-der`: one line changed, `checked_add` on raw DER length so near-`usize::MAX` length is `TruncatedData`. `README.netvfs.md` there.
 - `rustls` 0.23 (default features off, `ring`, `std`; TLS 1.2 code not built), `tokio-rustls`, `rustls-webpki` (certificate checks, SPKI): TLS for WebDAV and FTPS. `rustls-native-certs`: system CA store (`/etc/pki`, `SSL_CERT_FILE`). No OpenSSL.
-- `hyper` 1 (`client`, `http1`), `hyper-util` (`tokio`), `http`, `http-body`, `http-body-util`, `bytes`, `httpdate`: WebDAV's HTTP/1.1; no HTTP/2, no redirects followed. `quick-xml` 0.42: multistatus parser (no DTD, own caps).
+- `hyper` 1 (`client`, `http1`), `hyper-util` (`tokio`), `http`, `http-body`, `http-body-util`, `bytes`, `httpdate`: WebDAV's HTTP/1.1; no HTTP/2, no redirects followed. `quick-xml` 0.42 (`async-tokio`): multistatus parser, reads answer as it arrives (no DTD, own caps).
 - `aes`, `aes-gcm`, `cmac`, `hmac`, `sha2`, `getrandom`: SMB 3.1.1 crypto, only in `netvfs-smb`'s `crypto.rs` (fence: `tools/ci/check-crypto-fence.sh`). `md-5`, `rc4`: one test.
 
 Vendored copies: patched via `[patch.crates-io]` in `rust/Cargo.toml` and `rust/fuzz/Cargo.toml`; outside fmt, clippy, tests, mutants, Sonar, coverage. `rust/deny.toml`: second versions of `syn`, `getrandom`, `sha3`, `base64`, `generic-array`, each with reason.
@@ -96,7 +96,7 @@ Workspace `rust/Cargo.toml`: clippy `all`, `pedantic` deny plus picked nursery a
 
 - `make check-rust-ffi`: netvfs-bridge tests again with `NETVFS_BRIDGE_FFI`, `NETVFS_BRIDGE_FFI_FAKE`, `NETVFS_BACKEND_PATH`, `NETVFS_RS_LIB` into build tree, so `ffi`, `backend`, `server`, `process`, `contract`, `notifications`, `accounts`, `load` run instead of skipping. `SANITIZE=1`: preloads gcc ASan/UBSan.
 - `rust/netvfs-bridge/tests/load.rs`: three `netvfs-bridge` processes (consumers) on `mem`, each at 8 jobs, 16 handles, 64 requests: over a limit `TooManyConnections`, interactive `List` answers while downloads hold bulk lanes, bytes compared, no leftover, idle exit; `VmHWM` ≤ start RSS + `mem` store + SPEC budgets (not under a sanitizer). Asserts no timings. Weekly against SFTP, SMB, WebDAV, FTPS: `dbus-run-session -- tools/ci/bridge-load.sh <build>` (secrets in signond, accounts in `NETVFS_BRIDGE_LOAD_ACCOUNTS`).
-- `rust/netvfs-bridge/tests/ffi.rs`: own harness (`init` needs main thread; 30 s hang fails).
+- `rust/netvfs-bridge/tests/ffi.rs`: own harness (`init` needs main thread; 30 s hang fails). `check-rust-ffi` runs it per test under nextest, then all tests in one process (`cargo test --test ffi`): no test may leave a thread running into next one's heap measure.
 - `rust/netvfs-backend/tests/ffi.rs`: table against `mem`, process per test.
 - `tests/bridge/accounts`: helper answers byte for byte vs C++ reference helper (`referencehelper.cpp`), read back by `referencedecoder.cpp`; live libaccounts-qt sees attention write.
 - `tests/bridge/contract` (`tst_contract`), `tests/bridge/process`, `tests/bridge/ffi`, `tests/backends/rs` (`tst_rsshim`, also `SANITIZE=1`), `tests/unit/sftp`: C++ side, `make check-unit`.
