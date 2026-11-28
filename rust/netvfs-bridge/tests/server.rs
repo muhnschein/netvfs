@@ -178,7 +178,7 @@ fn consent_unknown_then_decided(h: &Harness) {
         c.proxy().hello("t").await.unwrap();
         c.proxy().request_consent().await.unwrap();
         assert_eq!(f.prompt.state().shown, 1);
-        assert!(f.launcher.calls().is_empty());
+        assert_eq!(f.launcher.calls(), []);
         f.tap_prompt();
         assert!(wait_for(WAIT, || !f.launcher.calls().is_empty()).await);
         let calls = f.launcher.calls();

@@ -635,7 +635,7 @@ async fn an_empty_folder_lists_nothing() {
     let mut w = signed_in(&fake, "").await;
     let mut sink = Collect::default();
     w.list(b"/d", ListOptions::default(), &mut sink, &CancelToken::new()).await.unwrap();
-    assert!(sink.0.is_empty());
+    assert_eq!(sink.0, []);
 }
 
 #[tokio::test]

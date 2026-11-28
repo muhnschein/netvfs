@@ -551,7 +551,7 @@ async fn uploads() {
     f.upload(b"/new", &opts(Disposition::CreateNew), &mut Data(body.clone(), 0, 0), &mut p, &c)
         .await
         .unwrap();
-    assert!(fake.get("/new") == Some(Node::File(body.clone())));
+    assert_eq!(fake.get("/new"), Some(Node::File(body.clone())));
     assert_eq!(p.last, (CHUNK as u64 + 5, Some(CHUNK as u64 + 5)));
     let e =
         f.upload(b"/old", &opts(Disposition::CreateNew), &mut Data(b"x".to_vec(), 0, 0), &mut p, &c).await;
@@ -796,7 +796,7 @@ async fn a_fresh_session_brings_tickets_when_uploads_used_them_up() {
         .await
         .unwrap();
     }
-    assert!(fake.get("/d/5") == Some(file(b"x")));
+    assert_eq!(fake.get("/d/5"), Some(file(b"x")));
     assert_eq!(fake.with(|s| s.connections), 3);
     f.stat(b"/d", false, &c).await.unwrap();
     assert_eq!(fake.with(|s| s.connections), 3, "no data connection, no fresh session");
