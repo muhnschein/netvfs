@@ -380,6 +380,17 @@ impl Run {
 
     async fn handles_at_the_limit(&self, c: &Client) {
         let loc = &self.target.loc;
+        let capabilities = c.proxy.capabilities(loc).await.unwrap();
+        if !capabilities.flags.iter().any(|f| f == "ReadHandles") {
+            assert_ne!(self.target.name, "mem", "mem has read handles");
+            let open = c.proxy.open_read(loc, &self.source(), "").await;
+            assert_eq!(error_name(&open).as_deref(), Some(ErrorName::Unsupported.dbus_name()), "{open:?}");
+            println!(
+                "{} consumer {}: no read handles, handle limit not reached",
+                self.target.name, self.consumer
+            );
+            return;
+        }
         let mut handles = Vec::new();
         for _ in 0..MAX_HANDLES {
             let (handle, size) = c.proxy.open_read(loc, &self.source(), "").await.unwrap();
