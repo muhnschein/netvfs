@@ -153,8 +153,44 @@ async fn trickled(parts: &'static [&'static [u8]], gap: Duration, request_timeou
         while server.read(&mut buf).await.is_ok_and(|got| got > 0) {}
     });
     let mut http = http_to(SocketAddr::from((Ipv4Addr::LOCALHOST, 9)), request_timeout, STALE_AFTER);
-    http.conn = Some(Conn { sender, busy: false, idle_since: Instant::now() });
+    http.conn = Some(Conn { sender, busy: false, last: false, idle_since: Instant::now() });
     http
+}
+
+#[test]
+fn connection_close_in_any_case_or_list_ends_the_connection() {
+    let with = |values: &[&'static str]| {
+        let mut b = Response::builder();
+        for v in values {
+            b = b.header(CONNECTION, *v);
+        }
+        ends_connection(&b.body(()).unwrap())
+    };
+    assert!(
+        with(&["close"]) && with(&["Close"]) && with(&["keep-alive, CLOSE"]) && with(&["upgrade", "close"])
+    );
+    assert!(!with(&[]) && !with(&["keep-alive"]) && !with(&["closed"]));
+}
+
+#[tokio::test]
+async fn an_answer_that_says_connection_close_is_the_connections_last_use() {
+    for (head, last) in [
+        (&b"HTTP/1.1 200 OK\r\ncontent-length: 2\r\n\r\nok"[..], false),
+        (b"HTTP/1.1 200 OK\r\nconnection: close\r\ncontent-length: 2\r\n\r\nok", true),
+    ] {
+        let parts: &'static [&'static [u8]] = Box::leak(vec![head].into_boxed_slice());
+        let mut http = trickled(parts, Duration::ZERO, LONG).await;
+        assert_eq!(read_body(&mut http, CAP).await.unwrap(), b"ok");
+        assert_eq!(http.conn.as_ref().map(|c| c.last), Some(last), "{}", String::from_utf8_lossy(head));
+    }
+}
+
+#[tokio::test]
+async fn a_connection_at_its_last_use_carries_no_more_requests() {
+    let mut http = trickled(&[], Duration::ZERO, LONG).await;
+    assert!(http.usable(false) && http.usable(true));
+    http.conn.as_mut().unwrap().last = true;
+    assert!(!http.usable(false) && !http.usable(true));
 }
 
 const TRICKLE: &[&[u8]] = &[b"HTTP/1.1 200 OK\r\ncontent-length: 12\r\n\r\nabcd", b"efgh", b"ijkl"];

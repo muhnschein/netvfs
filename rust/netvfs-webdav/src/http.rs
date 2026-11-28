@@ -3,7 +3,7 @@
 //! handshake that must pass the identity settled at connect (`netvfs_tls::Client`).
 
 use bytes::{Buf, Bytes};
-use http::header::{AUTHORIZATION, CONTENT_LENGTH, HOST, USER_AGENT};
+use http::header::{AUTHORIZATION, CONNECTION, CONTENT_LENGTH, HOST, USER_AGENT};
 use http::{HeaderName, HeaderValue, Method, Request, Response};
 use http_body::{Body as HttpBody, Frame, SizeHint};
 use hyper::body::Incoming;
@@ -148,6 +148,7 @@ impl Target {
 struct Conn {
     sender: SendRequest<Body>,
     busy: bool,
+    last: bool,
     idle_since: Instant,
 }
 
@@ -185,6 +186,14 @@ fn dropped_unanswered(e: &hyper::Error) -> bool {
         source = s.source();
     }
     false
+}
+
+fn ends_connection<B>(response: &Response<B>) -> bool {
+    response
+        .headers()
+        .get_all(CONNECTION)
+        .iter()
+        .any(|v| v.to_str().is_ok_and(|v| v.split(',').any(|t| t.trim().eq_ignore_ascii_case("close"))))
 }
 
 fn timed_out() -> Status {
@@ -240,7 +249,7 @@ impl Http {
         let tls = self.tls.handshake(tcp, left).await?;
         let (sender, conn) = http1::handshake(TokioIo::new(tls)).await.map_err(|e| lost(e.to_string()))?;
         tokio::spawn(async move { drop(conn.await) });
-        self.conn = Some(Conn { sender, busy: false, idle_since: Instant::now() });
+        self.conn = Some(Conn { sender, busy: false, last: false, idle_since: Instant::now() });
         Ok(())
     }
 
@@ -266,6 +275,7 @@ impl Http {
     fn usable(&self, fresh_for_stream: bool) -> bool {
         self.conn.as_ref().is_some_and(|c| {
             !c.busy
+                && !c.last
                 && !c.sender.is_closed()
                 && (!fresh_for_stream || c.idle_since.elapsed() < self.target.stale_after)
         })
@@ -312,7 +322,10 @@ impl Http {
             })
             .await;
             match sent {
-                Ok(Ok(response)) => return Ok(response),
+                Ok(Ok(response)) => {
+                    conn.last = ends_connection(&response);
+                    return Ok(response);
+                }
                 Ok(Err(e)) if !fresh && replayable && dropped_unanswered(&e) => {
                     self.open().await?;
                     fresh = true;
