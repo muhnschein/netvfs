@@ -1156,3 +1156,4 @@ async fn unreachable_servers() {
     let p = Params { host: "127.0.0.1".into(), port: i32::from(port), ..Params::default() };
     assert_eq!(w.connect(&p, &CancelToken::new()).await.unwrap_err().name, ErrorName::NetworkUnreachable);
 }
+mod faults;

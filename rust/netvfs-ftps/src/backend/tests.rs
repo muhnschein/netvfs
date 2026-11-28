@@ -777,3 +777,4 @@ async fn a_fresh_session_brings_tickets_when_uploads_used_them_up() {
     assert_eq!(out.0, b"z");
     assert_eq!(fake.with(|s| s.connections), 6);
 }
+mod faults;
