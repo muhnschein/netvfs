@@ -170,6 +170,8 @@ pub struct NvbFfi {
         Option<NvbListSinkFn>,
         *mut c_void,
     ) -> *mut NvbError,
+    /// `Backend::isAlive`: 0 once the connection is known gone; no request, no wait.
+    pub conn_alive: unsafe extern "C" fn(*mut NvbConn) -> i32,
 }
 
 /// `nvb_ffi_get_fn`.
@@ -183,8 +185,8 @@ mod layout {
 
     #[test]
     fn table() {
-        assert_eq!(size_of::<NvbFfi>(), 336);
-        assert_eq!(offset_of!(NvbFfi, conn_search), 328);
+        assert_eq!(size_of::<NvbFfi>(), 344);
+        assert_eq!((offset_of!(NvbFfi, conn_search), offset_of!(NvbFfi, conn_alive)), (328, 336));
         assert_eq!((offset_of!(NvbFfi, init), offset_of!(NvbFfi, free)), (0, 40));
         assert_eq!((offset_of!(NvbFfi, conn_new), offset_of!(NvbFfi, reply_set)), (72, 112));
         assert_eq!((offset_of!(NvbFfi, conn_open_read), offset_of!(NvbFfi, copy_across)), (232, 296));

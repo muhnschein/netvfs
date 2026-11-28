@@ -1056,6 +1056,7 @@ async fn a_server_that_closes_each_connection_is_reopened() {
     let before = fake.state.lock().unwrap().connections;
     for _ in 0..3 {
         w.stat(b"/f", false, &c).await.unwrap();
+        assert!(w.alive(), "a closed HTTP connection is reopened by the next request");
     }
     w.upload(b"/g", &WriteOptions::default(), &mut Data(b"y".to_vec(), 0, true), &mut Moves::quiet(), &c)
         .await
@@ -1086,6 +1087,22 @@ async fn a_request_the_server_drops_on_a_reused_connection_is_sent_again() {
         .await
         .unwrap_err();
     assert_eq!(e.name, ErrorName::ConnectionLost);
+}
+
+#[tokio::test]
+async fn alive_while_signed_in() {
+    let fake = server(Cert::Trusted).await;
+    let mut w = Webdav::with_anchors(anchors());
+    assert!(!w.alive());
+    let c = CancelToken::new();
+    w.connect(&params(&fake, &[]), &c).await.unwrap();
+    assert!(!w.alive());
+    w.authenticate(&creds("alice", "secret"), None, &c).await.unwrap();
+    fake.clear_seen();
+    assert!(w.alive());
+    assert!(fake.seen().is_empty());
+    w.disconnect().await;
+    assert!(!w.alive());
 }
 
 #[tokio::test]

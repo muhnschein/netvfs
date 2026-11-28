@@ -379,6 +379,8 @@ Result FakeBackend::begin(const QString &op, bool needAuth)
         return m_server->failOps.take(name);
     if (needAuth && !m_authenticated)
         return Result(Error::Internal, QStringLiteral("not authenticated"));
+    if (needAuth && m_restartsSeen != m_server->restarts)
+        return Result(Error::ConnectionLost, QStringLiteral("The server closed the connection"));
     return Result();
 }
 
@@ -438,6 +440,7 @@ Result FakeBackend::connect(const ConnectionParams &params, ServerIdentity *seen
     if (!r.ok())
         return r;
     m_connected = true;
+    m_restartsSeen = m_server->restarts;
     if (seen)
         *seen = m_server->identity;
     return r;
@@ -1160,6 +1163,12 @@ void FakeBackend::cancel()
 void FakeBackend::resetCancel()
 {
     m_canceled = false;
+}
+
+bool FakeBackend::isAlive()
+{
+    QMutexLocker lock(&m_server->mutex);
+    return m_authenticated && m_restartsSeen == m_server->restarts;
 }
 
 void FakeBackend::disconnect()

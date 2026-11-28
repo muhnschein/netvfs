@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: LGPL-2.1-or-later
 //! One backend connection on its own std thread.
 //!
-//! Work items run in order. The first item creates ([`Backend::create`]) and establishes ([`Backend::establish`]) the connection lazily.
+//! Work items run in order. The first item creates ([`Backend::create`]) and establishes ([`Backend::establish`]) the connection lazily; one the backend knows gone ([`Backend::alive`]) is dropped and replaced the same way before the next item.
 //! An item that ends with `Canceled`, `ConnectionLost`, `Timeout` or `NetworkUnreachable`, or whose cancel flag is set, drops the connection and its read handles so the next item starts clean; otherwise the connection's cancel state is reset.
 //! [`Worker::stop`] cancels, ends every queued item with `Canceled` and ends the thread; [`Worker::finished`] says when it has.
 //!
@@ -56,6 +56,9 @@ pub trait Backend: Send + Sync + 'static {
 
     /// Makes the connection usable again after a cancel.
     fn reset_cancel(&self, conn: &mut Self::Conn);
+
+    /// False once `conn` is known gone (the server closed it); sends nothing, never waits.
+    fn alive(&self, conn: &mut Self::Conn) -> bool;
 }
 
 /// A worker, unique in the process.
@@ -375,8 +378,11 @@ impl<B: Backend> Local<B> {
     }
 
     fn ensure(&mut self, shared: &Shared<B>, spec: &LocationSpec, task: &TaskContext) -> Result<(), Status> {
-        if self.conn.is_some() {
-            return Ok(());
+        if let Some(conn) = self.conn.as_mut() {
+            if shared.backend.alive(conn) {
+                return Ok(());
+            }
+            self.reset(shared);
         }
         shared.set_phase(Phase::Connecting);
         let established = self.connect(shared, spec, task);

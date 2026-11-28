@@ -186,6 +186,10 @@ impl Backend for Connector {
     fn reset_cancel(&self, conn: &mut Conn) {
         drop(conn.reset_cancel());
     }
+
+    fn alive(&self, conn: &mut Conn) -> bool {
+        conn.alive()
+    }
 }
 
 #[cfg(test)]

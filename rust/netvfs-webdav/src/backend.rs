@@ -598,6 +598,10 @@ impl Backend for Webdav {
         cancel.guard(dav.keep_alive()).await
     }
 
+    fn alive(&mut self) -> bool {
+        matches!(self.state, State::Ready(_))
+    }
+
     async fn stat(&mut self, path: &[u8], _follow: bool, cancel: &CancelToken) -> Result<Entry, Status> {
         let dav = self.dav(cancel)?;
         cancel.guard(dav.stat(path)).await

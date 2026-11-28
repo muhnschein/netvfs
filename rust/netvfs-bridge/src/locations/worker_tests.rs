@@ -418,3 +418,39 @@ fn a_canceled_attempt_is_no_failure() {
     wait_finished(&w);
     assert_eq!((tracker.failure(), w.phase()), (Some(ErrorName::NetworkUnreachable), Phase::Closed));
 }
+
+#[test]
+fn a_connection_the_server_closed_is_replaced_before_the_next_item() {
+    let mock = Mock::new();
+    let w = worker(&mock);
+    let (tx, rx) = mpsc::channel();
+    w.post(
+        task(),
+        Box::new(|turn: Turn<'_, Mock>| {
+            turn.handles.unwrap().add(MockHandle::new(&Mock::default(), "h"));
+            Ok(())
+        }),
+    );
+    w.post(task(), reporting(&tx, Ok(())));
+    assert_eq!(recv(&rx), Seen::Conn(1));
+    wait_idle(&w);
+    assert_eq!(w.open_handles(), 1);
+    mock.restart_server();
+    w.post(task(), reporting(&tx, Ok(())));
+    assert_eq!(recv(&rx), Seen::Conn(2));
+    wait_idle(&w);
+    assert_eq!(w.open_handles(), 0);
+    assert_eq!(
+        mock.log(),
+        [
+            "create 1 account:1",
+            "establish 1 s0",
+            "reset 1",
+            "reset 1",
+            "free 1",
+            "create 2 account:1",
+            "establish 2 s0",
+            "reset 2"
+        ]
+    );
+}

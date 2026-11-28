@@ -60,6 +60,7 @@ pub struct Inner {
     establish: Mutex<VecDeque<Result<(), Status>>>,
     hold: AtomicBool,
     hold_create: AtomicBool,
+    gone_through: AtomicU64,
 }
 
 impl Inner {
@@ -98,6 +99,10 @@ impl Mock {
 
     pub fn queue_establish(&self, result: Result<(), Status>) {
         self.0.establish.lock().unwrap().push_back(result);
+    }
+
+    pub fn restart_server(&self) {
+        self.0.gone_through.store(self.0.next.load(Ordering::Acquire), Ordering::Release);
     }
 
     pub fn hold_create(&self, on: bool) {
@@ -161,6 +166,10 @@ impl Backend for Mock {
     fn reset_cancel(&self, conn: &mut MockConn) {
         conn.canceled.store(false, Ordering::Release);
         self.0.log(format!("reset {}", conn.id));
+    }
+
+    fn alive(&self, conn: &mut MockConn) -> bool {
+        conn.id > self.0.gone_through.load(Ordering::Acquire)
     }
 }
 

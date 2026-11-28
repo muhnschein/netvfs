@@ -233,6 +233,7 @@ const nvb_ffi Table = {
     discoverySetRunning,
     discoveryFree,
     connSearch,
+    connAlive,
 };
 
 }
