@@ -12,6 +12,7 @@ use netvfs_faults::matrix::{self, Subject, Trouble};
 use netvfs_sftp::backend::Sftp;
 use netvfs_vfs::{Backend, CancelToken, Credentials, Params, Status, Value, Zeroizing};
 use std::net::{Ipv4Addr, SocketAddr};
+use std::sync::atomic::{AtomicU32, Ordering};
 
 const LOST: [&str; 6] = [
     "Connect: NetworkUnreachable",
@@ -21,6 +22,8 @@ const LOST: [&str; 6] = [
     "Write: ConnectionLost, then ConnectionLost",
     "Rename: ConnectionLost, then ConnectionLost",
 ];
+
+static NEXT: AtomicU32 = AtomicU32::new(0);
 
 struct Server {
     upstream: SocketAddr,
@@ -39,7 +42,11 @@ impl Server {
         let upstream = SocketAddr::from((Ipv4Addr::LOCALHOST, u16::try_from(port).unwrap()));
         let password = config["password"].as_str().unwrap().to_owned();
         let stamp = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap().as_nanos();
-        let folder = format!("netvfs-rs-faults-{}-{stamp}", std::process::id());
+        let folder = format!(
+            "netvfs-rs-faults-{}-{stamp}-{}",
+            std::process::id(),
+            NEXT.fetch_add(1, Ordering::Relaxed)
+        );
         let server = Self { upstream, password, folder };
         let quiet = CancelToken::new();
         let mut sftp = server.connect(upstream.port(), &quiet).await.unwrap();

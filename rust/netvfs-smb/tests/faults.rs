@@ -6,6 +6,7 @@ use netvfs_faults::matrix::{self, Stage, Subject, Trouble};
 use netvfs_smb::backend::Smb;
 use netvfs_vfs::{Backend, CancelToken, Credentials, Params, Status, Value, Zeroizing};
 use std::net::{IpAddr, SocketAddr};
+use std::sync::atomic::{AtomicU32, Ordering};
 
 const LOST: [&str; 5] = [
     "SignIn: SecurityPolicy",
@@ -14,6 +15,8 @@ const LOST: [&str; 5] = [
     "Write: ConnectionLost, then ConnectionLost",
     "Rename: ConnectionLost, then ConnectionLost",
 ];
+
+static NEXT: AtomicU32 = AtomicU32::new(0);
 
 struct Server {
     password: String,
@@ -32,7 +35,8 @@ impl Server {
         let host: IpAddr = std::env::var("NETVFS_INTEROP_SMB_STRICT").unwrap().parse().unwrap();
         let upstream = SocketAddr::from((host, 445));
         let stamp = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap().as_nanos();
-        let folder = format!("rs-faults-{}-{stamp}", std::process::id());
+        let folder =
+            format!("rs-faults-{}-{stamp}-{}", std::process::id(), NEXT.fetch_add(1, Ordering::Relaxed));
         let proxy = Proxy::start(upstream).unwrap();
         let server = Self { password, folder };
         let quiet = CancelToken::new();
