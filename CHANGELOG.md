@@ -4,6 +4,7 @@
 
 - Links to folders on SFTP servers now open as folders in apps such as Lautta, instead of showing as links that cannot be opened.
 - On SMB servers, junctions to folders open as folders in apps such as Lautta, and files kept by Windows features such as deduplication or OneDrive show as plain files instead of links. Windows symbolic links still show as links that cannot be opened.
+- The bridge no longer grows to over 100 MB of memory during long sessions with many transfers; it now stays around 40 MB.
 
 ## 2.0.0 - 2026-11-27
 
