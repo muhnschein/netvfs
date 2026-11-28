@@ -44,7 +44,7 @@ NETVFS_EXPORT bool isKeySecret(const QByteArray &secret);
 NETVFS_EXPORT bool decodeKeySecret(const QByteArray &secret, QByteArray *privateKey);
 
 // On an authenticated backend: creates ".ssh" (0700), appends `publicLine` to
-// ".ssh/authorized_keys" (0600) unless present. File replaced via .part and rename.
+// ".ssh/authorized_keys" (0600) unless present. File replaced via .partial and rename.
 NETVFS_EXPORT Result installAuthorizedKey(Backend *backend, const QString &publicLine);
 
 }

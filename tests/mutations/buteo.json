@@ -112,9 +112,9 @@
     "test": "dbus-run-session -- build/tests/unit/buteo/tst_buteo"
   },
   {
-    "name": "8.5 .part files listed",
+    "name": "8.5 .partial files listed",
     "file": "src/buteo/lib/backupsteps.cpp",
-    "search": "        if (!entry.isDir() && !entry.name.endsWith(QLatin1String(PartSuffix)))",
+    "search": "        if (!entry.isDir() && !isPartial(entry.name))",
     "replace": "        if (!entry.isDir())",
     "test": "dbus-run-session -- build/tests/unit/buteo/tst_buteo"
   },
@@ -219,8 +219,22 @@
   {
     "name": "8.5 query drops non-file entries",
     "file": "src/buteo/lib/backupsteps.cpp",
-    "search": "        if (!entry.isDir() && !entry.name.endsWith(QLatin1String(PartSuffix)))",
-    "replace": "        if (entry.isFile() && !entry.name.endsWith(QLatin1String(PartSuffix)))",
+    "search": "        if (!entry.isDir() && !isPartial(entry.name))",
+    "replace": "        if (entry.isFile() && !isPartial(entry.name))",
+    "test": "dbus-run-session -- build/tests/unit/buteo/tst_buteo"
+  },
+  {
+    "name": "8.5 .part files from netvfs 2.0.0 listed",
+    "file": "src/buteo/lib/backupsteps.cpp",
+    "search": "    return name.endsWith(QLatin1String(PartSuffix)) || name.endsWith(QLatin1String(OldPartSuffix));",
+    "replace": "    return name.endsWith(QLatin1String(PartSuffix));",
+    "test": "dbus-run-session -- build/tests/unit/buteo/tst_buteo"
+  },
+  {
+    "name": "8.5 stale .part files from netvfs 2.0.0 kept",
+    "file": "src/buteo/lib/backupsteps.cpp",
+    "search": "    if (const Result r = Transfer::removeStaleParts(backend, remoteDir, now, StaleAfterSecs,\n                                                    QLatin1Char('*') + QLatin1String(OldPartSuffix));\n        !r.ok())\n        return r;\n",
+    "replace": "",
     "test": "dbus-run-session -- build/tests/unit/buteo/tst_buteo"
   }
 ]

@@ -74,4 +74,24 @@ else
     echo "FAIL!  : netvfs-cli reports DeepETags and Search"
     status=1
 fi
+
+cli_put_round_trip() {
+    cli="$build/bin/netvfs-cli"
+    url="davs://alice@127.0.0.1:$port/remote.php/dav/files/alice"
+    pin=$("$cli" --url "$url" identify | sed -n 2p)
+    printf 'uploaded through a temporary name\n' >"$work/put.txt"
+    NETVFS_SECRET="$password" "$cli" --url "$url" --host-key "$pin" put "$work/put.txt" /put.txt
+    NETVFS_SECRET="$password" "$cli" --url "$url" --host-key "$pin" get /put.txt "$work/got.txt"
+    cmp "$work/put.txt" "$work/got.txt"
+}
+set +e
+(set -e; cli_put_round_trip)
+put_status=$?
+set -e
+if [ $put_status -eq 0 ]; then
+    echo "PASS   : netvfs-cli put and get round-trip a file"
+else
+    echo "FAIL!  : netvfs-cli put and get round-trip a file"
+    status=1
+fi
 exit $status
