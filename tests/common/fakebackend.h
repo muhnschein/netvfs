@@ -123,6 +123,7 @@ private:
     class Writer;
 
     Result begin(const QString &op, bool needAuth = true);
+    Result more(const QString &key, int start);
     bool has(Capability c) const;
     Entry entryFor(const QString &key, const FakeServer::Node &node, bool resolveTarget) const;
     Result prepareWrite(const QString &key, const WriteOptions &options, QString *resolved);

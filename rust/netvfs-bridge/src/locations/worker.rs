@@ -2,6 +2,7 @@
 //! One backend connection on its own std thread.
 //!
 //! Work items run in order. The first item creates ([`Backend::create`]) and establishes ([`Backend::establish`]) the connection lazily; one the backend knows gone ([`Backend::alive`]) is dropped and replaced the same way before the next item.
+//! A [`retrying`] item that fails `ConnectionLost` on a reused connection, first try, before anything reached the consumer, runs once more on a new connection.
 //! An item that ends with `Canceled`, `ConnectionLost`, `Timeout` or `NetworkUnreachable`, or whose cancel flag is set, drops the connection and its read handles so the next item starts clean; otherwise the connection's cancel state is reset.
 //! [`Worker::stop`] cancels, ends every queued item with `Canceled` and ends the thread; [`Worker::finished`] says when it has.
 //!
@@ -148,6 +149,8 @@ pub struct Turn<'a, B: Backend> {
     pub handles: Option<&'a mut Handles<B::Handle>>,
     /// The worker running the item.
     pub worker: Option<WorkerId>,
+    /// Set when the item runs on a reused connection, first try only: a work item put here runs once more on a new connection, after this one is dropped.
+    pub retry: Option<&'a mut Option<Work<B>>>,
 }
 
 impl<B: Backend> fmt::Debug for Turn<'_, B> {
@@ -163,8 +166,42 @@ impl<B: Backend> Turn<'_, B> {
     /// The turn of an item that never reached a worker.
     #[must_use]
     pub const fn failed(status: Status) -> Self {
-        Self { ready: Err(status), handles: None, worker: None }
+        Self { ready: Err(status), handles: None, worker: None, retry: None }
     }
+}
+
+/// What `retrying` reads from an attempt's result.
+pub trait Attempted {
+    /// The failure, if the attempt failed.
+    fn failure(&self) -> Option<&Status>;
+}
+
+impl<T> Attempted for Result<T, Status> {
+    fn failure(&self) -> Option<&Status> {
+        self.as_ref().err()
+    }
+}
+
+/// A read-only attempt: its result, and whether it may run again (nothing reached the consumer yet).
+pub type Attempts<B, T> = Arc<dyn for<'a> Fn(Turn<'a, B>) -> (T, bool) + Send + Sync>;
+
+/// A work item that runs `attempt` once more on a new connection when a reused one turns out lost (`ConnectionLost`) before anything reached the consumer, then hands the result to `finish`.
+pub fn retrying<B: Backend, T: Attempted + 'static>(
+    attempt: Attempts<B, T>,
+    finish: Box<dyn FnOnce(T) -> Result<(), Status> + Send>,
+) -> Work<B> {
+    Box::new(move |mut turn: Turn<'_, B>| {
+        let slot = turn.retry.take();
+        let (result, repeatable) = attempt(turn);
+        match (slot, result.failure()) {
+            (Some(slot), Some(lost)) if repeatable && lost.name == ErrorName::ConnectionLost => {
+                let lost = lost.clone();
+                *slot = Some(retrying(attempt, finish));
+                Err(lost)
+            }
+            _ => finish(result),
+        }
+    })
 }
 
 /// A work item.
@@ -377,10 +414,15 @@ impl<B: Backend> Local<B> {
         shared.set_phase(Phase::Closed);
     }
 
-    fn ensure(&mut self, shared: &Shared<B>, spec: &LocationSpec, task: &TaskContext) -> Result<(), Status> {
+    fn ensure(
+        &mut self,
+        shared: &Shared<B>,
+        spec: &LocationSpec,
+        task: &TaskContext,
+    ) -> Result<bool, Status> {
         if let Some(conn) = self.conn.as_mut() {
             if shared.backend.alive(conn) {
-                return Ok(());
+                return Ok(true);
             }
             self.reset(shared);
         }
@@ -398,7 +440,41 @@ impl<B: Backend> Local<B> {
                 self.reset(shared);
             }
         }
-        established
+        established.map(|()| false)
+    }
+
+    fn turn(
+        &mut self,
+        (shared, spec, id): (&Shared<B>, &LocationSpec, WorkerId),
+        (task, stopping): (&TaskContext, bool),
+        work: Work<B>,
+        retry: Option<&mut Option<Work<B>>>,
+    ) -> (Result<(), Status>, bool) {
+        let ready =
+            if stopping || task.canceled() { Err(canceled()) } else { self.ensure(shared, spec, task) };
+        let reused = matches!(ready, Ok(true));
+        let established = ready.is_ok();
+        let conn = match (ready, self.conn.as_mut()) {
+            (Ok(_), Some(conn)) => Ok(conn),
+            (Ok(_), None) => Err(Status::internal("no connection after establish")),
+            (Err(status), _) => Err(status),
+        };
+        let retry = if reused { retry } else { None };
+        let result = work(Turn { ready: conn, handles: Some(&mut self.handles), worker: Some(id), retry });
+        (result, established)
+    }
+
+    fn settle(
+        &mut self,
+        shared: &Shared<B>,
+        task: &TaskContext,
+        (result, established): (Result<(), Status>, bool),
+    ) {
+        if established && (drops_connection(&result) || task.canceled()) {
+            self.reset(shared);
+        } else if established && let Some(conn) = self.conn.as_mut() {
+            shared.backend.reset_cancel(conn);
+        }
     }
 
     fn connect(&mut self, shared: &Shared<B>, spec: &LocationSpec, task: &TaskContext) -> Result<(), Status> {
@@ -433,23 +509,17 @@ fn run<B: Backend>(shared: &Shared<B>, spec: &LocationSpec, id: WorkerId) {
             drop(state);
             (item, stopping)
         };
-        let ready = if stopping || item.task.canceled() {
-            Err(canceled())
-        } else {
-            local.ensure(shared, spec, &item.task)
+        let mut again = None;
+        let first = local.turn((shared, spec, id), (&item.task, stopping), item.work, Some(&mut again));
+        let outcome = match again {
+            Some(work) => {
+                local.reset(shared);
+                let stopping = shared.lock().stopping;
+                local.turn((shared, spec, id), (&item.task, stopping), work, None)
+            }
+            None => first,
         };
-        let established = ready.is_ok();
-        let conn = match (ready, local.conn.as_mut()) {
-            (Ok(()), Some(conn)) => Ok(conn),
-            (Ok(()), None) => Err(Status::internal("no connection after establish")),
-            (Err(status), _) => Err(status),
-        };
-        let result = (item.work)(Turn { ready: conn, handles: Some(&mut local.handles), worker: Some(id) });
-        if established && (drops_connection(&result) || item.task.canceled()) {
-            local.reset(shared);
-        } else if established && let Some(conn) = local.conn.as_mut() {
-            shared.backend.reset_cancel(conn);
-        }
+        local.settle(shared, &item.task, outcome);
         let mut state = shared.lock();
         state.running = false;
         state.current = None;

@@ -15,7 +15,7 @@ pub mod book;
 pub mod connector;
 pub mod copyjobs;
 #[cfg(test)]
-mod mock;
+pub(crate) mod mock;
 pub mod pool;
 pub mod spec;
 pub mod state;
