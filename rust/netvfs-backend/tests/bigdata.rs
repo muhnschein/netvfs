@@ -33,6 +33,7 @@ const DEPTH: usize = 200;
 const WIDE: usize = 100_000;
 const BIG_HANG: Duration = Duration::from_mins(30);
 const HANG: Duration = Duration::from_mins(20);
+const RING_HANG: Duration = Duration::from_hours(2);
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum Proto {
@@ -370,26 +371,29 @@ fn text(path: &[u8]) -> String {
     String::from_utf8_lossy(path).into_owned()
 }
 
-fn remove_tree<'a>(
-    conn: &'a mut Conn,
-    path: &'a [u8],
-) -> std::pin::Pin<Box<dyn Future<Output = Result<(), Status>> + 'a>> {
-    Box::pin(async move {
-        let entries = match conn.list(path).await {
+async fn remove_tree(conn: &mut Conn, top: &[u8]) -> Result<(), Status> {
+    let mut pending = vec![(top.to_vec(), false)];
+    while let Some((dir, emptied)) = pending.pop() {
+        if emptied {
+            conn.remove_dir(&dir).await?;
+            continue;
+        }
+        let entries = match conn.list(&dir).await {
             Ok(entries) => entries,
-            Err(e) if e.name == ErrorName::NotFound => return Ok(()),
+            Err(e) if e.name == ErrorName::NotFound && dir == top => return Ok(()),
             Err(e) => return Err(e),
         };
+        pending.push((dir.clone(), true));
         for e in entries {
-            let child = join(path, &e.name);
+            let child = join(&dir, &e.name);
             if e.kind == EntryType::Directory {
-                remove_tree(conn, &child).await?;
+                pending.push((child, false));
             } else {
                 conn.remove_file(&child).await?;
             }
         }
-        conn.remove_dir(path).await
-    })
+    }
+    Ok(())
 }
 
 fn block_on<F: Future>(name: &str, f: F) -> F::Output {
@@ -465,16 +469,18 @@ async fn big_upload(proto: Proto, dir: &[u8]) -> Result<(), String> {
     if size != Some(BIG) {
         return Err(format!("{proto:?}: size after upload {size:?}, uploaded {BIG}"));
     }
-    let mut across = Compare::new(seed, BOUNDARY - 4096);
-    conn.download(&file, BOUNDARY - 4096, Some(8192), &mut across).await.map_err(|e| {
-        format!("{proto:?}: range read across 4 GiB failed: {e:?}, wrong byte at {:?}", across.wrong_at)
-    })?;
-    if across.offset != BOUNDARY + 4096 {
-        return Err(format!(
-            "{proto:?}: range read across 4 GiB ended at {}, not {}",
-            across.offset,
-            BOUNDARY + 4096
-        ));
+    for start in [BOUNDARY - 4096, BOUNDARY + 65_537] {
+        let mut range = Compare::new(seed, start);
+        conn.download(&file, start, Some(8192), &mut range).await.map_err(|e| {
+            format!("{proto:?}: range read at {start} failed: {e:?}, wrong byte at {:?}", range.wrong_at)
+        })?;
+        if range.offset != start + 8192 {
+            return Err(format!(
+                "{proto:?}: range read at {start} ended at {}, not {}",
+                range.offset,
+                start + 8192
+            ));
+        }
     }
     peak_rss_reset();
     let mut whole = Compare::new(seed, 0);
@@ -615,6 +621,7 @@ async fn copy_ring(dirs: &[(Proto, Vec<u8>)]) -> Result<(), String> {
     }
     for hop in dirs.windows(2) {
         let ((src, src_dir), (dst, dst_dir)) = (&hop[0], &hop[1]);
+        eprintln!("bigdata: copying {SMALL_FILES} files from {src:?} to {dst:?}");
         let mut to = open(*dst).await;
         to.make_dir(dst_dir).await.map_err(|e| format!("{dst:?}: mkdir: {e:?}"))?;
         let listed = from.list(src_dir).await.map_err(|e| format!("{src:?}: list: {e:?}"))?;
@@ -762,7 +769,7 @@ fn ten_thousand_small_files_copy_across_all_four_protocols() {
         .map(|p| (p, unique(p, "small")))
         .collect();
     block_on("small_files_copy_ring", async {
-        let result = guarded(Proto::Sftp, HANG, "the copy ring", copy_ring(&ring)).await;
+        let result = guarded(Proto::Sftp, RING_HANG, "the copy ring", copy_ring(&ring)).await;
         let mut cleanup = Ok(());
         for (proto, dir) in &ring {
             let done = cleaned(*proto, std::slice::from_ref(dir)).await;

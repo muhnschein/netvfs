@@ -70,12 +70,12 @@ docker exec "$NETVFS_INTEROP_SMB_PREFIX-strict" sh -c "cd /srv/smb/backup && $ma
 
 log "running the tests"
 cd "$root/rust"
-set +e
-NETVFS_BIGDATA=1 NETVFS_BIGDATA_WIDE=$wide CARGO_PROFILE_DEV_OPT_LEVEL=2 \
-    cargo test --locked -p netvfs-backend --test bigdata -- --test-threads=1 --nocapture "$@" > "$tmp/test.log" 2>&1
-status=$?
-set -e
-cat "$tmp/test.log"
+{
+    NETVFS_BIGDATA=1 NETVFS_BIGDATA_WIDE=$wide CARGO_PROFILE_DEV_OPT_LEVEL=2 \
+        cargo test --locked -p netvfs-backend --test bigdata -- --test-threads=1 --nocapture "$@" 2>&1 \
+        && echo 0 > "$tmp/status" || echo $? > "$tmp/status"
+} | tee "$tmp/test.log"
+status=$(cat "$tmp/status")
 if [ -n "${GITHUB_STEP_SUMMARY:-}" ]; then
     {
         echo "| test | seconds |"
