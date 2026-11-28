@@ -147,7 +147,7 @@ Any process can start it, so it trusts nothing of caller:
 - Multistatus parsed as it arrives, never held whole; listing hands entries on in batches as they are parsed. Caps: body ≤ 128 MiB (200,000 responses of some 600 bytes), ≤ 200,000 responses, text ≤ 32 KiB, depth ≤ 32, href ≤ 8 KiB; error body ≤ 64 KiB.
 - Backups: `backups_path` below account folder (`base_path`).
 - ownCloud family: sign-in PROPFIND also asks `oc:fileid` (`http://owncloud.org/ns`); answered → capability `DeepETags`: folder etag changes with anything below it (their sync relies on it). Not true for changes made behind the server's back on external storage until the server rescans.
-- Search: capability `Search` only when base path is `…/remote.php/dav/files/<user>…` and `OPTIONS` on `…/remote.php/dav/` answers `DASL` with `DAV:basicsearch` (RFC 5323; one request per sign-in, ownCloud family only). `SEARCH` there: scope = folder, depth infinity, `like` on `displayname` with `%`, `_`, `\` escaped, `nresults` limit. Answer = multistatus, same parser and caps; result kept only if its href lies below the folder asked. Tested against own fake server only: no Nextcloud in CI or on the test host.
+- Search: capability `Search` only when base path is `…/remote.php/dav/files/<user>…` and `OPTIONS` on `…/remote.php/dav/` answers `DASL` with `DAV:basicsearch` (RFC 5323; one request per sign-in, ownCloud family only). `SEARCH` there: scope = folder, depth infinity, `like` on `displayname` with `%`, `_`, `\` escaped, `nresults` limit. Answer = multistatus, same parser and caps; result kept only if its href lies below the folder asked. Tested against own fake server and real Nextcloud (CI interop `tests/interop/nextcloud`).
 
 ### FTPS
 
