@@ -80,6 +80,7 @@ endif
 check-rust-ffi: all
 	cd rust && $(TEST_ENV) $(FFI_TEST_ENV) $(RUST_ENV) $(CARGO) nextest run --locked --workspace $(RUST_FEATURES) \
 	    --profile $(NEXTEST_PROFILE) $(NEXTEST_ARGS) -E 'package(netvfs-bridge)'
+	cd rust && $(TEST_ENV) $(FFI_TEST_ENV) $(RUST_ENV) $(CARGO) test --locked --workspace $(RUST_FEATURES) --test ffi
 
 clippy-report:
 	mkdir -p $(BUILD_DIR)
