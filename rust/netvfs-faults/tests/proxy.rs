@@ -15,7 +15,7 @@ use std::sync::{Arc, mpsc};
 use std::thread;
 use std::time::Duration;
 
-const HANG: Duration = Duration::from_secs(30);
+const HANG: Duration = Duration::from_secs(10);
 
 fn pattern(len: usize) -> Vec<u8> {
     (0..len).map(|i| u8::try_from((i * 31 + i / 251) % 256).unwrap()).collect()
@@ -315,10 +315,21 @@ fn dropping_the_proxy_closes_its_connections_and_its_port() {
     let mut stream = client(&proxy);
     assert!(read_some(&mut stream, 10) == pattern(10));
     drop(proxy);
+    assert_eq!(TcpStream::connect(at).map(drop).map_err(|e| e.kind()), Err(ErrorKind::ConnectionRefused));
     let (got, _) = read_to_the_end(&mut stream);
     assert_eq!(got, b"");
     assert_eq!(hears.recv_timeout(HANG).unwrap(), b"");
-    assert_eq!(TcpStream::connect(at).map(drop).map_err(|e| e.kind()), Err(ErrorKind::ConnectionRefused));
+}
+
+#[test]
+fn a_dropped_proxy_has_closed_its_port_by_the_time_drop_returns() {
+    let upstream = echo();
+    for _ in 0..50 {
+        let proxy = Proxy::start(upstream).unwrap();
+        let at = proxy.addr();
+        drop(proxy);
+        assert_eq!(TcpStream::connect(at).map(drop).map_err(|e| e.kind()), Err(ErrorKind::ConnectionRefused));
+    }
 }
 
 #[test]

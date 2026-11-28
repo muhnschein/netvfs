@@ -3,6 +3,8 @@
 //! [`Trouble`] on the network. The [`Outcome`] says how the call ended, whether the same
 //! connection still answers, and what a later connection finds on the server.
 
+mod verdict;
+
 use crate::{Action, Fault, Pace, Proxy, Side};
 use netvfs_vfs::{
     Backend, CancelToken, Entry, ErrorName, ListOptions, ListSink, Progress, RenameMode, Sink, Source,
@@ -10,6 +12,7 @@ use netvfs_vfs::{
 };
 use std::pin::pin;
 use std::time::Duration;
+use verdict::{brief, unsound};
 
 /// Bytes of the file the read and write cases move.
 pub const FILE: usize = 256 * 1024;
@@ -350,56 +353,6 @@ pub async fn run<S: Subject>(
     let outcome = tokio::time::timeout(HANG, case(subject, proxy, stage, trouble)).await;
     calm(subject, proxy);
     outcome.unwrap_or_else(|_| Err(hung()))
-}
-
-fn unsound(stage: Stage, trouble: Trouble, outcome: &Outcome) -> Option<&'static str> {
-    let size = |name: &str| outcome.left.iter().find(|(n, _)| n == name).map(|(_, size)| *size);
-    let moved = u64::try_from(MOVED.len()).ok();
-    let whole = u64::try_from(FILE).unwrap_or(u64::MAX);
-    let slow = trouble == Trouble::Slow;
-    let renamed = match (size("from"), size("to")) {
-        (from, None) if from == moved => false,
-        (None, to) if to == moved => true,
-        _ => return Some("the renamed file is lost, doubled or changed"),
-    };
-    let up = size("up");
-    let known = usize::from(up.is_some()).saturating_add(1);
-    let dead = outcome.next.as_ref().is_some_and(Result::is_err);
-    let dropped = matches!(
-        outcome.call,
-        Err(ErrorName::Canceled
-            | ErrorName::ConnectionLost
-            | ErrorName::Timeout
-            | ErrorName::NetworkUnreachable)
-    );
-    if dead && !dropped {
-        Some("the connection is dead after a result the bridge keeps connections for")
-    } else if outcome.tripped == slow {
-        Some("the trouble did not bite, or bit a slow link")
-    } else if !outcome.intact {
-        Some("a later connection reads other bytes than were written")
-    } else if renamed && stage != Stage::Rename || !renamed && stage == Stage::Rename && slow {
-        Some("the rename is not what the stage asked for")
-    } else if outcome.left.len() != known {
-        Some("the folder holds entries the case did not make")
-    } else if stage != Stage::Write && up.is_some() {
-        Some("an upload exists without the write stage")
-    } else if stage == Stage::Write && slow && up != Some(whole) {
-        Some("the slow upload is not whole")
-    } else if matches!(trouble, Trouble::Reset | Trouble::HalfClose) && up.is_some_and(|size| size >= whole) {
-        Some("an upload cut at 64 KiB looks whole")
-    } else if up.is_some_and(|size| size > whole) {
-        Some("the upload is longer than its source")
-    } else {
-        None
-    }
-}
-
-fn brief(stage: Stage, outcome: &Outcome) -> String {
-    let name = |result: &Result<(), ErrorName>| result.map_or_else(ErrorName::as_str, |()| "Ok");
-    let cut = if outcome.cut { " (cut)" } else { "" };
-    let next = outcome.next.as_ref().map_or_else(String::new, |next| format!(", then {}", name(next)));
-    format!("{stage:?}: {}{cut}{next}", name(&outcome.call))
 }
 
 /// Runs every stage of the subject under `trouble` and gives one line per stage: `Stage: call[ (cut)][, then next]`,

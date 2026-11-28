@@ -29,7 +29,7 @@ Rest is C++.
 | `rust/netvfs-tls/` | TLS client for TLS-based backends: rustls with ring, TLS 1.3 only, system CAs, SPKI pins (`tls-spki-sha256`) |
 | `rust/netvfs-webdav/` | `http.rs` connection (hyper), `xml.rs` multistatus parser and `SEARCH` body, `paths.rs`, `status.rs`, `io.rs` transfers, `backend.rs`; `fake.rs` test server |
 | `rust/netvfs-ftps/` | `ctrl.rs` control and data connections, `reply.rs`, `mlsx.rs` MLSD/MLST facts, `backend.rs`; `fake.rs` test server |
-| `rust/netvfs-faults/` | tests only, never shipped: `lib.rs` TCP proxy that stalls, resets, half-closes or paces connections at byte counts; `matrix.rs` fault cases over any `Backend` |
+| `rust/netvfs-faults/` | tests only, never shipped: `lib.rs` TCP proxy that stalls, resets, half-closes or paces connections at byte counts; `matrix.rs` fault cases over any `Backend` (no mutants: runs only from backend crates' tests), `matrix/verdict.rs` what holds for every outcome |
 | `src/bridge/rust/rust.pro`, `src/backends/rs/rs.pro` | qmake targets running cargo |
 | `rust/fuzz/` | cargo-fuzz targets (nightly, outside workspace) |
 | `rust/vendor/ssh-key/`, `rust/vendor/picky-asn1-der/` | patched copies, outside workspace |
