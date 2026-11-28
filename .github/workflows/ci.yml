@@ -386,6 +386,16 @@ jobs:
         run: ./tools/ci/cross-build.sh build-sdk-cross rust/prebuilt
       - name: Rust tests on the target's glibc and SQLite (qemu)
         run: ./tools/ci/cross-build.sh build-sdk-cross build-cross-test test
+      - name: Cross-build the phone soak runner (qemu usage check)
+        run: |
+          ./tools/ci/cross-build.sh build-sdk-cross rust/prebuilt soak
+          mkdir -p soak-aarch64
+          mv rust/prebuilt/netvfs-soak soak-aarch64/
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: netvfs-soak-aarch64
+          path: soak-aarch64/netvfs-soak
+          if-no-files-found: error
       - name: Smoke run of the cross-built binaries (qemu)
         run: ./tools/ci/cross-smoke.sh build-sdk-cross rust/prebuilt/netvfs-accounts rust/prebuilt/netvfs-bridge
       - name: Free the lifted SDK

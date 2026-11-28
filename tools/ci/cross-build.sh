@@ -27,6 +27,16 @@ if [ "$mode" = test ]; then
     cargo test --locked -p netvfs-bridge --lib --target "$triple" -- --exact "$flow"
     exit 0
 fi
+if [ "$mode" = soak ]; then
+    CARGO_TARGET_AARCH64_UNKNOWN_LINUX_GNU_RUSTFLAGS="-C relocation-model=pie $hardening $remap" \
+        cargo build --release --locked -p netvfs-bridge --features test-bins --target "$triple" --bin netvfs-soak
+    cp -f "$CARGO_TARGET_DIR/$triple/release/netvfs-soak" "$out/netvfs-soak"
+    status=0
+    qemu-aarch64-static -L "$sdk/sysroot" "$out/netvfs-soak" 2>/dev/null || status=$?
+    [ "$status" -eq 2 ]
+    ls -l "$out"
+    exit 0
+fi
 CARGO_TARGET_AARCH64_UNKNOWN_LINUX_GNU_RUSTFLAGS="-C relocation-model=pie $hardening $remap" \
     cargo build --release --locked --workspace --target "$triple" --bins
 for bin in netvfs-bridge netvfs-accounts; do

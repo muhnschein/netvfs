@@ -21,7 +21,8 @@ const TABLE: &str = "# The fake's table\n\n\
                      option\t1\tkey-file\ts\t/k\n\
                      option\t1\tretries\ti\t-3\n\
                      option\t1\tretries\tu\t3\n\
-                     account\t5\tsmb\tNAS\tnas.example\t0\tbob\t/\tauth-failed\n";
+                     account\t5\tsmb\tNAS\tnas.example\t0\tbob\t/\tauth-failed\n\
+                     credentials\t1\t42\n";
 
 struct Fixture {
     dir: TempDir,
@@ -89,6 +90,11 @@ async fn directory_fetch_files() {
     assert_eq!(
         (access.params.host.as_str(), access.credentials_id, access.secret_optional),
         ("nas.example", 0, true)
+    );
+    let stored = directory.files(1).await.unwrap();
+    assert_eq!(
+        (stored.params.host.as_str(), stored.credentials_id, stored.secret_optional),
+        ("files.example", 42, false)
     );
     for id in [2, 0, -1] {
         let status = directory.files(id).await.unwrap_err();
