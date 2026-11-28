@@ -23,10 +23,10 @@ fn tracked(mock: &Arc<Mock>) -> (Worker<Mock>, Arc<StateTracker>, StateSignal) {
     (w, tracker, signal)
 }
 
-fn wait_phase(w: &Worker<Mock>, phase: Phase) {
+fn wait_signal(signal: &StateSignal) {
     let deadline = Instant::now() + Duration::from_secs(10);
-    while w.phase() != phase {
-        assert!(Instant::now() < deadline, "the worker stayed {:?}", w.phase());
+    while !signal.take() {
+        assert!(Instant::now() < deadline, "no change was signalled");
         std::thread::sleep(Duration::from_millis(2));
     }
 }
@@ -352,9 +352,9 @@ fn the_phase_follows_the_connection_and_is_signalled() {
     assert!(!signal.take(), "no change, no signal");
     w.post(task(), reporting(&tx, Err(status(ErrorName::ConnectionLost))));
     assert_eq!(recv(&rx), Seen::Conn(1));
-    wait_phase(&w, Phase::Closed);
+    wait_signal(&signal);
+    assert_eq!(w.phase(), Phase::Closed);
     assert_eq!(mock.count("free 1"), 1);
-    assert!(signal.take());
     assert_eq!(tracker.failure(), None);
     w.post(task(), reporting(&tx, Ok(())));
     assert_eq!(recv(&rx), Seen::Conn(2));
