@@ -8,6 +8,7 @@ mod guard;
 mod jobs;
 pub mod nearby;
 pub mod own;
+mod quiet;
 pub mod quota;
 pub mod states;
 
@@ -616,17 +617,8 @@ impl Core {
             && !self.prompt.is_shown()
     }
 
-    fn is_quiet(&self) -> bool {
-        self.quota.running_jobs() == 0
-            && self.quota.active_requests() == 0
-            && self.quota.open_handles() == 0
-            && self.copy_jobs.is_idle()
-            && self.book.pools().closing() == 0
-            && self.book.pools().iter().all(|p| p.connection_count() == 0 && p.pending_count() == 0)
-    }
-
     fn update_quiet(&mut self) {
-        let quiet = self.is_quiet();
+        let quiet = self.load().is_quiet();
         if quiet && !self.quiet {
             crate::sys::malloc::trim();
             self.trims = self.trims.saturating_add(1);
