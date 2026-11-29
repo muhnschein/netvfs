@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: LGPL-2.1-or-later
-FROM mirror.gcr.io/library/nextcloud:31.0.14-apache
+ARG VERSION=35.0.3
+FROM mirror.gcr.io/library/nextcloud:${VERSION}-apache
 RUN a2enmod ssl >/dev/null \
     && a2ensite default-ssl >/dev/null \
     && sed -i -e 's#/etc/ssl/certs/ssl-cert-snakeoil.pem#/etc/netvfs/self.crt#' \
