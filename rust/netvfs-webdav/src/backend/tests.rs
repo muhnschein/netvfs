@@ -335,12 +335,9 @@ async fn search_results_are_checked_and_handed_on_in_batches() {
     ]
     .map(response)
     .concat();
-    let body: &'static str = Box::leak(
-        format!(r#"<?xml version="1.0"?><d:multistatus xmlns:d="DAV:">{hostile}</d:multistatus>"#)
-            .into_boxed_str(),
-    );
+    let body = format!(r#"<?xml version="1.0"?><d:multistatus xmlns:d="DAV:">{hostile}</d:multistatus>"#);
     let search = Method::from_bytes(b"SEARCH").unwrap();
-    fake.with(|s| s.canned.push((search.clone(), StatusCode::MULTI_STATUS, vec![], body)));
+    fake.with(|s| s.canned.push((search.clone(), StatusCode::MULTI_STATUS, vec![], body.into())));
     let mut found = Collect::default();
     w.search(b"Docs", "ok", 10, &mut found, &c).await.unwrap();
     assert_eq!(names(&found.0), ["ok.txt", "sub/also ok"], "only what lies below the folder");
@@ -351,7 +348,7 @@ async fn search_results_are_checked_and_handed_on_in_batches() {
         (StatusCode::BAD_REQUEST, ErrorName::ProtocolError),
         (StatusCode::OK, ErrorName::ProtocolError),
     ] {
-        fake.with(|s| s.canned.push((search.clone(), code, vec![], "")));
+        fake.with(|s| s.canned.push((search.clone(), code, vec![], "".into())));
         let e = w.search(b"Docs", "ok", 10, &mut Collect::default(), &c).await.unwrap_err();
         assert_eq!(e.name, name, "{code}");
     }
@@ -413,7 +410,7 @@ async fn sign_in_checks_the_folder() {
     let e = w.authenticate(&creds("alice", "secret"), None, &c).await.unwrap_err();
     assert_eq!(e.name, ErrorName::NotADirectory);
     fake.with(|s| {
-        s.canned.push((Method::from_bytes(b"PROPFIND").unwrap(), StatusCode::OK, vec![], "<html/>"));
+        s.canned.push((Method::from_bytes(b"PROPFIND").unwrap(), StatusCode::OK, vec![], "<html/>".into()));
     });
     w.connect(&params(&fake, &[]), &c).await.unwrap();
     let e = w.authenticate(&creds("alice", "secret"), None, &c).await.unwrap_err();
@@ -526,11 +523,21 @@ async fn an_empty_multistatus_is_not_found() {
     let mut w = signed_in(&fake, "/").await;
     let ms = r#"<d:multistatus xmlns:d="DAV:"/>"#;
     fake.with(|s| {
-        s.canned.push((Method::from_bytes(b"PROPFIND").unwrap(), StatusCode::MULTI_STATUS, vec![], ms));
+        s.canned.push((
+            Method::from_bytes(b"PROPFIND").unwrap(),
+            StatusCode::MULTI_STATUS,
+            vec![],
+            ms.into(),
+        ));
     });
     assert_eq!(w.stat(b"/x", false, &CancelToken::new()).await.unwrap_err().name, ErrorName::NotFound);
     fake.with(|s| {
-        s.canned.push((Method::from_bytes(b"PROPFIND").unwrap(), StatusCode::MULTI_STATUS, vec![], ms));
+        s.canned.push((
+            Method::from_bytes(b"PROPFIND").unwrap(),
+            StatusCode::MULTI_STATUS,
+            vec![],
+            ms.into(),
+        ));
     });
     let e = w
         .list(b"/x", ListOptions::default(), &mut Collect::default(), &CancelToken::new())
@@ -597,9 +604,13 @@ async fn entries_reach_the_sink_while_the_answer_is_read() {
         )
     };
     let body = format!(r#"<d:multistatus xmlns:d="DAV:">{}"#, [r("/d/a"), r("/d/b"), r("/d/c")].concat());
-    let body: &'static str = Box::leak(body.into_boxed_str());
     fake.with(|s| {
-        s.canned.push((Method::from_bytes(b"PROPFIND").unwrap(), StatusCode::MULTI_STATUS, vec![], body));
+        s.canned.push((
+            Method::from_bytes(b"PROPFIND").unwrap(),
+            StatusCode::MULTI_STATUS,
+            vec![],
+            body.into(),
+        ));
     });
     struct Batches(Vec<Vec<String>>);
     impl ListSink for Batches {
@@ -621,7 +632,12 @@ async fn children_without_the_folder_itself_still_list() {
     let mut w = signed_in(&fake, "/").await;
     let body = r#"<d:multistatus xmlns:d="DAV:"><d:response><d:href>/d/a</d:href><d:propstat><d:prop><d:resourcetype/></d:prop><d:status>HTTP/1.1 200 OK</d:status></d:propstat></d:response></d:multistatus>"#;
     fake.with(|s| {
-        s.canned.push((Method::from_bytes(b"PROPFIND").unwrap(), StatusCode::MULTI_STATUS, vec![], body));
+        s.canned.push((
+            Method::from_bytes(b"PROPFIND").unwrap(),
+            StatusCode::MULTI_STATUS,
+            vec![],
+            body.into(),
+        ));
     });
     let mut all = Collect::default();
     w.list(b"/d", ListOptions::default(), &mut all, &CancelToken::new()).await.unwrap();
@@ -661,9 +677,13 @@ async fn hostile_listings_yield_only_children() {
         ]
         .concat()
     );
-    let body: &'static str = Box::leak(body.into_boxed_str());
     fake.with(|s| {
-        s.canned.push((Method::from_bytes(b"PROPFIND").unwrap(), StatusCode::MULTI_STATUS, vec![], body));
+        s.canned.push((
+            Method::from_bytes(b"PROPFIND").unwrap(),
+            StatusCode::MULTI_STATUS,
+            vec![],
+            body.into(),
+        ));
     });
     let mut all = Collect::default();
     w.list(b"/d", ListOptions::default(), &mut all, &CancelToken::new()).await.unwrap();
@@ -819,20 +839,25 @@ async fn unresolved_paths_are_explained_by_their_parents() {
     let mut w = signed_in(&fake, "").await;
     let c = CancelToken::new();
     let propfind = || Method::from_bytes(b"PROPFIND").unwrap();
-    fake.with(|s| s.canned.push((propfind(), StatusCode::BAD_REQUEST, vec![], "")));
+    fake.with(|s| s.canned.push((propfind(), StatusCode::BAD_REQUEST, vec![], "".into())));
     assert_eq!(w.stat(b"/f/below", true, &c).await.unwrap_err().name, ErrorName::NotADirectory);
-    fake.with(|s| s.canned.extend((0..2).map(|_| (propfind(), StatusCode::BAD_REQUEST, vec![], ""))));
+    fake.with(|s| s.canned.extend((0..2).map(|_| (propfind(), StatusCode::BAD_REQUEST, vec![], "".into()))));
     assert_eq!(w.stat(b"f/a/b", true, &c).await.unwrap_err().name, ErrorName::NotADirectory);
     let mut sink = Collect::default();
-    fake.with(|s| s.canned.push((propfind(), StatusCode::BAD_REQUEST, vec![], "")));
+    fake.with(|s| s.canned.push((propfind(), StatusCode::BAD_REQUEST, vec![], "".into())));
     let e = w.list(b"/f/x", ListOptions::default(), &mut sink, &c).await.unwrap_err();
     assert_eq!(e.name, ErrorName::NotADirectory);
     fake.with(|s| {
-        s.canned.push((Method::from_bytes(b"MKCOL").unwrap(), StatusCode::BAD_REQUEST, vec![], ""));
+        s.canned.push((Method::from_bytes(b"MKCOL").unwrap(), StatusCode::BAD_REQUEST, vec![], "".into()));
     });
     assert_eq!(w.make_dir(b"/f/new", true, &c).await.unwrap_err().name, ErrorName::NotADirectory);
     fake.with(|s| {
-        s.canned.push((Method::from_bytes(b"MOVE").unwrap(), StatusCode::INTERNAL_SERVER_ERROR, vec![], ""));
+        s.canned.push((
+            Method::from_bytes(b"MOVE").unwrap(),
+            StatusCode::INTERNAL_SERVER_ERROR,
+            vec![],
+            "".into(),
+        ));
     });
     assert_eq!(
         w.rename(b"/f", b"/missing/f", RenameMode::NoReplace, &c).await.unwrap_err().name,
@@ -844,20 +869,20 @@ async fn unresolved_paths_are_explained_by_their_parents() {
                 Method::from_bytes(b"MOVE").unwrap(),
                 StatusCode::INTERNAL_SERVER_ERROR,
                 vec![],
-                "",
+                "".into(),
             ));
         });
         let e = w.rename(b"/f", to, RenameMode::NoReplace, &c).await.unwrap_err();
         assert_eq!((e.name, e.detail.as_str()), (ErrorName::ProtocolError, "HTTP 500 Internal Server Error"));
     }
     fake.with(|s| {
-        s.canned.push((propfind(), StatusCode::BAD_REQUEST, vec![], ""));
-        s.canned.push((propfind(), StatusCode::FORBIDDEN, vec![], ""));
+        s.canned.push((propfind(), StatusCode::BAD_REQUEST, vec![], "".into()));
+        s.canned.push((propfind(), StatusCode::FORBIDDEN, vec![], "".into()));
     });
     let e = w.stat(b"/f/a/b", true, &c).await.unwrap_err();
     assert_eq!((e.name, e.detail.as_str()), (ErrorName::ProtocolError, "HTTP 400 Bad Request"));
     fake.clear_seen();
-    fake.with(|s| s.canned.push((propfind(), StatusCode::FORBIDDEN, vec![], "")));
+    fake.with(|s| s.canned.push((propfind(), StatusCode::FORBIDDEN, vec![], "".into())));
     assert_eq!(w.stat(b"/f/below", true, &c).await.unwrap_err().name, ErrorName::PermissionDenied);
     assert_eq!(fake.seen().len(), 1);
 }
@@ -888,7 +913,7 @@ async fn names_nextcloud_forbids_are_invalid_names_for_every_request() {
     let c = CancelToken::new();
     let refuse = |method: &[u8], page: &'static str| {
         let method = Method::from_bytes(method).unwrap();
-        fake.with(|s| s.canned.push((method, StatusCode::BAD_REQUEST, vec![], page)));
+        fake.with(|s| s.canned.push((method, StatusCode::BAD_REQUEST, vec![], page.into())));
     };
     let invalid = |e: Status| (e.name, e.message, e.detail);
     let want = || {
@@ -924,7 +949,7 @@ async fn names_nextcloud_forbids_are_invalid_names_for_every_request() {
     let e = w.upload(b"/g", &WriteOptions::default(), &mut data, &mut Moves::quiet(), &c).await.unwrap_err();
     assert_eq!(e.name, ErrorName::ProtocolError, "{e:?}");
     let method = Method::from_bytes(b"MOVE").unwrap();
-    fake.with(|s| s.canned.push((method, StatusCode::FORBIDDEN, vec![], NEXTCLOUD_FORBIDDEN)));
+    fake.with(|s| s.canned.push((method, StatusCode::FORBIDDEN, vec![], NEXTCLOUD_FORBIDDEN.into())));
     let e = w.rename(b"/f", b"/h", RenameMode::NoReplace, &c).await.unwrap_err();
     assert_eq!(e.name, ErrorName::PermissionDenied, "{e:?}");
     w.stat(b"/f", true, &c).await.unwrap();
@@ -939,7 +964,7 @@ async fn a_bad_request_for_a_folder_where_a_file_is_means_the_name_is_taken() {
     let c = CancelToken::new();
     let canned = |method: &[u8]| {
         let method = Method::from_bytes(method).unwrap();
-        fake.with(|s| s.canned.push((method, StatusCode::BAD_REQUEST, vec![], "")));
+        fake.with(|s| s.canned.push((method, StatusCode::BAD_REQUEST, vec![], "".into())));
     };
     for exclusive in [true, false] {
         canned(b"MKCOL");
@@ -1018,7 +1043,7 @@ async fn a_range_answer_for_another_offset_is_refused() {
             Method::GET,
             StatusCode::PARTIAL_CONTENT,
             vec![("content-range", "bytes 0-3/10")],
-            "0123",
+            "0123".into(),
         ));
     });
     let e = w
@@ -1256,12 +1281,12 @@ async fn rate_limits_and_server_errors() {
             Method::from_bytes(b"PROPFIND").unwrap(),
             StatusCode::TOO_MANY_REQUESTS,
             vec![("retry-after", "3")],
-            "",
+            "".into(),
         ));
     });
     let e = w.stat(b"/", false, &c).await.unwrap_err();
     assert_eq!((e.name, e.retry_after_ms), (ErrorName::RateLimited, 3000));
-    fake.with(|s| s.canned.push((Method::OPTIONS, StatusCode::INTERNAL_SERVER_ERROR, vec![], "boom")));
+    fake.with(|s| s.canned.push((Method::OPTIONS, StatusCode::INTERNAL_SERVER_ERROR, vec![], "boom".into())));
     assert_eq!(w.keep_alive(&c).await.unwrap_err().name, ErrorName::ProtocolError);
     w.keep_alive(&c).await.unwrap();
 }
@@ -1316,3 +1341,5 @@ async fn a_folder_with_as_many_entries_as_a_listing_holds_lists() {
     assert_eq!(all.0.len(), children);
     assert_eq!(all.0.last().unwrap().name, format!("file-{:06}.txt", children - 1).into_bytes());
 }
+
+mod faults;

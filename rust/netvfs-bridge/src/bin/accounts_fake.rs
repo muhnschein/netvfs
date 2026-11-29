@@ -8,7 +8,7 @@
 //! credentials <id> <signond credentials id>
 //! ```
 //!
-//! `attention` appends its record. `files` reports the account's credentials id (0 and an optional secret without `credentials`).
+//! `attention` appends its record. `files` reports the `credentials` record's id and a required secret, or credentials id 0 and an optional secret.
 
 use netvfs_bridge::accounts::qds::Writer;
 use netvfs_bridge::accounts::{Attention, ConnectionParams, Value};
@@ -84,7 +84,7 @@ fn apply(accounts: &mut Vec<Account>, line: &str) -> Option<()> {
             account.params.options.push(((*key).to_owned(), value(kind, text)));
         }
         ("attention", [state, _pin]) => account.attention = attention(state)?,
-        ("credentials", [id]) => account.credentials_id = id.parse().ok()?,
+        ("credentials", [credentials_id]) => account.credentials_id = credentials_id.parse().ok()?,
         _ => return None,
     }
     Some(())

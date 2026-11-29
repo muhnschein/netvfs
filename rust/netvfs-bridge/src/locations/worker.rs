@@ -439,14 +439,15 @@ fn run<B: Backend>(shared: &Shared<B>, spec: &LocationSpec, id: WorkerId) {
             (Err(status), _) => Err(status),
         };
         let result = (item.work)(Turn { ready: conn, handles: Some(&mut local.handles), worker: Some(id) });
-        if established && (drops_connection(&result) || item.task.canceled()) {
+        shared.lock().current = None;
+        let canceled = item.task.canceled();
+        if established && (drops_connection(&result) || canceled) {
             local.reset(shared);
         } else if established && let Some(conn) = local.conn.as_mut() {
             shared.backend.reset_cancel(conn);
         }
         let mut state = shared.lock();
         state.running = false;
-        state.current = None;
         state.last_activity = Instant::now();
     }
     local.reset(shared);

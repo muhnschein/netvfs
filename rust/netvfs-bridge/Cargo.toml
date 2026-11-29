@@ -55,6 +55,11 @@ path = "src/bin/accounts_fake.rs"
 required-features = ["test-bins"]
 test = false
 
+[[bin]]
+name = "netvfs-soak"
+path = "src/bin/soak/main.rs"
+required-features = ["test-bins"]
+
 [[test]]
 name = "process"
 required-features = ["testing", "test-bins"]
@@ -73,4 +78,8 @@ required-features = ["testing", "test-bins"]
 
 [[test]]
 name = "load"
+required-features = ["testing", "test-bins"]
+
+[[test]]
+name = "soak"
 required-features = ["testing", "test-bins"]

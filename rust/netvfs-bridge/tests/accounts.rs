@@ -22,8 +22,7 @@ const TABLE: &str = "# The fake's table\n\n\
                      option\t1\tretries\ti\t-3\n\
                      option\t1\tretries\tu\t3\n\
                      account\t5\tsmb\tNAS\tnas.example\t0\tbob\t/\tauth-failed\n\
-                     account\t7\twebdav\tDAV\tdav.example\t0\tcarol\t/\t\n\
-                     credentials\t7\t42\n";
+                     credentials\t1\t42\n";
 
 struct Fixture {
     dir: TempDir,
@@ -50,7 +49,7 @@ impl Fixture {
 async fn directory_lists() {
     let fixture = Fixture::new(TABLE);
     let accounts = fixture.directory().list().await;
-    assert_eq!(accounts.len(), 3);
+    assert_eq!(accounts.len(), 2);
     let home = &accounts[0];
     assert_eq!(
         (home.account_id, home.provider.as_str(), home.display_name.as_str()),
@@ -92,10 +91,10 @@ async fn directory_fetch_files() {
         (access.params.host.as_str(), access.credentials_id, access.secret_optional),
         ("nas.example", 0, true)
     );
-    let stored = directory.files(7).await.unwrap();
+    let stored = directory.files(1).await.unwrap();
     assert_eq!(
-        (stored.params.username.as_str(), stored.credentials_id, stored.secret_optional),
-        ("carol", 42, false)
+        (stored.params.host.as_str(), stored.credentials_id, stored.secret_optional),
+        ("files.example", 42, false)
     );
     for id in [2, 0, -1] {
         let status = directory.files(id).await.unwrap_err();

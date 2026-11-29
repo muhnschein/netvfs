@@ -39,6 +39,19 @@ pub use status::Status;
 
 use std::process::ExitCode;
 
+/// Caps glibc's malloc arenas for the whole process at `arenas`, so freed memory of finished worker threads is reused instead of kept per thread.
+///
+/// # Errors
+/// glibc refuses the setting.
+pub fn cap_malloc_arenas(arenas: i32) -> std::io::Result<()> {
+    sys::malloc::cap_arenas(arenas)
+}
+
+/// Hands the heap's free pages back to the kernel (`malloc_trim`); the core does so whenever it goes quiet.
+pub fn trim_malloc() {
+    sys::malloc::trim();
+}
+
 /// Serves one consumer until the idle exit: binds the listening socket of `deps`, runs the [`core`](crate::core) on a current-thread runtime of the calling thread. The C ABI must be loaded and `init`ed, its Qt loop running on the main thread. Success after idle exit or [`CoreLink::shutdown`]; failure if the socket cannot be bound or the runtime cannot start.
 #[must_use = "the exit code of the bridge process"]
 pub fn serve(config: Config, deps: Deps) -> ExitCode {
