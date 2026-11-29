@@ -76,18 +76,29 @@ async fn locations(client: &Client, want: usize) -> Result<Vec<netvfs_bridge_pro
             .list_locations()
             .await
             .map_err(|e| format!("ListLocations: {}", work::bare_name(&e)))?;
-        let more = match listed.len().cmp(&want) {
-            std::cmp::Ordering::Equal => {
+        match listing(listed.len(), want, end.passed()) {
+            Listing::Ready => {
                 listed.sort_by(|a, b| a.id.cmp(&b.id));
                 return Ok(listed);
             }
-            std::cmp::Ordering::Greater => true,
-            std::cmp::Ordering::Less => false,
-        };
-        if more || end.passed() {
-            return Err(format!("{} locations listed, {want} expected", listed.len()));
+            Listing::Wait => tokio::time::sleep(POLL).await,
+            Listing::Wrong => return Err(format!("{} locations listed, {want} expected", listed.len())),
         }
-        tokio::time::sleep(POLL).await;
+    }
+}
+
+#[derive(Debug, PartialEq, Eq)]
+enum Listing {
+    Ready,
+    Wait,
+    Wrong,
+}
+
+fn listing(listed: usize, want: usize, passed: bool) -> Listing {
+    match listed.cmp(&want) {
+        std::cmp::Ordering::Equal => Listing::Ready,
+        std::cmp::Ordering::Less if !passed => Listing::Wait,
+        _ => Listing::Wrong,
     }
 }
 
@@ -377,6 +388,16 @@ fn main() -> ExitCode {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn too_many_locations_fail_at_once_and_too_few_only_after_the_deadline() {
+        assert_eq!(listing(2, 2, false), Listing::Ready);
+        assert_eq!(listing(2, 2, true), Listing::Ready);
+        assert_eq!(listing(1, 2, false), Listing::Wait);
+        assert_eq!(listing(1, 2, true), Listing::Wrong);
+        assert_eq!(listing(3, 2, false), Listing::Wrong);
+        assert_eq!(listing(3, 2, true), Listing::Wrong);
+    }
 
     #[test]
     fn idle_points_are_judged_against_the_baseline_only_after_the_warm_up() {
