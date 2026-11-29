@@ -67,7 +67,7 @@ Platform finds and drives a backup account purely by names and keys:
 - `org.sailfishos.backup` on session bus, `/sailfishbackup`: `backupFileDeviceId()` (per-device remote subfolder), `createBackupForSyncProfile(s) → s` (local archive path), `setCloudBackups(s, as)`, signals `cloudBackupStatusChanged(i, s)`, `cloudBackupError`, `cloudRestoreStatusChanged`, `cloudRestoreError`. Restore target in profile key `sfos-backuprestore-file`.
 - Credentials: signond password identity (`UserName`, `Secret`) via `Account::createSignInCredentials()`. `Account::remove()` deletes only identities referenced by `segregated_credentials` keys. Stock `AccountAuthenticator` rejects accounts without `server_address` or with empty password: not used. Device restore re-creates accounts without secrets and sets `CredentialsNeedUpdate`. Private keys live in signond only, never a path.
 - Attention: `AuthFailed` / `ServerIdentityChanged` → `netvfs/attention` = `auth-failed` / `server-identity-changed`, `CredentialsNeedUpdate = true`, `CredentialsNeedUpdateFrom = <p>-backup`. Only "needs attention" channel platform has; update flow clears all three.
-- Backup run: pre-flight (connect, identity, auth, `makePath`, drop `*.part` older than 24 h) before archive is built; upload on fresh connection to `.part`, then rename; local archive deleted either way. Query lists regular files not ending `.part`. Restore downloads to `<local>.part`, renames. Internet-connectivity drops ignored (LAN server). `cleanUp()` after account delete removes nothing on server. Exactly one `success()` or `error()` per run.
+- Backup run: pre-flight (connect, identity, auth, `makePath`, drop `*.partial` and `*.part` older than 24 h) before archive is built; upload on fresh connection to `.partial`, then rename; local archive deleted either way. Query lists regular files not ending `.partial` or `.part`. Restore downloads to `<local>.partial`, renames. Temporary suffix `.partial`, not `.part`: Nextcloud refuses every name ending `.part` or `.filepart`; `.part` still counted as partial because netvfs 2.0.0 and before left those. Internet-connectivity drops ignored (LAN server). `cleanUp()` after account delete removes nothing on server. Exactly one `success()` or `error()` per run.
 
 ## Accounts: Backup vs Files
 
@@ -129,7 +129,7 @@ Any process can start it, so it trusts nothing of caller:
 - Every parser of server data is Rust in `libnetvfs-rs.so`; every count and length capped before allocating; each has a fuzz target.
 - Bridge attack surface: zbus parser within inbound limits, plus own validation: paths normalized, numbers range-checked, fds validated, drives only from own list.
 - Plugins hidden visibility, `--exclude-libs,ALL`; `libnetvfs-rs.so` exports only `nvr_get`; no package links libssh or libcrypto. Crates locked, `cargo deny`; advisories resolved before release; interop rerun after every bump.
-- `.part` and probe files carry nothing device-identifying beyond platform's backup names.
+- `.partial` and probe files carry nothing device-identifying beyond platform's backup names.
 - SMB code ships only while: every mutant of `crypto.rs` caught, known-answer tests pass with published 3.1.1 vectors, full interop suite incl. fail-closed cases passes, interop clean under ASan/UBSan.
 
 ### SFTP
@@ -201,7 +201,7 @@ SMB 3.1.1 only, NEGOTIATE offers 0x0311 alone, preauth SHA-512; ciphers AES-128-
 | signond ACL lets bridge read `createSignInCredentials("netvfs", …)` identities | ACL with msyncd's and bridge's tokens only, never `*` |
 | Settings D-Bus entry points for account page and creation flow | adjust `handoff.conf` |
 
-Acceptance: account per auth mode (wrong input: specific message, no account); backup, list, restore byte-identical; scheduled with screen off; server unreachable: connection error, nothing left locally; upload cut: no file without `.part`, stale part removed after 24 h; changed host key or password: fails before auth, not signed in, update flow fixes; account delete: profiles and identity gone, server files untouched; device restore: account present, flagged, usable after update.
+Acceptance: account per auth mode (wrong input: specific message, no account); backup, list, restore byte-identical; scheduled with screen off; server unreachable: connection error, nothing left locally; upload cut: no file without `.partial`, stale part removed after 24 h; changed host key or password: fails before auth, not signed in, update flow fixes; account delete: profiles and identity gone, server files untouched; device restore: account present, flagged, usable after update.
 
 ## Risks and limits
 

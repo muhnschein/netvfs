@@ -104,7 +104,7 @@ public:
 
     // Thread-safe. In-flight call returns Canceled within 2 s.
     virtual void cancel() = 0;
-    // Clears a previous cancel() so cleanup (removing a .part) can run on the same connection.
+    // Clears a previous cancel() so cleanup (removing a .partial) can run on the same connection.
     virtual void resetCancel() = 0;
     virtual void disconnect() = 0;
 

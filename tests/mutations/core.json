@@ -192,7 +192,7 @@
     "name": "XH-1 stale pattern ignored",
     "file": "src/core/transfer.cpp",
     "search": "const QRegExp matcher(pattern, Qt::CaseSensitive, QRegExp::WildcardUnix);",
-    "replace": "const QRegExp matcher(QStringLiteral(\"*.part\"), Qt::CaseSensitive, QRegExp::WildcardUnix);",
+    "replace": "const QRegExp matcher(QStringLiteral(\"*.partial\"), Qt::CaseSensitive, QRegExp::WildcardUnix);",
     "test": "build/tests/unit/transfer/tst_transfer"
   },
   {
@@ -299,5 +299,12 @@
     "search": "    const bool tls = seen.kind == ServerIdentity::Kind::TlsCertificate;",
     "replace": "    const bool tls = false;",
     "test": "build/tests/unit/core/tst_core"
+  },
+  {
+    "name": "XH-1 temporary name ends in .part",
+    "file": "src/core/transfer.cpp",
+    "search": "    return path + QStringLiteral(\".partial\");",
+    "replace": "    return path + QStringLiteral(\".part\");",
+    "test": "build/tests/unit/transfer/tst_transfer"
   }
 ]

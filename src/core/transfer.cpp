@@ -56,7 +56,7 @@ void removeQuietly(Backend *backend, const QString &path, const Result &cause)
 }
 QString partName(const QString &path)
 {
-    return path + QStringLiteral(".part");
+    return path + QStringLiteral(".partial");
 }
 
 namespace {
