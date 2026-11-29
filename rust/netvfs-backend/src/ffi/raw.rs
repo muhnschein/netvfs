@@ -206,6 +206,8 @@ pub struct NvrTable {
         Option<NvbListSinkFn>,
         *mut c_void,
     ) -> *mut NvbError,
+    /// `Backend::isAlive`: 0 once the connection is known gone; no request, no wait.
+    pub alive: unsafe extern "C" fn(*mut NvrConn) -> i32,
 }
 
 /// `nvr_get_fn`.
@@ -233,8 +235,8 @@ mod layout {
 
     #[test]
     fn table() {
-        assert_eq!((size_of::<NvrTable>(), align_of::<NvrTable>()), (312, 8));
-        assert_eq!(offset_of!(NvrTable, search), 304);
+        assert_eq!((size_of::<NvrTable>(), align_of::<NvrTable>()), (320, 8));
+        assert_eq!((offset_of!(NvrTable, search), offset_of!(NvrTable, alive)), (304, 312));
         assert_eq!((offset_of!(NvrTable, reply_set), offset_of!(NvrTable, conn_new)), (8, 16));
         assert_eq!((offset_of!(NvrTable, connect), offset_of!(NvrTable, keep_alive)), (48, 80));
         assert_eq!((offset_of!(NvrTable, stat), offset_of!(NvrTable, space_info)), (88, 184));

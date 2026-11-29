@@ -47,6 +47,8 @@ pub struct NvbFake {
     pub live_backends: unsafe extern "C" fn() -> i32,
     /// Releases a block.
     pub free: unsafe extern "C" fn(*mut c_void),
+    /// The server restarts: every connection made before is gone.
+    pub restart: unsafe extern "C" fn(),
 }
 
 /// The fake backend's controls; any thread, every call takes the server's
@@ -180,5 +182,11 @@ impl Fake {
     pub fn live_backends(&self) -> i32 {
         // SAFETY: see above.
         unsafe { (self.t.live_backends)() }
+    }
+
+    /// The server restarts: every connection made before is gone, its calls fail with `ConnectionLost`.
+    pub fn restart(&self) {
+        // SAFETY: see above.
+        unsafe { (self.t.restart)() }
     }
 }

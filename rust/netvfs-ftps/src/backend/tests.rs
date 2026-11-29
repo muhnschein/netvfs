@@ -586,6 +586,46 @@ async fn keep_alive_disconnect_and_cancel() {
     assert_eq!(fake.with(|s| s.connections), 1);
 }
 
+async fn until_gone(f: &mut Ftps) {
+    let deadline = tokio::time::Instant::now() + Duration::from_secs(10);
+    while f.alive() {
+        assert!(tokio::time::Instant::now() < deadline, "the closed connection still counts as alive");
+        tokio::time::sleep(Duration::from_millis(10)).await;
+    }
+}
+
+#[tokio::test]
+async fn alive_turns_false_when_the_server_closes_or_speaks_unasked() {
+    let fake = Fake::start(Cert::Trusted).await;
+    assert!(!Ftps::new().alive());
+    let c = CancelToken::new();
+    let mut f = signed_in(&fake).await;
+    assert!(f.alive());
+    assert!(f.alive());
+    assert_eq!(fake.verbs(), Vec::<String>::new());
+    fake.with(|s| s.hang_up_after = Some("NOOP"));
+    f.keep_alive(&c).await.unwrap();
+    until_gone(&mut f).await;
+    assert_eq!(f.stat(b"/", false, &c).await.unwrap_err().name, ErrorName::ConnectionLost);
+    fake.with(|s| {
+        s.hang_up_after = None;
+        s.unasked_after = Some(("NOOP", "421 Idle too long"));
+    });
+    let mut f = signed_in(&fake).await;
+    f.keep_alive(&c).await.unwrap();
+    until_gone(&mut f).await;
+    fake.with(|s| {
+        s.unasked_after = None;
+        s.refuse = Some(("NOOP", b"/".to_vec(), "421 Shutting down"));
+    });
+    let mut f = signed_in(&fake).await;
+    assert_eq!(f.keep_alive(&c).await.unwrap_err().name, ErrorName::ConnectionLost);
+    assert!(!f.alive());
+    let mut f = signed_in(&fake).await;
+    f.disconnect().await;
+    assert!(!f.alive());
+}
+
 #[tokio::test]
 async fn unreachable_servers() {
     let fake = Fake::start(Cert::Trusted).await;
@@ -777,3 +817,4 @@ async fn a_fresh_session_brings_tickets_when_uploads_used_them_up() {
     assert_eq!(out.0, b"z");
     assert_eq!(fake.with(|s| s.connections), 6);
 }
+mod faults;

@@ -51,6 +51,7 @@ public:
     Result checksum(const QString &path, const QString &algorithm, QByteArray *digest) override;
     Result spaceInfo(const QString &dir, SpaceInfo *out) override;
     Result keepAlive() override;
+    bool isAlive() override;
 
     void cancel() override;
     void resetCancel() override;

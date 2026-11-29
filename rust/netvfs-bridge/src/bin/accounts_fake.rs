@@ -5,9 +5,10 @@
 //! account    <id> <provider> <display name> <host> <port> <user> <files root> <attention>
 //! option     <id> <key> <s|b|i|u> <value>
 //! attention  <id> <state> <pin>
+//! credentials <id> <signond credentials id>
 //! ```
 //!
-//! `attention` appends its record. `files` reports credentials id 0 and an optional secret.
+//! `attention` appends its record. `files` reports the `credentials` record's id and a required secret, or credentials id 0 and an optional secret.
 
 use netvfs_bridge::accounts::qds::Writer;
 use netvfs_bridge::accounts::{Attention, ConnectionParams, Value};
@@ -26,6 +27,7 @@ struct Account {
     params: ConnectionParams,
     files_root: String,
     attention: Attention,
+    credentials_id: u32,
 }
 
 fn attention(state: &str) -> Option<Attention> {
@@ -62,6 +64,7 @@ fn parse_account(fields: &[&str]) -> Option<Account> {
         },
         files_root: (*files_root).to_owned(),
         attention: attention(state).unwrap_or_default(),
+        credentials_id: 0,
     })
 }
 
@@ -81,6 +84,7 @@ fn apply(accounts: &mut Vec<Account>, line: &str) -> Option<()> {
             account.params.options.push(((*key).to_owned(), value(kind, text)));
         }
         ("attention", [state, _pin]) => account.attention = attention(state)?,
+        ("credentials", [credentials_id]) => account.credentials_id = credentials_id.parse().ok()?,
         _ => return None,
     }
     Some(())
@@ -124,8 +128,8 @@ fn files(accounts: &[Account], id: &str) -> Result<Writer, Status> {
     let account = find(accounts, id)?;
     let mut w = Writer::answer(None);
     w.params(&account.params);
-    w.u32(0);
-    w.bool(true);
+    w.u32(account.credentials_id);
+    w.bool(account.credentials_id == 0);
     Ok(w)
 }
 

@@ -54,7 +54,7 @@ fn free<T>(p: *mut T) {
     unsafe { (t().free)(p.cast()) };
 }
 
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
 struct Fail {
     name: String,
     message: String,
@@ -466,6 +466,10 @@ impl Conn {
         res(unsafe { (t().keep_alive)(self.0) })
     }
 
+    fn alive(&self) -> i32 {
+        unsafe { (t().alive)(self.0) }
+    }
+
     fn cancel(&self) {
         unsafe { (t().cancel)(self.0) };
     }
@@ -550,6 +554,7 @@ fn providers() {
     {
         let conn = Conn::new();
         assert_eq!(live_objects(), 1);
+        assert_eq!(conn.alive(), 0);
         assert_eq!(name(conn.keep_alive()), "ConnectionLost");
         assert_eq!(name(conn.auth(b"", ptr::null())), "ConnectionLost");
         conn.disconnect();
@@ -957,7 +962,9 @@ fn handles_after_disconnect_and_conn_free() {
     c.put(b"f", b"data").unwrap();
     let (r, _) = c.open_read(b"f").unwrap();
     let w = c.open_write(b"g", &write_opts(NVB_DISPOSITION_CREATE_NEW)).unwrap();
+    assert_eq!(c.alive(), 1);
     c.disconnect();
+    assert_eq!(c.alive(), 0);
     assert_eq!(name(read(r, 0, 4)), "ConnectionLost");
     assert_eq!(name(write(w, b"x")), "ConnectionLost");
     assert_eq!(name(c.keep_alive()), "ConnectionLost");
@@ -1170,6 +1177,7 @@ fn one_call_at_a_time() {
             r.push(res(unsafe { (t().stat)(conn.0, b(b"f"), 1, &raw mut out) }));
             r.push(read(h, 0, 4).map(drop));
             r.push(res(unsafe { (t().stat)(conn_other.0, b(b"f"), 1, &raw mut out) }));
+            r.push(if unsafe { (t().alive)(conn.0) } == 1 { Ok(()) } else { Err(Fail::default()) });
         })),
         ..Lister::default()
     };
@@ -1181,6 +1189,7 @@ fn one_call_at_a_time() {
     let nested = results[2].as_ref().unwrap_err();
     assert_eq!((nested.name.as_str(), nested.message.as_str()), ("Internal", "The Rust backend failed"));
     assert!(nested.detail.starts_with("panic: "), "{}", nested.detail);
+    assert!(results[3].is_ok(), "a busy connection counts as alive");
     other.stat(b"f", true).unwrap();
     assert_eq!(read(h, 0, 4).unwrap(), b"data");
     res(unsafe { (t().read_close)(h) }).unwrap();
@@ -1201,7 +1210,7 @@ fn panics_become_internal() {
     c.keep_alive().unwrap();
     drop(c);
 
-    for call in ["read_ahead", "abort", "position", "disconnect", "read_close", "capabilities"] {
+    for call in ["read_ahead", "abort", "position", "disconnect", "read_close", "capabilities", "alive"] {
         let c = Conn::open(&format!("panics-{call}"), &[("panic", call)]);
         c.put(b"f", b"data").unwrap();
         let panics = panics_in(|| match call {
@@ -1228,6 +1237,7 @@ fn panics_become_internal() {
                 assert_eq!(name(res(unsafe { (t().read_close)(h) })), "Internal");
                 assert_eq!(live_objects(), 1);
             }
+            "alive" => assert_eq!(c.alive(), 0),
             _ => assert_eq!(name(c.caps()), "Internal"),
         });
         assert_eq!(panics, [format!("mem: {call} panics on request")], "{call}");
@@ -1452,6 +1462,7 @@ fn null_connections_and_handles() {
     let conn = "Missing connection from the plugin";
     unsafe {
         assert_eq!(missing((t().keep_alive)(none)), conn);
+        assert_eq!((t().alive)(none), 0);
         assert_eq!(missing((t().stat)(none, b(b""), 1, &raw mut out)), conn);
         assert_eq!(missing((t().make_dir)(none, b(b"d"), 1)), conn);
         assert_eq!(missing((t().remove_file)(none, b(b"d"))), conn);

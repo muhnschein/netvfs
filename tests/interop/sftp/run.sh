@@ -334,7 +334,7 @@ if [ $# -eq 0 ] && [ -z "${NETVFS_INTEROP_CLI_ONLY:-}" ] && [ "${NETVFS_SFTP_CON
 fi
 if [ $# -eq 0 ] && [ -z "${NETVFS_INTEROP_CLI_ONLY:-}" ] && [ "${NETVFS_SFTP_RUST:-1}" != 0 ]; then
     log "running the Rust tests of netvfs-sftp"
-    if ! (cd "$here/../../../rust" && cargo test --locked --package netvfs-sftp --test openssh); then
+    if ! (cd "$here/../../../rust" && cargo test --locked --package netvfs-sftp --test openssh --test faults); then
         status=1
     fi
 fi

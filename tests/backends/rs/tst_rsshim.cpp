@@ -802,7 +802,9 @@ void tst_RsShim::readHandles()
 
     QCOMPARE(backend->openRead(QStringLiteral("data"), &raw), Result::success());
     handle.reset(raw);
+    QVERIFY(backend->isAlive());
     backend->disconnect();
+    QVERIFY(!backend->isAlive());
     QCOMPARE(handle->read(0, 10, &chunk), Result(Error::ConnectionLost));
     QCOMPARE(handle->close(), Result(Error::ConnectionLost));
 }

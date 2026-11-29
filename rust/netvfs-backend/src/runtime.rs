@@ -64,6 +64,11 @@ pub fn finish(cancel: &CancelToken, work: impl Future<Output = ()>) {
     drop(drive(cancel, work));
 }
 
+pub fn now<T>(work: impl FnOnce() -> T) -> Result<T, Status> {
+    let _inside = runtime()?.enter();
+    Ok(work())
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

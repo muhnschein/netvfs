@@ -159,5 +159,19 @@
     "search": "    else\n        return false;\n    return true;",
     "replace": "    else\n        *out = QCryptographicHash::Sha256;\n    return true;",
     "test": "timeout 300 build/tests/conformance/tst_conformance"
+  },
+  {
+    "name": "local: isAlive before sign-in",
+    "file": "src/backends/local/localbackend.cpp",
+    "search": "    return m_state == State::SignedIn;",
+    "replace": "    return m_state != State::Closed;",
+    "test": "timeout 300 build/tests/conformance/tst_conformance"
+  },
+  {
+    "name": "local: isAlive always true",
+    "file": "src/backends/local/localbackend.cpp",
+    "search": "    return m_state == State::SignedIn;",
+    "replace": "    return true;",
+    "test": "timeout 300 build/tests/conformance/tst_conformance"
   }
 ]

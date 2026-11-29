@@ -1255,6 +1255,7 @@ dependencies = [
  "futures-lite",
  "libc",
  "netvfs-bridge-proto",
+ "netvfs-faults",
  "netvfs-vfs",
  "tokio",
  "zbus",
@@ -1275,10 +1276,19 @@ dependencies = [
 ]
 
 [[package]]
+name = "netvfs-faults"
+version = "2.0.0"
+dependencies = [
+ "netvfs-vfs",
+ "tokio",
+]
+
+[[package]]
 name = "netvfs-ftps"
 version = "2.0.0"
 dependencies = [
  "data-encoding",
+ "netvfs-faults",
  "netvfs-tls",
  "netvfs-vfs",
  "rustls",
@@ -1291,6 +1301,7 @@ name = "netvfs-sftp"
 version = "2.0.0"
 dependencies = [
  "data-encoding",
+ "netvfs-faults",
  "netvfs-vfs",
  "pkcs8",
  "russh",
@@ -1309,6 +1320,7 @@ dependencies = [
  "getrandom 0.4.3",
  "hmac",
  "md-5",
+ "netvfs-faults",
  "netvfs-vfs",
  "rc4",
  "sha2",
@@ -1351,6 +1363,7 @@ dependencies = [
  "httpdate",
  "hyper",
  "hyper-util",
+ "netvfs-faults",
  "netvfs-tls",
  "netvfs-vfs",
  "quick-xml",

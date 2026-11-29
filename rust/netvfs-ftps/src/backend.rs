@@ -521,6 +521,11 @@ impl Backend for Ftps {
         cancel.guard(ftp.session.expect(b"NOOP", &[200], "Keeping the connection")).await.map(drop)
     }
 
+    fn alive(&mut self) -> bool {
+        let State::Ready(ftp) = &mut self.state else { return false };
+        !ftp.session.closed()
+    }
+
     async fn stat(&mut self, path: &[u8], _follow: bool, cancel: &CancelToken) -> Result<Entry, Status> {
         let ftp = self.ftp(cancel)?;
         cancel.guard(ftp.stat(path)).await
