@@ -83,6 +83,7 @@ jobs:
       - run: ./tools/ci/apt-install.sh gdb
       - run: ./tools/ci/apt-install-selftest.sh
       - run: ./tools/ci/changes-selftest.sh
+      - run: ./tools/ci/codeql-languages-selftest.sh
       - run: ./tools/ci/mutation-lists-selftest.sh
       - run: ./tools/ci/mutation-group-selftest.sh
       - run: ./tools/ci/mutation-proof-selftest.sh
@@ -397,16 +398,14 @@ jobs:
         with:
           persist-credentials: false
       - name: Install dependencies
-        run: |
-          ./tools/ci/apt-install.sh --no-install-recommends \
-              clang libclang-rt-dev qtbase5-dev pkg-config libsqlite3-dev
+        run: ./tools/ci/install-host-deps.sh
       - name: Fuzz harnesses (60 s each, ASan + UBSan)
         if: matrix.part == 2
         run: ./tests/fuzz/run.sh build-fuzz 60
       - name: Rust fuzz targets (60 s each, nightly, ASan)
         env:
           PART: ${{ matrix.part }}
-        run: ./tools/ci/rust-fuzz.sh 60 "$PART/3"
+        run: ./tools/ci/rust-fuzz.sh 60 "$PART/3" build-ffi
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         if: failure()
         with:

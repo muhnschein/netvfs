@@ -70,7 +70,8 @@ check-rust:
 
 FFI_TEST_ENV = NETVFS_BRIDGE_FFI=$(BUILD_DIR)/lib/netvfs/libnetvfs-bridge-ffi.so \
     NETVFS_BRIDGE_FFI_FAKE=$(BUILD_DIR)/lib/libnetvfs-bridge-ffi-fake.so \
-    NETVFS_BACKEND_PATH=$(BUILD_DIR)/lib/netvfs/test-backends
+    NETVFS_BACKEND_PATH=$(BUILD_DIR)/lib/netvfs/test-backends \
+    NETVFS_RS_LIB=$(BUILD_DIR)/rust-target/rs-test/libnetvfs_rs.so
 ifeq ($(SANITIZE),1)
 RUST_HOST := $(shell rustc -vV | sed -n 's/^host: //p' | tr a-z- A-Z_)
 FFI_TEST_ENV += CARGO_TARGET_$(RUST_HOST)_RUNNER="env \
