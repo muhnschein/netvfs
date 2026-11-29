@@ -43,7 +43,6 @@ until printf 'QUIT\r\n' | timeout 2 openssl s_client -quiet -starttls ftp -conne
     fi
     sleep 0.5
 done
-echo "proftpd: $(docker exec "$prefix" proftpd -v 2>&1 | head -n 1)"
 if [ "$keep" = 1 ]; then
     echo "NETVFS_INTEROP_FTPS_PREFIX=$prefix"
     echo "NETVFS_INTEROP_FTPS_WORK=$work"
@@ -51,6 +50,7 @@ if [ "$keep" = 1 ]; then
     echo "NETVFS_INTEROP_FTPS_PASSWORD=$password"
     exit 0
 fi
+echo "proftpd: $(docker exec "$prefix" proftpd -v 2>&1 | head -n 1)"
 
 export NETVFS_INTEROP_FTPS_PORT=$port NETVFS_INTEROP_FTPS_PASSWORD=$password
 export UBSAN_OPTIONS="${UBSAN_OPTIONS:+$UBSAN_OPTIONS:}print_stacktrace=1:halt_on_error=1"
