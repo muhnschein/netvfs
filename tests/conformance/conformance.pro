@@ -9,6 +9,7 @@ CONFIG -= app_bundle
 LIBS += $$netvfsCoreLibs()
 QMAKE_RPATHDIR += $$NETVFS_LIB_OUT
 DEFINES += NETVFS_TEST_BACKEND_DIR=\\\"$$NETVFS_BACKEND_OUT\\\"
+DEFINES += NETVFS_SOURCE_DIR=\\\"$$NETVFS_ROOT\\\"
 
 HEADERS = \
     support.h \

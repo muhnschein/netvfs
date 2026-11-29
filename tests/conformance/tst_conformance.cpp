@@ -5,12 +5,16 @@
 #include "paths.h"
 #include "support.h"
 #include "target.h"
+#include "transfer.h"
 
 #include <QtCore/QBuffer>
 #include <QtCore/QCryptographicHash>
 #include <QtCore/QDateTime>
 #include <QtCore/QDir>
 #include <QtCore/QFile>
+#include <QtCore/QJsonArray>
+#include <QtCore/QJsonDocument>
+#include <QtCore/QJsonObject>
 #include <QtCore/QTemporaryDir>
 #include <QtTest/QtTest>
 
@@ -95,6 +99,7 @@ private slots:
     void namesNonUtf8();
     void namesLong();
     void namesWindowsInvalid();
+    void consumerNames();
     void setAttributes();
     void symlinks();
     void symlinkFolder();
@@ -637,6 +642,27 @@ void TestConformance::namesWindowsInvalid()
     }
 }
 
+
+void TestConformance::consumerNames()
+{
+    QFile file(QStringLiteral(NETVFS_SOURCE_DIR "/tests/bridge/contract/names/written.json"));
+    QVERIFY(file.open(QIODevice::ReadOnly));
+    const QJsonArray written = QJsonDocument::fromJson(file.readAll()).object().value(QStringLiteral("names")).toArray();
+    QVERIFY(!written.isEmpty());
+    for (const QJsonValue &value : written) {
+        const QJsonObject item = value.toObject();
+        const QString name = item.value(QStringLiteral("name")).toString();
+        const QString finalName = item.value(QStringLiteral("final")).toString();
+        QVERIFY(!name.isEmpty() && !finalName.isEmpty());
+        if (item.value(QStringLiteral("consumer")).toString() == QLatin1String("netvfs"))
+            QCOMPARE(Transfer::partName(finalName), name);
+        const Result put = putFile(m_backend.get(), p(name), "part");
+        QVERIFY2(put.ok(), qPrintable(name + QStringLiteral(": ") + put.toString()));
+        QCOMPARE(m_backend->rename(p(name), p(finalName), RenameMode::NoReplace), Result::success());
+        QCOMPARE(names(m_backend.get(), m_dir), QStringList { finalName });
+        QCOMPARE(m_backend->removeFile(p(finalName)), Result::success());
+    }
+}
 
 void TestConformance::setAttributes()
 {
