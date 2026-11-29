@@ -274,7 +274,7 @@ fn a_cancel_that_comes_after_its_item_ended_leaves_the_next_item_alone() {
     w.post(
         task(),
         Box::new(move |turn: Turn<'_, Mock>| {
-            drop(seen.send(turn.ready.as_ref().map(|c| (c.id, c.canceled())).ok()));
+            seen.send(turn.ready.as_ref().map(|c| (c.id, c.canceled())).ok()).unwrap();
             Ok(())
         }),
     );
