@@ -83,6 +83,7 @@ jobs:
       - run: ./tools/ci/apt-install.sh gdb
       - run: ./tools/ci/apt-install-selftest.sh
       - run: ./tools/ci/changes-selftest.sh
+      - run: ./tools/ci/codeql-languages-selftest.sh
       - run: ./tools/ci/mutation-lists-selftest.sh
       - run: ./tools/ci/mutation-group-selftest.sh
       - run: ./tools/ci/mutation-proof-selftest.sh
