@@ -25,3 +25,7 @@ Steps in order, one connection. `call` waits for reply; `signal` waits for next 
 Values: numbers for `y q u i x`; `true`/`false` for `b`; strings for `s`; `{"bytes": "text"}` (UTF-8) or `{"hex": "00ff"}` for `ay`; arrays for arrays and structs; objects for `a{sv}` (integers sent as `x`).
 
 Matching: `"*"` anything; `"$name"` binds on first use, equal afterwards, substituted in later `args`; object matches keys it lists; array ending in `"..."` matches prefix.
+
+## Written names
+
+`names/written.json`: temporary names consumers write before renaming without replace. `tests/conformance` writes, renames, lists and removes each on every interop server; each consumer checks its own name functions against it (netvfs: `Transfer::partName` in the same test).

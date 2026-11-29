@@ -1,16 +1,21 @@
 // SPDX-License-Identifier: LGPL-2.1-or-later
 #include "backendloader.h"
+#include "backupsteps.h"
 #include "identity.h"
 #include "names.h"
 #include "paths.h"
 #include "support.h"
 #include "target.h"
+#include "transfer.h"
 
 #include <QtCore/QBuffer>
 #include <QtCore/QCryptographicHash>
 #include <QtCore/QDateTime>
 #include <QtCore/QDir>
 #include <QtCore/QFile>
+#include <QtCore/QJsonArray>
+#include <QtCore/QJsonDocument>
+#include <QtCore/QJsonObject>
 #include <QtCore/QTemporaryDir>
 #include <QtTest/QtTest>
 
@@ -96,6 +101,8 @@ private slots:
     void namesNonUtf8();
     void namesLong();
     void namesWindowsInvalid();
+    void consumerNames();
+    void backupSteps();
     void setAttributes();
     void symlinks();
     void symlinkFolder();
@@ -659,6 +666,65 @@ void TestConformance::namesWindowsInvalid()
     }
 }
 
+
+void TestConformance::consumerNames()
+{
+    QFile file(QStringLiteral(NETVFS_SOURCE_DIR "/tests/bridge/contract/names/written.json"));
+    QVERIFY(file.open(QIODevice::ReadOnly));
+    const QJsonArray written = QJsonDocument::fromJson(file.readAll()).object().value(QStringLiteral("names")).toArray();
+    QVERIFY(!written.isEmpty());
+    for (const QJsonValue &value : written) {
+        const QJsonObject item = value.toObject();
+        const QString name = item.value(QStringLiteral("name")).toString();
+        const QString finalName = item.value(QStringLiteral("final")).toString();
+        QVERIFY(!name.isEmpty() && !finalName.isEmpty());
+        if (item.value(QStringLiteral("consumer")).toString() == QLatin1String("netvfs"))
+            QCOMPARE(Transfer::partName(finalName), name);
+        const Result put = putFile(m_backend.get(), p(name), "part");
+        QVERIFY2(put.ok(), qPrintable(name + QStringLiteral(": ") + put.toString()));
+        QCOMPARE(m_backend->rename(p(name), p(finalName), RenameMode::NoReplace), Result::success());
+        QCOMPARE(names(m_backend.get(), m_dir), QStringList { finalName });
+        QCOMPARE(m_backend->removeFile(p(finalName)), Result::success());
+    }
+}
+
+void TestConformance::backupSteps()
+{
+    const QString name = QStringLiteral("backup 2026-11-29.tar");
+    const QByteArray archive = pattern(3 * MiB + 17, 7);
+    QTemporaryDir local;
+    QVERIFY(local.isValid());
+    QFile file(local.filePath(name));
+    QVERIFY(file.open(QIODevice::WriteOnly));
+    QCOMPARE(file.write(archive), qint64(archive.size()));
+    file.close();
+
+    QString remoteDir;
+    QCOMPARE(BackupSteps::remoteDirectory(m_dir, QStringLiteral("device ä 1"), &remoteDir), Result::success());
+    QCOMPARE(BackupSteps::preflight(m_backend.get(), remoteDir), Result::success());
+    QCOMPARE(BackupSteps::uploadArchive(m_backend.get(), file.fileName(), remoteDir), Result::success());
+    QCOMPARE(names(m_backend.get(), remoteDir), QStringList { name });
+
+    const QString leftover = Transfer::partName(Paths::join(remoteDir, QStringLiteral("older.tar")));
+    QCOMPARE(putFile(m_backend.get(), leftover, "cut off"), Result::success());
+    QCOMPARE(m_backend->makeDir(Paths::join(remoteDir, QStringLiteral("a folder")), true), Result::success());
+    QStringList listed;
+    QCOMPARE(BackupSteps::listBackups(m_backend.get(), remoteDir, &listed), Result::success());
+    QCOMPARE(listed, QStringList { remoteDir + QLatin1Char('/') + name });
+    QCOMPARE(BackupSteps::preflight(m_backend.get(), remoteDir), Result::success());
+    QCOMPARE(names(m_backend.get(), remoteDir).size(), 3);
+    QCOMPARE(BackupSteps::preflight(m_backend.get(), remoteDir, QDateTime::currentDateTimeUtc().addDays(2)),
+             Result::success());
+    QCOMPARE(names(m_backend.get(), remoteDir), (QStringList { QStringLiteral("a folder"), name }));
+
+    QVERIFY(QDir(local.path()).mkdir(QStringLiteral("restore")));
+    const QString restored = local.filePath(QStringLiteral("restore/") + name);
+    QCOMPARE(BackupSteps::restoreBackup(m_backend.get(), remoteDir, restored), Result::success());
+    QFile back(restored);
+    QVERIFY(back.open(QIODevice::ReadOnly));
+    QCOMPARE(back.readAll(), archive);
+    QVERIFY(!QFile::exists(Transfer::partName(restored)));
+}
 
 void TestConformance::setAttributes()
 {
