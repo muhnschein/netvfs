@@ -156,6 +156,8 @@ fn harness() -> Harness {
         h.ffi.init("netvfs-live-bridge-fuzz").expect("init on the main thread");
         // SAFETY: `shut_down` is an `extern "C"` function without arguments, as `atexit` takes.
         assert_eq!(unsafe { libc::atexit(shut_down) }, 0, "atexit");
+        // SAFETY: `SIG_IGN` for `SIGPIPE` is the disposition Rust's `main` gives the bridge process.
+        assert_ne!(unsafe { libc::signal(libc::SIGPIPE, libc::SIG_IGN) }, libc::SIG_ERR, "signal");
         h
     })
 }
