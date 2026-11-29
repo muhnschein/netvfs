@@ -913,7 +913,7 @@ async fn names_nextcloud_forbids_are_invalid_names_for_every_request() {
     let c = CancelToken::new();
     let refuse = |method: &[u8], page: &'static str| {
         let method = Method::from_bytes(method).unwrap();
-        fake.with(|s| s.canned.push((method, StatusCode::BAD_REQUEST, vec![], page)));
+        fake.with(|s| s.canned.push((method, StatusCode::BAD_REQUEST, vec![], page.into())));
     };
     let invalid = |e: Status| (e.name, e.message, e.detail);
     let want = || {
@@ -949,7 +949,7 @@ async fn names_nextcloud_forbids_are_invalid_names_for_every_request() {
     let e = w.upload(b"/g", &WriteOptions::default(), &mut data, &mut Moves::quiet(), &c).await.unwrap_err();
     assert_eq!(e.name, ErrorName::ProtocolError, "{e:?}");
     let method = Method::from_bytes(b"MOVE").unwrap();
-    fake.with(|s| s.canned.push((method, StatusCode::FORBIDDEN, vec![], NEXTCLOUD_FORBIDDEN)));
+    fake.with(|s| s.canned.push((method, StatusCode::FORBIDDEN, vec![], NEXTCLOUD_FORBIDDEN.into())));
     let e = w.rename(b"/f", b"/h", RenameMode::NoReplace, &c).await.unwrap_err();
     assert_eq!(e.name, ErrorName::PermissionDenied, "{e:?}");
     w.stat(b"/f", true, &c).await.unwrap();
@@ -964,7 +964,7 @@ async fn a_bad_request_for_a_folder_where_a_file_is_means_the_name_is_taken() {
     let c = CancelToken::new();
     let canned = |method: &[u8]| {
         let method = Method::from_bytes(method).unwrap();
-        fake.with(|s| s.canned.push((method, StatusCode::BAD_REQUEST, vec![], "")));
+        fake.with(|s| s.canned.push((method, StatusCode::BAD_REQUEST, vec![], "".into())));
     };
     for exclusive in [true, false] {
         canned(b"MKCOL");

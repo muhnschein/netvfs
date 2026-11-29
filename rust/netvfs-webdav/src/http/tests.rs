@@ -95,13 +95,13 @@ async fn an_error_page_keeps_its_first_4_kib_and_the_connection() {
     round_trip(&mut http, options()).await;
     let before = connections(&fake);
     let page: String = (0..60_000).map(|i| char::from(b'a' + u8::try_from(i % 26).unwrap())).collect();
-    fake.with(|s| s.canned.push((Method::GET, StatusCode::BAD_REQUEST, vec![], leak(page.clone()))));
+    fake.with(|s| s.canned.push((Method::GET, StatusCode::BAD_REQUEST, vec![], page.clone().into())));
     let (head, body) = http.send(Req::new(Method::GET, b"/".to_vec())).await.unwrap().into_parts();
     assert_eq!(head.status, StatusCode::BAD_REQUEST);
     assert_eq!(http.error_page(body, MAX_ERROR_BODY).await, page.as_bytes()[..ERROR_PAGE_KEPT]);
     round_trip(&mut http, options()).await;
     assert_eq!(connections(&fake), before);
-    fake.with(|s| s.canned.push((Method::GET, StatusCode::BAD_REQUEST, vec![], "short page")));
+    fake.with(|s| s.canned.push((Method::GET, StatusCode::BAD_REQUEST, vec![], "short page".into())));
     let (_, body) = http.send(Req::new(Method::GET, b"/".to_vec())).await.unwrap().into_parts();
     assert_eq!(http.error_page(body, MAX_ERROR_BODY).await, b"short page");
 }
@@ -149,7 +149,7 @@ async fn a_body_left_unread_drops_the_connection() {
     assert_eq!(connections(&fake), 2);
 }
 
-async fn trickled(parts: &'static [&'static [u8]], gap: Duration, request_timeout: Duration) -> Http {
+async fn trickled(parts: Vec<&'static [u8]>, gap: Duration, request_timeout: Duration) -> Http {
     let (client, mut server) = tokio::io::duplex(64 * 1024);
     let (sender, conn) = http1::handshake::<_, Body>(TokioIo::new(client)).await.unwrap();
     tokio::spawn(async move { drop(conn.await) });
@@ -192,8 +192,7 @@ async fn an_answer_that_says_connection_close_is_the_connections_last_use() {
         (&b"HTTP/1.1 200 OK\r\ncontent-length: 2\r\n\r\nok"[..], false),
         (b"HTTP/1.1 200 OK\r\nconnection: close\r\ncontent-length: 2\r\n\r\nok", true),
     ] {
-        let parts: &'static [&'static [u8]] = Box::leak(vec![head].into_boxed_slice());
-        let mut http = trickled(parts, Duration::ZERO, LONG).await;
+        let mut http = trickled(vec![head], Duration::ZERO, LONG).await;
         assert_eq!(read_body(&mut http, CAP).await.unwrap(), b"ok");
         assert_eq!(http.conn.as_ref().map(|c| c.last), Some(last), "{}", String::from_utf8_lossy(head));
     }
@@ -201,7 +200,7 @@ async fn an_answer_that_says_connection_close_is_the_connections_last_use() {
 
 #[tokio::test]
 async fn a_connection_at_its_last_use_carries_no_more_requests() {
-    let mut http = trickled(&[], Duration::ZERO, LONG).await;
+    let mut http = trickled(Vec::new(), Duration::ZERO, LONG).await;
     assert!(http.usable(false) && http.usable(true));
     http.conn.as_mut().unwrap().last = true;
     assert!(!http.usable(false) && !http.usable(true));
@@ -211,13 +210,13 @@ const TRICKLE: &[&[u8]] = &[b"HTTP/1.1 200 OK\r\ncontent-length: 12\r\n\r\nabcd"
 
 #[tokio::test(start_paused = true)]
 async fn a_body_whose_every_chunk_comes_in_time_is_read_however_long_it_takes() {
-    let mut http = trickled(TRICKLE, Duration::from_secs(40), Duration::from_mins(1)).await;
+    let mut http = trickled(TRICKLE.to_vec(), Duration::from_secs(40), Duration::from_mins(1)).await;
     assert_eq!(read_body(&mut http, CAP).await.unwrap(), b"abcdefghijkl");
 }
 
 #[tokio::test(start_paused = true)]
 async fn a_body_that_stalls_times_out_and_drops_the_connection() {
-    let mut http = trickled(TRICKLE, Duration::from_mins(2), Duration::from_mins(1)).await;
+    let mut http = trickled(TRICKLE.to_vec(), Duration::from_mins(2), Duration::from_mins(1)).await;
     assert_eq!(read_body(&mut http, CAP).await.unwrap_err().name, ErrorName::Timeout);
     assert!(http.conn.is_none());
 }
