@@ -82,6 +82,10 @@ const TESTS: &[(&str, Test)] = &[
     ("locations_changed", locations_changed),
     ("connection_states", connection_states),
     ("connection_states_of_idle_connections", connection_states_of_idle_connections),
+    (
+        "heap_is_trimmed_once_each_time_the_last_connection_closes",
+        heap_is_trimmed_once_each_time_the_last_connection_closes,
+    ),
     ("ffi_nearby_lives_on_the_qt_thread", ffi_nearby_lives_on_the_qt_thread),
     ("cancel_copy_across", cancel_copy_across),
     ("cancel_pending_job", cancel_pending_job),
@@ -1613,6 +1617,24 @@ fn connection_states(h: &Harness) {
         assert_eq!(state_of(&c, ACCOUNT_LOC).await, disconnected());
         let heard = wait_signal(&mut signals, QUIET, is_locations_changed).await;
         assert!(heard.is_none(), "{heard:?}");
+    });
+}
+
+fn heap_is_trimmed_once_each_time_the_last_connection_closes(h: &Harness) {
+    let f = Fixture::new(h, Consent::all(FULL));
+    block_on(async {
+        let c = f.hello_client().await;
+        let probe = f.probe();
+        assert_eq!(probe.counters().await.unwrap().trims, 0);
+        for round in 1..=2 {
+            c.proxy().capabilities(ACCOUNT_LOC).await.unwrap();
+            assert_eq!(probe.counters().await.unwrap().trims, round - 1, "trimmed with a live connection");
+            c.proxy().disconnect(ACCOUNT_LOC).await.unwrap();
+            let after = probe.wait_until(WAIT, |n| n.trims == round).await.unwrap();
+            assert_eq!(after.trims, round);
+            c.proxy().list_locations().await.unwrap();
+            assert_eq!(probe.counters().await.unwrap().trims, round, "trimmed again while quiet");
+        }
     });
 }
 
