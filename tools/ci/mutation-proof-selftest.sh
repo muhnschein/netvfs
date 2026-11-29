@@ -28,11 +28,15 @@ for tool in tools/mutation-check.py tools/ci/mutation-lists.py tools/ci/rust-mut
 done
 seq 1 60 >"$repo/source.txt"
 seq 1 60 >"$repo/other.txt"
+seq 1 60 >"$repo/notes.md"
+mkdir -p "$repo/rust/vendor/crate"
+seq 1 60 >"$repo/rust/vendor/crate/README.md"
 printf '\000\001\002' >"$repo/blob.bin"
 commit start
 
 in_repo checkout -q -b change
 sed -i 's/^30$/thirty/' "$repo/source.txt"
+sed -i 's/^30$/thirty/' "$repo/notes.md"
 commit change
 first=$(key main)
 
@@ -80,6 +84,16 @@ commit "the change grows"
 differs "the change grew: forgotten" "$(key main)"
 in_repo reset -q --hard HEAD^
 
+sed -i 's/^thirty$/THIRTY/' "$repo/notes.md"
+commit "the change words its docs another way"
+same "the docs of the change say something else: remembered" "$(key main)"
+in_repo reset -q --hard HEAD^
+
+sed -i 's/^30$/thirty/' "$repo/rust/vendor/crate/README.md"
+commit "the change touches a vendored README"
+differs "a vendored crate's README changed too: forgotten" "$(key main)"
+in_repo reset -q --hard HEAD^
+
 sed -i 's/^thirty$/THIRTY/' "$repo/source.txt"
 commit "the change says something else"
 differs "the same line changed another way: forgotten" "$(key main)"
@@ -99,6 +113,12 @@ else
     echo "selftest: FAIL two binary files that differ -- got $one and $two" >&2
     status=1
 fi
+
+docs_beside() {
+    sed -i 's/^28$/twenty-eight/' "$repo/notes.md"
+}
+main_moves docs_beside
+same "main changed the docs two lines above the change's: remembered" "$(key main)"
 
 tool() {
     echo changed >>"$repo/tools/mutation-check.py"

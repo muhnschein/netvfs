@@ -12,13 +12,16 @@ root=$(cd "$(dirname "$0")/../.." && pwd)
 cd "$root"
 tools="tools/mutation-check.py tools/ci/mutation-lists.py tools/ci/mutation-proof.sh tools/ci/rust-mutants.sh
 rust/.cargo/mutants.toml"
-if ! change=$(git diff "$base" HEAD | git patch-id --stable) || [ -z "$change" ]; then
+code_and_built_in_docs() {
+    git diff "$base" HEAD -- . ':!*.md' && git diff "$base" HEAD -- 'vendor/*.md' 'rust/vendor/*.md'
+}
+if ! change=$(code_and_built_in_docs | git patch-id --stable) || [ -z "$change" ]; then
     echo "mutation-proof: change unreadable; nothing remembered" >&2
     echo key=
     exit 0
 fi
 key=$({
-    echo "${change%% *}"
+    echo "$change" | cut -d ' ' -f 1
     git ls-tree HEAD -- $tools
     printenv MUTANTS_VERSION || true
 } | sha256sum)
