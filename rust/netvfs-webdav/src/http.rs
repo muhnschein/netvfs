@@ -25,6 +25,8 @@ use crate::paths::encode;
 pub const STALE_AFTER: Duration = Duration::from_secs(1);
 /// HTTP/1.1 for ALPN.
 pub const ALPN: &[u8] = b"http/1.1";
+/// Bytes of an error page kept for [`crate::status::error`] to read.
+pub const ERROR_PAGE_KEPT: usize = 4096;
 const AGENT: &str = concat!("netvfs/", env!("CARGO_PKG_VERSION"));
 
 /// A request body.
@@ -370,22 +372,34 @@ impl Http {
     }
 
     /// Reads and drops the body (an error page, say) up to `cap`; drops the connection beyond.
-    pub async fn discard(&mut self, mut body: Incoming, cap: usize) {
+    pub async fn discard(&mut self, body: Incoming, cap: usize) {
+        self.drain(body, cap, 0).await;
+    }
+
+    /// As [`Http::discard`]; returns the body's first [`ERROR_PAGE_KEPT`] bytes.
+    pub async fn error_page(&mut self, body: Incoming, cap: usize) -> Vec<u8> {
+        self.drain(body, cap, ERROR_PAGE_KEPT).await
+    }
+
+    async fn drain(&mut self, mut body: Incoming, cap: usize, keep: usize) -> Vec<u8> {
         let mut seen = 0usize;
+        let mut kept = Vec::new();
         loop {
             match self.chunk(&mut body).await {
                 Ok(Some(c)) => {
                     seen = seen.saturating_add(c.len());
                     if seen > cap {
                         self.conn = None;
-                        return;
+                        return kept;
                     }
+                    let room = keep.saturating_sub(kept.len()).min(c.len());
+                    kept.extend_from_slice(c.get(..room).unwrap_or_default());
                 }
                 Ok(None) => {
                     self.done();
-                    return;
+                    return kept;
                 }
-                Err(_) => return,
+                Err(_) => return kept,
             }
         }
     }
