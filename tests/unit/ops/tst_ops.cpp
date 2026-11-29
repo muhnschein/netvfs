@@ -676,7 +676,7 @@ private slots:
         QVERIFY(progress.updates > 0);
         QCOMPARE(progress.lastDone, qint64(data.size()));
         QCOMPARE(progress.lastTotal, qint64(data.size()));
-        QVERIFY(destination.log.contains(QStringLiteral("rename dst/g.part")));
+        QVERIFY(destination.log.contains(QStringLiteral("rename dst/g.partial")));
     }
 
     void copyAcrossAtomicPutSkipsTemporaryName()
@@ -688,7 +688,7 @@ private slots:
         destination.caps.flags.insert(Capability::AtomicPut);
         QVERIFY(copyAcross(&source, QStringLiteral("f"), &destination, QStringLiteral("dst/g")).ok());
         QCOMPARE(destination.fileData(QStringLiteral("dst/g")), QByteArray("hello"));
-        QVERIFY(!destination.log.contains(QStringLiteral("upload dst/g.part")));
+        QVERIFY(!destination.log.contains(QStringLiteral("upload dst/g.partial")));
     }
 
     void copyAcrossEmptyFile()
@@ -739,7 +739,7 @@ private slots:
         QCOMPARE(copyAcross(&source, QStringLiteral("f"), &destination, QStringLiteral("g"), options).error(),
                  Error::AlreadyExists);
         QCOMPARE(destination.fileData(QStringLiteral("g")), QByteArray("old"));
-        QVERIFY(!destination.exists(QStringLiteral("g.part")));
+        QVERIFY(!destination.exists(QStringLiteral("g.partial")));
         options.mode = RenameMode::Replace;
         QVERIFY(copyAcross(&source, QStringLiteral("f"), &destination, QStringLiteral("g"), options).ok());
         QCOMPARE(destination.fileData(QStringLiteral("g")), QByteArray("new"));
@@ -777,7 +777,7 @@ private slots:
         QCOMPARE(r.error(), Error::ConnectionLost);
         QVERIFY(timer.elapsed() < 2000);
         QVERIFY(destination.paths().isEmpty());
-        QVERIFY(destination.log.contains(QStringLiteral("removeFile g.part")));
+        QVERIFY(destination.log.contains(QStringLiteral("removeFile g.partial")));
     }
 
     void copyAcrossDestinationFailure()
@@ -941,7 +941,7 @@ private slots:
                  Error::PermissionDenied);
         QVERIFY(destination.exists(QStringLiteral("dst/copy/d1/a.txt")));
         QVERIFY(!destination.exists(QStringLiteral("dst/copy/top.txt")));
-        QVERIFY(!destination.exists(QStringLiteral("dst/copy/d1/b.bin.part")));
+        QVERIFY(!destination.exists(QStringLiteral("dst/copy/d1/b.bin.partial")));
     }
 
     void copyAcrossRecursiveCancel()

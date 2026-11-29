@@ -702,7 +702,8 @@ async fn make_dir_exclusive_or_not() {
     w.make_dir(b"/d", false, &c).await.unwrap();
     assert_eq!(w.make_dir(b"/f", false, &c).await.unwrap_err().name, ErrorName::AlreadyExists);
     assert_eq!(w.make_dir(b"/no/d", false, &c).await.unwrap_err().name, ErrorName::NotFound);
-    assert_eq!(fake.methods().first().unwrap(), "MKCOL");
+    let mkcol = fake.seen().into_iter().find(|s| s.method.as_str() == "MKCOL").unwrap();
+    assert_eq!(mkcol.path, b"/d/");
 }
 
 #[tokio::test]
@@ -745,6 +746,7 @@ async fn rename_modes() {
     );
     let mv = fake.seen().into_iter().find(|s| s.method.as_str() == "MOVE").unwrap();
     assert_eq!(mv.headers.get("overwrite").unwrap(), "F");
+    assert_eq!(mv.headers.get("depth").unwrap(), "infinity");
     let origin = format!("https://localhost:{}", fake.addr.port());
     assert_eq!(mv.headers.get("destination").unwrap().to_str().unwrap(), format!("{origin}/b"));
     w.rename(b"/a", b"/b", RenameMode::Replace, &c).await.unwrap();
@@ -770,7 +772,7 @@ async fn rename_modes() {
     assert_eq!((fake.get("/d/in"), fake.get("/d 2/in")), (None, Some(file(b"i"))));
     let mv = fake.seen().into_iter().find(|s| s.method.as_str() == "MOVE").unwrap();
     assert_eq!(mv.path, b"/d/");
-    assert_eq!(mv.headers.get("destination").unwrap().to_str().unwrap(), format!("{origin}/d%202"));
+    assert_eq!(mv.headers.get("destination").unwrap().to_str().unwrap(), format!("{origin}/d%202/"));
     fake.clear_seen();
     w.rename(b"/b", b"b", RenameMode::NoReplace, &c).await.unwrap();
     assert!(!fake.methods().contains(&"MOVE".to_owned()), "same path: nothing to do");
@@ -804,6 +806,8 @@ async fn copy_files_and_trees() {
     assert_eq!((fake.get("/d/in"), fake.get("/e/in")), (Some(file(b"i")), Some(file(b"i"))));
     let cp = fake.seen().into_iter().find(|s| s.method.as_str() == "COPY").unwrap();
     assert_eq!(cp.headers.get("depth").unwrap(), "infinity");
+    let origin = format!("https://localhost:{}", fake.addr.port());
+    assert_eq!(cp.headers.get("destination").unwrap().to_str().unwrap(), format!("{origin}/e/"));
     assert_eq!(
         w.copy(b"/a", b"/b", false, RenameMode::NoReplace, &c).await.unwrap_err().name,
         ErrorName::AlreadyExists
@@ -881,6 +885,106 @@ async fn unresolved_paths_are_explained_by_their_parents() {
     fake.with(|s| s.canned.push((propfind(), StatusCode::FORBIDDEN, vec![], "".into())));
     assert_eq!(w.stat(b"/f/below", true, &c).await.unwrap_err().name, ErrorName::PermissionDenied);
     assert_eq!(fake.seen().len(), 1);
+}
+
+const NEXTCLOUD_FORBIDDEN: &str = concat!(
+    "<?xml version=\"1.0\" encoding=\"utf-8\"?>\n",
+    "<d:error xmlns:d=\"DAV:\" xmlns:s=\"http://sabredav.org/ns\" xmlns:o=\"http://owncloud.org/ns\">\n",
+    "  <s:exception>OCA\\DAV\\Connector\\Sabre\\Exception\\InvalidPath</s:exception>\n",
+    "  <s:message>\".part\" is a forbidden file type.</s:message>\n",
+    "  <o:retry xmlns:o=\"o:\">false</o:retry>\n",
+    "  <o:reason xmlns:o=\"o:\">\".part\" is a forbidden file type.</o:reason>\n",
+    "</d:error>\n",
+);
+
+const SABRE_BAD_REQUEST: &str = concat!(
+    "<?xml version=\"1.0\" encoding=\"utf-8\"?>\n",
+    "<d:error xmlns:d=\"DAV:\" xmlns:s=\"http://sabredav.org/ns\">\n",
+    "  <s:exception>Sabre\\DAV\\Exception\\BadRequest</s:exception>\n",
+    "  <s:message>Expected filename to be a string</s:message>\n",
+    "</d:error>\n",
+);
+
+#[tokio::test]
+async fn names_nextcloud_forbids_are_invalid_names_for_every_request() {
+    let fake = server(Cert::Trusted).await;
+    fake.put("/f", file(b"x"));
+    let mut w = signed_in(&fake, "").await;
+    let c = CancelToken::new();
+    let refuse = |method: &[u8], page: &'static str| {
+        let method = Method::from_bytes(method).unwrap();
+        fake.with(|s| s.canned.push((method, StatusCode::BAD_REQUEST, vec![], page)));
+    };
+    let invalid = |e: Status| (e.name, e.message, e.detail);
+    let want = || {
+        (
+            ErrorName::InvalidName,
+            "The server does not allow this name".to_owned(),
+            "HTTP 400 Bad Request".to_owned(),
+        )
+    };
+
+    refuse(b"PUT", NEXTCLOUD_FORBIDDEN);
+    let mut data = Data(b"x".to_vec(), 0, true);
+    let e =
+        w.upload(b"/a.part", &WriteOptions::default(), &mut data, &mut Moves::quiet(), &c).await.unwrap_err();
+    assert_eq!(invalid(e), want());
+    refuse(b"MOVE", NEXTCLOUD_FORBIDDEN);
+    assert_eq!(invalid(w.rename(b"/f", b"/b.part", RenameMode::NoReplace, &c).await.unwrap_err()), want());
+    refuse(b"COPY", NEXTCLOUD_FORBIDDEN);
+    assert_eq!(
+        invalid(w.copy(b"/f", b"/c.part", false, RenameMode::NoReplace, &c).await.unwrap_err()),
+        want()
+    );
+    refuse(b"MKCOL", NEXTCLOUD_FORBIDDEN);
+    assert_eq!(invalid(w.make_dir(b"/d.part", true, &c).await.unwrap_err()), want());
+    refuse(b"PROPFIND", NEXTCLOUD_FORBIDDEN);
+    assert_eq!(invalid(w.stat(b"/e.part", true, &c).await.unwrap_err()), want());
+    refuse(b"GET", NEXTCLOUD_FORBIDDEN);
+    let e = w.download(b"/f", 0, None, &mut Out::default(), &mut Moves::quiet(), &c).await.unwrap_err();
+    assert_eq!(invalid(e), want());
+
+    refuse(b"PUT", SABRE_BAD_REQUEST);
+    let mut data = Data(b"x".to_vec(), 0, true);
+    let e = w.upload(b"/g", &WriteOptions::default(), &mut data, &mut Moves::quiet(), &c).await.unwrap_err();
+    assert_eq!(e.name, ErrorName::ProtocolError, "{e:?}");
+    let method = Method::from_bytes(b"MOVE").unwrap();
+    fake.with(|s| s.canned.push((method, StatusCode::FORBIDDEN, vec![], NEXTCLOUD_FORBIDDEN)));
+    let e = w.rename(b"/f", b"/h", RenameMode::NoReplace, &c).await.unwrap_err();
+    assert_eq!(e.name, ErrorName::PermissionDenied, "{e:?}");
+    w.stat(b"/f", true, &c).await.unwrap();
+}
+
+#[tokio::test]
+async fn a_bad_request_for_a_folder_where_a_file_is_means_the_name_is_taken() {
+    let fake = server(Cert::Trusted).await;
+    fake.put("/f", file(b"x"));
+    fake.put("/d", Node::Dir);
+    let mut w = signed_in(&fake, "").await;
+    let c = CancelToken::new();
+    let canned = |method: &[u8]| {
+        let method = Method::from_bytes(method).unwrap();
+        fake.with(|s| s.canned.push((method, StatusCode::BAD_REQUEST, vec![], "")));
+    };
+    for exclusive in [true, false] {
+        canned(b"MKCOL");
+        assert_eq!(w.make_dir(b"/f", exclusive, &c).await.unwrap_err().name, ErrorName::AlreadyExists);
+    }
+    for (method, name) in [(&b"MOVE"[..], "rename"), (b"COPY", "copy")] {
+        canned(method);
+        let e = if name == "rename" {
+            w.rename(b"/d", b"/f", RenameMode::NoReplace, &c).await
+        } else {
+            w.copy(b"/d", b"/f", true, RenameMode::NoReplace, &c).await
+        };
+        assert_eq!(e.unwrap_err().name, ErrorName::AlreadyExists, "{name}");
+    }
+    canned(b"MOVE");
+    let e = w.rename(b"/d", b"/new", RenameMode::NoReplace, &c).await.unwrap_err();
+    assert_eq!((e.name, e.detail.as_str()), (ErrorName::ProtocolError, "HTTP 400 Bad Request"));
+    canned(b"MOVE");
+    let e = w.rename(b"/f", b"/d", RenameMode::NoReplace, &c).await.unwrap_err();
+    assert_eq!(e.name, ErrorName::ProtocolError, "a file move keeps the server's answer");
 }
 
 #[tokio::test]
