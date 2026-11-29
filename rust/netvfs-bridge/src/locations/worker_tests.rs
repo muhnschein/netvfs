@@ -257,6 +257,33 @@ fn kick_cancels_only_a_canceled_running_item() {
 }
 
 #[test]
+fn a_cancel_that_comes_after_its_item_ended_leaves_the_next_item_alone() {
+    let mock = Mock::new();
+    let w = worker(&mock);
+    let (tx, rx) = mpsc::channel();
+    let ended = task();
+    let flag = Arc::clone(&ended.cancel);
+    mock.hold_reset(true);
+    w.post(ended, reporting(&tx, Ok(())));
+    assert_eq!(recv(&rx), Seen::Conn(1));
+    mock.wait_for("reset 1", 1);
+    flag.store(true, Ordering::Release);
+    w.kick();
+    mock.hold_reset(false);
+    let (seen, canceled) = mpsc::channel();
+    w.post(
+        task(),
+        Box::new(move |turn: Turn<'_, Mock>| {
+            seen.send(turn.ready.as_ref().map(|c| (c.id, c.canceled())).ok()).unwrap();
+            Ok(())
+        }),
+    );
+    assert_eq!(canceled.recv_timeout(Duration::from_secs(10)).unwrap(), Some((1, false)));
+    wait_idle(&w);
+    assert_eq!(mock.count("cancel"), 0, "{:?}", mock.log());
+}
+
+#[test]
 fn handles_live_with_their_connection() {
     let mock = Mock::new();
     let w = worker(&mock);

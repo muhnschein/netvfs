@@ -940,9 +940,13 @@ Result FakeBackend::upload(QIODevice *source, const QString &path, const UploadO
     for (;;) {
         if (m_canceled || (progress && progress->canceled()))
             return Result(Error::Canceled);
-        const QByteArray chunk = source->read(ChunkSize);
-        if (chunk.isEmpty())
+        QByteArray chunk(ChunkSize, Qt::Uninitialized);
+        const qint64 got = source->read(chunk.data(), ChunkSize);
+        if (got < 0)
+            return Result(Error::Internal, QStringLiteral("Cannot read the source"));
+        if (got == 0)
             break;
+        chunk.truncate(int(got));
         sleepChunk(delay);
         QMutexLocker lock(&m_server->mutex);
         if (!m_server->nodes.contains(resolved))
