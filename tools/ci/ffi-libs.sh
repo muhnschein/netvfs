@@ -14,7 +14,8 @@ if [ "$asan" = "--asan" ]; then
     set -- -spec linux-clang "QMAKE_CC=$cc" "QMAKE_CXX=$cxx" "QMAKE_LINK=$cxx" "QMAKE_LINK_SHLIB=$cxx" \
         "QMAKE_CXXFLAGS+=$flags" "QMAKE_CFLAGS+=$flags" "QMAKE_LFLAGS+=-fsanitize=address"
 fi
-for dir in src/core tests/common tests/fakeplugin src/bridge/ffi tests/bridge/ffifake; do
+for dir in src/core tests/common tests/fakeplugin src/bridge/ffi tests/bridge/ffifake tests/backends/rs/lib \
+    tests/backends/rs/plugin; do
     mkdir -p "$build/$dir"
     (cd "$build/$dir" && "$qmake" "$@" "$root/$dir"/*.pro && make -j"$(getconf _NPROCESSORS_ONLN)")
 done

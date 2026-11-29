@@ -150,7 +150,8 @@ fn wait_for_loop(ffi: Ffi) {
     rx.recv().expect("the Qt loop runs");
 }
 
-fn off_qt_thread<R: Send>(h: Harness, work: impl FnOnce(&Harness) -> R + Send) -> R {
+/// Runs `work` on a thread of its own while this (main) thread serves the Qt event loop, until `work` returns; `init` must have run on this thread.
+pub fn off_qt_thread<R: Send>(h: Harness, work: impl FnOnce(&Harness) -> R + Send) -> R {
     thread::scope(|s| {
         let worker = s.spawn(move || {
             let _quit = QuitOnDrop(h.ffi);
@@ -542,6 +543,8 @@ pub struct Setup {
     /// Pooled connections without work are closed after this (at the
     /// core's next maintenance).
     pub connection_idle: Duration,
+    /// The accounts at the start; `None`: account 1 of the fake backend.
+    pub accounts: Option<Vec<AccountLocation>>,
 }
 
 impl Default for Setup {
@@ -553,6 +556,7 @@ impl Default for Setup {
             handoff_conf: None,
             hang_accounts: false,
             connection_idle: crate::locations::pool::CONNECTION_IDLE,
+            accounts: None,
         }
     }
 }
@@ -598,7 +602,7 @@ impl Fixture {
             std::fs::write(&config.handoff_config, conf).expect("handoff.conf");
         }
         let accounts = FakeAccounts::default();
-        accounts.state().accounts.push(FakeAccounts::fake_account(1));
+        accounts.state().accounts = setup.accounts.unwrap_or_else(|| vec![FakeAccounts::fake_account(1)]);
         accounts.state().hang = setup.hang_accounts;
         let (prompt, nearby, launcher, drives, network) = (
             FakePrompt::default(),

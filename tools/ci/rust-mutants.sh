@@ -46,6 +46,7 @@ use_ffi_libs() {
     export NETVFS_BRIDGE_FFI="$lib/netvfs/libnetvfs-bridge-ffi.so"
     export NETVFS_BRIDGE_FFI_FAKE="$lib/libnetvfs-bridge-ffi-fake.so"
     export NETVFS_BACKEND_PATH="$lib/netvfs/test-backends"
+    export NETVFS_RS_LIB="$(cd "$1" && pwd)/rust-target/rs-test/libnetvfs_rs.so"
     export QT_QPA_PLATFORM=offscreen
 }
 
