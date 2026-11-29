@@ -501,7 +501,7 @@ Result FakeBackend::stat(const QString &path, Entry *out)
         return notFound(k);
     Entry e = entryFor(resolved, m_server->nodes.value(resolved), false);
     e.name = Paths::fileName(k);
-    if (m_server->reportSizeMismatch && k.endsWith(QLatin1String(".part")))
+    if (m_server->reportSizeMismatch && k.endsWith(QLatin1String(".partial")))
         e.size += 1;
     if (out)
         *out = e;

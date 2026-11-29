@@ -102,6 +102,16 @@ cli_capabilities() {
     echo "$caps" | grep -q Search
 }
 
+cli_put_round_trip() {
+    cli="$build/bin/netvfs-cli"
+    url="davs://alice@127.0.0.1:$port/remote.php/dav/files/alice"
+    pin=$("$cli" --url "$url" identify | sed -n 2p)
+    printf 'uploaded through a temporary name\n' >"$work/put-$version.txt"
+    NETVFS_SECRET="$password" "$cli" --url "$url" --host-key "$pin" put "$work/put-$version.txt" /put.txt
+    NETVFS_SECRET="$password" "$cli" --url "$url" --host-key "$pin" get /put.txt "$work/got-$version.txt"
+    cmp "$work/put-$version.txt" "$work/got-$version.txt"
+}
+
 conformance() {
     pin=$("$build/bin/netvfs-cli" --url "davs://127.0.0.1:$port/remote.php/dav/files/alice" identify | sed -n 2p)
     cat > "$work/conformance-$version.json" <<JSON
@@ -137,6 +147,7 @@ suite() {
     fi
     check "Nextcloud $version: rust/netvfs-webdav/tests/nextcloud.rs" nextcloud_tests
     check "Nextcloud $version: netvfs-cli reports DeepETags and Search" cli_capabilities
+    check "Nextcloud $version: netvfs-cli put and get round-trip a file" cli_put_round_trip
     check "Nextcloud $version: tst_conformance" conformance
     docker rm -fv "$name" >/dev/null 2>&1 || true
     return $status
