@@ -280,7 +280,8 @@ private:
         server->addDir(dir + QStringLiteral("/subdir"));
         server->addFile(dir + QStringLiteral("/b.tar"), "bee");
         server->addFile(dir + QStringLiteral("/a.tar"), "ay");
-        server->addFile(dir + QStringLiteral("/c.tar.part"), "partial");
+        server->addFile(dir + QStringLiteral("/c.tar.partial"), "partial");
+        server->addFile(dir + QStringLiteral("/d.tar.part"), "partial from netvfs 2.0.0");
     }
 
 private slots:
@@ -473,9 +474,13 @@ private slots:
         const QString dir = QStringLiteral("Backups/device-1");
         {
             FakeServer *server = FakeServer::instance();
-            server->addFile(dir + QStringLiteral("/old.tar.part"), "x",
+            server->addFile(dir + QStringLiteral("/old.tar.partial"), "x",
                             QDateTime::currentDateTimeUtc().addSecs(-25 * 3600));
-            server->addFile(dir + QStringLiteral("/recent.tar.part"), "y",
+            server->addFile(dir + QStringLiteral("/recent.tar.partial"), "y",
+                            QDateTime::currentDateTimeUtc().addSecs(-3600));
+            server->addFile(dir + QStringLiteral("/older.tar.part"), "x",
+                            QDateTime::currentDateTimeUtc().addSecs(-25 * 3600));
+            server->addFile(dir + QStringLiteral("/newer.tar.part"), "y",
                             QDateTime::currentDateTimeUtc().addSecs(-3600));
         }
         BackupClient *client = makeClient(Op::Backup, id);
@@ -487,8 +492,10 @@ private slots:
         QCOMPARE(before.value(0), QStringLiteral("connect"));
         QCOMPARE(before.value(1), QStringLiteral("authenticate"));
         QVERIFY(before.contains(QStringLiteral("makeDir:") + dir));
-        QVERIFY(before.contains(QStringLiteral("removeFile:") + dir + QStringLiteral("/old.tar.part")));
-        QVERIFY(!before.contains(QStringLiteral("removeFile:") + dir + QStringLiteral("/recent.tar.part")));
+        QVERIFY(before.contains(QStringLiteral("removeFile:") + dir + QStringLiteral("/old.tar.partial")));
+        QVERIFY(!before.contains(QStringLiteral("removeFile:") + dir + QStringLiteral("/recent.tar.partial")));
+        QVERIFY(before.contains(QStringLiteral("removeFile:") + dir + QStringLiteral("/older.tar.part")));
+        QVERIFY(!before.contains(QStringLiteral("removeFile:") + dir + QStringLiteral("/newer.tar.part")));
         QCOMPARE(before.last(), QStringLiteral("disconnect"));
 
         QTest::qWait(50);
@@ -503,13 +510,13 @@ private slots:
 
         const QString remote = dir + QLatin1Char('/') + QFileInfo(archive).fileName();
         QCOMPARE(FakeServer::instance()->fileData(remote), service->archiveContent);
-        QVERIFY(!serverHas(remote + QStringLiteral(".part")));
-        QVERIFY(serverHas(dir + QStringLiteral("/recent.tar.part")));
-        QVERIFY(!serverHas(dir + QStringLiteral("/old.tar.part")));
+        QVERIFY(!serverHas(remote + QStringLiteral(".partial")));
+        QVERIFY(serverHas(dir + QStringLiteral("/recent.tar.partial")));
+        QVERIFY(!serverHas(dir + QStringLiteral("/old.tar.partial")));
         QCOMPARE(serverLog().count(QStringLiteral("connect")), 2);
         QCOMPARE(serverLog().count(QStringLiteral("disconnect")), 2);
-        QVERIFY(serverLog().contains(QStringLiteral("upload:") + remote + QStringLiteral(".part")));
-        QVERIFY(serverLog().contains(QStringLiteral("rename:") + remote + QStringLiteral(".part->") + remote
+        QVERIFY(serverLog().contains(QStringLiteral("upload:") + remote + QStringLiteral(".partial")));
+        QVERIFY(serverLog().contains(QStringLiteral("rename:") + remote + QStringLiteral(".partial->") + remote
                                      + QStringLiteral(":replace")));
         QCOMPARE(FakeServer::instance()->node(remote).mode, 0600);
         QCOMPARE(FakeServer::instance()->lastParams.option(QStringLiteral("dir_mode")), QStringLiteral("0700"));
@@ -740,7 +747,7 @@ private slots:
             QVERIFY(outcome.d->message.contains(QStringLiteral("NoSpace")));
         const QString remote = QStringLiteral("Backups/device-1/") + QFileInfo(archive).fileName();
         QVERIFY(!serverHas(remote));
-        QVERIFY(!serverHas(remote + QStringLiteral(".part")));
+        QVERIFY(!serverHas(remote + QStringLiteral(".partial")));
         QCOMPARE(serverLog().join(QLatin1Char(' ')).contains(QStringLiteral("upload:")), !noSpace);
         QVERIFY(!QFile::exists(archive));
     }
@@ -774,7 +781,7 @@ private slots:
         QCOMPARE(outcome.d->code, int(Buteo::SyncResults::CONNECTION_ERROR));
         const QString remote = QStringLiteral("Backups/device-1/") + QFileInfo(archive).fileName();
         QVERIFY(!serverHas(remote));
-        QVERIFY(!serverHas(remote + QStringLiteral(".part")));
+        QVERIFY(!serverHas(remote + QStringLiteral(".partial")));
         QVERIFY(!QFile::exists(archive));
         QCOMPARE(FakeServer::instance()->liveBackends, 0);
         QVERIFY(fixture->value(id, QStringLiteral("netvfs/attention")).toString().isEmpty());
@@ -984,7 +991,8 @@ private slots:
         server->addSymlink(QStringLiteral("Backups/device-1/dangling.tar"), QStringLiteral("nowhere"));
         server->addSpecial(QStringLiteral("Backups/device-1/fifo"));
         server->addDir(QStringLiteral("Backups/device-1/sub"));
-        server->addFile(QStringLiteral("Backups/device-1/c.tar.part"), "c");
+        server->addFile(QStringLiteral("Backups/device-1/c.tar.partial"), "c");
+        server->addFile(QStringLiteral("Backups/device-1/d.tar.part"), "d");
         Outcome outcome = run(makeClient(Op::BackupQuery, id));
         QCOMPARE(outcome.d->successes, 1);
         QCOMPARE(service->cloudBackups.at(0).second,
@@ -1071,7 +1079,7 @@ private slots:
         Outcome outcome = run(makeClient(Op::BackupRestore, id, target));
         QCOMPARE(outcome.d->successes, 1);
         QCOMPARE(readFile(target), QByteArray(200 * 1024, 'r'));
-        QVERIFY(!QFile::exists(target + QStringLiteral(".part")));
+        QVERIFY(!QFile::exists(target + QStringLiteral(".partial")));
         QVERIFY(serverLog().contains(QStringLiteral("download:Backups/device-1/b.tar")));
         QVERIFY(service->createCalls.isEmpty());
         QVERIFY(service->cloudBackups.isEmpty());
@@ -1086,7 +1094,7 @@ private slots:
         QVERIFY2(outcome.d->message.contains(QStringLiteral("The backup missing.tar does not exist in Backups/device-1")),
                  qPrintable(outcome.d->message));
         QVERIFY(!QFile::exists(target));
-        QVERIFY(!QFile::exists(target + QStringLiteral(".part")));
+        QVERIFY(!QFile::exists(target + QStringLiteral(".partial")));
 
         outcome = run(makeClient(Op::BackupRestore, id));
         QCOMPARE(outcome.d->code, int(Buteo::SyncResults::INTERNAL_ERROR));
@@ -1128,7 +1136,7 @@ private slots:
         QCOMPARE(outcome.d->errors, 1);
         QCOMPARE(outcome.d->code, code);
         QVERIFY(!QFile::exists(target));
-        QVERIFY(!QFile::exists(target + QStringLiteral(".part")));
+        QVERIFY(!QFile::exists(target + QStringLiteral(".partial")));
     }
 
     void restoreCanceledEarly()

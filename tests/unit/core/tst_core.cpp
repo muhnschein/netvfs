@@ -538,7 +538,7 @@ private slots:
         QVERIFY(server->nodes.value(QStringLiteral(".ssh")).isDir());
         QCOMPARE(server->node(QStringLiteral(".ssh/authorized_keys")).mode, 0600);
         QCOMPARE(server->fileData(QStringLiteral(".ssh/authorized_keys")), QByteArray("ssh-ed25519 AAAAC3Nza sailfish-backup\n"));
-        QVERIFY(server->log.contains(QStringLiteral("rename:.ssh/authorized_keys.part->.ssh/authorized_keys:replace")));
+        QVERIFY(server->log.contains(QStringLiteral("rename:.ssh/authorized_keys.partial->.ssh/authorized_keys:replace")));
 
         server->addFile(QStringLiteral(".ssh/authorized_keys"), "no-pty ssh-ed25519 AAAAC3Nza old comment");
         QVERIFY(NetVfs::installAuthorizedKey(&backend, line).ok());
