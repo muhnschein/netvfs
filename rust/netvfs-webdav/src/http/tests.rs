@@ -92,6 +92,24 @@ async fn error_pages_up_to_64_kib_are_read_to_keep_the_connection() {
     }
 }
 
+#[tokio::test]
+async fn an_error_page_keeps_its_first_4_kib_and_the_connection() {
+    let fake = Fake::start(Cert::Trusted).await;
+    let mut http = http_to(fake.addr, LONG, STALE_AFTER);
+    round_trip(&mut http, options()).await;
+    let before = connections(&fake);
+    let page: String = (0..60_000).map(|i| char::from(b'a' + u8::try_from(i % 26).unwrap())).collect();
+    fake.with(|s| s.canned.push((Method::GET, StatusCode::BAD_REQUEST, vec![], leak(page.clone()))));
+    let (head, body) = http.send(Req::new(Method::GET, b"/".to_vec())).await.unwrap().into_parts();
+    assert_eq!(head.status, StatusCode::BAD_REQUEST);
+    assert_eq!(http.error_page(body, MAX_ERROR_BODY).await, page.as_bytes()[..ERROR_PAGE_KEPT]);
+    round_trip(&mut http, options()).await;
+    assert_eq!(connections(&fake), before);
+    fake.with(|s| s.canned.push((Method::GET, StatusCode::BAD_REQUEST, vec![], "short page")));
+    let (_, body) = http.send(Req::new(Method::GET, b"/".to_vec())).await.unwrap().into_parts();
+    assert_eq!(http.error_page(body, MAX_ERROR_BODY).await, b"short page");
+}
+
 const CAP: usize = 1024 * 1024;
 
 async fn read_body(http: &mut Http, cap: usize) -> Result<Vec<u8>, Status> {
