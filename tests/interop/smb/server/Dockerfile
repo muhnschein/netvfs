@@ -3,7 +3,7 @@ ARG BASE=mirror.gcr.io/library/ubuntu:24.04
 FROM ${BASE}
 ENV DEBIAN_FRONTEND=noninteractive
 RUN apt-get update \
- && apt-get install -y --no-install-recommends samba smbclient tcpdump python3 \
+ && apt-get install -y --no-install-recommends samba samba-vfs-modules smbclient tcpdump python3 \
  && rm -rf /var/lib/apt/lists/* \
  && cp /etc/samba/smb.conf /etc/samba/smb.conf.dist
 COPY conf/ /opt/netvfs/conf/
