@@ -222,6 +222,8 @@ pub struct Counters {
     pub pools: usize,
     /// Whether the discovery runs.
     pub discovering: bool,
+    /// Heap trims: times the core went quiet, with no connection, job, request or handle left.
+    pub trims: usize,
 }
 
 #[derive(Debug)]
@@ -413,6 +415,8 @@ pub(crate) struct Core {
     state_signal: StateSignal,
     sessions: BTreeMap<SessionId, Session>,
     idle_deadline: Option<Instant>,
+    quiet: bool,
+    trims: usize,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -514,6 +518,8 @@ impl Core {
             state_signal,
             sessions: BTreeMap::new(),
             idle_deadline: None,
+            quiet: true,
+            trims: 0,
             config,
         }
     }
@@ -526,6 +532,7 @@ impl Core {
         );
         loop {
             self.update_idle();
+            self.update_quiet();
             let (idle, nearby, states) = (self.idle_deadline, self.nearby.due(), self.states.due());
             let flow = tokio::select! {
                 event = rx.recv() => match event {
@@ -597,6 +604,7 @@ impl Core {
             copy_jobs: self.copy_jobs.len(),
             pools: self.book.pools().iter().count(),
             discovering: self.nearby.is_running(),
+            trims: self.trims,
         }
     }
 
@@ -606,6 +614,24 @@ impl Core {
             && self.quota.active_requests() == 0
             && self.copy_jobs.is_idle()
             && !self.prompt.is_shown()
+    }
+
+    fn is_quiet(&self) -> bool {
+        self.quota.running_jobs() == 0
+            && self.quota.active_requests() == 0
+            && self.quota.open_handles() == 0
+            && self.copy_jobs.is_idle()
+            && self.book.pools().closing() == 0
+            && self.book.pools().iter().all(|p| p.connection_count() == 0 && p.pending_count() == 0)
+    }
+
+    fn update_quiet(&mut self) {
+        let quiet = self.is_quiet();
+        if quiet && !self.quiet {
+            crate::sys::malloc::trim();
+            self.trims = self.trims.saturating_add(1);
+        }
+        self.quiet = quiet;
     }
 
     fn update_idle(&mut self) {
