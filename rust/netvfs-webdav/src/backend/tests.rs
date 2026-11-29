@@ -1114,6 +1114,52 @@ async fn uploads() {
     assert_eq!(fake.get("/empty"), Some(file(b"")));
 }
 
+#[tokio::test]
+async fn an_upload_from_a_stream_of_known_size_sends_its_length() {
+    let fake = server(Cert::Trusted).await;
+    let mut w = signed_in(&fake, "").await;
+    let data: Vec<u8> = (0..300_000u32).map(|i| (i % 251) as u8).collect();
+    let options = WriteOptions { expected_size: Some(300_000), ..WriteOptions::default() };
+    let mut p = Moves::quiet();
+    w.upload(b"/f", &options, &mut Data(data.clone(), 0, false), &mut p, &CancelToken::new()).await.unwrap();
+    assert_eq!(fake.get("/f"), Some(Node::File(data)));
+    assert_eq!(p.last, (300_000, Some(300_000)));
+    let put = fake.seen().into_iter().find(|s| s.method == Method::PUT).unwrap();
+    assert_eq!(put.headers.get("content-length").unwrap(), "300000");
+    assert!(put.headers.get("transfer-encoding").is_none());
+}
+
+#[tokio::test]
+async fn an_upload_trusts_its_source_over_the_expected_size() {
+    let fake = server(Cert::Trusted).await;
+    let mut w = signed_in(&fake, "").await;
+    let options = WriteOptions { expected_size: Some(9), ..WriteOptions::default() };
+    w.upload(b"/f", &options, &mut Data(b"new".to_vec(), 0, true), &mut Moves::quiet(), &CancelToken::new())
+        .await
+        .unwrap();
+    assert_eq!(fake.get("/f"), Some(file(b"new")));
+    let put = fake.seen().into_iter().find(|s| s.method == Method::PUT).unwrap();
+    assert_eq!(put.headers.get("content-length").unwrap(), "3");
+}
+
+#[tokio::test]
+async fn an_upload_from_a_stream_shorter_than_expected_fails() {
+    let fake = server(Cert::Trusted).await;
+    let mut w = signed_in(&fake, "").await;
+    let c = CancelToken::new();
+    let options = WriteOptions { expected_size: Some(9), ..WriteOptions::default() };
+    let e = w
+        .upload(b"/f", &options, &mut Data(b"new".to_vec(), 0, false), &mut Moves::quiet(), &c)
+        .await
+        .unwrap_err();
+    assert_eq!(e.name, ErrorName::ConnectionLost);
+    assert_eq!(fake.get("/f"), None);
+    w.upload(b"/f", &WriteOptions::default(), &mut Data(b"again".to_vec(), 0, true), &mut Moves::quiet(), &c)
+        .await
+        .unwrap();
+    assert_eq!(fake.get("/f"), Some(file(b"again")));
+}
+
 struct Zeros {
     left: usize,
     largest: usize,

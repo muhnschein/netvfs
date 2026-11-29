@@ -169,7 +169,7 @@ pub async fn upload(
         return Err(Status::unsupported("WebDAV cannot append to a file"));
     }
     let decoded = dav.base.resolve(path, false)?;
-    let size = source.size();
+    let size = source.size().or(options.expected_size);
     let (tx, rx) = mpsc::channel::<Bytes>(2);
     let mut req = Req::new(Method::PUT, decoded).body(Body::Stream(rx, size));
     if options.disposition == Disposition::CreateNew {
