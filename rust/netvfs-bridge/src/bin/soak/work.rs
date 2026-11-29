@@ -5,7 +5,9 @@ use crate::data::{Checker, Compared, Stream};
 use crate::deadline::Deadline;
 use crate::router::{Key, Next, Router};
 use netvfs_bridge_proto::zvariant::Fd;
-use netvfs_bridge_proto::{BridgeError, Connection, Opts, Signal, WireLocation, value_bytes, value_i64};
+use netvfs_bridge_proto::{
+    BridgeError, Connection, Opts, Signal, WireLocation, value_bytes, value_i64, value_str,
+};
 use std::future::Future;
 use std::io::{self, PipeReader, PipeWriter, Read as _, Write as _};
 use std::os::fd::AsFd as _;
@@ -117,6 +119,24 @@ pub fn reads_handles(flags: &[String]) -> bool {
     flags.iter().any(|f| f == "ReadHandles")
 }
 
+pub fn told(name: &str, message: &str, detail: Option<&str>) -> String {
+    let mut said = name.to_owned();
+    if !name.is_empty() && !message.is_empty() {
+        said = format!("{said}: {message}");
+    }
+    match detail {
+        Some(d) if !name.is_empty() && !d.is_empty() && d != message => format!("{said} ({d})"),
+        _ => said,
+    }
+}
+
+#[derive(Debug)]
+struct Finish {
+    name: String,
+    said: String,
+    retry_ms: Option<i64>,
+}
+
 pub fn ended(what: &str, error: &str) -> Outcome<()> {
     if error.is_empty() { Ok(()) } else { Err(format!("{what}: {error}")) }
 }
@@ -174,16 +194,17 @@ impl Client {
         }
     }
 
-    async fn job_end(&self, job: u32, what: &str) -> Outcome<String> {
-        self.job_end_retry(job, what).await.map(|(error, _)| error)
-    }
-
-    async fn job_end_retry(&self, job: u32, what: &str) -> Outcome<(String, Option<i64>)> {
+    async fn job_end(&self, job: u32, what: &str) -> Outcome<Finish> {
         let mut waiter = self.router.take(Key::Job(job));
         loop {
             match waiter.next(GUARD).await {
-                Ok(Signal::JobFinished { error, extra, .. }) => {
-                    return Ok((error, extra.get("retryAfterMs").and_then(|v| value_i64(v))));
+                Ok(Signal::JobFinished { error, message, extra, .. }) => {
+                    let detail = extra.get("detail").and_then(|v| value_str(v));
+                    return Ok(Finish {
+                        said: told(&error, &message, detail.as_deref()),
+                        name: error,
+                        retry_ms: extra.get("retryAfterMs").and_then(|v| value_i64(v)),
+                    });
                 }
                 Ok(_) => {}
                 Err(Next::Closed) => {
@@ -202,19 +223,20 @@ impl Client {
         let end = Deadline::after(GUARD);
         loop {
             let job = self.retry_busy(what, &mut start).await?;
-            let (error, retry) = self.job_end_retry(job, what).await?;
-            match job_end(&error, end) {
+            let finish = self.job_end(job, what).await?;
+            match job_end(&finish.name, end) {
                 JobEnd::Done => return Ok(()),
                 JobEnd::Retry => {
-                    tokio::time::sleep(retry_wait(retry.and_then(|ms| u64::try_from(ms).ok()))).await;
+                    tokio::time::sleep(retry_wait(finish.retry_ms.and_then(|ms| u64::try_from(ms).ok())))
+                        .await;
                 }
-                JobEnd::Failed => return Err(format!("{what}: {error}")),
+                JobEnd::Failed => return Err(format!("{what}: {}", finish.said)),
             }
         }
     }
 
     async fn job_ok(&self, job: u32, what: &str) -> Outcome<()> {
-        ended(what, &self.job_end(job, what).await?)
+        ended(what, &self.job_end(job, what).await?.said)
     }
 
     async fn list_names(&self, loc: &str, dir: &[u8]) -> Outcome<Vec<String>> {
@@ -227,8 +249,8 @@ impl Client {
                 Ok(Signal::ListBatch { entries, .. }) => {
                     names.extend(entries.into_iter().map(|e| String::from_utf8_lossy(&e.name).into_owned()));
                 }
-                Ok(Signal::ListDone { error, .. }) => {
-                    ended(&what, &error)?;
+                Ok(Signal::ListDone { error, message, .. }) => {
+                    ended(&what, &told(&error, &message, None))?;
                     names.sort();
                     return Ok(names);
                 }
@@ -349,9 +371,11 @@ impl Client {
                 .map_err(|_e| format!("{what}: hang, the bridge stopped reading"))?
                 .map_err(|_e| format!("{what}: the bridge closed the pipe early"))?;
             self.retry_busy("Cancel", || self.conn.proxy().cancel(job)).await?;
-            match self.job_end(job, &what).await?.as_str() {
-                CANCELED => Ok(()),
-                other => Err(format!("{what}: ended with \"{other}\", not {CANCELED}")),
+            let finish = self.job_end(job, &what).await?;
+            if finish.name == CANCELED {
+                Ok(())
+            } else {
+                Err(format!("{what}: ended with \"{}\", not {CANCELED}", finish.said))
             }
         }
         .await;
@@ -377,9 +401,11 @@ impl Client {
                 .map_err(|_e| format!("{what}: hang, the bridge stopped writing"))?
                 .map_err(|_e| format!("{what}: the download ended early"))?;
             self.retry_busy("Cancel", || self.conn.proxy().cancel(job)).await?;
-            match self.job_end(job, &what).await?.as_str() {
-                CANCELED => Ok(()),
-                other => Err(format!("{what}: ended with \"{other}\", not {CANCELED}")),
+            let finish = self.job_end(job, &what).await?;
+            if finish.name == CANCELED {
+                Ok(())
+            } else {
+                Err(format!("{what}: ended with \"{}\", not {CANCELED}", finish.said))
             }
         }
         .await;
@@ -613,6 +639,17 @@ mod tests {
         assert!(reads_handles(&["Search".to_owned(), "ReadHandles".to_owned()]));
         assert!(!reads_handles(&["Search".to_owned()]));
         assert!(!reads_handles(&[]));
+    }
+
+    #[test]
+    fn a_failure_is_told_with_its_message_and_a_different_detail() {
+        assert_eq!(told("", "ignored", Some("ignored too")), "");
+        assert_eq!(told("ProtocolError", "", None), "ProtocolError");
+        assert_eq!(told("ProtocolError", "", Some("")), "ProtocolError");
+        assert_eq!(told("ProtocolError", "bad", None), "ProtocolError: bad");
+        assert_eq!(told("ProtocolError", "bad", Some("bad")), "ProtocolError: bad");
+        assert_eq!(told("ProtocolError", "bad", Some("NT 0x1")), "ProtocolError: bad (NT 0x1)");
+        assert_eq!(told("ProtocolError", "", Some("NT 0x1")), "ProtocolError (NT 0x1)");
     }
 
     #[test]
