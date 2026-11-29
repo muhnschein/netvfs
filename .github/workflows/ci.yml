@@ -56,16 +56,21 @@ jobs:
         if: steps.proven.outputs.cache-hit == 'true'
         run: echo "Mutation jobs skipped. This change passed them in $(cat mutation-proof/run)" | tee -a "$GITHUB_STEP_SUMMARY"
       - name: Cache cargo-mutants
-        if: steps.proof.outcome == 'success' && steps.proven.outputs.cache-hit != 'true'
+        if: >-
+          github.event_name == 'push' ||
+          (steps.proof.outcome == 'success' && steps.proven.outputs.cache-hit != 'true')
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
         with:
           path: ~/.cargo/bin/cargo-mutants
           key: cargo-mutants-${{ env.MUTANTS_VERSION }}-ubuntu-24.04
+      - name: Install cargo-mutants
+        if: >-
+          github.event_name == 'push' ||
+          (steps.proof.outcome == 'success' && steps.proven.outputs.cache-hit != 'true')
+        run: ./tools/ci/cargo-tool.sh cargo-mutants "$MUTANTS_VERSION"
       - id: shards
         if: steps.proof.outcome == 'success' && steps.proven.outputs.cache-hit != 'true'
-        run: |
-          ./tools/ci/cargo-tool.sh cargo-mutants "$MUTANTS_VERSION"
-          ./tools/ci/rust-mutants.sh shards HEAD^1 25 12 >>"$GITHUB_OUTPUT"
+        run: ./tools/ci/rust-mutants.sh shards HEAD^1 25 12 >>"$GITHUB_OUTPUT"
 
   ci-scripts:
     name: CI scripts (selftests)
