@@ -90,3 +90,20 @@ jobs:
           CLANG_MAJOR=$major ./tools/ci/ffi-libs.sh build-ffi-asan --asan
       - name: Tests under ASan + LSan
         run: ./tools/ci/rust-sanitize.sh "$SANITIZER_NIGHTLY" build-ffi-asan
+  nextcloud-stable:
+    name: Interop against Nextcloud's newest stable release
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          submodules: recursive
+          persist-credentials: false
+      - name: Install dependencies
+        run: ./tools/ci/install-host-deps.sh
+      - name: Build
+        run: make -j"$(nproc)"
+      - name: Nextcloud suite on the stable tag
+        env:
+          NETVFS_NEXTCLOUD_VERSIONS: stable
+        run: ./tests/interop/nextcloud/run.sh build
