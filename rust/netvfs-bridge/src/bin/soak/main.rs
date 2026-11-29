@@ -44,9 +44,12 @@ struct Shared {
 
 impl Shared {
     fn sample(&self, kind: Kind, round: u32, settled: bool, usage: Usage) -> Sample {
-        let at = self.started.elapsed();
-        let warm_up = self.length.is_warm_up(round, at);
-        let s = Sample { at, round, kind, warm_up, settled, usage };
+        let warm_up = self.length.is_warm_up(round, self.started.elapsed());
+        self.sample_as(kind, round, warm_up, settled, usage)
+    }
+
+    fn sample_as(&self, kind: Kind, round: u32, warm_up: bool, settled: bool, usage: Usage) -> Sample {
+        let s = Sample { at: self.started.elapsed(), round, kind, warm_up, settled, usage };
         self.samples.lock().unwrap_or_else(PoisonError::into_inner).push(s);
         s
     }
@@ -123,7 +126,7 @@ async fn idle_point(
     let base = verdict::baseline(&shared.samples());
     let Some(base) = judged_against(base, warm_up) else {
         tokio::time::sleep(quiet).await;
-        return Ok(shared.sample(Kind::Idle, round, true, read()?));
+        return Ok(shared.sample_as(Kind::Idle, round, warm_up, true, read()?));
     };
     let end = Deadline::after(SETTLE_GUARD);
     loop {
@@ -131,10 +134,10 @@ async fn idle_point(
         if verdict::settled(&usage, &base) {
             tokio::time::sleep(TRIM_WAIT).await;
             let usage = read()?;
-            return Ok(shared.sample(Kind::Idle, round, verdict::settled(&usage, &base), usage));
+            return Ok(shared.sample_as(Kind::Idle, round, warm_up, verdict::settled(&usage, &base), usage));
         }
         if end.passed() {
-            return Ok(shared.sample(Kind::Idle, round, false, usage));
+            return Ok(shared.sample_as(Kind::Idle, round, warm_up, false, usage));
         }
         tokio::time::sleep(POLL).await;
     }
@@ -402,6 +405,25 @@ mod tests {
         assert_eq!(listing(1, 2, true), Listing::Wrong);
         assert_eq!(listing(3, 2, false), Listing::Wrong);
         assert_eq!(listing(3, 2, true), Listing::Wrong);
+    }
+
+    #[test]
+    fn an_idle_point_keeps_the_warm_up_it_started_in() {
+        let shared = Shared {
+            started: Instant::now(),
+            length: Length::Time { total: Duration::from_hours(2), warm_up: Duration::from_hours(1) },
+            round: AtomicU32::new(0),
+            samples: Mutex::new(Vec::new()),
+        };
+        let usage = Usage { rss_kib: 7, hwm_kib: 8, fds: 9, threads: 4 };
+        let after = shared.sample_as(Kind::Idle, 3, false, true, usage);
+        let during = shared.sample(Kind::Idle, 3, false, usage);
+        assert_eq!(
+            (after.warm_up, after.round, after.kind, after.settled, after.usage),
+            (false, 3, Kind::Idle, true, usage)
+        );
+        assert_eq!((during.warm_up, during.settled), (true, false));
+        assert_eq!(shared.samples(), vec![after, during]);
     }
 
     #[test]
