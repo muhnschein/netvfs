@@ -683,13 +683,14 @@ async fn rename_without_replacing() {
         err(remote.rename(b"a", b"b", RenameMode::NoReplace, &c).await),
         named(ErrorName::AlreadyExists, "/home/u/b exists")
     );
-    assert_eq!(fake.requests(FXP_RENAME).len(), 1);
+    assert_eq!(fake.requests(FXP_RENAME), []);
     assert_eq!(fake.requests(FXP_LSTAT).len(), lstats + 1);
     assert_eq!(fake.data("/home/u/b"), Some(b"B".to_vec()));
     remote.rename(b"a", b"c", RenameMode::NoReplace, &c).await.unwrap();
     assert_eq!((fake.data("/home/u/a"), fake.data("/home/u/c")), (None, Some(b"A".to_vec())));
-    assert_eq!(fake.requests(FXP_RENAME)[1].strings, [b"/home/u/a".to_vec(), b"/home/u/c".to_vec()]);
-    assert_eq!(fake.requests(FXP_LSTAT).len(), lstats + 1);
+    assert_eq!(fake.requests(FXP_RENAME)[0].strings, [b"/home/u/a".to_vec(), b"/home/u/c".to_vec()]);
+    assert_eq!(fake.requests(FXP_LSTAT)[lstats + 1].strings, [b"/home/u/c".to_vec()]);
+    assert_eq!(fake.requests(FXP_LSTAT).len(), lstats + 2);
     assert_eq!(
         err(remote.rename(b"a", b"d", RenameMode::NoReplace, &c).await),
         named(ErrorName::NotFound, "/home/u/a: not found")
@@ -699,6 +700,70 @@ async fn rename_without_replacing() {
         err(remote.rename(b"c", b"e", RenameMode::NoReplace, &c).await),
         named(ErrorName::ProtocolError, "/home/u/c: cross-device")
     );
+}
+
+fn file_attrs() -> Vec<u8> {
+    crate::fake::encode_attrs(&Attrs { size: Some(1), permissions: Some(0o100_644), ..Attrs::default() })
+}
+
+#[tokio::test]
+async fn rename_without_replacing_changes_only_case_on_a_server_that_ignores_case() {
+    let fake = Fake::new();
+    fake.file("/home/u/a", b"A");
+    fake.rule(Rule::new(FXP_LSTAT, Action::Reply(FXP_ATTRS, file_attrs())).on("/home/u/A").once());
+    let mut remote = fake.remote().await;
+    remote.rename(b"a", b"A", RenameMode::NoReplace, &cancel()).await.unwrap();
+    assert_eq!((fake.data("/home/u/a"), fake.data("/home/u/A")), (None, Some(b"A".to_vec())));
+    assert_eq!(fake.requests(FXP_RENAME)[0].strings, [b"/home/u/a".to_vec(), b"/home/u/A".to_vec()]);
+    assert_eq!(fake.open_handles(), 0);
+}
+
+#[tokio::test]
+async fn rename_without_replacing_keeps_a_name_that_differs_from_the_source_beyond_case() {
+    let fake = Fake::new();
+    fake.file("/home/u/x", b"X");
+    fake.file("/home/u/b", b"B");
+    fake.rule(Rule::new(FXP_LSTAT, Action::Reply(FXP_ATTRS, file_attrs())).on("/home/u/B").once());
+    let mut remote = fake.remote().await;
+    assert_eq!(
+        err(remote.rename(b"x", b"B", RenameMode::NoReplace, &cancel()).await),
+        named(ErrorName::AlreadyExists, "/home/u/B exists")
+    );
+    assert_eq!(fake.requests(FXP_RENAME), []);
+}
+
+#[tokio::test]
+async fn rename_without_replacing_keeps_a_listed_name_that_differs_only_in_case() {
+    let fake = Fake::new();
+    fake.file("/home/u/a", b"a");
+    fake.file("/home/u/A", b"A");
+    let mut remote = fake.remote().await;
+    assert_eq!(
+        err(remote.rename(b"a", b"A", RenameMode::NoReplace, &cancel()).await),
+        named(ErrorName::AlreadyExists, "/home/u/A exists")
+    );
+    assert_eq!(fake.requests(FXP_RENAME), []);
+    assert_eq!(fake.data("/home/u/A"), Some(b"A".to_vec()));
+    assert_eq!(fake.open_handles(), 0);
+}
+
+#[tokio::test]
+async fn rename_without_replacing_refuses_a_case_change_when_the_folder_cannot_be_read() {
+    for kind in [FXP_OPENDIR, FXP_READDIR] {
+        let fake = Fake::new();
+        fake.file("/home/u/a", b"A");
+        fake.rule(Rule::new(FXP_LSTAT, Action::Reply(FXP_ATTRS, file_attrs())).on("/home/u/A").once());
+        fake.rule(Rule::new(kind, Action::Status(FX_PERMISSION_DENIED, "denied")).once());
+        let mut remote = fake.remote().await;
+        assert_eq!(
+            err(remote.rename(b"a", b"A", RenameMode::NoReplace, &cancel()).await),
+            named(ErrorName::AlreadyExists, "/home/u/A exists"),
+            "{kind}"
+        );
+        assert_eq!(fake.requests(kind).len(), 1, "{kind}");
+        assert_eq!(fake.requests(FXP_RENAME), [], "{kind}");
+        assert_eq!(fake.open_handles(), 0, "{kind}");
+    }
 }
 
 #[tokio::test]
