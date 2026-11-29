@@ -17,6 +17,7 @@ use std::process::ExitCode;
 const RUNTIME_THREAD: &str = "nvb-rt";
 const DEFAULT_LISTEN: &str = "systemd:";
 const APP_NAME: &str = "netvfs-bridge";
+const MALLOC_ARENAS: i32 = 2;
 
 #[derive(Debug, PartialEq, Eq)]
 struct Args {
@@ -49,6 +50,9 @@ fn main() -> ExitCode {
     let Some(args) = parse_args(std::env::args_os().skip(1).collect()) else { return usage() };
     let env = Env::from_process();
     log::init(Logger::new(Some(&args.consumer), env.logging_rules().as_deref()));
+    if let Err(e) = netvfs_bridge::cap_malloc_arenas(MALLOC_ARENAS) {
+        log::warning(format_args!("Cannot cap malloc arenas: {e}"));
+    }
     let consumer = match load_consumer(&env, &args.consumer) {
         Ok(consumer) => consumer,
         Err(status) => return fail(format_args!("{}", status.message)),

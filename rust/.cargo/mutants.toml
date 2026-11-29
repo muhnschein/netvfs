@@ -6,6 +6,7 @@ exclude_globs = [
     "netvfs-bridge/src/ffi/fake.rs",
     "netvfs-bridge/src/testing.rs",
     "netvfs-backend/src/mem/**",
+    "netvfs-faults/src/matrix.rs",
 ]
 
 exclude_re = [

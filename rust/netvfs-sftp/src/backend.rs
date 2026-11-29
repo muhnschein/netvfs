@@ -289,6 +289,11 @@ impl Backend for Sftp {
         ready.session.keep_alive(ready.settings.request_timeout, cancel).await
     }
 
+    fn alive(&mut self) -> bool {
+        let State::Ready(ready) = &self.state else { return false };
+        !ready.remote.client().is_ended()
+    }
+
     async fn stat(&mut self, path: &[u8], follow: bool, cancel: &CancelToken) -> Result<Entry, Status> {
         self.remote(cancel)?.stat(path, follow, cancel).await
     }

@@ -209,12 +209,14 @@ if [ "${NETVFS_SMB_CONFORMANCE_ONLY:-0}" != 1 ]; then
     "$build/tests/interop/smb/tst_interop_smb" "$@" || status=1
     [ $# -eq 0 ] || exit $status
     if [ "${NETVFS_SMB_RUST:-1}" != 0 ]; then
-        if (cd "$here/../../../rust" && cargo test --locked -q -p netvfs-smb --test samba); then
-            echo "PASS   : rust/netvfs-smb/tests/samba.rs"
-        else
-            echo "FAIL!  : rust/netvfs-smb/tests/samba.rs"
-            status=1
-        fi
+        for suite in samba faults; do
+            if (cd "$here/../../../rust" && cargo test --locked -q -p netvfs-smb --test "$suite"); then
+                echo "PASS   : rust/netvfs-smb/tests/$suite.rs"
+            else
+                echo "FAIL!  : rust/netvfs-smb/tests/$suite.rs"
+                status=1
+            fi
+        done
     fi
     head -c 3000000 /dev/urandom > "$work/cli.bin"
     set +e

@@ -13,7 +13,7 @@ use super::raw::{
 };
 use crate::erased::{DynBackend, DynRead, DynWrite};
 use crate::providers;
-use crate::runtime::{finish, run};
+use crate::runtime::{finish, now, run};
 use netvfs_vfs::{CancelToken, ListOptions, Prompter, RenameMode, Status};
 use std::any::Any;
 use std::cell::Cell;
@@ -243,6 +243,16 @@ pub unsafe extern "C" fn keep_alive(c: *mut NvrConn) -> *mut NvbError {
         let (mut state, cancel) = unsafe { conn(c) }?.enter()?;
         run(&cancel, state.backend.keep_alive(&cancel))
     })
+}
+
+pub unsafe extern "C" fn alive(c: *mut NvrConn) -> i32 {
+    let known = catch_unwind(AssertUnwindSafe(|| {
+        // SAFETY: contract.
+        let Ok(conn) = (unsafe { conn(c) }) else { return false };
+        let Ok((mut state, _)) = conn.enter() else { return true };
+        now(|| state.backend.alive()).unwrap_or(true)
+    }));
+    i32::from(known.unwrap_or(false))
 }
 
 pub unsafe extern "C" fn stat(

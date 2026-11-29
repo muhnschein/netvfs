@@ -26,6 +26,7 @@ pub trait DynBackend: Send {
     fn capabilities(&self) -> Capabilities;
     fn disconnect(&mut self) -> Call<'_, ()>;
     fn keep_alive<'a>(&'a mut self, cancel: &'a CancelToken) -> Call<'a, Result<(), Status>>;
+    fn alive(&mut self) -> bool;
     fn stat<'a>(
         &'a mut self,
         path: &'a [u8],
@@ -230,6 +231,10 @@ where
 
     fn keep_alive<'a>(&'a mut self, cancel: &'a CancelToken) -> Call<'a, Result<(), Status>> {
         Box::pin(async move { Backend::keep_alive(self, cancel).await })
+    }
+
+    fn alive(&mut self) -> bool {
+        Backend::alive(self)
     }
 
     fn stat<'a>(

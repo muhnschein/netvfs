@@ -99,6 +99,8 @@ public:
     virtual Result search(const QString &root, const QString &text, int limit, ListSink *sink);
     virtual Result spaceInfo(const QString &dir, SpaceInfo *out);
     virtual Result keepAlive() = 0;
+    // False once the connection is known gone; sends nothing, never waits.
+    virtual bool isAlive() = 0;
 
     // Thread-safe. In-flight call returns Canceled within 2 s.
     virtual void cancel() = 0;

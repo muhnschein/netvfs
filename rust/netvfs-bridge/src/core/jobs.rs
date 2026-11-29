@@ -10,9 +10,10 @@ use crate::jobs::remove::remove_tree;
 use crate::jobs::search::search;
 use crate::jobs::transfer::{Transfer, transfer};
 use crate::jobs::walk::{walk, walk_batches};
+use crate::jobs::{noting, read_job};
 use crate::locations::connector::Connector;
 use crate::locations::copyjobs::CopyBody;
-use crate::locations::worker::{Turn, Work};
+use crate::locations::worker::{Turn, Work, retrying};
 use crate::locations::{CancelToken, TaskContext};
 use crate::server::args::{CheckItem, CopyOpts, LocId, TransferOpts, WalkOpts};
 use crate::server::{NPath, Outbox, Reply, ReplyTo, SessionId};
@@ -87,6 +88,25 @@ impl Core {
         self.book.submit(loc.as_str(), lane, TaskContext::new(sid, cancel), work);
     }
 
+    fn run_read_job(
+        &mut self,
+        sid: SessionId,
+        (loc, lane): (&LocId, Lane),
+        (job, cancel): (u32, CancelToken),
+        body: impl Fn(&mut Conn, &AtomicBool, &mut bool) -> JobOutcome + Send + Sync + 'static,
+    ) {
+        let tx = self.tx.clone();
+        let attempt = read_job::<Connector>(Arc::clone(&cancel), body);
+        let flag = Arc::clone(&cancel);
+        let finish = Box::new(move |outcome: JobOutcome| {
+            let outcome = outcome.settle(flag.load(Ordering::Acquire));
+            let result = outcome.result.clone();
+            drop(tx.send(Event::JobFinished { sid, job, outcome }));
+            result
+        });
+        self.book.submit(loc.as_str(), lane, TaskContext::new(sid, cancel), retrying(attempt, finish));
+    }
+
     pub(super) fn on_transfer(
         &mut self,
         sid: SessionId,
@@ -153,10 +173,10 @@ impl Core {
         let Some(outbox) = self.sessions.get(&sid).map(|s| s.outbox.clone()) else { return };
         let Some(started) = self.start_job(sid, reply) else { return };
         let job = started.0;
-        self.run_job(sid, (loc, lane), started, move |conn, cancel| {
-            let outbox: Outbox = outbox;
+        self.run_read_job(sid, (loc, lane), started, move |conn, cancel, sent| {
+            let outbox: &Outbox = &outbox;
             let what = (path.as_bytes(), &opts, folders_only);
-            walk(conn, what, outbox.flow(), cancel, walk_batches(&outbox, job))
+            walk(conn, what, outbox.flow(), cancel, noting(sent, walk_batches(outbox, job)))
         });
     }
 
@@ -175,10 +195,10 @@ impl Core {
         let Some(outbox) = self.sessions.get(&sid).map(|s| s.outbox.clone()) else { return };
         let Some(started) = self.start_job(sid, reply) else { return };
         let job = started.0;
-        self.run_job(sid, (loc, lane), started, move |conn, cancel| {
-            let outbox: Outbox = outbox;
+        self.run_read_job(sid, (loc, lane), started, move |conn, cancel, sent| {
+            let outbox: &Outbox = &outbox;
             let what = (path.as_bytes(), text.as_str(), limit, folders_only);
-            search(conn, what, outbox.flow(), cancel, walk_batches(&outbox, job))
+            search(conn, what, outbox.flow(), cancel, noting(sent, walk_batches(outbox, job)))
         });
     }
 

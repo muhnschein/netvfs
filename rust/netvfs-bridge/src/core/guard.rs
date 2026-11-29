@@ -194,10 +194,10 @@ impl Core {
         let Some((reply, a)) = self.admit(reply, loc, &path, Op::Remove) else { return };
         if a.verdict == Verdict::DenyUnlessMissing {
             let refused = access::refused(a.level);
-            self.run_request(sid, reply, loc.as_str(), lane, move |conn| {
+            self.run_read(sid, reply, (loc.as_str(), lane), move |conn| {
                 match conn.stat(path.as_bytes(), false) {
                     Err(status) if status.name == ErrorName::NotFound => Err(status),
-                    _ => Err(refused),
+                    _ => Err(refused.clone()),
                 }
             });
             return;

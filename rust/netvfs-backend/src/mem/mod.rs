@@ -227,6 +227,13 @@ impl Backend for Mem {
         self.enter("keep_alive", cancel).await.map(drop)
     }
 
+    fn alive(&mut self) -> bool {
+        self.session().is_ok_and(|s| {
+            s.hook("alive");
+            s.check().is_ok()
+        })
+    }
+
     async fn stat(&mut self, path: &[u8], follow: bool, cancel: &CancelToken) -> Result<Entry, Status> {
         self.enter("stat", cancel).await?.tree().stat(path, follow)
     }

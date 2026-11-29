@@ -53,6 +53,7 @@ const TESTS: &[(&str, Test)] = &[
     ("account_data_failures", account_data_failures),
     ("account_sign_in_prompts_are_never_relayed", account_sign_in_prompts_are_never_relayed),
     ("connections_are_reused_and_dropped", connections_are_reused_and_dropped),
+    ("the_first_call_after_a_server_restart_works", the_first_call_after_a_server_restart_works),
     ("cancel_kicks_a_running_listing", cancel_kicks_a_running_listing),
     ("list_streams_batches", list_streams_batches),
     ("walk_and_remove_tree", walk_and_remove_tree),
@@ -484,6 +485,30 @@ fn connections_are_reused_and_dropped(env: &Env) {
     });
     drop(rig);
     assert_eq!(f.live_backends(), 0);
+}
+
+fn the_first_call_after_a_server_restart_works(env: &Env) {
+    let f = env.fake;
+    f.add_file(b"/d/a", b"abc");
+    let mut rig = rig(env);
+    let id = signed_in(&mut rig, f);
+    let stat = |rig: &mut Rig| {
+        let rx = on_worker(
+            rig,
+            &id,
+            TaskContext::detached(),
+            Box::new(|conn, _, _| {
+                let found = conn.stat(b"/d/a", true);
+                let result = found.as_ref().map(drop).map_err(Clone::clone);
+                (found, result)
+            }),
+        );
+        get(rig, &rx).unwrap()
+    };
+    assert_eq!(stat(&mut rig).unwrap().size, 3);
+    f.restart();
+    assert_eq!(stat(&mut rig).unwrap().size, 3);
+    assert_eq!((f.log_count("connect"), f.live_backends()), (2, 1));
 }
 
 fn cancel_kicks_a_running_listing(env: &Env) {

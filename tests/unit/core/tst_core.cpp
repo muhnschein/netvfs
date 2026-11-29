@@ -101,6 +101,7 @@ public:
         return Result(Error::Unsupported);
     }
     Result keepAlive() override { return Result(); }
+    bool isAlive() override { return true; }
     void cancel() override {}
     void resetCancel() override {}
     void disconnect() override {}
