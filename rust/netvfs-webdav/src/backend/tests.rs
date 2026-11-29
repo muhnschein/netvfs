@@ -682,7 +682,8 @@ async fn make_dir_exclusive_or_not() {
     w.make_dir(b"/d", false, &c).await.unwrap();
     assert_eq!(w.make_dir(b"/f", false, &c).await.unwrap_err().name, ErrorName::AlreadyExists);
     assert_eq!(w.make_dir(b"/no/d", false, &c).await.unwrap_err().name, ErrorName::NotFound);
-    assert_eq!(fake.methods().first().unwrap(), "MKCOL");
+    let mkcol = fake.seen().into_iter().find(|s| s.method.as_str() == "MKCOL").unwrap();
+    assert_eq!(mkcol.path, b"/d/");
 }
 
 #[tokio::test]
@@ -725,6 +726,7 @@ async fn rename_modes() {
     );
     let mv = fake.seen().into_iter().find(|s| s.method.as_str() == "MOVE").unwrap();
     assert_eq!(mv.headers.get("overwrite").unwrap(), "F");
+    assert_eq!(mv.headers.get("depth").unwrap(), "infinity");
     let origin = format!("https://localhost:{}", fake.addr.port());
     assert_eq!(mv.headers.get("destination").unwrap().to_str().unwrap(), format!("{origin}/b"));
     w.rename(b"/a", b"/b", RenameMode::Replace, &c).await.unwrap();
@@ -750,7 +752,7 @@ async fn rename_modes() {
     assert_eq!((fake.get("/d/in"), fake.get("/d 2/in")), (None, Some(file(b"i"))));
     let mv = fake.seen().into_iter().find(|s| s.method.as_str() == "MOVE").unwrap();
     assert_eq!(mv.path, b"/d/");
-    assert_eq!(mv.headers.get("destination").unwrap().to_str().unwrap(), format!("{origin}/d%202"));
+    assert_eq!(mv.headers.get("destination").unwrap().to_str().unwrap(), format!("{origin}/d%202/"));
     fake.clear_seen();
     w.rename(b"/b", b"b", RenameMode::NoReplace, &c).await.unwrap();
     assert!(!fake.methods().contains(&"MOVE".to_owned()), "same path: nothing to do");
@@ -784,6 +786,8 @@ async fn copy_files_and_trees() {
     assert_eq!((fake.get("/d/in"), fake.get("/e/in")), (Some(file(b"i")), Some(file(b"i"))));
     let cp = fake.seen().into_iter().find(|s| s.method.as_str() == "COPY").unwrap();
     assert_eq!(cp.headers.get("depth").unwrap(), "infinity");
+    let origin = format!("https://localhost:{}", fake.addr.port());
+    assert_eq!(cp.headers.get("destination").unwrap().to_str().unwrap(), format!("{origin}/e/"));
     assert_eq!(
         w.copy(b"/a", b"/b", false, RenameMode::NoReplace, &c).await.unwrap_err().name,
         ErrorName::AlreadyExists
@@ -924,6 +928,38 @@ async fn names_nextcloud_forbids_are_invalid_names_for_every_request() {
     let e = w.rename(b"/f", b"/h", RenameMode::NoReplace, &c).await.unwrap_err();
     assert_eq!(e.name, ErrorName::PermissionDenied, "{e:?}");
     w.stat(b"/f", true, &c).await.unwrap();
+}
+
+#[tokio::test]
+async fn a_bad_request_for_a_folder_where_a_file_is_means_the_name_is_taken() {
+    let fake = server(Cert::Trusted).await;
+    fake.put("/f", file(b"x"));
+    fake.put("/d", Node::Dir);
+    let mut w = signed_in(&fake, "").await;
+    let c = CancelToken::new();
+    let canned = |method: &[u8]| {
+        let method = Method::from_bytes(method).unwrap();
+        fake.with(|s| s.canned.push((method, StatusCode::BAD_REQUEST, vec![], "")));
+    };
+    for exclusive in [true, false] {
+        canned(b"MKCOL");
+        assert_eq!(w.make_dir(b"/f", exclusive, &c).await.unwrap_err().name, ErrorName::AlreadyExists);
+    }
+    for (method, name) in [(&b"MOVE"[..], "rename"), (b"COPY", "copy")] {
+        canned(method);
+        let e = if name == "rename" {
+            w.rename(b"/d", b"/f", RenameMode::NoReplace, &c).await
+        } else {
+            w.copy(b"/d", b"/f", true, RenameMode::NoReplace, &c).await
+        };
+        assert_eq!(e.unwrap_err().name, ErrorName::AlreadyExists, "{name}");
+    }
+    canned(b"MOVE");
+    let e = w.rename(b"/d", b"/new", RenameMode::NoReplace, &c).await.unwrap_err();
+    assert_eq!((e.name, e.detail.as_str()), (ErrorName::ProtocolError, "HTTP 400 Bad Request"));
+    canned(b"MOVE");
+    let e = w.rename(b"/f", b"/d", RenameMode::NoReplace, &c).await.unwrap_err();
+    assert_eq!(e.name, ErrorName::ProtocolError, "a file move keeps the server's answer");
 }
 
 #[tokio::test]

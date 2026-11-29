@@ -335,7 +335,7 @@ impl Dav {
     }
 
     async fn make_dir(&self, path: &[u8], exclusive: bool) -> Result<(), Status> {
-        let decoded = self.base.resolve(path, false)?;
+        let decoded = self.base.resolve(path, true)?;
         let made = {
             let mut http = self.http.lock().await;
             simple(
@@ -349,7 +349,7 @@ impl Dav {
             Err(e) if e.name == ErrorName::AlreadyExists && !exclusive => {
                 if self.stat(path).await?.kind == EntryType::Directory { Ok(()) } else { Err(e) }
             }
-            Err(e) => Err(self.explain(path, e).await),
+            Err(e) => Err(self.taken(path, e).await),
             Ok(_) => Ok(()),
         }
     }
@@ -393,7 +393,7 @@ impl Dav {
             return Err(Status::new(ErrorName::IsADirectory, "Copying a folder needs a recursive copy"));
         }
         let src = self.base.resolve(from, folder)?;
-        let dst = self.base.resolve(to, false)?;
+        let dst = self.base.resolve(to, folder)?;
         if same(&src, &dst) {
             return Ok(());
         }
@@ -411,7 +411,7 @@ impl Dav {
             HeaderValue::from_str(&format!("{}{}", self.http.lock().await.origin(), encode(&dst)))
                 .map_err(|_bad| Status::invalid_name("Unusable target path"))?;
         let overwrite = HeaderValue::from_static(if mode == RenameMode::Replace { "T" } else { "F" });
-        let depth = HeaderValue::from_static(if folder { "infinity" } else { "0" });
+        let depth = HeaderValue::from_static(if folder || method == b"MOVE" { "infinity" } else { "0" });
         let req = Req::new(Method::from_bytes(method).map_err(|e| Status::internal(e.to_string()))?, src)
             .header(DESTINATION, destination)
             .header(OVERWRITE, overwrite)
@@ -419,8 +419,16 @@ impl Dav {
         let moved = simple(&mut *self.http.lock().await, req, Op::Other).await;
         match moved {
             Ok(_) => Ok(()),
+            Err(e) if folder => Err(self.taken(to, e).await),
             Err(e) => Err(self.explain(to, e).await),
         }
+    }
+
+    async fn taken(&self, path: &[u8], e: Status) -> Status {
+        if unresolved(&e) && self.stat(path).await.is_ok() {
+            return Status::new(ErrorName::AlreadyExists, "The name is taken");
+        }
+        self.explain(path, e).await
     }
 
     async fn explain(&self, path: &[u8], e: Status) -> Status {
