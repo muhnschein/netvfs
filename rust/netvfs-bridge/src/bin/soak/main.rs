@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: LGPL-2.1-or-later
-//! netvfs-soak (feature `test-bins`): starts `netvfs-bridge` as consumer `netvfs-soak` and runs rounds of uploads, downloads, range reads, copies across locations, cancels and a client that leaves mid-download on every location the bridge lists, checking every byte. Idle point after each round: all locations disconnected, then the bridge's RSS, fds and threads. Fails on wrong bytes, a hang, a leftover, fds or threads above the warm-up baseline, RSS growth over the limit, or no idle exit. Writes `samples.tsv`, `summary.txt`, `bridge.log` to `--out`. Exit codes: 0 passed, 1 failed, 2 usage error.
+//! netvfs-soak (feature `test-bins`): starts `netvfs-bridge` as consumer `netvfs-soak` and runs rounds of uploads, downloads, range reads, copies across locations, cancels and a client that leaves mid-download on every location the bridge lists, checking every byte. Idle point after each round: all locations disconnected, fds and threads back to baseline, one bridge maintenance pass later (heap trimmed) the bridge's RSS, fds and threads. Fails on wrong bytes, a hang, a leftover, fds or threads above the warm-up baseline, RSS growth over the limit, or no idle exit. Writes `samples.tsv`, `summary.txt`, `bridge.log` to `--out`. Exit codes: 0 passed, 1 failed, 2 usage error.
 
 mod bridge;
 mod data;
@@ -31,6 +31,7 @@ const SETTLE_GUARD: Duration = Duration::from_mins(3);
 const IDLE_EXIT_GUARD: Duration = Duration::from_mins(5);
 const SAMPLE_EVERY: Duration = Duration::from_mins(1);
 const POLL: Duration = Duration::from_millis(200);
+const TRIM_WAIT: Duration = netvfs_bridge::core::MAINTENANCE_INTERVAL.saturating_add(Duration::from_secs(1));
 const LOG_LINES: usize = 40;
 
 #[derive(Debug)]
@@ -127,9 +128,13 @@ async fn idle_point(
     let end = Deadline::after(SETTLE_GUARD);
     loop {
         let usage = read()?;
-        let settled = verdict::settled(&usage, &base);
-        if settled || end.passed() {
-            return Ok(shared.sample(Kind::Idle, round, settled, usage));
+        if verdict::settled(&usage, &base) {
+            tokio::time::sleep(TRIM_WAIT).await;
+            let usage = read()?;
+            return Ok(shared.sample(Kind::Idle, round, verdict::settled(&usage, &base), usage));
+        }
+        if end.passed() {
+            return Ok(shared.sample(Kind::Idle, round, false, usage));
         }
         tokio::time::sleep(POLL).await;
     }
