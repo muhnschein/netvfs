@@ -26,6 +26,7 @@ typedef struct nvb_fake {
     int32_t (*log_count)(nvb_bytes prefix);
     int32_t (*live_backends)(void);
     void (*free)(void *p);
+    void (*restart)(void);
 } nvb_fake;
 
 typedef const nvb_fake *(*nvb_fake_get_fn)(void);

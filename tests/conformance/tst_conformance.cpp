@@ -79,6 +79,7 @@ private slots:
     void capabilities();
     void cancelBeforeCall();
     void keepAlive();
+    void alive();
     void entryFields();
     void statAndLstat();
     void listing();
@@ -264,6 +265,27 @@ void TestConformance::keepAlive()
     QString output;
     QVERIFY2(runShell(m_target.restart, &output), qPrintable(output));
     QCOMPARE(backend->keepAlive(), Result(Error::ConnectionLost));
+}
+
+void TestConformance::alive()
+{
+    QVERIFY(m_backend->isAlive());
+    QCOMPARE(m_backend->keepAlive(), Result::success());
+    QVERIFY(m_backend->isAlive());
+    m_backend->disconnect();
+    QVERIFY(!m_backend->isAlive());
+    Result r;
+    const std::unique_ptr<Backend> fresh(BackendLoader::create(m_target.params.provider, &r));
+    QVERIFY2(fresh, qPrintable(r.toString()));
+    QVERIFY(!fresh->isAlive());
+    if (m_target.restart.isEmpty())
+        return;
+    const std::unique_ptr<Backend> backend = connectTo(m_target.params, &r);
+    QVERIFY2(backend, qPrintable(r.toString()));
+    QVERIFY(backend->isAlive());
+    QString output;
+    QVERIFY2(runShell(m_target.restart, &output), qPrintable(output));
+    QTRY_VERIFY_WITH_TIMEOUT(!backend->isAlive(), 10000);
 }
 
 

@@ -8,6 +8,7 @@ pub mod frame;
 pub mod inotify;
 pub mod listen;
 pub mod lock;
+pub mod malloc;
 pub mod peer;
 
 use std::io;

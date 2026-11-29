@@ -68,6 +68,14 @@ const TESTS: &[(&str, Test)] = &[
     ("fd_validation", fd_validation),
     ("walk_remove_tree_copy_across", walk_remove_tree_copy_across),
     ("walk_batch_limit", walk_batch_limit),
+    (
+        "reads_run_once_more_when_a_reused_connection_is_lost",
+        reads_run_once_more_when_a_reused_connection_is_lost,
+    ),
+    (
+        "writes_and_reads_already_answering_are_not_run_again",
+        writes_and_reads_already_answering_are_not_run_again,
+    ),
     ("account_identity_changed_sets_attention", account_identity_changed_sets_attention),
     ("account_keyboard_interactive_is_not_relayed", account_keyboard_interactive_is_not_relayed),
     ("peer_check_refuses", peer_check_refuses),
@@ -82,6 +90,10 @@ const TESTS: &[(&str, Test)] = &[
     ("locations_changed", locations_changed),
     ("connection_states", connection_states),
     ("connection_states_of_idle_connections", connection_states_of_idle_connections),
+    (
+        "heap_is_trimmed_once_each_time_the_last_connection_closes",
+        heap_is_trimmed_once_each_time_the_last_connection_closes,
+    ),
     ("ffi_nearby_lives_on_the_qt_thread", ffi_nearby_lives_on_the_qt_thread),
     ("cancel_copy_across", cancel_copy_across),
     ("cancel_pending_job", cancel_pending_job),
@@ -1080,6 +1092,80 @@ fn walk_remove_tree_copy_across(h: &Harness) {
     });
 }
 
+async fn listed(signals: &mut SignalStream, request: u32) -> (usize, String) {
+    let mut entries = 0;
+    loop {
+        match wait_signal(
+            signals,
+            WAIT,
+            |s| matches!(s, Signal::ListBatch { req, .. } | Signal::ListDone { req, .. } if *req == request),
+        )
+        .await
+        {
+            Some(Signal::ListBatch { entries: batch, .. }) => entries += batch.len(),
+            Some(Signal::ListDone { error, .. }) => return (entries, error),
+            other => panic!("{other:?}"),
+        }
+    }
+}
+
+fn reads_run_once_more_when_a_reused_connection_is_lost(h: &Harness) {
+    let f = Fixture::new(h, Consent::all(FULL));
+    let fake = h.fake;
+    fake.add_file(b"/r/a.txt", b"abc");
+    fake.add_file(b"/r/b.txt", b"1");
+    block_on(async {
+        let c = f.hello_client().await;
+        let p = c.proxy();
+        let mut signals = c.signals();
+        assert_eq!(p.stat(ACCOUNT_LOC, b"/r/a.txt", true, "interactive").await.unwrap().size, 3);
+        let connects = fake.log_count("connect");
+        fake.fail_op("stat", ErrorName::ConnectionLost);
+        assert_eq!(p.stat(ACCOUNT_LOC, b"/r/a.txt", true, "interactive").await.unwrap().size, 3);
+        fake.fail_op("list", ErrorName::ConnectionLost);
+        let request = p.list(ACCOUNT_LOC, b"/r", "interactive", 0).await.unwrap();
+        assert_eq!(listed(&mut signals, request).await, (2, String::new()));
+        fake.fail_op("openRead", ErrorName::ConnectionLost);
+        let (handle, size) = p.open_read(ACCOUNT_LOC, b"/r/a.txt", "interactive").await.unwrap();
+        assert_eq!((size, p.read(handle, 0, 3).await.unwrap()), (3, b"abc".to_vec()));
+        assert_eq!(fake.log_count("connect"), connects + 3);
+        fake.fail_op("stat", ErrorName::Timeout);
+        assert_eq!(
+            error_name(&p.stat(ACCOUNT_LOC, b"/r/a.txt", true, "interactive").await),
+            name(ErrorName::Timeout)
+        );
+        assert_eq!(fake.log_count("connect"), connects + 3);
+    });
+}
+
+fn writes_and_reads_already_answering_are_not_run_again(h: &Harness) {
+    let f = Fixture::new(h, Consent::all(FULL));
+    let fake = h.fake;
+    for i in 0..300 {
+        fake.add_file(format!("/m/f{i:03}").as_bytes(), b"x");
+    }
+    block_on(async {
+        let c = f.hello_client().await;
+        let p = c.proxy();
+        let mut signals = c.signals();
+        p.make_dir(ACCOUNT_LOC, b"/w", false).await.unwrap();
+        fake.fail_op("makeDir", ErrorName::ConnectionLost);
+        assert_eq!(
+            error_name(&p.make_dir(ACCOUNT_LOC, b"/w/x", false).await),
+            name(ErrorName::ConnectionLost)
+        );
+        assert!(!fake.exists(b"/w/x"));
+        assert_eq!(fake.log_count("makeDir"), 2);
+        assert_eq!(p.stat(ACCOUNT_LOC, b"/m", true, "interactive").await.unwrap().name, b"m");
+        let connects = fake.log_count("connect");
+        fake.fail_op("more:m@100", ErrorName::ConnectionLost);
+        let request = p.list(ACCOUNT_LOC, b"/m", "interactive", 100).await.unwrap();
+        assert_eq!(listed(&mut signals, request).await, (100, "ConnectionLost".to_owned()));
+        assert_eq!(p.stat(ACCOUNT_LOC, b"/m", true, "interactive").await.unwrap().name, b"m");
+        assert_eq!(fake.log_count("connect"), connects + 1);
+    });
+}
+
 fn walk_batch_limit(h: &Harness) {
     let f = Fixture::new(h, Consent::all(FULL));
     for i in 0..700 {
@@ -1613,6 +1699,24 @@ fn connection_states(h: &Harness) {
         assert_eq!(state_of(&c, ACCOUNT_LOC).await, disconnected());
         let heard = wait_signal(&mut signals, QUIET, is_locations_changed).await;
         assert!(heard.is_none(), "{heard:?}");
+    });
+}
+
+fn heap_is_trimmed_once_each_time_the_last_connection_closes(h: &Harness) {
+    let f = Fixture::new(h, Consent::all(FULL));
+    block_on(async {
+        let c = f.hello_client().await;
+        let probe = f.probe();
+        assert_eq!(probe.counters().await.unwrap().trims, 0);
+        for round in 1..=2 {
+            c.proxy().capabilities(ACCOUNT_LOC).await.unwrap();
+            assert_eq!(probe.counters().await.unwrap().trims, round - 1, "trimmed with a live connection");
+            c.proxy().disconnect(ACCOUNT_LOC).await.unwrap();
+            let after = probe.wait_until(WAIT, |n| n.trims == round).await.unwrap();
+            assert_eq!(after.trims, round);
+            c.proxy().list_locations().await.unwrap();
+            assert_eq!(probe.counters().await.unwrap().trims, round, "trimmed again while quiet");
+        }
     });
 }
 

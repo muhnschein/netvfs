@@ -92,6 +92,7 @@ typedef struct nvr_table {
 
     nvb_error *(*search)(nvr_conn *c, nvb_bytes root, nvb_bytes text, uint32_t limit,
                          nvb_list_sink_fn sink, void *ctx);
+    int32_t (*alive)(nvr_conn *c);
 } nvr_table;
 
 typedef const nvr_table *(*nvr_get_fn)(void);

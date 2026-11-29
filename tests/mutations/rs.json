@@ -327,5 +327,19 @@
     "search": "    case NVB_IDENTITY_TLS:\n        out.kind = ServerIdentity::Kind::TlsCertificate;",
     "replace": "    case NVB_IDENTITY_TLS:\n        out.kind = ServerIdentity::Kind::None;",
     "test": "build/tests/backends/rs/tst_rsshim"
+  },
+  {
+    "name": "isAlive ignores the Rust answer",
+    "file": "src/backends/rs/rsbackend.cpp",
+    "search": "    return m_t->alive(m_conn) != 0;",
+    "replace": "    return m_t->alive(m_conn) == 0;",
+    "test": "build/tests/backends/rs/tst_rsshim"
+  },
+  {
+    "name": "isAlive always true",
+    "file": "src/backends/rs/rsbackend.cpp",
+    "search": "    return m_t->alive(m_conn) != 0;",
+    "replace": "    return true;",
+    "test": "build/tests/backends/rs/tst_rsshim"
   }
 ]

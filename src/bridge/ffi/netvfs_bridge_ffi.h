@@ -278,6 +278,7 @@ typedef struct nvb_ffi {
 
     nvb_error *(*conn_search)(nvb_conn *conn, nvb_bytes root, nvb_bytes text, uint32_t limit,
                               nvb_list_sink_fn sink, void *ctx);
+    int32_t (*conn_alive)(nvb_conn *conn);
 } nvb_ffi;
 
 typedef const nvb_ffi *(*nvb_ffi_get_fn)(void);
