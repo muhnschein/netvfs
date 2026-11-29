@@ -375,10 +375,14 @@ Result FakeBackend::begin(const QString &op, bool needAuth)
     if (m_canceled)
         return Result(Error::Canceled);
     const QString name = op.section(QLatin1Char(':'), 0, 0);
+    if (m_server->failOps.contains(op))
+        return m_server->failOps.take(op);
     if (m_server->failOps.contains(name))
         return m_server->failOps.take(name);
     if (needAuth && !m_authenticated)
         return Result(Error::Internal, QStringLiteral("not authenticated"));
+    if (needAuth && m_restartsSeen != m_server->restarts)
+        return Result(Error::ConnectionLost, QStringLiteral("The server closed the connection"));
     return Result();
 }
 
@@ -438,6 +442,7 @@ Result FakeBackend::connect(const ConnectionParams &params, ServerIdentity *seen
     if (!r.ok())
         return r;
     m_connected = true;
+    m_restartsSeen = m_server->restarts;
     if (seen)
         *seen = m_server->identity;
     return r;
@@ -527,13 +532,21 @@ Result FakeBackend::lstat(const QString &path, Entry *out)
     return r;
 }
 
+Result FakeBackend::more(const QString &key, int start)
+{
+    if (start == 0)
+        return Result::success();
+    QMutexLocker lock(&m_server->mutex);
+    return begin(QStringLiteral("more:%1@%2").arg(key).arg(start));
+}
+
 Result FakeBackend::list(const QString &dir, ListSink *sink, const ListOptions &options)
 {
     QVector<Entry> entries;
     int delay = 0;
+    QString k;
     {
         QMutexLocker lock(&m_server->mutex);
-        QString k;
         Result r = key(dir, &k);
         if (r.ok())
             r = begin(QStringLiteral("list:") + k);
@@ -557,6 +570,8 @@ Result FakeBackend::list(const QString &dir, ListSink *sink, const ListOptions &
         sleepChunk(delay);
         if (m_canceled)
             return Result(Error::Canceled);
+        if (const Result r = more(k, start); !r.ok())
+            return r;
         if (!sink->entries(entries.mid(start, batchSize)))
             return Result(Error::Canceled, QStringLiteral("The listing was stopped"));
     }
@@ -1164,6 +1179,12 @@ void FakeBackend::cancel()
 void FakeBackend::resetCancel()
 {
     m_canceled = false;
+}
+
+bool FakeBackend::isAlive()
+{
+    QMutexLocker lock(&m_server->mutex);
+    return m_authenticated && m_restartsSeen == m_server->restarts;
 }
 
 void FakeBackend::disconnect()

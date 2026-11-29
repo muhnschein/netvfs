@@ -732,6 +732,22 @@ async fn open_write_refusals() {
 }
 
 #[tokio::test]
+async fn alive_turns_false_when_the_server_closes_without_a_request() {
+    assert!(!Smb::new().alive());
+    let (mut smb, peer) = signed(&[], 1 << 20).await;
+    assert!(smb.alive());
+    drop(peer);
+    let deadline = tokio::time::Instant::now() + T;
+    while smb.alive() {
+        assert!(tokio::time::Instant::now() < deadline, "the closed connection still counts as alive");
+        tokio::time::sleep(Duration::from_millis(10)).await;
+    }
+    assert_eq!(smb.stat(b"/a", true, &CancelToken::new()).await.unwrap_err().name, ErrorName::ConnectionLost);
+    smb.disconnect().await;
+    assert!(!smb.alive());
+}
+
+#[tokio::test]
 async fn dropping_the_backend_closes_the_connection() {
     let (smb, mut peer) = signed(&[], 1 << 20).await;
     drop(smb);

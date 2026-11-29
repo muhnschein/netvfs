@@ -29,7 +29,7 @@ use crate::locations::copyjobs::{CopyId, CopyJobs};
 use crate::locations::pool::{CONNECTION_IDLE, PoolSet};
 use crate::locations::spec::{LocationSpec, account_location_id};
 use crate::locations::state::StateSignal;
-use crate::locations::worker::{Turn, Work, WorkerId};
+use crate::locations::worker::{Attempts, Turn, Work, WorkerId, retrying};
 use crate::locations::{CancelToken, TaskContext, WorkerEvent, WorkerEvents};
 use crate::network::NetworkSource;
 use crate::network::connman::Connman;
@@ -887,6 +887,29 @@ impl Core {
         body: impl FnOnce(&mut Conn) -> Result<Reply, Status> + Send + 'static,
     ) {
         self.run_request_then(sid, reply, (loc, lane), body, None);
+    }
+
+    fn run_read(
+        &mut self,
+        sid: SessionId,
+        reply: ReplyTo,
+        (loc, lane): (&str, Lane),
+        body: impl Fn(&mut Conn) -> Result<Reply, Status> + Send + Sync + 'static,
+    ) {
+        if let Err(status) = self.pool_for(loc) {
+            reply.fail(&status);
+            return;
+        }
+        let Some((op, cancel)) = self.start_request(sid, reply) else { return };
+        let tx = self.tx.clone();
+        let attempt: Attempts<Connector, Result<Reply, Status>> =
+            Arc::new(move |turn: Turn<'_, Connector>| (turn.ready.and_then(&body), true));
+        let finish = Box::new(move |result: Result<Reply, Status>| {
+            let kept = result.as_ref().map(|_| ()).map_err(Status::clone);
+            drop(tx.send(Event::Done { sid, op, result }));
+            kept
+        });
+        self.book.submit(loc, lane, TaskContext::new(sid, cancel), retrying(attempt, finish));
     }
 
     fn run_request_then(

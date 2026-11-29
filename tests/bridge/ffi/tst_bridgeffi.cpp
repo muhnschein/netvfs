@@ -387,6 +387,12 @@ void tst_BridgeFfi::connLifecycle()
     QCOMPARE(logCount("close:a"), 1);
     QCOMPARE(f->live_backends(), 0);
     QCOMPARE(logCount("disconnect"), 1);
+
+    QCOMPARE(t->conn_alive(nullptr), 0);
+    conn = connected();
+    QCOMPARE(t->conn_alive(conn.get()), 1);
+    f->restart();
+    QCOMPARE(t->conn_alive(conn.get()), 0);
 }
 
 void tst_BridgeFfi::establishIdentityHook_data()

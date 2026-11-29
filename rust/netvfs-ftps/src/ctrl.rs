@@ -6,6 +6,8 @@ use crate::reply::{self, Reply, lost};
 use netvfs_tls::{Client as Tls, TlsStream};
 use netvfs_vfs::{CancelToken, ErrorName, Status};
 use std::net::{IpAddr, SocketAddr};
+use std::pin::Pin;
+use std::task::{Context, Poll, Waker};
 use std::time::Duration;
 use tokio::io::{AsyncBufRead, AsyncReadExt, AsyncWrite, AsyncWriteExt, BufReader};
 use tokio::net::TcpStream;
@@ -135,6 +137,19 @@ impl Session {
     pub async fn expect(&mut self, line: &[u8], ok: &[u16], what: &str) -> Result<Reply, Status> {
         let r = self.cmd(line).await?;
         if ok.contains(&r.code) { Ok(r) } else { Err(reply::error(&r, what)) }
+    }
+
+    /// Whether the control connection is known gone: torn, closed or failed, or the server spoke unasked (`421`); polls once, never waits. Call inside the runtime.
+    pub fn closed(&mut self) -> bool {
+        if self.torn {
+            return true;
+        }
+        let mut cx = Context::from_waker(Waker::noop());
+        match Pin::new(&mut self.ctrl).poll_fill_buf(&mut cx) {
+            Poll::Pending => false,
+            Poll::Ready(Ok(buf)) => buf.is_empty() || self.pending == 0,
+            Poll::Ready(Err(_)) => true,
+        }
     }
 
     async fn next(&mut self) -> Result<Reply, Status> {

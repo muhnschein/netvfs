@@ -7,11 +7,12 @@ use crate::ffi::{Attributes, Conn};
 use crate::jobs::batch::{list, list_batches};
 use crate::locations::TaskContext;
 use crate::locations::connector::Connector;
-use crate::locations::worker::{Turn, Work, WorkerId};
+use crate::locations::worker::{Attempts, Turn, Work, WorkerId, retrying};
 use crate::server::args::{AttributeChanges, CopyOpts, LocId};
 use crate::server::{NPath, OutSignal, Outbox, Reply, ReplyTo, SessionId};
 use crate::status::Status;
 use netvfs_bridge_proto::{ErrorName, Lane};
+use std::sync::Arc;
 
 fn handle_lost() -> Status {
     Status::new(ErrorName::ConnectionLost, "The connection of this handle was closed")
@@ -67,16 +68,24 @@ impl Core {
         let outbox: Outbox = session.outbox.clone();
         reply.ok(&Reply::Id(request));
         let tx = self.tx.clone();
-        let flag = std::sync::Arc::clone(&cancel);
-        let work: Work<Connector> = Box::new(move |turn: Turn<'_, Connector>| {
+        let flag = Arc::clone(&cancel);
+        let attempt: Attempts<Connector, Result<(), Status>> = Arc::new(move |turn: Turn<'_, Connector>| {
+            let mut sent = false;
+            let mut emit = list_batches(&outbox, request);
             let result = turn.ready.and_then(|conn| {
                 let what = (dir.as_bytes(), batch, folders_only);
-                list(conn, what, outbox.flow(), &flag, list_batches(&outbox, request))
+                list(conn, what, outbox.flow(), &flag, |entries, bytes| {
+                    sent = true;
+                    emit(entries, bytes)
+                })
             });
+            (result, !sent)
+        });
+        let finish = Box::new(move |result: Result<(), Status>| {
             drop(tx.send(Event::ListDone { sid, request, result: result.clone() }));
             result
         });
-        self.book.submit(loc.as_str(), lane, TaskContext::new(sid, cancel), work);
+        self.book.submit(loc.as_str(), lane, TaskContext::new(sid, cancel), retrying(attempt, finish));
     }
 
     pub(super) fn on_list_done(&mut self, sid: SessionId, request: u32, result: Result<(), Status>) {
@@ -94,7 +103,7 @@ impl Core {
         (path, follow, lane): (NPath, bool, Lane),
         folders_only: Option<Level>,
     ) {
-        self.run_request(sid, reply, loc.as_str(), lane, move |conn| {
+        self.run_read(sid, reply, (loc.as_str(), lane), move |conn| {
             let entry = conn.stat(path.as_bytes(), follow)?;
             match folders_only {
                 Some(level) if !access::is_folder(entry.kind, entry.target_kind) => {
@@ -113,7 +122,7 @@ impl Core {
         path: NPath,
         lane: Lane,
     ) {
-        self.run_request(sid, reply, loc.as_str(), lane, move |conn| {
+        self.run_read(sid, reply, (loc.as_str(), lane), move |conn| {
             conn.read_link(path.as_bytes()).map(Reply::Bytes)
         });
     }
@@ -126,7 +135,7 @@ impl Core {
         path: NPath,
         lane: Lane,
     ) {
-        self.run_request(sid, reply, loc.as_str(), lane, move |conn| {
+        self.run_read(sid, reply, (loc.as_str(), lane), move |conn| {
             conn.space_info(path.as_bytes()).map(|s| Reply::Space {
                 free: s.free_bytes,
                 total: s.total_bytes,
@@ -144,7 +153,7 @@ impl Core {
         algorithm: String,
         lane: Lane,
     ) {
-        self.run_request(sid, reply, loc.as_str(), lane, move |conn| {
+        self.run_read(sid, reply, (loc.as_str(), lane), move |conn| {
             conn.checksum(path.as_bytes(), &algorithm).map(Reply::Bytes)
         });
     }
@@ -225,19 +234,23 @@ impl Core {
         };
         let tx = self.tx.clone();
         let location = loc.as_str().to_owned();
-        let work: Work<Connector> = Box::new(move |turn: Turn<'_, Connector>| {
-            let Turn { ready, handles, worker } = turn;
-            let opened = ready.and_then(|conn| conn.open_read(path.as_bytes())).and_then(|(handle, size)| {
-                match (handles, worker) {
-                    (Some(handles), Some(worker)) => Ok((worker, handles.add(handle), size)),
-                    _ => Err(handle_lost()),
-                }
+        let attempt: Attempts<Connector, Result<(WorkerId, u32, i64), Status>> =
+            Arc::new(move |turn: Turn<'_, Connector>| {
+                let Turn { ready, handles, worker, .. } = turn;
+                let opened = ready.and_then(|conn| conn.open_read(path.as_bytes())).and_then(
+                    |(handle, size)| match (handles, worker) {
+                        (Some(handles), Some(worker)) => Ok((worker, handles.add(handle), size)),
+                        _ => Err(handle_lost()),
+                    },
+                );
+                (opened, true)
             });
+        let finish = Box::new(move |opened: Result<(WorkerId, u32, i64), Status>| {
             let result = opened.as_ref().map(|_| ()).map_err(Status::clone);
             drop(tx.send(Event::Opened { sid, op, loc: location, opened }));
             result
         });
-        self.book.submit(loc.as_str(), lane, TaskContext::new(sid, cancel), work);
+        self.book.submit(loc.as_str(), lane, TaskContext::new(sid, cancel), retrying(attempt, finish));
     }
 
     pub(super) fn on_opened(

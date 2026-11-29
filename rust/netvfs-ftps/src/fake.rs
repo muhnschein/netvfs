@@ -51,6 +51,8 @@ pub struct State {
     pub retr_end: Option<&'static str>,
     pub abort_extra: Option<&'static str>,
     pub extra_lines: Vec<Vec<u8>>,
+    pub hang_up_after: Option<&'static str>,
+    pub unasked_after: Option<(&'static str, &'static str)>,
     pub data_via: Option<Arc<netvfs_faults::Proxy>>,
 }
 
@@ -74,6 +76,8 @@ impl Default for State {
             retr_end: None,
             abort_extra: None,
             extra_lines: Vec::new(),
+            hang_up_after: None,
+            unasked_after: None,
             data_via: None,
         }
     }
@@ -211,6 +215,20 @@ async fn serve(tcp: TcpStream, acceptor: TlsAcceptor, uploads: TlsAcceptor, stat
         line.clear();
         if conn.ctrl.read_until(b'\n', &mut line).await.unwrap_or(0) == 0 || !conn.command(&line).await {
             return;
+        }
+        let verb = line.split(u8::is_ascii_whitespace).next().unwrap_or_default().to_ascii_uppercase();
+        let (hang_up, unasked) = {
+            let s = conn.state.lock().unwrap();
+            (
+                s.hang_up_after.is_some_and(|v| v.as_bytes() == verb),
+                s.unasked_after.filter(|(v, _)| v.as_bytes() == verb),
+            )
+        };
+        if hang_up {
+            return;
+        }
+        if let Some((_, text)) = unasked {
+            conn.say(text).await;
         }
     }
 }

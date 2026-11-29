@@ -166,5 +166,26 @@
     "search": "    case ServerIdentity::Kind::TlsCertificate:\n        return NVB_IDENTITY_TLS;",
     "replace": "    case ServerIdentity::Kind::TlsCertificate:\n        return NVB_IDENTITY_NONE;",
     "test": "build/tests/bridge/ffi/tst_bridgeffi"
+  },
+  {
+    "name": "conn_alive always 1",
+    "file": "src/bridge/ffi/conn.cpp",
+    "search": "return backendOf(conn)->isAlive() ? 1 : 0;",
+    "replace": "return 1;",
+    "test": "build/tests/bridge/ffi/tst_bridgeffi"
+  },
+  {
+    "name": "conn_alive inverted",
+    "file": "src/bridge/ffi/conn.cpp",
+    "search": "return backendOf(conn)->isAlive() ? 1 : 0;",
+    "replace": "return backendOf(conn)->isAlive() ? 0 : 1;",
+    "test": "build/tests/bridge/ffi/tst_bridgeffi"
+  },
+  {
+    "name": "conn_alive without connection is 1",
+    "file": "src/bridge/ffi/conn.cpp",
+    "search": "    return guardedValue<int32_t>(0, [conn]()",
+    "replace": "    return guardedValue<int32_t>(1, [conn]()",
+    "test": "build/tests/bridge/ffi/tst_bridgeffi"
   }
 ]

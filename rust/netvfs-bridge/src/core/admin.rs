@@ -60,7 +60,7 @@ impl Core {
     }
 
     pub(super) fn on_capabilities(&mut self, sid: SessionId, reply: ReplyTo, loc: &LocId, lane: Lane) {
-        self.run_request(sid, reply, loc.as_str(), lane, |conn| conn.capabilities().map(Reply::Capabilities));
+        self.run_read(sid, reply, (loc.as_str(), lane), |conn| conn.capabilities().map(Reply::Capabilities));
     }
 
     pub(super) fn on_disconnect(&mut self, reply: ReplyTo, loc: &LocId) {
