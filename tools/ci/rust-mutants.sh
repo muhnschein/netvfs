@@ -30,7 +30,10 @@ trap finish EXIT
 trap 'exit 1' INT TERM
 
 changed_since() {
-    git -C "$root" diff "$1...HEAD" -- 'rust/*.rs' ':!rust/fuzz' ':!rust/vendor' > "$tmp/diff"
+    if ! git -C "$root" diff "$1...HEAD" -- 'rust/*.rs' ':!rust/fuzz' ':!rust/vendor' > "$tmp/diff"; then
+        echo "rust-mutants: no diff since $1" >&2
+        exit 1
+    fi
     if [ ! -s "$tmp/diff" ]; then
         echo "no Rust source changed since $1"
         return 1
