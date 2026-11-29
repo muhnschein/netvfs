@@ -1255,6 +1255,7 @@ dependencies = [
  "futures-lite",
  "libc",
  "netvfs-bridge-proto",
+ "netvfs-faults",
  "netvfs-vfs",
  "tokio",
  "zbus",

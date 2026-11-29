@@ -25,6 +25,7 @@ futures-lite = { version = "2", default-features = false, features = ["std"] }
 
 [dev-dependencies]
 netvfs-bridge-proto = { path = "../netvfs-bridge-proto", features = ["fake"] }
+netvfs-faults = { path = "../netvfs-faults" }
 tokio = { version = "1", features = ["rt", "rt-multi-thread", "net", "sync", "time", "macros", "io-util", "test-util"] }
 
 [[test]]
@@ -78,4 +79,8 @@ required-features = ["testing", "test-bins"]
 
 [[test]]
 name = "soak"
+required-features = ["testing", "test-bins"]
+
+[[test]]
+name = "faults"
 required-features = ["testing", "test-bins"]
