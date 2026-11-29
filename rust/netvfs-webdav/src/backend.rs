@@ -177,14 +177,13 @@ pub async fn each_response(
     let answer = http.send(req).await?;
     let (head, body) = answer.into_parts();
     if head.status.as_u16() != MULTI_STATUS {
-        let e = if head.status.is_success() {
+        let page = http.error_page(body, MAX_ERROR_BODY).await;
+        return Err(if head.status.is_success() {
             Status::new(ErrorName::ProtocolError, "The server does not speak WebDAV at this address")
                 .with_detail(format!("HTTP {}", head.status))
         } else {
-            error(head.status, Op::Other, &head.headers, SystemTime::now())
-        };
-        http.discard(body, MAX_ERROR_BODY).await;
-        return Err(e);
+            error(head.status, Op::Other, &head.headers, &page, SystemTime::now())
+        });
     }
     let mut reader = BodyReader::new(http, body, MAX_MULTISTATUS);
     let read = xml::read(&mut reader, on).await;
@@ -198,11 +197,11 @@ pub async fn each_response(
 pub async fn simple(http: &mut Http, req: Req, op: Op) -> Result<StatusCode, Status> {
     let answer = http.send(req).await?;
     let (head, body) = answer.into_parts();
-    http.discard(body, MAX_ERROR_BODY).await;
+    let page = http.error_page(body, MAX_ERROR_BODY).await;
     if head.status.is_success() {
         Ok(head.status)
     } else {
-        Err(error(head.status, op, &head.headers, SystemTime::now()))
+        Err(error(head.status, op, &head.headers, &page, SystemTime::now()))
     }
 }
 
