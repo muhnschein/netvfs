@@ -182,7 +182,7 @@ private:
         QVERIFY(backend->list(dir, &entries).ok());
         bool found = false;
         for (const Entry &e : entries) {
-            QVERIFY2(!e.name.endsWith(QLatin1String(".part")), qPrintable(e.name));
+            QVERIFY2(!e.name.endsWith(QLatin1String(".partial")), qPrintable(e.name));
             if (e.name == QLatin1String(BigName)) {
                 found = true;
                 QCOMPARE(e.size, BigSize);

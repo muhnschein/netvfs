@@ -9,7 +9,7 @@
 namespace NetVfs::Transfer {
 
 NETVFS_EXPORT QString partName(const QString &path);
-// Defaults are the backup policy: "<name>.part" temporary, size verification, Replace on commit,
+// Defaults are the backup policy: "<name>.partial" temporary, size verification, Replace on commit,
 // files 0600.
 struct TransferPolicy {
     QString tempName;
@@ -34,17 +34,17 @@ NETVFS_EXPORT Result uploadFile(Backend *backend, const QString &localPath,
                                 const QString &finalPath, Progress *progress = nullptr,
                                 const TransferPolicy &policy = TransferPolicy());
 
-// Download to "<local>.part", flush, size check, rename to "<local>" (replacing). The .part is
+// Download to "<local>.partial", flush, size check, rename to "<local>" (replacing). The .partial is
 // removed on failure.
 NETVFS_EXPORT Result downloadFile(Backend *backend, const QString &remotePath,
                                   const QString &localPath, Progress *progress = nullptr);
 
-// Removes regular files in `dir` matching `pattern` (wildcard, default "*.part") older than `now -
+// Removes regular files in `dir` matching `pattern` (wildcard, default "*.partial") older than `now -
 // maxAgeSecs`. Missing directory is not an error.
 NETVFS_EXPORT Result removeStaleParts(Backend *backend, const QString &dir,
                                       const QDateTime &now = QDateTime::currentDateTimeUtc(),
                                       qint64 maxAgeSecs = 24 * 60 * 60,
-                                      const QString &pattern = QStringLiteral("*.part"));
+                                      const QString &pattern = QStringLiteral("*.partial"));
 
 }
 #endif
