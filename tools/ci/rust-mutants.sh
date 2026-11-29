@@ -6,6 +6,8 @@ usage() {
 Usage: rust-mutants.sh diff <base revision> [<ffi-libs.sh dir> [<k>/<n>]]
 Usage: rust-mutants.sh crate <package> [<ffi-libs.sh dir> [<k>/<n>]]
 Usage: rust-mutants.sh interop <package> <base revision | all> <k>/<n> <command>
+Usage: rust-mutants.sh shards <base revision> <mutants per shard> <most shards>
+Usage: rust-mutants.sh shards-for <mutants> <mutants per shard> <most shards>
 EOF
     exit 2
 }
@@ -90,7 +92,34 @@ print(json.load(open(sys.argv[1]))["servers"]["o103"]["container"].rsplit("-", 1
     esac
 }
 
+shards_for() {
+    count=$((($1 + $2 - 1) / $2))
+    [ "$count" -le "$3" ] || count=$3
+    echo "shards=[$(seq -s , 0 $((count - 1)))]"
+    echo "shard_count=$count"
+}
+
 case "$mode" in
+shards-for)
+    [ $# -eq 3 ] || usage
+    shards_for "$1" "$2" "$3"
+    ;;
+shards)
+    [ $# -eq 3 ] || usage
+    if ! changed_since "$1" >&2; then
+        shards_for 0 "$2" "$3"
+        exit 0
+    fi
+    cd "$root/rust"
+    if listed=$(cargo mutants --list --in-diff "$tmp/diff" --workspace --all-features); then
+        mutants=$(printf '%s' "$listed" | grep -c . || true)
+    else
+        echo "rust-mutants: mutants unlisted; using every shard" >&2
+        mutants=$(($2 * $3))
+    fi
+    echo "$mutants mutants in the diff" >&2
+    shards_for "$mutants" "$2" "$3"
+    ;;
 diff | crate)
     target=$1
     shard=
