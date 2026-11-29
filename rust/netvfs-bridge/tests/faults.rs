@@ -15,6 +15,8 @@ use netvfs_bridge::testutil::TestChild;
 use netvfs_bridge_proto::zvariant::Fd;
 use netvfs_bridge_proto::{BridgeError, Connection, Opts, Signal, SignalStream, value_bytes};
 use netvfs_faults::{Action, Fault, Pace, Proxy, Side};
+use std::ffi::OsStr;
+use std::fs::File;
 use std::io::{Read as _, Write as _};
 use std::net::ToSocketAddrs as _;
 use std::os::fd::AsFd as _;
@@ -102,6 +104,15 @@ struct Rig {
     loc: String,
     dir: Vec<u8>,
     cut: u64,
+    _passive_ports: Option<File>,
+}
+
+fn passive_ports_for_one_test_at_a_time(table: &OsStr, provider: &str) -> Option<File> {
+    (provider == "ftps").then(|| {
+        let turn = File::open(table).unwrap();
+        turn.lock().unwrap();
+        turn
+    })
 }
 
 impl Rig {
@@ -110,6 +121,7 @@ impl Rig {
             println!("skipped: {TABLE} not set (tests/interop/bridge/run.sh sets it)");
             return None;
         };
+        let passive_ports = passive_ports_for_one_test_at_a_time(&table, provider);
         let table = std::fs::read_to_string(table).unwrap();
         let proxy = Proxy::start("127.0.0.1:9".parse().unwrap()).unwrap();
         let (accounts, server) = account(&table, provider, &proxy);
@@ -137,7 +149,7 @@ impl Rig {
         let unique = format!("bridge-faults-{}-{}", std::process::id(), NEXT.fetch_add(1, Ordering::Relaxed));
         dir.extend_from_slice(unique.as_bytes());
         let cut = if provider == "ftps" { 0 } else { CUT };
-        let mut rig = Self { run, child, proxy, conn, signals, loc, dir, cut };
+        let mut rig = Self { run, child, proxy, conn, signals, loc, dir, cut, _passive_ports: passive_ports };
         assert_eq!(name_of(rig.conn.proxy().make_dir(&rig.loc, &rig.dir, true).await), "Ok");
         assert_eq!(rig.upload(SEED, None).await, "Ok");
         Some(rig)
@@ -171,7 +183,10 @@ impl Rig {
                 Signal::ListBatch { entries, .. } => {
                     names.extend(entries.into_iter().map(|e| String::from_utf8_lossy(&e.name).into_owned()));
                 }
-                Signal::ListDone { error, .. } => {
+                Signal::ListDone { error, message, .. } => {
+                    if !error.is_empty() {
+                        println!("list {req}: {error}: {message}");
+                    }
                     names.sort();
                     return (ended(&error), names);
                 }
@@ -188,7 +203,12 @@ impl Rig {
         )
         .await
         .expect("the job ends");
-        let Signal::JobFinished { error, .. } = signal else { panic!("another signal: {signal:?}") };
+        let Signal::JobFinished { error, message, extra, .. } = signal else {
+            panic!("another signal: {signal:?}")
+        };
+        if !error.is_empty() {
+            println!("job {job}: {error}: {message} {extra:?}");
+        }
         ended(&error)
     }
 
