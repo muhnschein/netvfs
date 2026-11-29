@@ -22,10 +22,14 @@ jobs:
   changes:
     name: What changed
     runs-on: ubuntu-24.04
-    timeout-minutes: 5
+    timeout-minutes: 10
     outputs:
       code: ${{ steps.diff.outputs.code }}
-      lists: ${{ steps.lists.outputs.lists }}
+      groups: ${{ steps.lists.outputs.groups }}
+      proof: ${{ steps.proof.outputs.key }}
+      proven: ${{ steps.proven.outputs.cache-hit }}
+      rust_shards: ${{ steps.shards.outputs.shards }}
+      rust_shard_count: ${{ steps.shards.outputs.shard_count }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
@@ -39,6 +43,34 @@ jobs:
         run: ./tools/ci/mutation-lists.py >>"$GITHUB_OUTPUT"
         env:
           EVENT: ${{ github.event_name }}
+      - id: proof
+        if: github.event_name == 'pull_request' && steps.diff.outputs.code == 'true'
+        run: ./tools/ci/mutation-proof.sh >>"$GITHUB_OUTPUT"
+      - id: proven
+        if: steps.proof.outputs.key != ''
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
+        with:
+          path: mutation-proof
+          key: mutation-proof-${{ steps.proof.outputs.key }}
+      - name: Mutation jobs this change already passed
+        if: steps.proven.outputs.cache-hit == 'true'
+        run: echo "Mutation jobs skipped. This change passed them in $(cat mutation-proof/run)" | tee -a "$GITHUB_STEP_SUMMARY"
+      - name: Cache cargo-mutants
+        if: >-
+          github.event_name == 'push' ||
+          (steps.proof.outcome == 'success' && steps.proven.outputs.cache-hit != 'true')
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
+        with:
+          path: ~/.cargo/bin/cargo-mutants
+          key: cargo-mutants-${{ env.MUTANTS_VERSION }}-ubuntu-24.04
+      - name: Install cargo-mutants
+        if: >-
+          github.event_name == 'push' ||
+          (steps.proof.outcome == 'success' && steps.proven.outputs.cache-hit != 'true')
+        run: ./tools/ci/cargo-tool.sh cargo-mutants "$MUTANTS_VERSION"
+      - id: shards
+        if: steps.proof.outcome == 'success' && steps.proven.outputs.cache-hit != 'true'
+        run: ./tools/ci/rust-mutants.sh shards HEAD^1 25 12 >>"$GITHUB_OUTPUT"
 
   ci-scripts:
     name: CI scripts (selftests)
@@ -52,6 +84,9 @@ jobs:
       - run: ./tools/ci/apt-install-selftest.sh
       - run: ./tools/ci/changes-selftest.sh
       - run: ./tools/ci/mutation-lists-selftest.sh
+      - run: ./tools/ci/mutation-group-selftest.sh
+      - run: ./tools/ci/mutation-proof-selftest.sh
+      - run: ./tools/ci/rust-fuzz-selftest.sh
       - run: ./tools/ci/core-backtraces-selftest.sh
       - run: ./tools/ci/verify-rpm-selftest.sh
       - run: ./tools/ci/rust-mutants-selftest.sh
@@ -60,7 +95,7 @@ jobs:
   check:
     name: Build and test (host)
     needs: changes
-    if: needs.changes.outputs.code == 'true'
+    if: github.event_name != 'push' && needs.changes.outputs.code == 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 40
     env:
@@ -116,7 +151,7 @@ jobs:
   sanitize:
     name: Sanitizers (ASan + UBSan)
     needs: changes
-    if: needs.changes.outputs.code == 'true'
+    if: github.event_name != 'push' && needs.changes.outputs.code == 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 45
     env:
@@ -142,9 +177,11 @@ jobs:
         run: make SANITIZE=1 check
 
   mutation:
-    name: Tests bite (${{ matrix.list }})
+    name: Tests bite (${{ matrix.group }})
     needs: changes
-    if: needs.changes.outputs.code == 'true' && needs.changes.outputs.lists != '[]'
+    if: >-
+      needs.changes.outputs.code == 'true' && needs.changes.outputs.groups != '[]' &&
+      needs.changes.outputs.proven != 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 90
     env:
@@ -155,7 +192,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        list: ${{ fromJSON(needs.changes.outputs.lists) }}
+        group: ${{ fromJSON(needs.changes.outputs.groups) }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
@@ -170,26 +207,33 @@ jobs:
       - name: Build
         run: make -j"$(nproc)"
       - name: Start the SFTP interop servers
-        if: matrix.list == 'sftp'
-        run: NETVFS_SFTP_SERVERS_ONLY=1 ./tests/interop/sftp/run.sh build | tail -n 1 >> "$GITHUB_ENV"
+        if: contains(format(' {0} ', matrix.group), ' sftp ')
+        run: |
+          mkdir -p "$RUNNER_TEMP/servers"
+          NETVFS_SFTP_SERVERS_ONLY=1 ./tests/interop/sftp/run.sh build | tail -n 1 >"$RUNNER_TEMP/servers/sftp.env"
       - name: Start the SMB interop servers
-        if: matrix.list == 'smb'
-        run: NETVFS_SMB_SERVERS_ONLY=1 ./tests/interop/smb/run.sh build | grep '^NETVFS_INTEROP_SMB_' >> "$GITHUB_ENV"
+        if: contains(format(' {0} ', matrix.group), ' smb ')
+        run: |
+          mkdir -p "$RUNNER_TEMP/servers"
+          NETVFS_SMB_SERVERS_ONLY=1 ./tests/interop/smb/run.sh build | grep '^NETVFS_INTEROP_SMB_' \
+            >"$RUNNER_TEMP/servers/smb.env"
       - name: Mutation check
         env:
-          LIST: ${{ matrix.list }}
-        run: ./tools/mutation-check.py --build build "tests/mutations/$LIST.json"
+          GROUP: ${{ matrix.group }}
+        run: ./tools/ci/mutation-group.sh build "$RUNNER_TEMP/servers" $GROUP
 
   rust-mutants:
-    name: Tests bite (Rust, changed code, ${{ matrix.shard }}/12)
+    name: Tests bite (Rust, changed code, ${{ matrix.shard }}/${{ needs.changes.outputs.rust_shard_count }})
     needs: changes
-    if: github.event_name == 'pull_request' && needs.changes.outputs.code == 'true'
+    if: >-
+      github.event_name == 'pull_request' && needs.changes.outputs.code == 'true' &&
+      needs.changes.outputs.proven != 'true' && needs.changes.outputs.rust_shard_count != '0'
     runs-on: ubuntu-24.04
     timeout-minutes: 180
     strategy:
       fail-fast: false
       matrix:
-        shard: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11]
+        shard: ${{ fromJSON(needs.changes.outputs.rust_shards) }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
@@ -238,7 +282,8 @@ jobs:
         env:
           BASE_REF: ${{ github.base_ref }}
           SHARD: ${{ matrix.shard }}
-        run: ./tools/ci/rust-mutants.sh diff "origin/$BASE_REF" build-ffi "$SHARD/12"
+          SHARDS: ${{ needs.changes.outputs.rust_shard_count }}
+        run: ./tools/ci/rust-mutants.sh diff "origin/$BASE_REF" build-ffi "$SHARD/$SHARDS"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         if: failure()
         with:
@@ -246,10 +291,31 @@ jobs:
           path: rust/mutants.out
           if-no-files-found: ignore
 
+  mutation-proof:
+    name: Tests bite (remember this change passed)
+    needs: [changes, mutation, rust-mutants]
+    if: >-
+      !cancelled() && needs.changes.outputs.proof != '' && needs.changes.outputs.proven != 'true' &&
+      (needs.mutation.result == 'success' || needs.mutation.result == 'skipped') &&
+      (needs.rust-mutants.result == 'success' || needs.rust-mutants.result == 'skipped') &&
+      (needs.mutation.result == 'success' || needs.rust-mutants.result == 'success')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - env:
+          RUN: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          mkdir mutation-proof
+          echo "$RUN" >mutation-proof/run
+      - uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
+        with:
+          path: mutation-proof
+          key: mutation-proof-${{ needs.changes.outputs.proof }}
+
   windows-smb:
     name: SMB against Windows (M-T11)
     needs: changes
-    if: needs.changes.outputs.code == 'true'
+    if: github.event_name != 'push' && needs.changes.outputs.code == 'true'
     runs-on: windows-latest
     timeout-minutes: 30
     steps:
@@ -317,11 +383,15 @@ jobs:
           zizmor --offline .github/workflows
 
   fuzz:
-    name: Fuzzing (fixed budget)
+    name: Fuzzing (fixed budget, ${{ matrix.part }}/3)
     needs: changes
-    if: needs.changes.outputs.code == 'true'
+    if: github.event_name != 'push' && needs.changes.outputs.code == 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [0, 1, 2]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
@@ -331,13 +401,16 @@ jobs:
           ./tools/ci/apt-install.sh --no-install-recommends \
               clang libclang-rt-dev qtbase5-dev pkg-config libsqlite3-dev
       - name: Fuzz harnesses (60 s each, ASan + UBSan)
+        if: matrix.part == 2
         run: ./tests/fuzz/run.sh build-fuzz 60
       - name: Rust fuzz targets (60 s each, nightly, ASan)
-        run: ./tools/ci/rust-fuzz.sh 60
+        env:
+          PART: ${{ matrix.part }}
+        run: ./tools/ci/rust-fuzz.sh 60 "$PART/3"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         if: failure()
         with:
-          name: fuzz-reproducers
+          name: fuzz-reproducers-${{ matrix.part }}
           path: |
             build-fuzz/fuzz/artifacts
             rust/fuzz/artifacts
