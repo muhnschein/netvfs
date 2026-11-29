@@ -2,9 +2,10 @@
 #![allow(clippy::assertions_on_result_states, clippy::arithmetic_side_effects)]
 
 use super::{
-    Arc, AtomicUsize, ErrorName, Handles, Instant, Lane, Ordering, Phase, StateTracker, THREAD_NAME, Turn,
-    Work, Worker, drops_connection,
+    Arc, AtomicUsize, Attempts, ErrorName, Handles, Instant, Lane, Ordering, Phase, StateTracker,
+    THREAD_NAME, Turn, Work, Worker, drops_connection, retrying,
 };
+use crate::Status;
 use crate::locations::mock::{Mock, MockHandle, Seen, blocking, recv, reporting, spec, status, task};
 use crate::locations::state::StateSignal;
 use std::sync::mpsc;
@@ -22,10 +23,10 @@ fn tracked(mock: &Arc<Mock>) -> (Worker<Mock>, Arc<StateTracker>, StateSignal) {
     (w, tracker, signal)
 }
 
-fn wait_phase(w: &Worker<Mock>, phase: Phase) {
+fn wait_signal(signal: &StateSignal) {
     let deadline = Instant::now() + Duration::from_secs(10);
-    while w.phase() != phase {
-        assert!(Instant::now() < deadline, "the worker stayed {:?}", w.phase());
+    while !signal.take() {
+        assert!(Instant::now() < deadline, "no change was signalled");
         std::thread::sleep(Duration::from_millis(2));
     }
 }
@@ -378,9 +379,9 @@ fn the_phase_follows_the_connection_and_is_signalled() {
     assert!(!signal.take(), "no change, no signal");
     w.post(task(), reporting(&tx, Err(status(ErrorName::ConnectionLost))));
     assert_eq!(recv(&rx), Seen::Conn(1));
-    wait_phase(&w, Phase::Closed);
+    wait_signal(&signal);
+    assert_eq!(w.phase(), Phase::Closed);
     assert_eq!(mock.count("free 1"), 1);
-    assert!(signal.take());
     assert_eq!(tracker.failure(), None);
     w.post(task(), reporting(&tx, Ok(())));
     assert_eq!(recv(&rx), Seen::Conn(2));
@@ -444,4 +445,167 @@ fn a_canceled_attempt_is_no_failure() {
     assert_eq!(recv(&rx), Seen::Failed(ErrorName::Canceled));
     wait_finished(&w);
     assert_eq!((tracker.failure(), w.phase()), (Some(ErrorName::NetworkUnreachable), Phase::Closed));
+}
+
+#[test]
+fn a_connection_the_server_closed_is_replaced_before_the_next_item() {
+    let mock = Mock::new();
+    let w = worker(&mock);
+    let (tx, rx) = mpsc::channel();
+    w.post(
+        task(),
+        Box::new(|turn: Turn<'_, Mock>| {
+            turn.handles.unwrap().add(MockHandle::new(&Mock::default(), "h"));
+            Ok(())
+        }),
+    );
+    w.post(task(), reporting(&tx, Ok(())));
+    assert_eq!(recv(&rx), Seen::Conn(1));
+    wait_idle(&w);
+    assert_eq!(w.open_handles(), 1);
+    mock.restart_server();
+    w.post(task(), reporting(&tx, Ok(())));
+    assert_eq!(recv(&rx), Seen::Conn(2));
+    wait_idle(&w);
+    assert_eq!(w.open_handles(), 0);
+    assert_eq!(
+        mock.log(),
+        [
+            "create 1 account:1",
+            "establish 1 s0",
+            "reset 1",
+            "reset 1",
+            "free 1",
+            "create 2 account:1",
+            "establish 2 s0",
+            "reset 2"
+        ]
+    );
+}
+
+type Finished = mpsc::Receiver<Result<(), Status>>;
+
+fn read(
+    seen: &mpsc::Sender<Seen>,
+    answer: impl Fn(u64) -> (Result<(), Status>, bool) + Send + Sync + 'static,
+) -> (Work<Mock>, Finished) {
+    let seen = seen.clone();
+    let attempt: Attempts<Mock, Result<(), Status>> = Arc::new(move |turn: Turn<'_, Mock>| {
+        let id = turn.ready.as_ref().map_or(0, |conn| conn.id);
+        drop(seen.send(match &turn.ready {
+            Ok(_) => Seen::Conn(id),
+            Err(status) => Seen::Failed(status.name),
+        }));
+        match turn.ready {
+            Ok(_) => answer(id),
+            Err(status) => (Err(status), true),
+        }
+    });
+    let (done, finished) = mpsc::channel();
+    let finish = Box::new(move |result: Result<(), Status>| {
+        drop(done.send(result.clone()));
+        result
+    });
+    (retrying(attempt, finish), finished)
+}
+
+fn lost_on(first: u64) -> impl Fn(u64) -> (Result<(), Status>, bool) + Send + Sync + 'static {
+    move |id| if id == first { (Err(status(ErrorName::ConnectionLost)), true) } else { (Ok(()), true) }
+}
+
+fn finished(rx: &Finished) -> Option<ErrorName> {
+    rx.recv_timeout(Duration::from_secs(10)).expect("the read finished").err().map(|s| s.name)
+}
+
+fn with_reused_connection(mock: &Arc<Mock>) -> (Worker<Mock>, mpsc::Sender<Seen>, mpsc::Receiver<Seen>) {
+    let w = worker(mock);
+    let (tx, rx) = mpsc::channel();
+    w.post(task(), reporting(&tx, Ok(())));
+    assert_eq!(recv(&rx), Seen::Conn(1));
+    (w, tx, rx)
+}
+
+#[test]
+fn a_read_lost_on_a_reused_connection_runs_once_more_on_a_new_one() {
+    let mock = Mock::new();
+    let (w, tx, rx) = with_reused_connection(&mock);
+    let (work, done) = read(&tx, lost_on(1));
+    w.post(task(), work);
+    assert_eq!([recv(&rx), recv(&rx)], [Seen::Conn(1), Seen::Conn(2)]);
+    assert_eq!(finished(&done), None);
+    wait_idle(&w);
+    assert!(rx.try_recv().is_err());
+    assert!(done.try_recv().is_err());
+    assert_eq!(mock.count("free 1"), 1);
+    assert_eq!(mock.count("create"), 2);
+}
+
+#[test]
+fn a_read_lost_twice_fails_after_the_second_try() {
+    let mock = Mock::new();
+    let (w, tx, rx) = with_reused_connection(&mock);
+    let (work, done) = read(&tx, |_| (Err(status(ErrorName::ConnectionLost)), true));
+    w.post(task(), work);
+    assert_eq!([recv(&rx), recv(&rx)], [Seen::Conn(1), Seen::Conn(2)]);
+    assert_eq!(finished(&done), Some(ErrorName::ConnectionLost));
+    wait_idle(&w);
+    assert!(rx.try_recv().is_err());
+    assert_eq!(mock.count("create"), 2);
+}
+
+#[test]
+fn a_read_lost_on_a_new_connection_is_not_run_again() {
+    let mock = Mock::new();
+    let w = worker(&mock);
+    let (tx, rx) = mpsc::channel();
+    let (work, done) = read(&tx, lost_on(1));
+    w.post(task(), work);
+    assert_eq!(recv(&rx), Seen::Conn(1));
+    assert_eq!(finished(&done), Some(ErrorName::ConnectionLost));
+    wait_idle(&w);
+    assert!(rx.try_recv().is_err());
+    assert_eq!(mock.count("create"), 1);
+}
+
+#[test]
+fn a_read_that_already_reached_the_consumer_is_not_run_again() {
+    let mock = Mock::new();
+    let (w, tx, rx) = with_reused_connection(&mock);
+    let (work, done) = read(&tx, |_| (Err(status(ErrorName::ConnectionLost)), false));
+    w.post(task(), work);
+    assert_eq!(recv(&rx), Seen::Conn(1));
+    assert_eq!(finished(&done), Some(ErrorName::ConnectionLost));
+    wait_idle(&w);
+    assert!(rx.try_recv().is_err());
+    assert_eq!(mock.count("create"), 1);
+}
+
+#[test]
+fn a_read_failing_otherwise_than_connection_lost_is_not_run_again() {
+    let mock = Mock::new();
+    let (w, tx, rx) = with_reused_connection(&mock);
+    let (work, done) = read(&tx, |_| (Err(status(ErrorName::Timeout)), true));
+    w.post(task(), work);
+    assert_eq!(recv(&rx), Seen::Conn(1));
+    assert_eq!(finished(&done), Some(ErrorName::Timeout));
+    wait_idle(&w);
+    assert!(rx.try_recv().is_err());
+    assert_eq!(mock.count("create"), 1);
+}
+
+#[test]
+fn a_read_canceled_while_lost_is_not_run_again() {
+    let mock = Mock::new();
+    let (w, tx, rx) = with_reused_connection(&mock);
+    let t = task();
+    let flag = Arc::clone(&t.cancel);
+    let (work, done) = read(&tx, move |_| {
+        flag.store(true, Ordering::Release);
+        (Err(status(ErrorName::ConnectionLost)), true)
+    });
+    w.post(t, work);
+    assert_eq!([recv(&rx), recv(&rx)], [Seen::Conn(1), Seen::Failed(ErrorName::Canceled)]);
+    assert_eq!(finished(&done), Some(ErrorName::Canceled));
+    wait_idle(&w);
+    assert_eq!(mock.count("create"), 1);
 }

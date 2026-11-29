@@ -99,6 +99,11 @@ void connResetCancel(nvb_conn *conn) noexcept
     });
 }
 
+int32_t connAlive(nvb_conn *conn) noexcept
+{
+    return guardedValue<int32_t>(0, [conn]() { return backendOf(conn)->isAlive() ? 1 : 0; });
+}
+
 nvb_error *connCapabilities(nvb_conn *conn, nvb_capabilities **out) noexcept
 {
     clearOut(out);

@@ -45,6 +45,7 @@ public:
     Result search(const QString &root, const QString &text, int limit, ListSink *sink) override;
     Result spaceInfo(const QString &dir, SpaceInfo *out) override;
     Result keepAlive() override;
+    bool isAlive() override;
 
     void cancel() override;
     void resetCancel() override;

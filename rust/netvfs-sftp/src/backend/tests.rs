@@ -481,6 +481,31 @@ async fn keep_alive_sees_a_lost_connection() {
     assert_eq!(sftp.keep_alive(&c()).await, Err(not_signed_in()));
 }
 
+#[tokio::test]
+async fn alive_turns_false_when_the_server_closes_without_a_request() {
+    let server = Server::start(Script::password()).await;
+    let proxy = Proxy::start(server.addr).await;
+    let mut sftp = Sftp::new();
+    assert!(!sftp.alive());
+    sftp.connect(&params(proxy.addr), &c()).await.unwrap();
+    assert!(!sftp.alive());
+    sftp.authenticate(&password(b"secret"), None, &c()).await.unwrap();
+    assert!(sftp.alive());
+    server.fake.take_log();
+    proxy.cut();
+    let deadline = tokio::time::Instant::now() + Duration::from_secs(10);
+    while sftp.alive() {
+        assert!(tokio::time::Instant::now() < deadline, "the closed connection still counts as alive");
+        tokio::time::sleep(Duration::from_millis(10)).await;
+    }
+    assert_eq!(server.fake.take_log(), []);
+    assert_eq!(sftp.stat(b"", true, &c()).await.unwrap_err().name, ErrorName::ConnectionLost);
+    let mut again = signed_in(&server).await;
+    assert!(again.alive());
+    again.disconnect().await;
+    assert!(!again.alive());
+}
+
 #[test]
 fn backends_and_handles_cross_threads() {
     fn send<T: Send + 'static>() {}

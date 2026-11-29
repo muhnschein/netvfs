@@ -1,0 +1,8 @@
+{
+  "description": "Temporary names consumers write on servers before renaming to the final name without replacing. tst_conformance writes, renames, lists and removes each on every interop server; each consumer's tests check its name functions still produce these.",
+  "names": [
+    { "consumer": "lautta", "use": "transfer temporary, temp_name_for(\"report ä.pdf\", 1, 0)", "name": ".report ä.pdf.lautta-9e3779b1.partial", "final": "report ä.pdf" },
+    { "consumer": "lautta", "use": "scan temporary", "name": ".Scan 2026-11-29.pdf.lautta-part", "final": "Scan 2026-11-29.pdf" },
+    { "consumer": "netvfs", "use": "backup and transfer temporary, Transfer::partName", "name": "backup 2026-11-29.tar.partial", "final": "backup 2026-11-29.tar" }
+  ]
+}

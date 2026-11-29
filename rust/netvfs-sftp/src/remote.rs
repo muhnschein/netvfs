@@ -663,6 +663,11 @@ impl Remote {
         target: &[u8],
         cancel: &CancelToken,
     ) -> Result<(), Status> {
+        if self.stat_remote(target, false, cancel).await.is_ok()
+            && !self.only_case_differs(source, target, cancel).await
+        {
+            return Err(Status::new(ErrorName::AlreadyExists, format!("{} exists", display(target))));
+        }
         let Err(f) = self.client.simple(Simple::Rename(source, target), cancel).await else {
             return Ok(());
         };
@@ -671,6 +676,37 @@ impl Remote {
             return Err(status);
         }
         Err(self.exists_as(target, status, cancel).await)
+    }
+
+    async fn only_case_differs(&self, source: &[u8], target: &[u8], cancel: &CancelToken) -> bool {
+        if String::from_utf8_lossy(source).to_lowercase() != String::from_utf8_lossy(target).to_lowercase() {
+            return false;
+        }
+        let name = last_component(target);
+        let folder = target.strip_suffix(name).unwrap_or_default();
+        let Ok(handle) = self.client.opendir(if folder.is_empty() { b"." } else { folder }, cancel).await
+        else {
+            return false;
+        };
+        let mut listed = true;
+        let mut found = false;
+        loop {
+            match self.client.readdir(&handle, cancel).await {
+                Ok(Some(names)) => {
+                    if names.iter().any(|n| n.filename == name) {
+                        found = true;
+                        break;
+                    }
+                }
+                Ok(None) => break,
+                Err(_) => {
+                    listed = false;
+                    break;
+                }
+            }
+        }
+        drop(self.client.close(&handle, cancel).await);
+        listed && !found
     }
 
     async fn rename_replacing(

@@ -76,7 +76,7 @@ NETVFS_CONFORMANCE_CONFIG=/path/config.json build/tests/conformance/tst_conforma
 | `listCount` | entries in `listBatches` (default 10 000) |
 | `fifoStall` | FIFOs under `hostPath` stall backend (default true for `local` with `hostPath`) |
 | `stallProxy` | same server via stalling proxy: `host`/`port`/`options` override target's; `engage`/`release` shell commands before/after each stalled call (empty: proxy stalls by itself once signed in) |
-| `restart` | shell command restarting server; `keepAlive` then returns `ConnectionLost` |
+| `restart` | shell command restarting server; `keepAlive` then returns `ConnectionLost`, `isAlive` turns false without a request |
 | `skip` | test function → reason; skipped for this target |
 
 ## Stalls and cancel
@@ -90,7 +90,7 @@ NETVFS_CONFORMANCE_CONFIG=/path/config.json build/tests/conformance/tst_conforma
 
 | function | gated by |
 |---|---|---|
-| `capabilities`, `cancelBeforeCall`, `keepAlive` | — |
+| `capabilities`, `cancelBeforeCall`, `keepAlive`, `alive` | — |
 | `entryFields`, `statAndLstat`, `listing` | `PosixModes`, `Ownership`, `ETags` for field checks |
 | `listBatches` (batches ≤ batchSize, sink `false` → `Canceled`, cancel mid-listing) | — |
 | `makeDir`, `removeFile`, `removeDir`, `removeTreeNative` | `RecursiveDelete` |

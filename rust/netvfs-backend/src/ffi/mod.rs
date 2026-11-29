@@ -58,6 +58,7 @@ pub static TABLE: NvrTable = NvrTable {
     key_import: conn::key_import,
     key_describe: conn::key_describe,
     search: conn::search,
+    alive: conn::alive,
 };
 
 /// `nvr_get`: the table.

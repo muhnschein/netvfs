@@ -66,6 +66,7 @@ public:
     NetVfs::Result download(const QString &path, QIODevice *sink, const NetVfs::DownloadOptions &options,
                             NetVfs::Progress *progress) override;
     NetVfs::Result keepAlive() override { return NetVfs::Result::success(); }
+    bool isAlive() override { return true; }
     void cancel() override { m_canceled = true; }
     void resetCancel() override { m_canceled = false; }
     void disconnect() override {}

@@ -530,6 +530,10 @@ impl Backend for Smb {
         session::echo(s.conn(), cancel).await.map_err(|e| established(e, "keep-alive"))
     }
 
+    fn alive(&mut self) -> bool {
+        self.signed_in().is_ok()
+    }
+
     async fn stat(
         &mut self,
         path: &[u8],

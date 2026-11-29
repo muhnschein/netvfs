@@ -100,6 +100,7 @@ nvb_error *connNew(nvb_bytes provider, nvb_conn **out) noexcept;
 void connFree(nvb_conn *conn) noexcept;
 void connCancel(nvb_conn *conn) noexcept;
 void connResetCancel(nvb_conn *conn) noexcept;
+int32_t connAlive(nvb_conn *conn) noexcept;
 nvb_error *connCapabilities(nvb_conn *conn, nvb_capabilities **out) noexcept;
 nvb_error *connStat(nvb_conn *conn, nvb_bytes path, int32_t follow, nvb_entry **out) noexcept;
 nvb_error *connList(nvb_conn *conn, nvb_bytes dir, uint32_t batchSize, nvb_list_sink_fn sink,

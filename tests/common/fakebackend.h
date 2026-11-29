@@ -50,6 +50,7 @@ public:
     QHash<QString, Node> nodes;
     QStringList log;
     int liveBackends = 0;
+    int restarts = 0;
     ConnectionParams lastParams;
 
     void addFile(const QString &path, const QByteArray &data, const QDateTime &modified = QDateTime::currentDateTimeUtc(),
@@ -111,6 +112,7 @@ public:
     Result search(const QString &root, const QString &text, int limit, ListSink *sink) override;
     Result spaceInfo(const QString &dir, SpaceInfo *out) override;
     Result keepAlive() override;
+    bool isAlive() override;
 
     void cancel() override;
     void resetCancel() override;
@@ -121,6 +123,7 @@ private:
     class Writer;
 
     Result begin(const QString &op, bool needAuth = true);
+    Result more(const QString &key, int start);
     bool has(Capability c) const;
     Entry entryFor(const QString &key, const FakeServer::Node &node, bool resolveTarget) const;
     Result prepareWrite(const QString &key, const WriteOptions &options, QString *resolved);
@@ -134,6 +137,7 @@ private:
     bool m_connected = false;
     bool m_authenticated = false;
     quint64 m_generation = 0;
+    int m_restartsSeen = 0;
     std::atomic<bool> m_canceled { false };
 };
 

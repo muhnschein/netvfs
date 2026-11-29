@@ -108,6 +108,11 @@ Result RsBackend::keepAlive()
     return resultOf(m_t, m_t->keep_alive(m_conn));
 }
 
+bool RsBackend::isAlive()
+{
+    return m_t->alive(m_conn) != 0;
+}
+
 void RsBackend::cancel()
 {
     m_t->cancel(m_conn);

@@ -161,6 +161,8 @@ pub trait Backend {
     fn disconnect(&mut self) -> impl Future<Output = ()>;
     /// `ConnectionLost` when the connection is gone.
     fn keep_alive(&mut self, cancel: &CancelToken) -> impl Future<Output = Result<(), Status>>;
+    /// False once the connection is known to be gone (closed by the server, ended, not signed in); no request, no wait.
+    fn alive(&mut self) -> bool;
 
     /// The entry at `path`, following a final symlink when `follow` is set
     /// (`stat`) or not (`lstat`).
@@ -367,6 +369,9 @@ mod tests {
         }
         fn keep_alive(&mut self, _: &CancelToken) -> impl Future<Output = Result<(), Status>> {
             ready(Ok(()))
+        }
+        fn alive(&mut self) -> bool {
+            true
         }
         fn stat(
             &mut self,

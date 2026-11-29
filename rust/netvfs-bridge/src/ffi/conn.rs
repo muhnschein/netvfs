@@ -357,6 +357,13 @@ impl Conn {
         Ok(())
     }
 
+    /// False once the connection is known gone (`Backend::isAlive`); sends nothing, never waits.
+    #[must_use]
+    pub fn alive(&mut self) -> bool {
+        // SAFETY: owner thread, no call running.
+        self.core.ready().is_ok_and(|conn| unsafe { (self.ffi().t.conn_alive)(conn) } != 0)
+    }
+
     /// Connects, has `hooks` judge the server's identity against `pin`, gets the credentials and authenticates, in one call: nothing is sent before the identity is accepted.
     ///
     /// # Errors

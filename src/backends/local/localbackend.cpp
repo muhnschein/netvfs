@@ -319,6 +319,11 @@ Result LocalBackend::keepAlive()
     return checkReady();
 }
 
+bool LocalBackend::isAlive()
+{
+    return m_state == State::SignedIn;
+}
+
 void LocalBackend::cancel()
 {
     m_context->canceled = true;

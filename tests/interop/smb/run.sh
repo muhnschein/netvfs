@@ -8,7 +8,7 @@ shift
 image=netvfs-smb-samba:ubuntu24.04
 current_image=netvfs-smb-samba:current
 current_base=${NETVFS_SMB_CURRENT_BASE:-mirror.gcr.io/library/ubuntu:26.04}
-servers="strict default encoff smb2only smb300 aes256 ccmonly ccmdesired gmac guest conf current"
+servers="strict default encoff smb2only smb300 aes256 ccmonly ccmdesired gmac guest conf fruit current"
 reuse=0
 [ -z "${NETVFS_INTEROP_SMB_PREFIX:-}" ] || reuse=1
 keep=$reuse
@@ -63,13 +63,14 @@ ready() {
 if [ "$reuse" = 0 ]; then
     docker build -q -t "$image" "$here/server" >/dev/null
     docker build -q --build-arg BASE="$current_base" -t "$current_image" "$here/server" >/dev/null
-    mkdir -p "$work/conf-data"
-    chmod 777 "$work/conf-data"
+    mkdir -p "$work/conf-data" "$work/fruit-data"
+    chmod 777 "$work/conf-data" "$work/fruit-data"
     samba strict "$image" strict --tmpfs /srv/smb/small:size=16m
     for s in default encoff smb2only smb300 aes256 ccmonly ccmdesired gmac guest; do
         samba "$s" "$image" "$s"
     done
     samba conf "$image" strict -e HOST_WRITABLE=1 -v "$work/conf-data:/srv/smb/backup"
+    samba fruit "$image" fruit -e HOST_WRITABLE=1 -v "$work/fruit-data:/srv/smb/backup"
     samba current "$current_image" strict
     for s in $servers; do
         ready "$s"
@@ -91,6 +92,7 @@ if [ "$reuse" = 0 ]; then
 fi
 strict=$(address strict)
 conf=$(address conf)
+fruit=$(address fruit)
 proxy=$(address proxy)
 if [ "$reuse" = 1 ]; then
     for s in $servers; do
@@ -229,8 +231,8 @@ if [ "${NETVFS_SMB_CONFORMANCE_ONLY:-0}" != 1 ]; then
     fi
 fi
 
-mkdir -p "$work/conf-data/conformance" "$work/conf-data/conformance-server"
-chmod 777 "$work/conf-data/conformance" "$work/conf-data/conformance-server"
+mkdir -p "$work/conf-data/conformance" "$work/conf-data/conformance-server" "$work/fruit-data/conformance"
+chmod 777 "$work/conf-data/conformance" "$work/conf-data/conformance-server" "$work/fruit-data/conformance"
 cat > "$work/conformance.json" <<JSON
 { "targets": [
   { "name": "smb-share", "provider": "smb", "host": "$conf", "user": "backup",
@@ -244,7 +246,12 @@ cat > "$work/conformance.json" <<JSON
     "secretEnv": "NETVFS_CONFORMANCE_SECRET",
     "baseDir": "/backup/conformance-server", "hostPath": "$work/conf-data/conformance-server",
     "stallProxy": { "host": "$proxy", "port": 4458 },
-    "restart": "docker exec $prefix-conf pkill -f 'smbd: client'" }
+    "restart": "docker exec $prefix-conf pkill -f 'smbd: client'" },
+  { "name": "smb-fruit", "provider": "smb", "host": "$fruit", "user": "backup",
+    "options": { "share": "backup", "security_profile": "strict" },
+    "secretEnv": "NETVFS_CONFORMANCE_SECRET",
+    "baseDir": "conformance", "hostPath": "$work/fruit-data/conformance",
+    "restart": "docker exec $prefix-fruit pkill -f 'smbd: client'" }
 ] }
 JSON
 (umask 000 && NETVFS_CONFORMANCE_SECRET="$password" NETVFS_CONFORMANCE_CONFIG="$work/conformance.json" \

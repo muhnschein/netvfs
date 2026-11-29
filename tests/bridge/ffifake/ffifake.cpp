@@ -138,6 +138,12 @@ int32_t liveBackends()
     return server()->liveBackends;
 }
 
+void restart()
+{
+    QMutexLocker lock(&server()->mutex);
+    ++server()->restarts;
+}
+
 void freeBlock(void *p)
 {
     std::free(p);
@@ -159,6 +165,7 @@ const nvb_fake Table = {
     logCount,
     liveBackends,
     freeBlock,
+    restart,
 };
 
 }
