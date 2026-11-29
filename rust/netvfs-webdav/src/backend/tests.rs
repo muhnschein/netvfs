@@ -858,6 +858,74 @@ async fn unresolved_paths_are_explained_by_their_parents() {
     assert_eq!(fake.seen().len(), 1);
 }
 
+const NEXTCLOUD_FORBIDDEN: &str = concat!(
+    "<?xml version=\"1.0\" encoding=\"utf-8\"?>\n",
+    "<d:error xmlns:d=\"DAV:\" xmlns:s=\"http://sabredav.org/ns\" xmlns:o=\"http://owncloud.org/ns\">\n",
+    "  <s:exception>OCA\\DAV\\Connector\\Sabre\\Exception\\InvalidPath</s:exception>\n",
+    "  <s:message>\".part\" is a forbidden file type.</s:message>\n",
+    "  <o:retry xmlns:o=\"o:\">false</o:retry>\n",
+    "  <o:reason xmlns:o=\"o:\">\".part\" is a forbidden file type.</o:reason>\n",
+    "</d:error>\n",
+);
+
+const SABRE_BAD_REQUEST: &str = concat!(
+    "<?xml version=\"1.0\" encoding=\"utf-8\"?>\n",
+    "<d:error xmlns:d=\"DAV:\" xmlns:s=\"http://sabredav.org/ns\">\n",
+    "  <s:exception>Sabre\\DAV\\Exception\\BadRequest</s:exception>\n",
+    "  <s:message>Expected filename to be a string</s:message>\n",
+    "</d:error>\n",
+);
+
+#[tokio::test]
+async fn names_nextcloud_forbids_are_invalid_names_for_every_request() {
+    let fake = server(Cert::Trusted).await;
+    fake.put("/f", file(b"x"));
+    let mut w = signed_in(&fake, "").await;
+    let c = CancelToken::new();
+    let refuse = |method: &[u8], page: &'static str| {
+        let method = Method::from_bytes(method).unwrap();
+        fake.with(|s| s.canned.push((method, StatusCode::BAD_REQUEST, vec![], page)));
+    };
+    let invalid = |e: Status| (e.name, e.message, e.detail);
+    let want = || {
+        (
+            ErrorName::InvalidName,
+            "The server does not allow this name".to_owned(),
+            "HTTP 400 Bad Request".to_owned(),
+        )
+    };
+
+    refuse(b"PUT", NEXTCLOUD_FORBIDDEN);
+    let mut data = Data(b"x".to_vec(), 0, true);
+    let e =
+        w.upload(b"/a.part", &WriteOptions::default(), &mut data, &mut Moves::quiet(), &c).await.unwrap_err();
+    assert_eq!(invalid(e), want());
+    refuse(b"MOVE", NEXTCLOUD_FORBIDDEN);
+    assert_eq!(invalid(w.rename(b"/f", b"/b.part", RenameMode::NoReplace, &c).await.unwrap_err()), want());
+    refuse(b"COPY", NEXTCLOUD_FORBIDDEN);
+    assert_eq!(
+        invalid(w.copy(b"/f", b"/c.part", false, RenameMode::NoReplace, &c).await.unwrap_err()),
+        want()
+    );
+    refuse(b"MKCOL", NEXTCLOUD_FORBIDDEN);
+    assert_eq!(invalid(w.make_dir(b"/d.part", true, &c).await.unwrap_err()), want());
+    refuse(b"PROPFIND", NEXTCLOUD_FORBIDDEN);
+    assert_eq!(invalid(w.stat(b"/e.part", true, &c).await.unwrap_err()), want());
+    refuse(b"GET", NEXTCLOUD_FORBIDDEN);
+    let e = w.download(b"/f", 0, None, &mut Out::default(), &mut Moves::quiet(), &c).await.unwrap_err();
+    assert_eq!(invalid(e), want());
+
+    refuse(b"PUT", SABRE_BAD_REQUEST);
+    let mut data = Data(b"x".to_vec(), 0, true);
+    let e = w.upload(b"/g", &WriteOptions::default(), &mut data, &mut Moves::quiet(), &c).await.unwrap_err();
+    assert_eq!(e.name, ErrorName::ProtocolError, "{e:?}");
+    let method = Method::from_bytes(b"MOVE").unwrap();
+    fake.with(|s| s.canned.push((method, StatusCode::FORBIDDEN, vec![], NEXTCLOUD_FORBIDDEN)));
+    let e = w.rename(b"/f", b"/h", RenameMode::NoReplace, &c).await.unwrap_err();
+    assert_eq!(e.name, ErrorName::PermissionDenied, "{e:?}");
+    w.stat(b"/f", true, &c).await.unwrap();
+}
+
 #[tokio::test]
 async fn names_that_are_not_utf8_are_flagged() {
     let fake = server(Cert::Trusted).await;

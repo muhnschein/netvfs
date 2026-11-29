@@ -5,6 +5,8 @@
 - Links to folders on SFTP servers now open as folders in apps such as Lautta, instead of showing as links that cannot be opened.
 - On SMB servers, junctions to folders open as folders in apps such as Lautta, and files kept by Windows features such as deduplication or OneDrive show as plain files instead of links. Windows symbolic links still show as links that cannot be opened.
 - After a server restarts, the first thing an app asks of it no longer fails with "Not reachable": the bridge sees that the server closed its connection and opens a new one first. If reading a folder or file still finds the old connection gone, the bridge tries once more on a new one; changes are never sent twice.
+- Copying many files to a WebDAV server such as Nextcloud no longer stops partway with "The connection to the server dropped". It happened when the server ended a connection after its request limit (100 requests on a stock Apache) and the next upload still went out on it.
+- When Nextcloud or ownCloud refuses a file name, such as one ending in ".filepart" or containing a backslash, apps now say the server doesn't accept that name, instead of "The server rejected the request as malformed".
 - WebDAV folders of up to 200,000 files now list, and big folders take far less memory on the phone. Before, folders of some 90,000 files or more failed with "The server's answer is too large".
 
 ## 2.0.0 - 2026-11-27
