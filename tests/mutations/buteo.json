@@ -65,7 +65,7 @@
   {
     "name": "8.4 stale parts kept",
     "file": "src/buteo/lib/backupsteps.cpp",
-    "search": "    return Transfer::removeStaleParts(backend, remoteDir, now);",
+    "search": "    return Transfer::removeStaleParts(backend, remoteDir, now, StaleAfterSecs);",
     "replace": "    Q_UNUSED(now)\n    return Result::success();",
     "test": "dbus-run-session -- build/tests/unit/buteo/tst_buteo"
   },
