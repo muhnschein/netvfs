@@ -15,9 +15,12 @@ HEADERS = \
     support.h \
     target.h
 
+INCLUDEPATH += $$NETVFS_ROOT/src/buteo/lib
+
 SOURCES = \
     support.cpp \
     target.cpp \
-    tst_conformance.cpp
+    tst_conformance.cpp \
+    $$NETVFS_ROOT/src/buteo/lib/backupsteps.cpp
 
 target.path =
