@@ -467,10 +467,10 @@ impl<B: Backend> Local<B> {
     fn settle(
         &mut self,
         shared: &Shared<B>,
-        task: &TaskContext,
+        canceled: bool,
         (result, established): (Result<(), Status>, bool),
     ) {
-        if established && (drops_connection(&result) || task.canceled()) {
+        if established && (drops_connection(&result) || canceled) {
             self.reset(shared);
         } else if established && let Some(conn) = self.conn.as_mut() {
             shared.backend.reset_cancel(conn);
@@ -519,10 +519,11 @@ fn run<B: Backend>(shared: &Shared<B>, spec: &LocationSpec, id: WorkerId) {
             }
             None => first,
         };
-        local.settle(shared, &item.task, outcome);
+        shared.lock().current = None;
+        let canceled = item.task.canceled();
+        local.settle(shared, canceled, outcome);
         let mut state = shared.lock();
         state.running = false;
-        state.current = None;
         state.last_activity = Instant::now();
     }
     local.reset(shared);

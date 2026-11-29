@@ -183,6 +183,8 @@ SMB 3.1.1 only, NEGOTIATE offers 0x0311 alone, preauth SHA-512; ciphers AES-128-
 - Pools per location: lanes interactive 1, bulk 2, stream ≤ 1; ≤ 4 per host; idle connection closed after 1 min. Connection the server already closed (backend `isAlive` false: no request, no wait) replaced before next call. Read-only call (`Stat`, `List`, `OpenRead`, `Walk`, `Search`, capabilities, links, space, checksums) failing `ConnectionLost` on reused connection before anything reached consumer: run once more on new connection; writes never. Server gone without closing and still down (power cut): call fails on request timeout. `LocationsChanged` ≤ every 250 ms, only on real change. `JobProgress` ≤ 4 Hz. Drives relist 200 ms after first UDisks2 signal of a burst; UDisks2 call ≤ 60 s.
 - Discovery (own mDNS on 224.0.0.251 / ff02::fb, no avahi): PTR for `_sftp-ssh._tcp`, `_ssh._tcp`, `_smb._tcp`; backoff 1, 2, 4 … 60 s; only while a consumer asks; never connects.
 - Battery: no polling, no timer without work; bridge idle exit; backups when Buteo schedules.
+- Bridge memory: glibc capped at 2 malloc arenas; heap trimmed (`malloc_trim`) each time no connection, job, request or handle is left.
+- Soak (bridge under mixed load over SFTP, SMB, WebDAV, FTPS; `tests/soak/run.sh`, weekly 2 h): after 10 min warm-up RSS grows < 1 MiB/h; fds and threads at each idle point back to warm-up's lowest; idle exit fires after last client.
 
 ## Confirm on device
 

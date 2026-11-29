@@ -61,6 +61,7 @@ pub struct Inner {
     hold: AtomicBool,
     hold_create: AtomicBool,
     gone_through: AtomicU64,
+    hold_reset: AtomicBool,
 }
 
 impl Inner {
@@ -107,6 +108,10 @@ impl Mock {
 
     pub fn hold_create(&self, on: bool) {
         self.0.hold_create.store(on, Ordering::Release);
+    }
+
+    pub fn hold_reset(&self, on: bool) {
+        self.0.hold_reset.store(on, Ordering::Release);
     }
 
     pub fn hold_establish(&self, on: bool) {
@@ -166,6 +171,9 @@ impl Backend for Mock {
     fn reset_cancel(&self, conn: &mut MockConn) {
         conn.canceled.store(false, Ordering::Release);
         self.0.log(format!("reset {}", conn.id));
+        while self.0.hold_reset.load(Ordering::Acquire) {
+            thread::sleep(Duration::from_millis(2));
+        }
     }
 
     fn alive(&self, conn: &mut MockConn) -> bool {
