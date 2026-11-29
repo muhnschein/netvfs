@@ -49,6 +49,10 @@ const TESTS: &[(&str, Test)] = &[
     ("read_add_level", read_add_level),
     ("add_level", add_level),
     ("list_streams_batches", list_streams_batches),
+    (
+        "a_folder_of_100000_entries_arrives_whole_in_list_batches",
+        a_folder_of_100000_entries_arrives_whole_in_list_batches,
+    ),
     ("zbus_send_ordering", zbus_send_ordering),
     ("cancel_job", cancel_job),
     ("disconnect_cancels_jobs", disconnect_cancels_jobs),
@@ -170,7 +174,7 @@ fn consent_unknown_then_decided(h: &Harness) {
         c.proxy().hello("t").await.unwrap();
         c.proxy().request_consent().await.unwrap();
         assert_eq!(f.prompt.state().shown, 1);
-        assert!(f.launcher.calls().is_empty());
+        assert_eq!(f.launcher.calls(), []);
         f.tap_prompt();
         assert!(wait_for(WAIT, || !f.launcher.calls().is_empty()).await);
         let calls = f.launcher.calls();
@@ -520,6 +524,43 @@ fn list_streams_batches(h: &Harness) {
         assert!(
             matches!(done, Some(Signal::ListDone { req, ref error, .. }) if req == missing && error == "NotFound")
         );
+        let counters = f.probe().counters().await.unwrap();
+        assert_eq!((counters.requests, counters.ops), (0, 0));
+    });
+}
+
+fn a_folder_of_100000_entries_arrives_whole_in_list_batches(h: &Harness) {
+    let f = Fixture::new(h, Consent::all(FULL));
+    for i in 0..100_000 {
+        f.harness.fake.add_file(format!("/wide/f{i:06}").as_bytes(), b"");
+    }
+    block_on(async {
+        let c = f.hello_client().await;
+        let mut signals = c.signals();
+        let request = c.proxy().list(ACCOUNT_LOC, b"/wide", "", 0).await.unwrap();
+        let mut names = Vec::new();
+        loop {
+            let s = wait_signal(&mut signals, WAIT, |s| {
+                matches!(s, Signal::ListBatch { req, .. } | Signal::ListDone { req, .. } if *req == request)
+            })
+            .await
+            .expect("ListDone");
+            match s {
+                Signal::ListBatch { entries, .. } => {
+                    assert_ne!(entries.len(), 0);
+                    names.extend(entries.into_iter().map(|e| e.name));
+                }
+                Signal::ListDone { error, .. } => {
+                    assert_eq!(error, "");
+                    break;
+                }
+                other => panic!("{other:?}"),
+            }
+        }
+        names.sort();
+        let want: Vec<Vec<u8>> = (0..100_000).map(|i| format!("f{i:06}").into_bytes()).collect();
+        assert_eq!(names.len(), want.len());
+        assert!(names == want, "names differ");
         let counters = f.probe().counters().await.unwrap();
         assert_eq!((counters.requests, counters.ops), (0, 0));
     });

@@ -8,7 +8,14 @@
 namespace NetVfs::BackupSteps {
 
 namespace {
-const char PartSuffix[] = ".part";
+const char PartSuffix[] = ".partial";
+const char OldPartSuffix[] = ".part";
+const qint64 StaleAfterSecs = 24 * 60 * 60;
+
+bool isPartial(const QString &name)
+{
+    return name.endsWith(QLatin1String(PartSuffix)) || name.endsWith(QLatin1String(OldPartSuffix));
+}
 }
 
 Result remoteDirectory(const QString &backupsPath, const QString &deviceId, QString *remoteDir)
@@ -23,7 +30,11 @@ Result preflight(Backend *backend, const QString &remoteDir, const QDateTime &no
 {
     if (const Result r = backend->makePath(remoteDir); !r.ok())
         return r;
-    return Transfer::removeStaleParts(backend, remoteDir, now);
+    if (const Result r = Transfer::removeStaleParts(backend, remoteDir, now, StaleAfterSecs,
+                                                    QLatin1Char('*') + QLatin1String(OldPartSuffix));
+        !r.ok())
+        return r;
+    return Transfer::removeStaleParts(backend, remoteDir, now, StaleAfterSecs);
 }
 
 Result uploadArchive(Backend *backend, const QString &localPath, const QString &remoteDir)
@@ -42,7 +53,7 @@ Result listBackups(Backend *backend, const QString &remoteDir, QStringList *path
 
     QStringList names;
     for (const Entry &entry : entries) {
-        if (!entry.isDir() && !entry.name.endsWith(QLatin1String(PartSuffix)))
+        if (!entry.isDir() && !isPartial(entry.name))
             names.append(entry.name);
     }
     names.sort();

@@ -84,7 +84,7 @@ private slots:
         server->addDir(QStringLiteral("dir"));
     }
 
-    void partName() { QCOMPARE(Transfer::partName(QStringLiteral("a/b.tar")), QStringLiteral("a/b.tar.part")); }
+    void partName() { QCOMPARE(Transfer::partName(QStringLiteral("a/b.tar")), QStringLiteral("a/b.tar.partial")); }
 
     void uploadViaPartAndRename()
     {
@@ -94,12 +94,12 @@ private slots:
         RecordingProgress progress;
         QVERIFY(Transfer::upload(backend.data(), &buffer, data.size(), QStringLiteral("dir/b.tar"), &progress).ok());
         QCOMPARE(server->fileData(QStringLiteral("dir/b.tar")), data);
-        QVERIFY(!server->exists(QStringLiteral("dir/b.tar.part")));
+        QVERIFY(!server->exists(QStringLiteral("dir/b.tar.partial")));
         QCOMPARE(progress.last, qint64(data.size()));
         QVERIFY(progress.calls > 1);
         const QStringList expected = {
-            QStringLiteral("spaceInfo:dir"), QStringLiteral("upload:dir/b.tar.part"),
-            QStringLiteral("stat:dir/b.tar.part"), QStringLiteral("rename:dir/b.tar.part->dir/b.tar:replace"),
+            QStringLiteral("spaceInfo:dir"), QStringLiteral("upload:dir/b.tar.partial"),
+            QStringLiteral("stat:dir/b.tar.partial"), QStringLiteral("rename:dir/b.tar.partial->dir/b.tar:replace"),
         };
         QCOMPARE(server->log, expected);
     }
@@ -161,8 +161,8 @@ private slots:
         QCOMPARE(Transfer::upload(backend.data(), &buffer, data.size(), QStringLiteral("dir/b")).error(),
                  Error::ConnectionLost);
         QVERIFY(!server->exists(QStringLiteral("dir/b")));
-        QVERIFY(!server->exists(QStringLiteral("dir/b.part")));
-        QVERIFY(server->log.contains(QStringLiteral("removeFile:dir/b.part")));
+        QVERIFY(!server->exists(QStringLiteral("dir/b.partial")));
+        QVERIFY(server->log.contains(QStringLiteral("removeFile:dir/b.partial")));
     }
 
     void sizeMismatchFails()
@@ -174,7 +174,7 @@ private slots:
         QCOMPARE(Transfer::upload(backend.data(), &buffer, data.size(), QStringLiteral("dir/b")).error(),
                  Error::ProtocolError);
         QVERIFY(!server->exists(QStringLiteral("dir/b")));
-        QVERIFY(!server->exists(QStringLiteral("dir/b.part")));
+        QVERIFY(!server->exists(QStringLiteral("dir/b.partial")));
     }
 
     void shortSourceFails()
@@ -183,7 +183,7 @@ private slots:
         QBuffer buffer(&data);
         buffer.open(QIODevice::ReadOnly);
         QCOMPARE(Transfer::upload(backend.data(), &buffer, 200, QStringLiteral("dir/b")).error(), Error::Internal);
-        QVERIFY(!server->exists(QStringLiteral("dir/b.part")));
+        QVERIFY(!server->exists(QStringLiteral("dir/b.partial")));
     }
 
     void renameFailureRemovesPart()
@@ -194,13 +194,13 @@ private slots:
         buffer.open(QIODevice::ReadOnly);
         QCOMPARE(Transfer::upload(backend.data(), &buffer, data.size(), QStringLiteral("dir/b")).error(),
                  Error::PermissionDenied);
-        QVERIFY(!server->exists(QStringLiteral("dir/b.part")));
+        QVERIFY(!server->exists(QStringLiteral("dir/b.partial")));
     }
 
     void cleanupFailureIsTolerated()
     {
         server->failOps.insert(QStringLiteral("rename"), Result(Error::PermissionDenied));
-        server->failOps.insert(QStringLiteral("removeFile"), Result(Error::PermissionDenied, QStringLiteral("dir/b.part")));
+        server->failOps.insert(QStringLiteral("removeFile"), Result(Error::PermissionDenied, QStringLiteral("dir/b.partial")));
         QByteArray data = pattern(100);
         QBuffer buffer(&data);
         buffer.open(QIODevice::ReadOnly);
@@ -235,7 +235,7 @@ private slots:
         QCOMPARE(future.result().error(), Error::Canceled);
         QVERIFY(timer.elapsed() < 2000);
         QVERIFY(!server->exists(QStringLiteral("dir/b")));
-        QVERIFY(!server->exists(QStringLiteral("dir/b.part")));
+        QVERIFY(!server->exists(QStringLiteral("dir/b.partial")));
     }
 
     void uploadFile()
@@ -266,7 +266,7 @@ private slots:
         QFile file(local);
         QVERIFY(file.open(QIODevice::ReadOnly));
         QCOMPARE(file.readAll(), pattern(500 * 1024));
-        QVERIFY(!QFile::exists(local + QStringLiteral(".part")));
+        QVERIFY(!QFile::exists(local + QStringLiteral(".partial")));
         QCOMPARE(progress.last, qint64(500 * 1024));
     }
 
@@ -286,30 +286,30 @@ private slots:
         server->failOps.insert(QStringLiteral("download"), Result(Error::Timeout));
         QCOMPARE(Transfer::downloadFile(backend.data(), QStringLiteral("dir/b.tar"), local).error(), Error::Timeout);
         QVERIFY(!QFile::exists(local));
-        QVERIFY(!QFile::exists(local + QStringLiteral(".part")));
+        QVERIFY(!QFile::exists(local + QStringLiteral(".partial")));
     }
 
     void removeStaleParts()
     {
         const QDateTime now = QDateTime::currentDateTimeUtc();
-        server->addFile(QStringLiteral("dir/old.tar.part"), "x", now.addSecs(-25 * 3600));
-        server->addFile(QStringLiteral("dir/new.tar.part"), "x", now.addSecs(-3600));
+        server->addFile(QStringLiteral("dir/old.tar.partial"), "x", now.addSecs(-25 * 3600));
+        server->addFile(QStringLiteral("dir/new.tar.partial"), "x", now.addSecs(-3600));
         server->addFile(QStringLiteral("dir/old.tar"), "x", now.addSecs(-48 * 3600));
-        server->addFile(QStringLiteral("dir/undated.part"), "x", QDateTime());
-        server->addDir(QStringLiteral("dir/sub.part"));
+        server->addFile(QStringLiteral("dir/undated.partial"), "x", QDateTime());
+        server->addDir(QStringLiteral("dir/sub.partial"));
         QVERIFY(Transfer::removeStaleParts(backend.data(), QStringLiteral("dir"), now).ok());
-        QVERIFY(!server->exists(QStringLiteral("dir/old.tar.part")));
-        QVERIFY(server->exists(QStringLiteral("dir/new.tar.part")));
+        QVERIFY(!server->exists(QStringLiteral("dir/old.tar.partial")));
+        QVERIFY(server->exists(QStringLiteral("dir/new.tar.partial")));
         QVERIFY(server->exists(QStringLiteral("dir/old.tar")));
-        QVERIFY(server->exists(QStringLiteral("dir/undated.part")));
-        QVERIFY(server->exists(QStringLiteral("dir/sub.part")));
+        QVERIFY(server->exists(QStringLiteral("dir/undated.partial")));
+        QVERIFY(server->exists(QStringLiteral("dir/sub.partial")));
 
         QVERIFY(Transfer::removeStaleParts(backend.data(), QStringLiteral("missing"), now).ok());
         server->failOps.insert(QStringLiteral("list"), Result(Error::PermissionDenied));
         QCOMPARE(Transfer::removeStaleParts(backend.data(), QStringLiteral("dir"), now).error(), Error::PermissionDenied);
 
-        server->addFile(QStringLiteral("dir/a.part"), "x", now.addSecs(-30 * 3600));
-        server->failOps.insert(QStringLiteral("removeFile"), Result(Error::PermissionDenied, QStringLiteral("dir/a.part")));
+        server->addFile(QStringLiteral("dir/a.partial"), "x", now.addSecs(-30 * 3600));
+        server->failOps.insert(QStringLiteral("removeFile"), Result(Error::PermissionDenied, QStringLiteral("dir/a.partial")));
         QTest::ignoreMessage(QtWarningMsg,
                              QRegularExpression(QStringLiteral("^Could not remove stale partial file \"PermissionDenied\"$")));
         QVERIFY(Transfer::removeStaleParts(backend.data(), QStringLiteral("dir"), now).ok());
@@ -395,14 +395,14 @@ private slots:
         QCOMPARE(Transfer::upload(backend.data(), &buffer, data.size(), QStringLiteral("dir/b"), nullptr, policy).error(),
                  Error::AlreadyExists);
         QCOMPARE(server->fileData(QStringLiteral("dir/b")), QByteArray("old"));
-        QVERIFY(!server->exists(QStringLiteral("dir/b.part")));
-        QVERIFY(server->log.contains(QStringLiteral("rename:dir/b.part->dir/b")));
+        QVERIFY(!server->exists(QStringLiteral("dir/b.partial")));
+        QVERIFY(server->log.contains(QStringLiteral("rename:dir/b.partial->dir/b")));
 
         buffer.seek(0);
         server->log.clear();
         QVERIFY(Transfer::upload(backend.data(), &buffer, data.size(), QStringLiteral("dir/new"), nullptr, policy).ok());
         QCOMPARE(server->fileData(QStringLiteral("dir/new")), data);
-        QVERIFY(server->log.contains(QStringLiteral("rename:dir/new.part->dir/new")));
+        QVERIFY(server->log.contains(QStringLiteral("rename:dir/new.partial->dir/new")));
     }
 
     void replaceCommitReplaces()
@@ -439,7 +439,7 @@ private slots:
         QCOMPARE(Transfer::upload(backend.data(), &buffer, data.size(), QStringLiteral("dir/b"), &progress).error(),
                  Error::Canceled);
         QVERIFY(!server->exists(QStringLiteral("dir/b")));
-        QVERIFY(!server->exists(QStringLiteral("dir/b.part")));
+        QVERIFY(!server->exists(QStringLiteral("dir/b.partial")));
     }
 
     void resumeAtCorrectOffset_data()
@@ -454,7 +454,7 @@ private slots:
         QFETCH(bool, sequential);
         const QByteArray data = pattern(300 * 1024);
         const int done = 100 * 1024 + 17;
-        server->addFile(QStringLiteral("dir/b.part"), data.left(done));
+        server->addFile(QStringLiteral("dir/b.partial"), data.left(done));
         Transfer::TransferPolicy policy;
         policy.resume = true;
         policy.resumeOffset = done;
@@ -467,17 +467,17 @@ private slots:
         const Result r = Transfer::upload(backend.data(), source, data.size(), QStringLiteral("dir/b"), &progress, policy);
         QVERIFY2(r.ok(), qPrintable(r.toString()));
         QCOMPARE(server->fileData(QStringLiteral("dir/b")), data);
-        QVERIFY(!server->exists(QStringLiteral("dir/b.part")));
+        QVERIFY(!server->exists(QStringLiteral("dir/b.partial")));
         QCOMPARE(progress.last, qint64(data.size()));
-        QVERIFY(server->log.contains(QStringLiteral("openWrite:dir/b.part")));
-        QVERIFY(!server->log.contains(QStringLiteral("upload:dir/b.part")));
-        QVERIFY(server->log.contains(QStringLiteral("rename:dir/b.part->dir/b:replace")));
+        QVERIFY(server->log.contains(QStringLiteral("openWrite:dir/b.partial")));
+        QVERIFY(!server->log.contains(QStringLiteral("upload:dir/b.partial")));
+        QVERIFY(server->log.contains(QStringLiteral("rename:dir/b.partial->dir/b:replace")));
     }
 
     void resumeAtWrongOffset()
     {
         const QByteArray data = pattern(1000);
-        server->addFile(QStringLiteral("dir/b.part"), data.left(400));
+        server->addFile(QStringLiteral("dir/b.partial"), data.left(400));
         Transfer::TransferPolicy policy;
         policy.resume = true;
         policy.resumeOffset = 500;
@@ -487,20 +487,20 @@ private slots:
         const Result r = Transfer::upload(backend.data(), &buffer, data.size(), QStringLiteral("dir/b"), nullptr, policy);
         QCOMPARE(r.error(), Error::ProtocolError);
         QVERIFY(r.message().contains(QStringLiteral("400")));
-        QCOMPARE(server->fileData(QStringLiteral("dir/b.part")), data.left(400));
+        QCOMPARE(server->fileData(QStringLiteral("dir/b.partial")), data.left(400));
         QVERIFY(!server->exists(QStringLiteral("dir/b")));
-        QVERIFY(!server->log.contains(QStringLiteral("openWrite:dir/b.part")));
+        QVERIFY(!server->log.contains(QStringLiteral("openWrite:dir/b.partial")));
 
         policy.resumeOffset = 300;
         QCOMPARE(Transfer::upload(backend.data(), &buffer, data.size(), QStringLiteral("dir/b"), nullptr, policy).error(),
                  Error::ProtocolError);
-        QCOMPARE(server->fileData(QStringLiteral("dir/b.part")), data.left(400));
+        QCOMPARE(server->fileData(QStringLiteral("dir/b.partial")), data.left(400));
     }
 
     void resumeKeepsTempOnFailure()
     {
         const QByteArray data = pattern(300 * 1024);
-        server->addFile(QStringLiteral("dir/b.part"), data.left(1000));
+        server->addFile(QStringLiteral("dir/b.partial"), data.left(1000));
         server->failOps.insert(QStringLiteral("write"), Result(Error::ConnectionLost));
         Transfer::TransferPolicy policy;
         policy.resume = true;
@@ -510,17 +510,17 @@ private slots:
         buffer.open(QIODevice::ReadOnly);
         QCOMPARE(Transfer::upload(backend.data(), &buffer, data.size(), QStringLiteral("dir/b"), nullptr, policy).error(),
                  Error::ConnectionLost);
-        QVERIFY(server->exists(QStringLiteral("dir/b.part")));
+        QVERIFY(server->exists(QStringLiteral("dir/b.partial")));
         QVERIFY(!server->exists(QStringLiteral("dir/b")));
-        QVERIFY(server->log.contains(QStringLiteral("abort:dir/b.part")));
-        QVERIFY(!server->log.contains(QStringLiteral("removeFile:dir/b.part")));
+        QVERIFY(server->log.contains(QStringLiteral("abort:dir/b.partial")));
+        QVERIFY(!server->log.contains(QStringLiteral("removeFile:dir/b.partial")));
 
         buffer.seek(0);
         CancelingProgress progress;
         QCOMPARE(Transfer::upload(backend.data(), &buffer, data.size(), QStringLiteral("dir/b"), &progress, policy).error(),
                  Error::Canceled);
-        QVERIFY(server->exists(QStringLiteral("dir/b.part")));
-        QVERIFY(server->fileData(QStringLiteral("dir/b.part")).startsWith(data.left(1000)));
+        QVERIFY(server->exists(QStringLiteral("dir/b.partial")));
+        QVERIFY(server->fileData(QStringLiteral("dir/b.partial")).startsWith(data.left(1000)));
     }
 
     void resumePreconditions()
@@ -543,11 +543,11 @@ private slots:
         QCOMPARE(Transfer::upload(backend.data(), &buffer, data.size(), QStringLiteral("dir/b"), nullptr, policy).error(),
                  Error::NotFound);
 
-        server->addFile(QStringLiteral("dir/b.part"), data.left(10));
+        server->addFile(QStringLiteral("dir/b.partial"), data.left(10));
         server->capabilities.flags.remove(Capability::WriteResume);
         QCOMPARE(Transfer::upload(backend.data(), &buffer, data.size(), QStringLiteral("dir/b"), nullptr, policy).error(),
                  Error::Unsupported);
-        QCOMPARE(server->fileData(QStringLiteral("dir/b.part")), data.left(10));
+        QCOMPARE(server->fileData(QStringLiteral("dir/b.partial")), data.left(10));
 
         server->capabilities = FakeServer::fullCapabilities();
         policy.resumeOffset = 10;
@@ -561,18 +561,18 @@ private slots:
         const QDateTime now = QDateTime::currentDateTimeUtc();
         const QDateTime old = now.addSecs(-25 * 3600);
         server->addFile(QStringLiteral("dir/.a.uploading"), "x", old);
-        server->addFile(QStringLiteral("dir/b.part"), "x", old);
+        server->addFile(QStringLiteral("dir/b.partial"), "x", old);
         server->addFile(QStringLiteral("dir/c.uploading.keep"), "x", old);
-        server->addSymlink(QStringLiteral("dir/.d.uploading"), QStringLiteral("b.part"));
+        server->addSymlink(QStringLiteral("dir/.d.uploading"), QStringLiteral("b.partial"));
         QVERIFY(Transfer::removeStaleParts(backend.data(), QStringLiteral("dir"), now, 24 * 3600,
                                            QStringLiteral(".*.uploading")).ok());
         QVERIFY(!server->exists(QStringLiteral("dir/.a.uploading")));
-        QVERIFY(server->exists(QStringLiteral("dir/b.part")));
+        QVERIFY(server->exists(QStringLiteral("dir/b.partial")));
         QVERIFY(server->exists(QStringLiteral("dir/c.uploading.keep")));
         QVERIFY(server->exists(QStringLiteral("dir/.d.uploading")));
 
         QVERIFY(Transfer::removeStaleParts(backend.data(), QStringLiteral("dir"), now, 10 * 24 * 3600).ok());
-        QVERIFY(server->exists(QStringLiteral("dir/b.part")));
+        QVERIFY(server->exists(QStringLiteral("dir/b.partial")));
     }
 };
 

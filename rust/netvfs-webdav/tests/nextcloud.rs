@@ -10,8 +10,8 @@
 
 use netvfs_tls::Anchors;
 use netvfs_vfs::{
-    Backend, CancelToken, Capability, Credentials, Disposition, Entry, EntryType, ListSink, Params, Progress,
-    Source, Status, Value, WriteOptions, Zeroizing,
+    Backend, CancelToken, Capability, Credentials, Disposition, Entry, EntryType, ErrorName, ListOptions,
+    ListSink, Params, Progress, ReadHandle, RenameMode, Source, Status, Value, WriteOptions, Zeroizing,
 };
 use netvfs_webdav::backend::Webdav;
 use rustls::RootCertStore;
@@ -38,12 +38,12 @@ fn server() -> Option<Server> {
 }
 
 impl Server {
-    fn params(&self, base: &str, pin: Option<&str>) -> Params {
+    fn params(&self, user: &str, base: &str, pin: Option<&str>) -> Params {
         let mut p = Params {
             provider: "webdav".to_owned(),
             host: "127.0.0.1".to_owned(),
             port: self.port,
-            username: "alice".to_owned(),
+            username: user.to_owned(),
             connect_timeout_ms: 20_000,
             request_timeout_ms: 60_000,
             ..Params::default()
@@ -55,20 +55,24 @@ impl Server {
         p
     }
 
-    async fn signed_in(&self, base: &str) -> Webdav {
+    async fn sign_in(&self, user: &str, secret: &str, base: &str) -> Result<Webdav, Status> {
         let anchors = || Anchors::Custom(Arc::new(RootCertStore::empty()));
         let mut w = Webdav::with_anchors(anchors());
-        let id = w.connect(&self.params(base, None), &c()).await.unwrap().expect("an identity");
+        let id = w.connect(&self.params(user, base, None), &c()).await.unwrap().expect("an identity");
         let pin = format!("tls-spki-sha256 {}", data_encoding::BASE64.encode(&id.public_key));
         let mut w = Webdav::with_anchors(anchors());
-        w.connect(&self.params(base, Some(&pin)), &c()).await.unwrap();
+        w.connect(&self.params(user, base, Some(&pin)), &c()).await.unwrap();
         let credentials = Credentials {
-            user: "alice".to_owned(),
-            secret: Zeroizing::new(self.password.clone().into_bytes()),
+            user: user.to_owned(),
+            secret: Zeroizing::new(secret.as_bytes().to_vec()),
             ..Credentials::default()
         };
-        w.authenticate(&credentials, None, &c()).await.unwrap();
-        w
+        w.authenticate(&credentials, None, &c()).await?;
+        Ok(w)
+    }
+
+    async fn signed_in(&self, base: &str) -> Webdav {
+        self.sign_in("alice", &self.password, base).await.unwrap()
     }
 }
 
@@ -194,7 +198,7 @@ async fn search_finds_names_below_the_folder_asked() {
     assert_eq!(names(&mut w, &top, "100%_").await, ["a/b/Lakeside 100%_sunset.txt"]);
     assert!(names(&mut w, &top, "1_0").await.is_empty(), "an underscore matches itself only");
     assert!(names(&mut w, &top, "0%s").await.is_empty(), "a percent sign matches itself only");
-    assert!(names(&mut w, &top, "no such name").await.is_empty());
+    assert_eq!(names(&mut w, &top, "no such name").await, [""; 0]);
     assert_eq!(found(&mut w, &top, "lakeside", 1).await.len(), 1, "the limit");
 
     let hits = found(&mut w, &top, "lakeside", 100).await;
@@ -216,4 +220,113 @@ async fn an_account_on_a_subfolder_searches_below_itself() {
     let mut sub = s.signed_in(&format!("{HOME}/{top}/in")).await;
     assert_eq!(names(&mut sub, "", "harbour").await, ["deep/harbour.txt"]);
     assert_eq!(names(&mut sub, "deep", "harbour").await, ["harbour.txt"]);
+}
+
+struct Bytes(Vec<u8>, usize);
+
+impl Source for Bytes {
+    fn read(&mut self, buf: &mut [u8]) -> Result<usize, Status> {
+        let rest = self.0.get(self.1..).unwrap_or_default();
+        let n = buf.len().min(rest.len());
+        buf[..n].copy_from_slice(&rest[..n]);
+        self.1 = self.1.saturating_add(n);
+        Ok(n)
+    }
+    fn size(&self) -> Option<u64> {
+        Some(self.0.len() as u64)
+    }
+}
+
+async fn listed(w: &mut Webdav, dir: &str) -> Vec<String> {
+    let mut sink = Collect::default();
+    w.list(dir.as_bytes(), ListOptions::default(), &mut sink, &c()).await.unwrap();
+    let mut names: Vec<_> = sink.0.into_iter().map(|e| String::from_utf8(e.name).unwrap()).collect();
+    names.sort();
+    names
+}
+
+#[tokio::test]
+async fn an_app_password_signs_in_and_a_wrong_one_is_auth_failed() {
+    let Some(s) = server() else { return };
+    let app = std::env::var("NETVFS_INTEROP_NEXTCLOUD_APP_PASSWORD").expect("run.sh sets an app password");
+    let mut w = s.sign_in("alice", &app, HOME).await.unwrap();
+    let dir = unique("app-password");
+    folders(&mut w, std::slice::from_ref(&dir)).await;
+    assert_eq!(w.stat(dir.as_bytes(), true, &c()).await.unwrap().kind, EntryType::Directory);
+    let wrong = format!("{app}x");
+    let e = s.sign_in("alice", &wrong, HOME).await.map(drop).unwrap_err();
+    assert_eq!(e.name, ErrorName::AuthFailed, "{e:?}");
+}
+
+#[tokio::test]
+async fn a_full_quota_is_no_space_and_leaves_no_file() {
+    let Some(s) = server() else { return };
+    let mut w = s.sign_in("carol", &s.password, "/remote.php/dav/files/carol").await.unwrap();
+    assert!(w.capabilities().has(Capability::SpaceInfo), "{:?}", w.capabilities().names());
+    let space = w.space_info(b"", &c()).await.unwrap();
+    assert!(space.free.is_some_and(|free| free <= 1 << 20), "{space:?}");
+    let name = unique("big");
+    let options = WriteOptions { disposition: Disposition::CreateNew, ..WriteOptions::default() };
+    let mut data = Bytes(vec![7; 2 << 20], 0);
+    let e = w.upload(name.as_bytes(), &options, &mut data, &mut Quiet, &c()).await.unwrap_err();
+    assert_eq!(e.name, ErrorName::NoSpace, "{e:?}");
+    assert_eq!(w.stat(name.as_bytes(), true, &c()).await.unwrap_err().name, ErrorName::NotFound);
+}
+
+#[tokio::test]
+async fn a_read_only_share_refuses_every_change_and_still_reads() {
+    let Some(s) = server() else { return };
+    let mut w = s.sign_in("bob", &s.password, "/remote.php/dav/files/bob").await.unwrap();
+    let options = WriteOptions { expected_size: Some(1), ..WriteOptions::default() };
+    let e =
+        w.upload(b"read-only/new.txt", &options, &mut OneByte(false), &mut Quiet, &c()).await.unwrap_err();
+    assert_eq!(e.name, ErrorName::PermissionDenied, "upload: {e:?}");
+    let e = w.make_dir(b"read-only/sub", true, &c()).await.unwrap_err();
+    assert_eq!(e.name, ErrorName::PermissionDenied, "make_dir: {e:?}");
+    let e = w.remove_file(b"read-only/inside.txt", &c()).await.unwrap_err();
+    assert_eq!(e.name, ErrorName::PermissionDenied, "remove_file: {e:?}");
+    let e = w.rename(b"read-only/inside.txt", b"read-only/renamed.txt", RenameMode::NoReplace, &c()).await;
+    assert_eq!(e.unwrap_err().name, ErrorName::PermissionDenied, "rename");
+    assert_eq!(listed(&mut w, "read-only").await, ["inside.txt"]);
+    let mut handle = w.open_read(b"read-only/inside.txt", &c()).await.unwrap();
+    let mut buf = [0; 16];
+    let n = handle.read(0, &mut buf, &c()).await.unwrap();
+    assert_eq!(&buf[..n], b"shared with bob\n");
+    handle.close(&c()).await.unwrap();
+}
+
+#[tokio::test]
+async fn names_nextcloud_forbids_are_invalid_names_and_leave_nothing() {
+    let Some(s) = server() else { return };
+    let mut w = s.signed_in(HOME).await;
+    let top = unique("forbidden");
+    folders(&mut w, std::slice::from_ref(&top)).await;
+    let seed = format!("{top}/seed.txt");
+    file(&mut w, &seed).await;
+    let new = WriteOptions {
+        expected_size: Some(1),
+        disposition: Disposition::CreateNew,
+        ..WriteOptions::default()
+    };
+    let replace = WriteOptions {
+        expected_size: Some(1),
+        disposition: Disposition::Truncate,
+        ..WriteOptions::default()
+    };
+    for (name, options) in
+        [("a.PART", &new), ("a.filepart", &new), ("back\\slash.txt", &new), ("a.part", &replace)]
+    {
+        let path = format!("{top}/{name}");
+        let e = w.upload(path.as_bytes(), options, &mut OneByte(false), &mut Quiet, &c()).await.unwrap_err();
+        assert_eq!(e.name, ErrorName::InvalidName, "{name}: {e:?}");
+    }
+    let (moved, copied) = (format!("{top}/b.filepart"), format!("{top}/c.filepart"));
+    let e = w.rename(seed.as_bytes(), moved.as_bytes(), RenameMode::NoReplace, &c()).await.unwrap_err();
+    assert_eq!(e.name, ErrorName::InvalidName, "{e:?}");
+    let e = w.copy(seed.as_bytes(), copied.as_bytes(), false, RenameMode::NoReplace, &c()).await.unwrap_err();
+    assert_eq!(e.name, ErrorName::InvalidName, "{e:?}");
+    let mut sink = Collect::default();
+    w.list(top.as_bytes(), ListOptions::default(), &mut sink, &c()).await.unwrap();
+    let listed: Vec<_> = sink.0.into_iter().map(|e| String::from_utf8(e.name).unwrap()).collect();
+    assert_eq!(listed, ["seed.txt"]);
 }

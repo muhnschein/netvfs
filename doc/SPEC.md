@@ -67,7 +67,7 @@ Platform finds and drives a backup account purely by names and keys:
 - `org.sailfishos.backup` on session bus, `/sailfishbackup`: `backupFileDeviceId()` (per-device remote subfolder), `createBackupForSyncProfile(s) → s` (local archive path), `setCloudBackups(s, as)`, signals `cloudBackupStatusChanged(i, s)`, `cloudBackupError`, `cloudRestoreStatusChanged`, `cloudRestoreError`. Restore target in profile key `sfos-backuprestore-file`.
 - Credentials: signond password identity (`UserName`, `Secret`) via `Account::createSignInCredentials()`. `Account::remove()` deletes only identities referenced by `segregated_credentials` keys. Stock `AccountAuthenticator` rejects accounts without `server_address` or with empty password: not used. Device restore re-creates accounts without secrets and sets `CredentialsNeedUpdate`. Private keys live in signond only, never a path.
 - Attention: `AuthFailed` / `ServerIdentityChanged` → `netvfs/attention` = `auth-failed` / `server-identity-changed`, `CredentialsNeedUpdate = true`, `CredentialsNeedUpdateFrom = <p>-backup`. Only "needs attention" channel platform has; update flow clears all three.
-- Backup run: pre-flight (connect, identity, auth, `makePath`, drop `*.part` older than 24 h) before archive is built; upload on fresh connection to `.part`, then rename; local archive deleted either way. Query lists regular files not ending `.part`. Restore downloads to `<local>.part`, renames. Internet-connectivity drops ignored (LAN server). `cleanUp()` after account delete removes nothing on server. Exactly one `success()` or `error()` per run.
+- Backup run: pre-flight (connect, identity, auth, `makePath`, drop `*.partial` and `*.part` older than 24 h) before archive is built; upload on fresh connection to `.partial`, then rename; local archive deleted either way. Query lists regular files not ending `.partial` or `.part`. Restore downloads to `<local>.partial`, renames. Temporary suffix `.partial`, not `.part`: Nextcloud refuses every name ending `.part` or `.filepart`; `.part` still counted as partial because netvfs 2.0.0 and before left those. Internet-connectivity drops ignored (LAN server). `cleanUp()` after account delete removes nothing on server. Exactly one `success()` or `error()` per run.
 
 ## Accounts: Backup vs Files
 
@@ -129,7 +129,7 @@ Any process can start it, so it trusts nothing of caller:
 - Every parser of server data is Rust in `libnetvfs-rs.so`; every count and length capped before allocating; each has a fuzz target.
 - Bridge attack surface: zbus parser within inbound limits, plus own validation: paths normalized, numbers range-checked, fds validated, drives only from own list.
 - Plugins hidden visibility, `--exclude-libs,ALL`; `libnetvfs-rs.so` exports only `nvr_get`; no package links libssh or libcrypto. Crates locked, `cargo deny`; advisories resolved before release; interop rerun after every bump.
-- `.part` and probe files carry nothing device-identifying beyond platform's backup names.
+- `.partial` and probe files carry nothing device-identifying beyond platform's backup names.
 - SMB code ships only while: every mutant of `crypto.rs` caught, known-answer tests pass with published 3.1.1 vectors, full interop suite incl. fail-closed cases passes, interop clean under ASan/UBSan.
 
 ### SFTP
@@ -144,10 +144,10 @@ Any process can start it, so it trusts nothing of caller:
 - HTTPS only: TLS 1.3 (rustls, ring), ALPN `http/1.1`, HTTP/1.1. `dav://`, `http://` refused before any packet. No TLS 1.2, no plain HTTP, no HTTP/2.
 - Trust: certificate chain valid for host under system CAs → no pin, no prompt. Else identity `tls-spki-sha256` (SHA-256 of leaf's SubjectPublicKeyInfo): no pin → `ServerIdentityUnknown`, explicit accept; pinned key then required on every connection, chain and name not checked. Mismatch → `ServerIdentityChanged` before any request. Re-pin only by update flow.
 - Auth: Basic only, over TLS only; 401 → `AuthFailed`. No redirects followed (3xx → `ProtocolError`). Account folder (`base_path`) checked at sign-in: must be a collection; quota there → space info.
-- Caps: multistatus body ≤ 32 MiB, ≤ 200,000 responses, text ≤ 32 KiB, depth ≤ 32, href ≤ 8 KiB; error body ≤ 64 KiB.
+- Multistatus parsed as it arrives, never held whole; listing hands entries on in batches as they are parsed. Caps: body ≤ 128 MiB (200,000 responses of some 600 bytes), ≤ 200,000 responses, text ≤ 32 KiB, depth ≤ 32, href ≤ 8 KiB; error body ≤ 64 KiB.
 - Backups: `backups_path` below account folder (`base_path`).
 - ownCloud family: sign-in PROPFIND also asks `oc:fileid` (`http://owncloud.org/ns`); answered → capability `DeepETags`: folder etag changes with anything below it (their sync relies on it). Not true for changes made behind the server's back on external storage until the server rescans.
-- Search: capability `Search` only when base path is `…/remote.php/dav/files/<user>…` and `OPTIONS` on `…/remote.php/dav/` answers `DASL` with `DAV:basicsearch` (RFC 5323; one request per sign-in, ownCloud family only). `SEARCH` there: scope = folder, depth infinity, `like` on `displayname` with `%`, `_`, `\` escaped, `nresults` limit. Answer = multistatus, same parser and caps; result kept only if its href lies below the folder asked. Tested against own fake server only: no Nextcloud in CI or on the test host.
+- Search: capability `Search` only when base path is `…/remote.php/dav/files/<user>…` and `OPTIONS` on `…/remote.php/dav/` answers `DASL` with `DAV:basicsearch` (RFC 5323; one request per sign-in, ownCloud family only). `SEARCH` there: scope = folder, depth infinity, `like` on `displayname` with `%`, `_`, `\` escaped, `nresults` limit. Answer = multistatus, same parser and caps; result kept only if its href lies below the folder asked. Tested against own fake server and real Nextcloud (CI interop `tests/interop/nextcloud`).
 
 ### FTPS
 
@@ -201,7 +201,7 @@ SMB 3.1.1 only, NEGOTIATE offers 0x0311 alone, preauth SHA-512; ciphers AES-128-
 | signond ACL lets bridge read `createSignInCredentials("netvfs", …)` identities | ACL with msyncd's and bridge's tokens only, never `*` |
 | Settings D-Bus entry points for account page and creation flow | adjust `handoff.conf` |
 
-Acceptance: account per auth mode (wrong input: specific message, no account); backup, list, restore byte-identical; scheduled with screen off; server unreachable: connection error, nothing left locally; upload cut: no file without `.part`, stale part removed after 24 h; changed host key or password: fails before auth, not signed in, update flow fixes; account delete: profiles and identity gone, server files untouched; device restore: account present, flagged, usable after update.
+Acceptance: account per auth mode (wrong input: specific message, no account); backup, list, restore byte-identical; scheduled with screen off; server unreachable: connection error, nothing left locally; upload cut: no file without `.partial`, stale part removed after 24 h; changed host key or password: fails before auth, not signed in, update flow fixes; account delete: profiles and identity gone, server files untouched; device restore: account present, flagged, usable after update.
 
 ## Risks and limits
 

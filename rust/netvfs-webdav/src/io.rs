@@ -78,8 +78,8 @@ async fn get(http: &mut Http, path: Vec<u8>, offset: u64, length: Option<u64>) -
             Ok(Got::Nothing)
         }
         code => {
-            http.discard(body, MAX_ERROR_BODY).await;
-            Err(error(code, Op::Other, &head.headers, SystemTime::now()))
+            let page = http.error_page(body, MAX_ERROR_BODY).await;
+            Err(error(code, Op::Other, &head.headers, &page, SystemTime::now()))
         }
     }
 }
@@ -211,13 +211,13 @@ pub async fn upload(
         }
     };
     let (head, body) = answer?.into_parts();
-    http.discard(body, MAX_ERROR_BODY).await;
+    let page = http.error_page(body, MAX_ERROR_BODY).await;
     let ok = head.status.is_success();
     if !ok {
         http.close();
     }
     drop(http);
-    if ok { Ok(()) } else { Err(error(head.status, Op::Put, &head.headers, SystemTime::now())) }
+    if ok { Ok(()) } else { Err(error(head.status, Op::Put, &head.headers, &page, SystemTime::now())) }
 }
 
 /// `Backend::openRead`.
@@ -273,8 +273,8 @@ impl ReadHandle for WebdavRead {
 
     fn read_ahead(&mut self, _offset: u64, _bytes: u64) {}
 
-    async fn close(self, _cancel: &CancelToken) -> Result<(), Status> {
-        Ok(())
+    fn close(self, _cancel: &CancelToken) -> impl Future<Output = Result<(), Status>> {
+        std::future::ready(Ok(()))
     }
 }
 
