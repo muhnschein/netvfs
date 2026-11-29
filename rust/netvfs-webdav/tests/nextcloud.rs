@@ -198,7 +198,7 @@ async fn search_finds_names_below_the_folder_asked() {
     assert_eq!(names(&mut w, &top, "100%_").await, ["a/b/Lakeside 100%_sunset.txt"]);
     assert!(names(&mut w, &top, "1_0").await.is_empty(), "an underscore matches itself only");
     assert!(names(&mut w, &top, "0%s").await.is_empty(), "a percent sign matches itself only");
-    assert!(names(&mut w, &top, "no such name").await.is_empty());
+    assert_eq!(names(&mut w, &top, "no such name").await, [""; 0]);
     assert_eq!(found(&mut w, &top, "lakeside", 1).await.len(), 1, "the limit");
 
     let hits = found(&mut w, &top, "lakeside", 100).await;
@@ -226,9 +226,10 @@ struct Bytes(Vec<u8>, usize);
 
 impl Source for Bytes {
     fn read(&mut self, buf: &mut [u8]) -> Result<usize, Status> {
-        let n = buf.len().min(self.0.len() - self.1);
-        buf[..n].copy_from_slice(&self.0[self.1..self.1 + n]);
-        self.1 += n;
+        let rest = self.0.get(self.1..).unwrap_or_default();
+        let n = buf.len().min(rest.len());
+        buf[..n].copy_from_slice(&rest[..n]);
+        self.1 = self.1.saturating_add(n);
         Ok(n)
     }
     fn size(&self) -> Option<u64> {
@@ -292,4 +293,40 @@ async fn a_read_only_share_refuses_every_change_and_still_reads() {
     let n = handle.read(0, &mut buf, &c()).await.unwrap();
     assert_eq!(&buf[..n], b"shared with bob\n");
     handle.close(&c()).await.unwrap();
+}
+
+#[tokio::test]
+async fn names_nextcloud_forbids_are_invalid_names_and_leave_nothing() {
+    let Some(s) = server() else { return };
+    let mut w = s.signed_in(HOME).await;
+    let top = unique("forbidden");
+    folders(&mut w, std::slice::from_ref(&top)).await;
+    let seed = format!("{top}/seed.txt");
+    file(&mut w, &seed).await;
+    let new = WriteOptions {
+        expected_size: Some(1),
+        disposition: Disposition::CreateNew,
+        ..WriteOptions::default()
+    };
+    let replace = WriteOptions {
+        expected_size: Some(1),
+        disposition: Disposition::Truncate,
+        ..WriteOptions::default()
+    };
+    for (name, options) in
+        [("a.PART", &new), ("a.filepart", &new), ("back\\slash.txt", &new), ("a.part", &replace)]
+    {
+        let path = format!("{top}/{name}");
+        let e = w.upload(path.as_bytes(), options, &mut OneByte(false), &mut Quiet, &c()).await.unwrap_err();
+        assert_eq!(e.name, ErrorName::InvalidName, "{name}: {e:?}");
+    }
+    let (moved, copied) = (format!("{top}/b.filepart"), format!("{top}/c.filepart"));
+    let e = w.rename(seed.as_bytes(), moved.as_bytes(), RenameMode::NoReplace, &c()).await.unwrap_err();
+    assert_eq!(e.name, ErrorName::InvalidName, "{e:?}");
+    let e = w.copy(seed.as_bytes(), copied.as_bytes(), false, RenameMode::NoReplace, &c()).await.unwrap_err();
+    assert_eq!(e.name, ErrorName::InvalidName, "{e:?}");
+    let mut sink = Collect::default();
+    w.list(top.as_bytes(), ListOptions::default(), &mut sink, &c()).await.unwrap();
+    let listed: Vec<_> = sink.0.into_iter().map(|e| String::from_utf8(e.name).unwrap()).collect();
+    assert_eq!(listed, ["seed.txt"]);
 }

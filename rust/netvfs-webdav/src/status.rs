@@ -37,10 +37,18 @@ pub fn unresolved(e: &Status) -> bool {
         && (e.detail.starts_with("HTTP 400 ") || e.detail.starts_with("HTTP 500 "))
 }
 
-/// The error of a non-2xx answer to `op`.
+const OWNCLOUD_INVALID_PATH: &[u8] =
+    b"<s:exception>OCA\\DAV\\Connector\\Sabre\\Exception\\InvalidPath</s:exception>";
+
+/// The error of a non-2xx answer to `op` with error page `page` (its start).
 #[must_use]
-pub fn error(code: StatusCode, op: Op, headers: &HeaderMap, now: SystemTime) -> Status {
+pub fn error(code: StatusCode, op: Op, headers: &HeaderMap, page: &[u8], now: SystemTime) -> Status {
     let detail = format!("HTTP {code}");
+    if code == StatusCode::BAD_REQUEST
+        && page.windows(OWNCLOUD_INVALID_PATH.len()).any(|w| w == OWNCLOUD_INVALID_PATH)
+    {
+        return Status::invalid_name("The server does not allow this name").with_detail(detail);
+    }
     let (name, message) = match code.as_u16() {
         400 => (ErrorName::ProtocolError, "The server rejected the request as malformed"),
         401 => (ErrorName::AuthFailed, "The server did not accept the user name or password"),
@@ -77,7 +85,7 @@ mod tests {
     use http::HeaderValue;
 
     fn name(code: u16, op: Op) -> ErrorName {
-        error(StatusCode::from_u16(code).unwrap(), op, &HeaderMap::new(), SystemTime::UNIX_EPOCH).name
+        error(StatusCode::from_u16(code).unwrap(), op, &HeaderMap::new(), &[], SystemTime::UNIX_EPOCH).name
     }
 
     #[test]
@@ -110,11 +118,17 @@ mod tests {
         assert_eq!(name(405, Op::MakeDir), AlreadyExists);
         assert_eq!(name(405, Op::Put), IsADirectory);
         assert_eq!(name(404, Op::Put), NotFound);
-        let s = error(StatusCode::NOT_FOUND, Op::Other, &HeaderMap::new(), SystemTime::UNIX_EPOCH);
+        let s = error(StatusCode::NOT_FOUND, Op::Other, &HeaderMap::new(), &[], SystemTime::UNIX_EPOCH);
         assert_eq!(s.detail, "HTTP 404 Not Found");
         let message = |code| {
-            error(StatusCode::from_u16(code).unwrap(), Op::Other, &HeaderMap::new(), SystemTime::UNIX_EPOCH)
-                .message
+            error(
+                StatusCode::from_u16(code).unwrap(),
+                Op::Other,
+                &HeaderMap::new(),
+                &[],
+                SystemTime::UNIX_EPOCH,
+            )
+            .message
         };
         assert_eq!(message(400), "The server rejected the request as malformed");
         assert_eq!(message(302), "The server redirects elsewhere; check the address");
@@ -122,9 +136,41 @@ mod tests {
     }
 
     #[test]
+    fn only_a_bad_request_with_owncloud_invalid_path_is_an_invalid_name() {
+        let page = b"<d:error><s:exception>OCA\\DAV\\Connector\\Sabre\\Exception\\InvalidPath</s:exception></d:error>";
+        let of = |code: u16, page: &[u8]| {
+            error(
+                StatusCode::from_u16(code).unwrap(),
+                Op::Put,
+                &HeaderMap::new(),
+                page,
+                SystemTime::UNIX_EPOCH,
+            )
+        };
+        let e = of(400, page);
+        assert_eq!(
+            (e.name, e.message.as_str()),
+            (ErrorName::InvalidName, "The server does not allow this name")
+        );
+        assert_eq!(e.detail, "HTTP 400 Bad Request");
+        assert!(!unresolved(&e));
+        assert_eq!(of(400, &page[..page.len() - 20]).name, ErrorName::ProtocolError);
+        assert_eq!(of(400, b"InvalidPath").name, ErrorName::ProtocolError);
+        for code in [403, 409, 500] {
+            assert_ne!(of(code, page).name, ErrorName::InvalidName, "{code}");
+        }
+    }
+
+    #[test]
     fn bad_requests_and_server_errors_are_unresolved() {
         let of = |code| {
-            error(StatusCode::from_u16(code).unwrap(), Op::Other, &HeaderMap::new(), SystemTime::UNIX_EPOCH)
+            error(
+                StatusCode::from_u16(code).unwrap(),
+                Op::Other,
+                &HeaderMap::new(),
+                &[],
+                SystemTime::UNIX_EPOCH,
+            )
         };
         assert!(unresolved(&of(400)) && unresolved(&of(500)));
         for code in [404, 405, 409, 501, 502, 503] {
@@ -141,7 +187,7 @@ mod tests {
         assert_eq!(retry_after_ms(&h, now), None);
         h.insert(header::RETRY_AFTER, HeaderValue::from_static(" 7 "));
         assert_eq!(retry_after_ms(&h, now), Some(7000));
-        let s = error(StatusCode::SERVICE_UNAVAILABLE, Op::Other, &h, now);
+        let s = error(StatusCode::SERVICE_UNAVAILABLE, Op::Other, &h, &[], now);
         assert_eq!((s.name, s.retry_after_ms), (ErrorName::RateLimited, 7000));
         h.insert(header::RETRY_AFTER, HeaderValue::from_static("Mon, 12 Jan 1970 13:46:50 GMT"));
         assert_eq!(retry_after_ms(&h, now), Some(10_000));
@@ -151,7 +197,7 @@ mod tests {
         assert_eq!(retry_after_ms(&h, now), Some(86_400_000));
         h.insert(header::RETRY_AFTER, HeaderValue::from_static("soon"));
         assert_eq!(retry_after_ms(&h, now), None);
-        let s = error(StatusCode::TOO_MANY_REQUESTS, Op::Other, &h, now);
+        let s = error(StatusCode::TOO_MANY_REQUESTS, Op::Other, &h, &[], now);
         assert_eq!((s.name, s.retry_after_ms), (ErrorName::RateLimited, -1));
     }
 }
