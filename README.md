@@ -21,7 +21,7 @@ netvfs adds SFTP, SMB, WebDAV and FTPS servers to Sailfish OS as a platform serv
 The SFTP client is for OpenSSH servers; the SMB client speaks SMB 3.1.1 only
 (Samba, Windows); the WebDAV client (Nextcloud, Apache and others) uses HTTPS
 with TLS 1.3 only; the FTPS client needs explicit TLS 1.3 and MLSD (proftpd,
-vsftpd, pure-ftpd and others). All are written in Rust.
+pure-ftpd and others, but not vsftpd). All are written in Rust.
 
 ## Where it sits
 
