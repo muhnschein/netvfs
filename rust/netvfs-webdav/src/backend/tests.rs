@@ -1341,3 +1341,5 @@ async fn a_folder_with_as_many_entries_as_a_listing_holds_lists() {
     assert_eq!(all.0.len(), children);
     assert_eq!(all.0.last().unwrap().name, format!("file-{:06}.txt", children - 1).into_bytes());
 }
+
+mod faults;

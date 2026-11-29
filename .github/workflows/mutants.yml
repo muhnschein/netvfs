@@ -17,6 +17,7 @@ on:
           - netvfs-tls
           - netvfs-webdav
           - netvfs-ftps
+          - netvfs-faults
 permissions:
   contents: read
 concurrency:

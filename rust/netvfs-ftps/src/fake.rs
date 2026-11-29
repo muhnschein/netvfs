@@ -51,6 +51,7 @@ pub struct State {
     pub retr_end: Option<&'static str>,
     pub abort_extra: Option<&'static str>,
     pub extra_lines: Vec<Vec<u8>>,
+    pub data_via: Option<Arc<netvfs_faults::Proxy>>,
 }
 
 impl Default for State {
@@ -73,6 +74,7 @@ impl Default for State {
             retr_end: None,
             abort_extra: None,
             extra_lines: Vec::new(),
+            data_via: None,
         }
     }
 }
@@ -347,7 +349,15 @@ impl Conn {
             }
             b"EPSV" => {
                 let l = TcpListener::bind((Ipv4Addr::LOCALHOST, 0)).await.unwrap();
-                let port = l.local_addr().unwrap().port();
+                let via = self.state.lock().unwrap().data_via.clone();
+                let local = l.local_addr().unwrap();
+                let port = via.map_or_else(
+                    || local.port(),
+                    |proxy| {
+                        proxy.retarget(local);
+                        proxy.port()
+                    },
+                );
                 self.listener = Some(l);
                 self.say(&format!("229 Entering Extended Passive Mode (|||{port}|)")).await;
             }
