@@ -9,6 +9,7 @@ if [ $# -ge 2 ]; then
     export NETVFS_BRIDGE_FFI="$lib/netvfs/libnetvfs-bridge-ffi.so"
     export NETVFS_BRIDGE_FFI_FAKE="$lib/libnetvfs-bridge-ffi-fake.so"
     export NETVFS_BACKEND_PATH="$lib/netvfs/test-backends"
+    export NETVFS_RS_LIB="$(cd "$2" && pwd)/rust-target/rs-test/libnetvfs_rs.so"
     export QT_QPA_PLATFORM=offscreen
     for so in "$NETVFS_BRIDGE_FFI" "$NETVFS_BRIDGE_FFI_FAKE" "$NETVFS_BACKEND_PATH/libnetvfs-fake.so" \
         "$lib/libnetvfs.so" "$lib/libnetvfstest.so"; do
