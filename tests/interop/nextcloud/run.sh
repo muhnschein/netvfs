@@ -4,7 +4,7 @@ set -eu
 
 here=$(cd "$(dirname "$0")" && pwd)
 build=$(cd "$1" && pwd)
-versions=${NETVFS_NEXTCLOUD_VERSIONS:-"32.0.15 35.0.3"}
+versions=${NETVFS_NEXTCLOUD_VERSIONS:-"33.0.11 35.0.3"}
 work=$(mktemp -d)
 
 container() {
