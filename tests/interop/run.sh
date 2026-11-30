@@ -7,6 +7,9 @@ trap 'rm -rf "$logs"' EXIT
 for suite in "$here"/*/run.sh; do
     [ -f "$suite" ] || continue
     name=$(basename "$(dirname "$suite")")
+    case " ${NETVFS_INTEROP_SKIP:-} " in
+        *" $name "*) echo "== interop: $name SKIPPED (NETVFS_INTEROP_SKIP)"; continue ;;
+    esac
     (sh "$suite" "$build" >"$logs/$name.log" 2>&1 || echo failed >"$logs/$name.failed") &
 done
 wait

@@ -91,6 +91,7 @@ jobs:
       - run: ./tools/ci/core-backtraces-selftest.sh
       - run: ./tools/ci/verify-rpm-selftest.sh
       - run: ./tools/ci/rust-mutants-selftest.sh
+      - run: ./tools/ci/interop-run-selftest.sh
       - run: make check-comments
 
   check:
@@ -175,6 +176,7 @@ jobs:
         env:
           ASAN_OPTIONS: detect_leaks=1:abort_on_error=1
           UBSAN_OPTIONS: print_stacktrace=1:halt_on_error=1
+          NETVFS_INTEROP_SKIP: ${{ github.event_name == 'pull_request' && 'nextcloud' || '' }}
         run: make SANITIZE=1 check
 
   mutation:
