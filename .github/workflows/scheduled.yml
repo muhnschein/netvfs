@@ -164,3 +164,5 @@ jobs:
         env:
           NETVFS_NEXTCLOUD_VERSIONS: stable
         run: ./tests/interop/nextcloud/run.sh build
+      - name: Nextcloud behind Apache and php-fpm (chunked uploads arrive empty)
+        run: ./tests/interop/nextcloud/fpm.sh build
