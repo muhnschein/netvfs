@@ -54,7 +54,7 @@ pure-ftpd and others, but not vsftpd). All are written in Rust.
 | `netvfs` | the accounts, the library, `netvfs-cli` |
 | `netvfs-backup` | backups to SFTP, SMB, WebDAV and FTPS (comes with `netvfs`, can be removed) |
 | `netvfs-bridge` | apps such as Lautta |
-| `netvfs-devel` | building against the library |
+| `netvfs-devel` | building against the library (not on the phone; not attached to releases) |
 
 Install `netvfs`, `netvfs-backup` and `netvfs-bridge` from the same build, in
 one go.
@@ -77,7 +77,7 @@ Needs Sailfish OS 5.2 on an aarch64 phone, with developer mode on. Download
 install them together:
 
 ```
-$ devel-su pkcon install-local netvfs-*.aarch64.rpm
+$ devel-su pkcon install-local netvfs-[0-9]*.aarch64.rpm netvfs-backup-*.aarch64.rpm netvfs-bridge-*.aarch64.rpm
 ```
 
 ## Building
