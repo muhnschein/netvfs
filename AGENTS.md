@@ -109,7 +109,7 @@ Every added or changed test, before push:
 
 ## Releases
 
-- Only on user's go. Tag `vX.Y.Z` on main's merge commit; GitHub release carries that commit's CI RPMs (`netvfs-rpms-aarch64`). Version in `rpm/netvfs.spec`, `rust/Cargo.toml`, `sonar-project.properties`. Latest `main` commit green first, Sonar included: check main, not just PR.
+- Only on user's go. Tag `vX.Y.Z` on main's merge commit; GitHub release carries that commit's CI RPMs (`netvfs-rpms-aarch64`) except `netvfs-devel`: its pkgconfig Requires pull Qt and accounts `-devel` packages onto phone. Release body names the three RPMs in its install line, no glob. Version in `rpm/netvfs.spec`, `rust/Cargo.toml`, `sonar-project.properties`. Latest `main` commit green first, Sonar included: check main, not just PR.
 - Strict semver: nothing breaking → minor.
 - Before release: advisories against locked crates resolved; interop suite re-run after any dependency bump; CI started by hand on release commit (`gh workflow run ci.yml --ref main`), job "RPMs rebuild byte for byte" green.
 - Before release: phone soak with release candidate RPMs, 60 min on `op6`, state `clean` (harness `apps/netvfs.md` "Soak": `netvfs_soak`). Pass: `verdict: pass` in `summary.txt`. Results to user before release go.
