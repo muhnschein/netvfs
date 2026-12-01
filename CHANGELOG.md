@@ -1,19 +1,31 @@
 # Changelog
 
-## Unreleased
+## 2.1.0 - 2026-12-01
 
-- On SFTP servers such as SFTPGo, moving or renaming a file onto a name that is already taken no longer replaces the file that was there. Apps now say the name exists.
-- On nginx WebDAV servers, making folders, renaming or moving files and folders, and copying folders now work. Before, they failed with "The parent folder does not exist" or "The server rejected the request as malformed".
-- Links to folders on SFTP servers now open as folders in apps such as Lautta, instead of showing as links that cannot be opened.
-- On SMB servers, junctions to folders open as folders in apps such as Lautta, and files kept by Windows features such as deduplication or OneDrive show as plain files instead of links. Windows symbolic links still show as links that cannot be opened.
-- After a server restarts, the first thing an app asks of it no longer fails with "Not reachable": the bridge sees that the server closed its connection and opens a new one first. If reading a folder or file still finds the old connection gone, the bridge tries once more on a new one; changes are never sent twice.
-- The bridge no longer grows to over 100 MB of memory during long sessions with many transfers, and it hands memory back to the phone whenever no server is connected.
-- Canceling a transfer, or an app leaving mid-transfer, just as it finishes no longer makes the next operation on that server fail with "Canceled".
-- Backups to WebDAV servers that run PHP behind Apache, such as older NextcloudPi and Nextcloud releases from before spring 2024, no longer fail with "Remote size 0 does not match". Such servers silently stored an empty file, because the upload did not say how long the file is. It now does.
-- Backups to Nextcloud accounts no longer fail. Files being uploaded now end in ".partial" instead of ".part", which Nextcloud refuses.
-- Copying many files to a WebDAV server such as Nextcloud no longer stops partway with "The connection to the server dropped". It happened when the server ended a connection after its request limit (100 requests on a stock Apache) and the next upload still went out on it.
-- When Nextcloud or ownCloud refuses a file name, such as one ending in ".filepart" or containing a backslash, apps now say the server doesn't accept that name, instead of "The server rejected the request as malformed".
-- WebDAV folders of up to 200,000 files now list, and big folders take far less memory on the phone. Before, folders of some 90,000 files or more failed with "The server's answer is too large".
+Fixes for Nextcloud, NextcloudPi, nginx and large WebDAV folders, and a leaner bridge. Thanks to cedrix, Gepardi55 and kan_ibal for their reports.
+
+Installs over 2.0.0. Works with Lautta 1.1.0 and 1.2.0.
+
+### WebDAV and Nextcloud
+
+- Backups to Nextcloud no longer fail: temporary files now end in ".partial", since Nextcloud refuses ".part".
+- Backups to NextcloudPi, and to other servers running PHP behind Apache, no longer fail with "Remote size 0 does not match". The upload now says how long the file is; before, such servers stored an empty file.
+- Copying many files to Nextcloud no longer stops partway with "The connection to the server dropped".
+- Folders of up to 200,000 files list, and big folders take far less memory.
+- On nginx, making folders, renaming, moving and copying folders work.
+- When Nextcloud or ownCloud refuses a file name, apps say the server doesn't accept that name instead of "malformed request".
+
+### SFTP and SMB
+
+- Links to folders on SFTP servers open as folders.
+- On SMB, junctions to folders open as folders, and files kept by Windows deduplication or OneDrive show as plain files.
+- On SFTP servers such as SFTPGo, renaming onto a name that is taken no longer replaces the file there.
+
+### Bridge
+
+- After a server restarts, the first request no longer fails with "Not reachable".
+- The bridge no longer grows past 100 MB of memory in long sessions, and hands memory back when no server is connected.
+- Cancelling a transfer just as it finishes no longer makes the next one fail with "Canceled".
 
 ## 2.0.0 - 2026-11-27
 
