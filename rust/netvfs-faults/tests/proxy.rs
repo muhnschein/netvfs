@@ -295,7 +295,13 @@ fn a_dead_upstream_resets_the_client() {
     let gone = TcpListener::bind((Ipv4Addr::LOCALHOST, 0)).unwrap().local_addr().unwrap();
     let proxy = Proxy::start(gone).unwrap();
     assert_eq!(proxy.port(), proxy.addr().port());
-    let (got, error) = read_to_the_end(&mut client(&proxy));
+    let (got, error) = match TcpStream::connect(proxy.addr()) {
+        Ok(mut stream) => {
+            stream.set_read_timeout(Some(HANG)).unwrap();
+            read_to_the_end(&mut stream)
+        }
+        Err(e) => (Vec::new(), Some(e.kind())),
+    };
     assert_eq!((got, error), (Vec::new(), Some(ErrorKind::ConnectionReset)));
 }
 
