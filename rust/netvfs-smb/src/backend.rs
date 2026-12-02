@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: LGPL-2.1-or-later
 //! [`Smb`]: the [`Backend`] of provider `smb`.
 //!
-//! One TCP connection and one session per backend. Share mode works in the share of option `share`. Server mode (no `share`) shows the shares as the root's folders, keeps IPC$ as main tree and connects up to [`MAX_SHARE_TREES`] shares, least recently used disconnected for another unless files are open on it. The password is used for sign-in only, not kept.
+//! One TCP connection and one session per backend. Share mode works in the share of option `share`. Server mode (no `share`) shows the shares as the root's folders, keeps IPC$ as main tree (share list only) and connects up to [`MAX_SHARE_TREES`] shares, least recently used disconnected for another unless files are open on it. The password is used for sign-in only, not kept.
 
 use std::future::{Future, poll_fn};
 use std::net::SocketAddr;
@@ -24,6 +24,7 @@ use crate::files::{Open, SmbRead, SmbWrite, chunk};
 use crate::fs;
 use crate::msg::Command;
 use crate::msg::file::{Create, Created, access, attributes, disposition, filetime_of_ms, options};
+use crate::msg::tree::share_type;
 use crate::names::{components, smb_path, valid_share_name};
 use crate::profile::Profile;
 use crate::rpc;
@@ -59,6 +60,39 @@ fn tree_refused(e: Error) -> Status {
     let phase =
         if matches!(e, Error::Status(_) | Error::Policy(_)) { Phase::Setup } else { Phase::Established };
     e.status("Sign-in failed", phase)
+}
+
+async fn connect_disk(
+    conn: &Conn,
+    host: &str,
+    share: &str,
+    cancel: &CancelToken,
+) -> std::result::Result<Tree, Error> {
+    let tree = session::tree_connect(conn, host, share, cancel).await?;
+    if tree.share_type != share_type::DISK {
+        drop(session::tree_disconnect(conn, &tree, cancel).await);
+        return Err(Error::Local(Status::new(
+            ErrorName::NotFound,
+            format!("Sign-in failed: {share} is a pipe or printer share, not a folder share"),
+        )));
+    }
+    Ok(tree)
+}
+
+async fn main_tree(
+    session: &Session,
+    host: &str,
+    share: Option<&str>,
+    cancel: &CancelToken,
+) -> std::result::Result<Tree, Status> {
+    let connected = match share {
+        Some(share) => connect_disk(&session.conn, host, share, cancel).await,
+        None => session::tree_connect(&session.conn, host, IPC_SHARE, cancel).await,
+    };
+    connected.map_err(|e| {
+        session.conn.abort();
+        e.status("Sign-in failed", Phase::Setup)
+    })
 }
 
 /// Whether `ms` is a time SMB stores.
@@ -250,8 +284,7 @@ impl Smb {
             let gone = s.shares.remove(oldest);
             drop(session::tree_disconnect(s.conn(), &gone.tree, cancel).await);
         }
-        let tree =
-            Arc::new(session::tree_connect(s.conn(), &host, share, cancel).await.map_err(tree_refused)?);
+        let tree = Arc::new(connect_disk(s.conn(), &host, share, cancel).await.map_err(tree_refused)?);
         s.shares.push(ShareTree { name: share.to_owned(), tree: Arc::clone(&tree), last_use: clock });
         Ok(tree)
     }
@@ -472,14 +505,7 @@ impl Backend for Smb {
         .await
         .map_err(|e| e.status("Sign-in failed", Phase::Setup))?;
         drop(account);
-        let main_share = share.as_deref().unwrap_or(IPC_SHARE);
-        let main = match session::tree_connect(&session.conn, &host, main_share, cancel).await {
-            Ok(tree) => tree,
-            Err(e) => {
-                session.conn.abort();
-                return Err(e.status("Sign-in failed", Phase::Setup));
-            }
-        };
+        let main = main_tree(&session, &host, share.as_deref(), cancel).await?;
         let negotiated = &session.negotiated;
         let read_chunk = chunk(negotiated.max_read, negotiated.multi_credit);
         let write_chunk = chunk(negotiated.max_write, negotiated.multi_credit);
