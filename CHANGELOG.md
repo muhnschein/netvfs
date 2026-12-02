@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+### SMB
+
+- Removing a folder that another computer still has open is no longer reported as failed.
+
 ## 2.0.1 - 2026-12-01
 
 Fixes for Nextcloud, NextcloudPi, nginx and large WebDAV folders, and a leaner bridge. Thanks to cedrix, Gepardi55 and kan_ibal for their reports.
