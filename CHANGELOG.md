@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- Updating no longer fails with "installed netvfs-devel-2.0.0-1 requires 'netvfs = 2.0.0-1'" on phones that got netvfs-devel from an earlier release: the update removes that package. Thanks to doctorflynt, PatsJolla and cedrix for their reports.
+
 ## 2.0.1 - 2026-12-01
 
 Fixes for Nextcloud, NextcloudPi, nginx and large WebDAV folders, and a leaner bridge. Thanks to cedrix, Gepardi55 and kan_ibal for their reports.
