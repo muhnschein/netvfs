@@ -731,6 +731,83 @@ async fn open_write_refusals() {
     assert_eq!(progress.updates, [(8, Some(8))]);
 }
 
+async fn answer_chain_with(peer: &mut Peer, status: NtStatus) {
+    let reqs = peer.recv().await;
+    let msgs = reqs.iter().map(|r| fake::error(r, status, 1)).collect();
+    peer.send(&fake::chain(msgs), false).await;
+}
+
+#[tokio::test]
+async fn a_share_the_server_disconnected_is_connected_again() {
+    let (mut smb, mut peer) = signed(&[], 1 << 20).await;
+    let c = CancelToken::new();
+    let (r, ()) = tokio::join!(smb.stat(b"/s1/f", true, &c), async {
+        tree_connect(&mut peer, 20).await;
+        stat_chain(&mut peer, 0x20, 5).await;
+    });
+    r.unwrap();
+    let (r, ()) = tokio::join!(
+        smb.stat(b"/s1/f", true, &c),
+        answer_chain_with(&mut peer, NtStatus::NETWORK_NAME_DELETED)
+    );
+    let gone = r.unwrap_err();
+    assert_eq!(gone.name, ErrorName::ConnectionLost);
+    assert!(smb.alive());
+    let (r, ()) = tokio::join!(smb.stat(b"/s1/f", true, &c), async {
+        assert_eq!(tree_connect(&mut peer, 30).await, r"\\srv\s1");
+        assert_eq!(stat_chain(&mut peer, 0x20, 5).await.0, 30);
+    });
+    r.unwrap();
+}
+
+#[tokio::test]
+async fn a_disconnected_share_leaves_the_other_shares_connected() {
+    let (mut smb, mut peer) = signed(&[], 1 << 20).await;
+    let c = CancelToken::new();
+    for (path, id) in [(&b"/s1/f"[..], 20), (&b"/s2/f"[..], 21)] {
+        let (r, ()) = tokio::join!(smb.stat(path, true, &c), async {
+            tree_connect(&mut peer, id).await;
+            stat_chain(&mut peer, 0x20, 5).await;
+        });
+        r.unwrap();
+    }
+    let (r, ()) = tokio::join!(
+        smb.stat(b"/s1/f", true, &c),
+        answer_chain_with(&mut peer, NtStatus::NETWORK_NAME_DELETED)
+    );
+    r.unwrap_err();
+    let (r, ()) = tokio::join!(smb.stat(b"/s2/f", true, &c), async {
+        assert_eq!(stat_chain(&mut peer, 0x20, 5).await.0, 21);
+    });
+    r.unwrap();
+}
+
+#[tokio::test]
+async fn a_share_the_server_disconnected_ends_the_connection_in_share_mode() {
+    let (mut smb, mut peer) = signed(&share_mode(), 1 << 20).await;
+    let c = CancelToken::new();
+    let (r, ()) =
+        tokio::join!(smb.stat(b"/f", true, &c), answer_chain_with(&mut peer, NtStatus::NETWORK_NAME_DELETED));
+    assert_eq!(r.unwrap_err().name, ErrorName::ConnectionLost);
+    assert!(!smb.alive());
+    assert_eq!(smb.stat(b"/f", true, &c).await.unwrap_err().name, ErrorName::ConnectionLost);
+}
+
+#[tokio::test]
+async fn a_session_the_server_ended_loses_the_connection() {
+    for status in [NtStatus::USER_SESSION_DELETED, NtStatus::NETWORK_SESSION_EXPIRED] {
+        let (mut smb, mut peer) = signed(&[], 1 << 20).await;
+        let c = CancelToken::new();
+        let (r, ()) = tokio::join!(smb.stat(b"/s1/f", true, &c), async {
+            tree_connect(&mut peer, 20).await;
+            answer_chain_with(&mut peer, status).await;
+        });
+        assert_eq!(r.unwrap_err().name, ErrorName::ConnectionLost, "{status}");
+        assert!(!smb.alive(), "{status}");
+        assert_eq!(smb.stat(b"/s1/f", true, &c).await.unwrap_err().name, ErrorName::ConnectionLost);
+    }
+}
+
 #[tokio::test]
 async fn alive_turns_false_when_the_server_closes_without_a_request() {
     assert!(!Smb::new().alive());

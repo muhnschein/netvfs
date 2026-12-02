@@ -203,6 +203,9 @@ impl Smb {
     fn signed_in(&self) -> std::result::Result<&SignedIn, Status> {
         let s = self.signed.as_ref().ok_or_else(|| Status::internal("Not signed in"))?;
         s.conn().usable().map_err(|e| established(e, ""))?;
+        if s.conn().tree_gone(s.main.id) {
+            return Err(established(Error::Status(NtStatus::NETWORK_NAME_DELETED), ""));
+        }
         Ok(s)
     }
 
@@ -229,6 +232,8 @@ impl Smb {
         s.clock = s.clock.saturating_add(1);
         let clock = s.clock;
         let wanted = share.to_lowercase();
+        let conn = s.conn().clone();
+        s.shares.retain(|t| !conn.tree_gone(t.tree.id));
         if let Some(t) = s.shares.iter_mut().find(|t| t.name.to_lowercase() == wanted) {
             t.last_use = clock;
             return Ok(Arc::clone(&t.tree));
