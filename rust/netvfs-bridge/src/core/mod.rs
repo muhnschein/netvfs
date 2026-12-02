@@ -243,6 +243,7 @@ pub(crate) enum Event {
     AccountsListed { generation: u64, accounts: Vec<AccountLocation> },
     Nearby(Vec<WireNearby>),
     ConnectionStates,
+    ConnectionIdle,
     DrivesChanged,
     NetworkChanged(String),
     Probe(oneshot::Sender<Counters>),
@@ -496,7 +497,13 @@ impl Core {
         let state_signal = StateSignal::new(move || {
             drop(state_tx.send(Event::ConnectionStates));
         });
-        let pools = PoolSet::new(Arc::clone(&connector), POOL_PER_HOST).with_signal(state_signal.clone());
+        let idle_tx = tx.clone();
+        let idle_signal = StateSignal::new(move || {
+            drop(idle_tx.send(Event::ConnectionIdle));
+        });
+        let pools = PoolSet::new(Arc::clone(&connector), POOL_PER_HOST)
+            .with_signal(state_signal.clone())
+            .with_idle_signal(idle_signal);
         Self {
             ffi,
             tx,
@@ -587,6 +594,7 @@ impl Core {
             }
             Event::Nearby(services) => self.nearby.changed(services, Instant::now()),
             Event::ConnectionStates => self.states.changed(Instant::now()),
+            Event::ConnectionIdle => self.book.retry_waiting(),
             Event::DrivesChanged => self.broadcast(&OutSignal::DrivesChanged),
             Event::NetworkChanged(kind) => self.broadcast(&OutSignal::NetworkChanged(kind)),
             Event::Probe(tx) => drop(tx.send(self.counters())),

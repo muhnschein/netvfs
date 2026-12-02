@@ -12,14 +12,27 @@ use std::sync::mpsc;
 use std::time::Duration;
 
 fn worker(mock: &Arc<Mock>) -> Worker<Mock> {
-    Worker::start(Arc::clone(mock), spec("account:1", "h"), Lane::Bulk, Arc::default()).unwrap()
+    Worker::start(
+        Arc::clone(mock),
+        spec("account:1", "h"),
+        Lane::Bulk,
+        Arc::default(),
+        StateSignal::default(),
+    )
+    .unwrap()
 }
 
 fn tracked(mock: &Arc<Mock>) -> (Worker<Mock>, Arc<StateTracker>, StateSignal) {
     let signal = StateSignal::default();
     let tracker = StateTracker::new(signal.clone());
-    let w =
-        Worker::start(Arc::clone(mock), spec("account:1", "h"), Lane::Bulk, Arc::clone(&tracker)).unwrap();
+    let w = Worker::start(
+        Arc::clone(mock),
+        spec("account:1", "h"),
+        Lane::Bulk,
+        Arc::clone(&tracker),
+        StateSignal::default(),
+    )
+    .unwrap();
     (w, tracker, signal)
 }
 
@@ -64,6 +77,29 @@ fn lazy_connection_in_order_and_reset_after_each_item() {
     drop(w);
     assert_eq!(mock.log().last().map(String::as_str), Some("free 1"));
     assert_eq!(mock.live(), 0);
+}
+
+#[test]
+fn the_idle_signal_rises_only_when_the_queue_runs_empty() {
+    let mock = Mock::new();
+    let (wake_tx, wake) = mpsc::channel();
+    let idle = StateSignal::new(move || {
+        let _sent = wake_tx.send(());
+    });
+    let w =
+        Worker::start(Arc::clone(&mock), spec("account:1", "h"), Lane::Bulk, Arc::default(), idle.clone())
+            .unwrap();
+    let (tx, rx) = mpsc::channel();
+    let (first, wait_first) = mpsc::channel();
+    let (second, wait_second) = mpsc::channel();
+    w.post(task(), blocking(&tx, wait_first, Ok(())));
+    w.post(task(), blocking(&tx, wait_second, Ok(())));
+    assert_eq!(recv(&rx), Seen::Conn(1));
+    first.send(()).unwrap();
+    assert_eq!(recv(&rx), Seen::Conn(1));
+    assert!(!idle.take());
+    second.send(()).unwrap();
+    wake.recv_timeout(Duration::from_secs(10)).expect("the queue ran empty");
 }
 
 #[test]

@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+### Bridge
+
+- With two accounts on one server, work for one account starts as soon as the other account's transfers end, instead of up to a minute later.
+
 ## 2.0.1 - 2026-12-01
 
 Fixes for Nextcloud, NextcloudPi, nginx and large WebDAV folders, and a leaner bridge. Thanks to cedrix, Gepardi55 and kan_ibal for their reports.
