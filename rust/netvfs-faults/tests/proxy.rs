@@ -66,6 +66,19 @@ fn sender(len: usize) -> (SocketAddr, mpsc::Receiver<Vec<u8>>) {
     (addr, hears)
 }
 
+fn answerer(len: usize) -> SocketAddr {
+    upstream(move |mut stream| {
+        let mut request = [0_u8; 1];
+        if stream.read_exact(&mut request).is_ok() {
+            drop(stream.write_all(&pattern(len)));
+        }
+    })
+}
+
+fn request(stream: &mut TcpStream) {
+    stream.write_all(b"?").unwrap();
+}
+
 fn client(proxy: &Proxy) -> TcpStream {
     let stream = TcpStream::connect(proxy.addr()).unwrap();
     stream.set_read_timeout(Some(HANG)).unwrap();
@@ -154,11 +167,12 @@ fn a_reset_cuts_the_first_connection_after_its_count_and_spares_the_next() {
 
 #[test]
 fn a_fault_for_every_connection_cuts_each_at_its_own_count() {
-    let (addr, _hears) = sender(10_000);
+    let addr = answerer(10_000);
     let proxy = Proxy::start(addr).unwrap();
     proxy.arm(Fault { side: Side::ToClient, after: 2500, action: Action::Reset, every: true });
     for round in 1..=3 {
         let mut stream = client(&proxy);
+        request(&mut stream);
         let (got, error) = read_to_the_end(&mut stream);
         assert_eq!(error, Some(ErrorKind::ConnectionReset));
         assert!(got.len() <= 2500);
@@ -166,6 +180,7 @@ fn a_fault_for_every_connection_cuts_each_at_its_own_count() {
     }
     proxy.clear();
     let mut stream = client(&proxy);
+    request(&mut stream);
     assert!(read_some(&mut stream, 10_000) == pattern(10_000));
 }
 
