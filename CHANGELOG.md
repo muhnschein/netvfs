@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Updating no longer fails with "installed netvfs-devel-2.0.0-1 requires 'netvfs = 2.0.0-1'" on phones that got netvfs-devel from an earlier release: the update removes that package. Thanks to doctorflynt, PatsJolla and cedrix for their reports.
+
 ### SFTP
 
 - Copying a file over another one on the server no longer leaves a mix of both when the copy fails or is canceled: the old file stays as it was.
