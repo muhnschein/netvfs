@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+### Security
+
+- An app allowed only to add files can no longer take over someone else's file by cancelling an upload or copy onto its name.
+
 ## 2.0.1 - 2026-12-01
 
 Fixes for Nextcloud, NextcloudPi, nginx and large WebDAV folders, and a leaner bridge. Thanks to cedrix, Gepardi55 and kan_ibal for their reports.
