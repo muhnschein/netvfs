@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Updating no longer fails with "installed netvfs-devel-2.0.0-1 requires 'netvfs = 2.0.0-1'" on phones that got netvfs-devel from an earlier release: the update removes that package. Thanks to doctorflynt, PatsJolla and cedrix for their reports.
+
 ### WebDAV and Nextcloud
 
 - Copying, moving or removing a folder no longer reports success when the server could not handle some of the files in it.
