@@ -225,16 +225,29 @@ fn with_openssh_blob(file: &str, change: impl FnOnce(&mut Vec<u8>)) -> Vec<u8> {
     format!("{OPENSSH_BEGIN}\n{}\n-----END OPENSSH PRIVATE KEY-----\n", lines.join("\n")).into_bytes()
 }
 
-fn with_pbes2(file: &str, change: impl FnOnce(&mut pbes2::Parameters)) -> Vec<u8> {
+fn with_scheme(file: &str, change: impl FnOnce(&mut EncryptionScheme)) -> Vec<u8> {
     use pkcs8::der::EncodePem;
     let text = String::from_utf8(fixture(file)).unwrap();
     let (_label, document) = pkcs8::SecretDocument::from_pem(&text).unwrap();
     let mut info = document.decode_msg::<pkcs8::EncryptedPrivateKeyInfoRef<'_>>().unwrap();
-    let EncryptionScheme::Pbes2(parameters) = &mut info.encryption_algorithm else {
-        panic!("{file} is not PBES2");
-    };
-    change(parameters);
+    change(&mut info.encryption_algorithm);
     info.to_pem(LineEnding::LF).unwrap().into_bytes()
+}
+
+fn with_pbes2(file: &str, change: impl FnOnce(&mut pbes2::Parameters)) -> Vec<u8> {
+    with_scheme(file, |scheme| {
+        let EncryptionScheme::Pbes2(parameters) = scheme else { panic!("{file} is not PBES2") };
+        change(parameters);
+    })
+}
+
+fn rewrapped(file: &[u8], width: usize, newline: &str) -> Vec<u8> {
+    let text = std::str::from_utf8(file).unwrap();
+    let (armour, body): (Vec<&str>, Vec<&str>) = text.lines().partition(|l| l.starts_with("-----"));
+    let body = body.concat();
+    let lines: Vec<&str> = body.as_bytes().chunks(width).map(|c| std::str::from_utf8(c).unwrap()).collect();
+    assert_eq!(armour.len(), 2);
+    [armour[0], &lines.join(newline), armour[1], ""].join(newline).into_bytes()
 }
 
 #[test]
@@ -273,6 +286,99 @@ fn keys_too_costly_to_open_are_refused_before_the_passphrase() {
     assert_eq!(scrypt(1 << 14, 8, MAX_SCRYPT_PARALLELISM + 1), unsupported(TOO_COSTLY));
     for file in ["ed25519-openssh-enc", "ecdsa256-pkcs8-enc", "ecdsa256-pkcs8-scrypt"] {
         assert_eq!(refusal(import(&fixture(file), b"")), auth(PROTECTED), "{file}");
+    }
+}
+
+#[test]
+fn a_costly_pkcs8_key_wrapped_at_76_columns_is_refused_before_the_passphrase() {
+    let file = with_pbes2("ecdsa256-pkcs8-enc", |p| {
+        let pbes2::Kdf::Pbkdf2(kdf) = &mut p.kdf else { panic!("not PBKDF2") };
+        kdf.iteration_count = MAX_PBKDF2_ITERATIONS + 1;
+    });
+    let text = String::from_utf8(file).unwrap();
+    let body: String = text.lines().filter(|l| !l.starts_with("-----")).collect();
+    let lines: Vec<&str> = body.as_bytes().chunks(76).map(|c| std::str::from_utf8(c).unwrap()).collect();
+    let wrapped = format!(
+        "-----BEGIN ENCRYPTED PRIVATE KEY-----\n{}\n-----END ENCRYPTED PRIVATE KEY-----\n",
+        lines.join("\n")
+    );
+    let started = std::time::Instant::now();
+    let refused = refusal(import(wrapped.as_bytes(), WRONG));
+    assert_eq!(refused, unsupported(TOO_COSTLY), "after {:?}", started.elapsed());
+}
+
+#[test]
+fn encrypted_pkcs8_keys_read_alike_at_any_line_width_and_line_ending() {
+    let expected = import(&fixture("ecdsa256-pkcs8-enc"), PASSPHRASE).unwrap();
+    let iterations = |n| {
+        with_pbes2("ecdsa256-pkcs8-enc", |p| {
+            let pbes2::Kdf::Pbkdf2(kdf) = &mut p.kdf else { panic!("not PBKDF2") };
+            kdf.iteration_count = n;
+        })
+    };
+    let costly_scrypt = with_pbes2("ecdsa256-pkcs8-scrypt", |p| {
+        let pbes2::Kdf::Scrypt(kdf) = &mut p.kdf else { panic!("not scrypt") };
+        kdf.cost_parameter = 1 << 17;
+    });
+    for (width, newline) in [(64, "\n"), (76, "\n"), (64, "\r\n"), (76, "\r\n"), (usize::MAX, "\n")] {
+        let layout = |file: &[u8]| rewrapped(file, width, newline);
+        let what = format!("{width} columns, {newline:?}");
+        let file = layout(&fixture("ecdsa256-pkcs8-enc"));
+        assert_eq!(import(&file, PASSPHRASE).unwrap(), expected, "{what}");
+        let by_russh = russh::keys::decode_secret_key(
+            std::str::from_utf8(&file).unwrap(),
+            std::str::from_utf8(PASSPHRASE).ok(),
+        );
+        assert_eq!(fingerprint(by_russh.unwrap().public_key()), expected.fingerprint, "{what}");
+        assert_eq!(
+            refusal(import(&layout(&iterations(MAX_PBKDF2_ITERATIONS)), b"")),
+            auth(PROTECTED),
+            "{what}"
+        );
+        assert_eq!(
+            refusal(import(&layout(&iterations(MAX_PBKDF2_ITERATIONS + 1)), WRONG)),
+            unsupported(TOO_COSTLY),
+            "{what}"
+        );
+        assert_eq!(refusal(import(&layout(&costly_scrypt), WRONG)), unsupported(TOO_COSTLY), "{what}");
+    }
+}
+
+#[test]
+fn encrypted_pkcs8_keys_whose_protection_cannot_be_read_are_refused_before_the_passphrase() {
+    let armoured = |body: &str| {
+        format!("{PKCS8_ENCRYPTED_BEGIN}\n{body}\n-----END ENCRYPTED PRIVATE KEY-----\n").into_bytes()
+    };
+    let text = String::from_utf8(fixture("ecdsa256-pkcs8-enc")).unwrap();
+    let (_label, document) = pkcs8::SecretDocument::from_pem(&text).unwrap();
+    let pbkdf2_oid = [0x06, 0x09, 0x2a, 0x86, 0x48, 0x86, 0xf7, 0x0d, 0x01, 0x05, 0x0c];
+    let mut unknown_kdf = document.as_bytes().to_vec();
+    let at = unknown_kdf.windows(pbkdf2_oid.len()).position(|w| w == pbkdf2_oid).unwrap();
+    unknown_kdf[at.checked_add(pbkdf2_oid.len() - 1).unwrap()] = 0x7f;
+    let pbes1 = with_scheme("ecdsa256-pkcs8-enc", |scheme| {
+        *scheme = EncryptionScheme::Pbes1(pkcs8::pkcs5::pbes1::Algorithm {
+            encryption: pkcs8::pkcs5::pbes1::EncryptionScheme::PbeWithSha1AndDesCbc,
+            parameters: pkcs8::pkcs5::pbes1::Parameters { salt: [0; 8], iteration_count: 2048 },
+        });
+    });
+    let mut openssh_inside = format!("{PKCS8_ENCRYPTED_BEGIN}\n").into_bytes();
+    openssh_inside.extend(fixture("ed25519-openssh-enc"));
+    for file in [
+        armoured("AAAA"),
+        armoured("MIIB!!!!"),
+        armoured(""),
+        armoured(&BASE64.encode(&unknown_kdf)),
+        pbes1,
+        openssh_inside,
+    ] {
+        for passphrase in [PASSPHRASE, b"", WRONG] {
+            assert_eq!(
+                refusal(import(&file, passphrase)),
+                unsupported(UNUSABLE),
+                "{}",
+                String::from_utf8_lossy(&file)
+            );
+        }
     }
 }
 
