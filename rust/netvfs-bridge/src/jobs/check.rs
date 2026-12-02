@@ -1,17 +1,19 @@
 // SPDX-License-Identifier: LGPL-2.1-or-later
-//! The `Check` body: stats each folder in order and lists it only when it changed. Results stream in `CheckBatch` signals; a long listing spans results with the same index. `JobFinished` carries `folders` (checked) and `listed`.
+//! The `Check` body: stats each folder in order and lists it only when it changed. Results stream in `CheckBatch` signals under the flow budget, a listing as it arrives; a long listing spans results with the same index, and a folder that fails after some of them ends with its error result. An error that drops the connection ([`drops_connection_on`]) ends the job. `JobFinished` carries `folders` (checked) and `listed`.
 
 use super::batch::{Batcher, drain, entry_wire_size};
 use super::{Extra, JobOutcome, count};
 use crate::access::is_folder;
 use crate::ffi::Conn;
+use crate::locations::canceled;
+use crate::locations::worker::drops_connection_on;
 use crate::server::args::CheckItem;
 use crate::server::encode::OutSignal;
 use crate::server::{FlowBudget, Outbox};
 use crate::status::Status;
 use netvfs_bridge_proto::limits::{MAX_LIST_BATCH, MAX_LIST_BATCH_BYTES};
-use netvfs_bridge_proto::{ErrorName, WireCheckResult, WireEntry};
-use std::sync::atomic::AtomicBool;
+use netvfs_bridge_proto::{WireCheckResult, WireEntry};
+use std::sync::atomic::{AtomicBool, Ordering};
 
 /// Results per `CheckBatch` at most.
 pub const MAX_CHECK_RESULTS: usize = 64;
@@ -82,58 +84,57 @@ fn part(index: u32, entry: &WireEntry, listed: bool, children: Vec<WireEntry>) -
     WireCheckResult { index, error: String::new(), entry: entry.clone(), listed, children }
 }
 
-fn listing<F: Folders + ?Sized>(
+type Results<'a, E> = Batcher<'a, WireCheckResult, E>;
+
+fn added(sent: bool, listed: bool) -> Result<bool, Status> {
+    if sent { Ok(listed) } else { Err(canceled()) }
+}
+
+fn listing<F: Folders + ?Sized, E: FnMut(Vec<WireCheckResult>, usize) -> bool>(
     folders: &mut F,
-    path: &[u8],
+    (index, path, entry): (u32, &[u8], &WireEntry),
     folders_only: bool,
-) -> Result<Vec<Vec<WireEntry>>, Status> {
+    (b, cancel): (&mut Results<'_, E>, &AtomicBool),
+) -> Result<bool, Status> {
     let max = usize::try_from(MAX_LIST_BATCH).unwrap_or(usize::MAX);
-    let mut chunks: Vec<Vec<WireEntry>> = vec![Vec::new()];
+    let mut chunk: Vec<WireEntry> = Vec::new();
     let mut bytes = 0_usize;
     folders.list(path, &mut |entries| {
         for e in entries.iter().filter(|e| !folders_only || is_folder(e.kind, e.target_kind)) {
             let size = entry_wire_size(e);
-            let full = chunks.last().is_some_and(|c| {
-                !c.is_empty() && (c.len() >= max || bytes.saturating_add(size) > MAX_LIST_BATCH_BYTES / 2)
-            });
-            if full {
-                chunks.push(Vec::new());
+            if !chunk.is_empty()
+                && (chunk.len() >= max || bytes.saturating_add(size) > MAX_LIST_BATCH_BYTES / 2)
+            {
+                if !b.add(part(index, entry, true, std::mem::take(&mut chunk))) {
+                    return false;
+                }
                 bytes = 0;
             }
             bytes = bytes.saturating_add(size);
-            if let Some(chunk) = chunks.last_mut() {
-                chunk.push(e.clone());
-            }
+            chunk.push(e.clone());
         }
-        true
+        !cancel.load(Ordering::Acquire)
     })?;
-    Ok(chunks)
+    added(b.add(part(index, entry, true, chunk)), true)
 }
 
-fn check_one<F: Folders + ?Sized>(
+fn check_one<F: Folders + ?Sized, E: FnMut(Vec<WireCheckResult>, usize) -> bool>(
     folders: &mut F,
     (index, item): (u32, &CheckItem),
-    folders_only: bool,
-    now_ms: i64,
-) -> Result<(Vec<WireCheckResult>, bool), Status> {
+    (folders_only, now_ms): (bool, i64),
+    (b, cancel): (&mut Results<'_, E>, &AtomicBool),
+) -> Result<bool, Status> {
     let path = item.path.as_bytes();
-    let unless_canceled = |status: Status| {
-        if status.name == ErrorName::Canceled {
-            Err(status)
-        } else {
-            Ok((vec![failed(index, &status)], false))
+    let listed = match folders.stat(path) {
+        Ok(entry) if changed(item, &entry, now_ms) => {
+            listing(folders, (index, path, &entry), folders_only, (b, cancel))
         }
+        Ok(entry) => return added(b.add(part(index, &entry, false, Vec::new())), false),
+        Err(status) => Err(status),
     };
-    let entry = match folders.stat(path) {
-        Ok(entry) => entry,
-        Err(status) => return unless_canceled(status),
-    };
-    if !changed(item, &entry, now_ms) {
-        return Ok((vec![part(index, &entry, false, Vec::new())], false));
-    }
-    match listing(folders, path, folders_only) {
-        Ok(chunks) => Ok((chunks.into_iter().map(|c| part(index, &entry, true, c)).collect(), true)),
-        Err(status) => unless_canceled(status),
+    match listed {
+        Err(status) if !drops_connection_on(status.name) => added(b.add(failed(index, &status)), false),
+        other => other,
     }
 }
 
@@ -151,12 +152,9 @@ pub fn check<F: Folders + ?Sized, E: FnMut(Vec<WireCheckResult>, usize) -> bool>
         for (index, item) in items.iter().enumerate() {
             let only_folders = folders_only.get(index).copied().unwrap_or(true);
             let place = (u32::try_from(index).unwrap_or(u32::MAX), item);
-            let (results, was_listed) = check_one(folders, place, only_folders, now_ms)?;
+            let was_listed = check_one(folders, place, (only_folders, now_ms), (b, cancel))?;
             checked = checked.saturating_add(1);
             listed = listed.saturating_add(i64::from(was_listed));
-            if !results.into_iter().all(|r| b.add(r)) {
-                return Err(crate::locations::canceled());
-            }
         }
         Ok(())
     });
