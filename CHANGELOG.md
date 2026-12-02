@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+### WebDAV and Nextcloud
+
+- Copying, moving or removing a folder no longer reports success when the server could not handle some of the files in it.
+
 ## 2.0.1 - 2026-12-01
 
 Fixes for Nextcloud, NextcloudPi, nginx and large WebDAV folders, and a leaner bridge. Thanks to cedrix, Gepardi55 and kan_ibal for their reports.

@@ -82,6 +82,7 @@ pub fn search_body(scope: &str, text: &str, limit: u32) -> String {
     )
 }
 
+const UNREADABLE_STATUS: u16 = 500;
 const DAV: Namespace<'static> = Namespace("DAV:");
 const OWNCLOUD: Namespace<'static> = Namespace("http://owncloud.org/ns");
 
@@ -192,6 +193,8 @@ struct Parser {
     href: Option<Vec<u8>>,
     href_count: usize,
     response_ok: bool,
+    response_code: Option<u16>,
+    failure: Option<u16>,
     props: Props,
     propstat: Props,
     propstat_ok: bool,
@@ -249,7 +252,10 @@ impl Parser {
                 self.href_count = self.href_count.saturating_add(1);
                 self.href = href_path(text.as_bytes());
             }
-            (Some(El::Response), El::Status) => self.response_ok = ok_status(&text),
+            (Some(El::Response), El::Status) => {
+                self.response_ok = ok_status(&text);
+                self.response_code = status_code(&text);
+            }
             (Some(El::Propstat), El::Status) => self.propstat_ok = ok_status(&text),
             (Some(El::Prop), field) if self.stack.ends_with(&[El::Response, El::Propstat, El::Prop]) => {
                 self.prop(field, &text);
@@ -259,6 +265,9 @@ impl Parser {
                 merge(&mut self.props, p);
             }
             (Some(El::Multistatus), El::Response) => {
+                if !self.response_ok && self.failure.is_none() {
+                    self.failure = Some(self.response_code.unwrap_or(UNREADABLE_STATUS));
+                }
                 if let (true, 1, Some(path)) = (self.response_ok, self.href_count, self.href.take()) {
                     self.out.push(Response { path, props: std::mem::take(&mut self.props) });
                 }
@@ -378,8 +387,24 @@ pub fn parse(body: &[u8]) -> Result<Vec<Response>, Status> {
 /// the cause.
 pub async fn read(
     body: impl AsyncBufRead + Unpin,
-    mut on: impl FnMut(Response) -> Result<(), Status>,
+    on: impl FnMut(Response) -> Result<(), Status>,
 ) -> Result<(), Status> {
+    drive(body, on).await.map(drop)
+}
+
+/// The status code of the first response of the multistatus `body` whose status is not 2xx, `500` when its status
+/// line has no code; `None` when there is none.
+///
+/// # Errors
+/// As [`parse`]; a failing `body` is `ProtocolError` too, for the caller to replace with the cause.
+pub async fn first_failure(body: impl AsyncBufRead + Unpin) -> Result<Option<u16>, Status> {
+    drive(body, |_| Ok(())).await
+}
+
+async fn drive(
+    body: impl AsyncBufRead + Unpin,
+    mut on: impl FnMut(Response) -> Result<(), Status>,
+) -> Result<Option<u16>, Status> {
     let mut reader = NsReader::from_reader(body);
     reader.config_mut().expand_empty_elements = true;
     let mut p = Parser::default();
@@ -393,7 +418,8 @@ pub async fn read(
             on(r)?;
         }
         if eof {
-            return p.finish().map(drop);
+            let failure = p.failure;
+            return p.finish().map(|_| failure);
         }
     }
 }

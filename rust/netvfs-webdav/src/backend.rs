@@ -190,13 +190,28 @@ pub async fn each_response(
     reader.finish(read)
 }
 
-/// A request without body whose answer only counts by its status.
+/// A request without body whose answer only counts by its status. A multistatus answer counts by its members: the
+/// first failed one is the error, and one that cannot be read is a `ProtocolError`.
 ///
 /// # Errors
 /// The answer's error.
 pub async fn simple(http: &mut Http, req: Req, op: Op) -> Result<StatusCode, Status> {
     let answer = http.send(req).await?;
     let (head, body) = answer.into_parts();
+    if head.status.as_u16() == MULTI_STATUS {
+        let mut reader = BodyReader::new(http, body, MAX_MULTISTATUS);
+        let read = xml::first_failure(&mut reader).await;
+        return match reader.finish(read)? {
+            Some(code) => Err(error(
+                StatusCode::from_u16(code).unwrap_or(StatusCode::INTERNAL_SERVER_ERROR),
+                op,
+                &head.headers,
+                &[],
+                SystemTime::now(),
+            )),
+            None => Ok(head.status),
+        };
+    }
     let page = http.error_page(body, MAX_ERROR_BODY).await;
     if head.status.is_success() {
         Ok(head.status)

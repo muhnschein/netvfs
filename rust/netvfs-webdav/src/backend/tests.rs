@@ -814,6 +814,139 @@ async fn copy_files_and_trees() {
     );
 }
 
+fn multistatus_of(statuses: &[&str]) -> String {
+    let members = statuses
+        .iter()
+        .map(|st| ["<d:response><d:href>/e/in</d:href><d:status>", st, "</d:status></d:response>"].concat())
+        .collect::<Vec<_>>()
+        .concat();
+    format!(r#"<d:multistatus xmlns:d="DAV:">{members}</d:multistatus>"#)
+}
+
+fn answer_with_multistatus(fake: &Fake, method: &'static [u8], body: &str) {
+    let method = Method::from_bytes(method).unwrap();
+    fake.with(|s| s.canned.push((method, StatusCode::MULTI_STATUS, vec![], body.to_owned().into())));
+}
+
+#[tokio::test]
+async fn a_tree_copy_answered_with_a_failed_member_is_not_a_success() {
+    let fake = server(Cert::Trusted).await;
+    fake.put("/d", Node::Dir);
+    fake.put("/d/in", file(b"i"));
+    let mut w = signed_in(&fake, "").await;
+    answer_with_multistatus(&fake, b"COPY", &multistatus_of(&["HTTP/1.1 423 Locked"]));
+    let copied = w.copy(b"/d", b"/e", true, RenameMode::NoReplace, &CancelToken::new()).await;
+    assert_eq!(copied.unwrap_err().name, ErrorName::Locked);
+}
+
+#[tokio::test]
+async fn a_tree_move_answered_with_a_failed_member_is_not_a_success() {
+    let fake = server(Cert::Trusted).await;
+    fake.put("/d", Node::Dir);
+    fake.put("/d/in", file(b"i"));
+    let mut w = signed_in(&fake, "").await;
+    answer_with_multistatus(&fake, b"MOVE", &multistatus_of(&["HTTP/1.1 403 Forbidden"]));
+    let moved = w.rename(b"/d", b"/e", RenameMode::NoReplace, &CancelToken::new()).await;
+    assert_eq!(moved.unwrap_err().name, ErrorName::PermissionDenied);
+}
+
+#[tokio::test]
+async fn a_file_copy_answered_with_a_failed_member_is_not_a_success() {
+    let fake = server(Cert::Trusted).await;
+    fake.put("/a", file(b"a"));
+    let mut w = signed_in(&fake, "").await;
+    answer_with_multistatus(&fake, b"COPY", &multistatus_of(&["HTTP/1.1 507 Insufficient Storage"]));
+    let copied = w.copy(b"/a", b"/b", false, RenameMode::NoReplace, &CancelToken::new()).await;
+    assert_eq!(copied.unwrap_err().name, ErrorName::NoSpace);
+}
+
+#[tokio::test]
+async fn a_folder_removal_answered_with_a_failed_member_is_not_a_success() {
+    let fake = server(Cert::Trusted).await;
+    fake.put("/d", Node::Dir);
+    let mut w = signed_in(&fake, "").await;
+    answer_with_multistatus(&fake, b"DELETE", &multistatus_of(&["HTTP/1.1 423 Locked"]));
+    let removed = w.remove_dir(b"/d", &CancelToken::new()).await;
+    assert_eq!(removed.unwrap_err().name, ErrorName::Locked);
+}
+
+#[tokio::test]
+async fn a_file_removal_answered_with_a_failed_member_is_not_a_success() {
+    let fake = server(Cert::Trusted).await;
+    fake.put("/f", file(b"x"));
+    let mut w = signed_in(&fake, "").await;
+    answer_with_multistatus(&fake, b"DELETE", &multistatus_of(&["HTTP/1.1 403 Forbidden"]));
+    let removed = w.remove_file(b"/f", &CancelToken::new()).await;
+    assert_eq!(removed.unwrap_err().name, ErrorName::PermissionDenied);
+}
+
+#[tokio::test]
+async fn the_first_failed_member_names_the_error() {
+    let fake = server(Cert::Trusted).await;
+    fake.put("/d", Node::Dir);
+    fake.put("/d/in", file(b"i"));
+    let mut w = signed_in(&fake, "").await;
+    let body = multistatus_of(&["HTTP/1.1 200 OK", "HTTP/1.1 423 Locked", "HTTP/1.1 403 Forbidden"]);
+    answer_with_multistatus(&fake, b"COPY", &body);
+    let copied = w.copy(b"/d", b"/e", true, RenameMode::NoReplace, &CancelToken::new()).await;
+    assert_eq!(copied.unwrap_err().name, ErrorName::Locked);
+}
+
+#[tokio::test]
+async fn a_multistatus_answer_that_cannot_be_read_is_a_failure() {
+    let fake = server(Cert::Trusted).await;
+    fake.put("/d", Node::Dir);
+    fake.put("/d/in", file(b"i"));
+    let mut w = signed_in(&fake, "").await;
+    let c = CancelToken::new();
+    for body in ["<html>busy</html>", "", "<d:multistatus xmlns:d=\"DAV:\"><d:response>"] {
+        answer_with_multistatus(&fake, b"COPY", body);
+        let copied = w.copy(b"/d", b"/e", true, RenameMode::NoReplace, &c).await;
+        assert_eq!(copied.unwrap_err().name, ErrorName::ProtocolError, "{body}");
+    }
+    assert_eq!(fake.get("/e/in"), None);
+}
+
+#[tokio::test]
+async fn a_failed_member_without_a_status_code_is_a_protocol_error() {
+    let fake = server(Cert::Trusted).await;
+    fake.put("/d", Node::Dir);
+    fake.put("/d/in", file(b"i"));
+    let mut w = signed_in(&fake, "").await;
+    let c = CancelToken::new();
+    for status in ["nonsense", "HTTP/1.1 42 Odd"] {
+        answer_with_multistatus(&fake, b"COPY", &multistatus_of(&[status]));
+        let copied = w.copy(b"/d", b"/e", true, RenameMode::NoReplace, &c).await;
+        assert_eq!(copied.unwrap_err().name, ErrorName::ProtocolError, "{status}");
+    }
+}
+
+#[tokio::test]
+async fn a_folder_creation_answered_with_a_failed_member_is_judged_as_one() {
+    let fake = server(Cert::Trusted).await;
+    let mut w = signed_in(&fake, "").await;
+    answer_with_multistatus(&fake, b"MKCOL", &multistatus_of(&["HTTP/1.1 405 Method Not Allowed"]));
+    let made = w.make_dir(b"/n", true, &CancelToken::new()).await;
+    assert_eq!(made.unwrap_err().name, ErrorName::AlreadyExists);
+}
+
+#[tokio::test]
+async fn a_multistatus_answer_without_failed_members_is_a_success() {
+    let fake = server(Cert::Trusted).await;
+    fake.put("/d", Node::Dir);
+    fake.put("/d/in", file(b"i"));
+    let mut w = signed_in(&fake, "").await;
+    let c = CancelToken::new();
+    answer_with_multistatus(
+        &fake,
+        b"COPY",
+        &multistatus_of(&["HTTP/1.1 201 Created", "HTTP/1.1 204 No Content"]),
+    );
+    w.copy(b"/d", b"/e", true, RenameMode::NoReplace, &c).await.unwrap();
+    answer_with_multistatus(&fake, b"MOVE", &multistatus_of(&[]));
+    w.rename(b"/d", b"/f", RenameMode::NoReplace, &c).await.unwrap();
+}
+
 #[tokio::test]
 async fn free_space_from_quota() {
     let fake = server(Cert::Trusted).await;
