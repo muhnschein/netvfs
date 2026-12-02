@@ -72,7 +72,8 @@ pub fn check_transfer_fd(fd: RawFd, need: FdAccess) -> Result<FdInfo, Status> {
 #[allow(clippy::assertions_on_result_states, reason = "tests")]
 mod tests {
     use super::*;
-    use crate::test_support::{TempDir, write_file};
+    use crate::test_support::write_file;
+    use crate::testutil::TempDir;
     use netvfs_bridge_proto::ErrorName;
     use std::fs::{File, OpenOptions};
     use std::os::fd::{AsRawFd as _, OwnedFd};

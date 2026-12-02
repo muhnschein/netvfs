@@ -2,7 +2,7 @@
 //! Test support (feature `testing`): temporary folders, child processes that do not outlive their test, private session bus. Set-up failure fails the test: helpers panic.
 #![allow(clippy::expect_used, clippy::panic, clippy::missing_panics_doc)]
 
-use std::io::{BufRead, BufReader};
+use std::io::{BufRead, BufReader, Write as _};
 use std::os::fd::OwnedFd;
 use std::path::{Path, PathBuf};
 use std::process::{Child, Command, ExitStatus, Stdio};
@@ -62,6 +62,19 @@ impl Drop for TempDir {
     fn drop(&mut self) {
         std::fs::remove_dir_all(&self.0).ok();
     }
+}
+
+/// Writes `body` to `path` as an executable from a child process: no fork of this process holds it open for writing, so running it never fails with `ETXTBSY`.
+pub fn write_executable(path: &Path, body: &str) {
+    let mut writer = Command::new("sh")
+        .args(["-c", "cat > \"$0\" && chmod 700 \"$0\""])
+        .arg(path)
+        .stdin(Stdio::piped())
+        .spawn()
+        .expect("sh");
+    let written = writer.stdin.take().expect("stdin").write_all(body.as_bytes());
+    let status = writer.wait().expect("sh");
+    assert!(status.success(), "cannot write {}: {status}, {written:?}", path.display());
 }
 
 /// Child process of a test. SIGKILLed and reaped on drop; the kernel kills it when the starting thread ends (`PR_SET_PDEATHSIG`). Start from the test's own thread.
@@ -243,6 +256,25 @@ mod tests {
         ));
         assert!(!listening_in(&row("00010000", "0001", "/t/bridge.sock"), Path::new("/t/bridge")));
         assert!(!listening_in(&line("00010000", "0001", "/t/bridge.sock"), at));
+    }
+
+    #[test]
+    fn executables_are_written_and_run() {
+        use std::os::unix::fs::PermissionsExt as _;
+        let dir = TempDir::new();
+        let path = dir.join("script");
+        write_executable(&path, "#!/bin/sh\necho \"ran $1\"\n");
+        assert_eq!(std::fs::metadata(&path).unwrap().permissions().mode() & 0o777, 0o700);
+        assert_eq!(Command::new(&path).arg("once").output().unwrap().stdout, b"ran once\n");
+        write_executable(&path, "#!/bin/sh\necho again\n");
+        assert_eq!(Command::new(&path).output().unwrap().stdout, b"again\n");
+    }
+
+    #[test]
+    #[should_panic(expected = "cannot write")]
+    fn an_executable_that_cannot_be_written_fails_the_test() {
+        let dir = TempDir::new();
+        write_executable(&dir.join("missing/script"), "#!/bin/sh\n");
     }
 
     #[test]

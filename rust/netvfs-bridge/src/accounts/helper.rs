@@ -171,8 +171,7 @@ mod tests {
     use super::*;
     use crate::accounts::qds::Writer;
     use crate::log::{Level, capture};
-    use crate::testutil::TempDir;
-    use std::os::unix::fs::PermissionsExt;
+    use crate::testutil::{TempDir, write_executable};
     use std::sync::atomic::{AtomicU32, Ordering};
 
     fn script(dir: &TempDir, answer: &[u8]) -> PathBuf {
@@ -185,8 +184,8 @@ mod tests {
     }
 
     fn executable(dir: &TempDir, name: &str, body: &str) -> PathBuf {
-        let path = dir.write(name, body);
-        std::fs::set_permissions(&path, std::fs::Permissions::from_mode(0o700)).unwrap();
+        let path = dir.join(name);
+        write_executable(&path, body);
         path
     }
 

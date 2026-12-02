@@ -96,7 +96,8 @@ pub fn poll(fd: BorrowedFd<'_>, ready: Ready, timeout_ms: i32) -> io::Result<boo
 #[allow(clippy::assertions_on_result_states, reason = "tests")]
 mod tests {
     use super::*;
-    use crate::test_support::{TempDir, write_file};
+    use crate::test_support::write_file;
+    use crate::testutil::TempDir;
     use std::fs::{File, OpenOptions};
     use std::io::{Read as _, Seek as _, SeekFrom};
     use std::os::fd::AsFd as _;

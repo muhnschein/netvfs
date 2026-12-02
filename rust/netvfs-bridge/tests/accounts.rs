@@ -5,9 +5,8 @@
 
 use netvfs_bridge::accounts::helper::HelperDirectory;
 use netvfs_bridge::accounts::{AccountDirectory, Attention, Value};
-use netvfs_bridge::testutil::TempDir;
+use netvfs_bridge::testutil::{TempDir, write_executable};
 use netvfs_bridge_proto::ErrorName;
-use std::os::unix::fs::PermissionsExt;
 use std::path::PathBuf;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicU32, Ordering};
@@ -35,8 +34,8 @@ impl Fixture {
         let dir = TempDir::new();
         let table = dir.write("accounts", table);
         let script = format!("#!/bin/sh\nNETVFS_FAKE_ACCOUNTS='{}' exec '{FAKE}' \"$@\"\n", table.display());
-        let helper = dir.write("helper", script);
-        std::fs::set_permissions(&helper, std::fs::Permissions::from_mode(0o700)).unwrap();
+        let helper = dir.join("helper");
+        write_executable(&helper, &script);
         Self { dir, table, helper }
     }
 
