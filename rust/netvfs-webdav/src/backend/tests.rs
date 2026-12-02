@@ -1130,16 +1130,33 @@ async fn an_upload_from_a_stream_of_known_size_sends_its_length() {
 }
 
 #[tokio::test]
-async fn an_upload_trusts_its_source_over_the_expected_size() {
+async fn an_upload_sends_the_expected_size_over_its_sources_size() {
     let fake = server(Cert::Trusted).await;
     let mut w = signed_in(&fake, "").await;
-    let options = WriteOptions { expected_size: Some(9), ..WriteOptions::default() };
-    w.upload(b"/f", &options, &mut Data(b"new".to_vec(), 0, true), &mut Moves::quiet(), &CancelToken::new())
-        .await
-        .unwrap();
+    let options = WriteOptions { expected_size: Some(3), ..WriteOptions::default() };
+    let mut source = Data(b"..new".to_vec(), 2, true);
+    w.upload(b"/f", &options, &mut source, &mut Moves::quiet(), &CancelToken::new()).await.unwrap();
     assert_eq!(fake.get("/f"), Some(file(b"new")));
     let put = fake.seen().into_iter().find(|s| s.method == Method::PUT).unwrap();
     assert_eq!(put.headers.get("content-length").unwrap(), "3");
+}
+
+#[tokio::test]
+async fn an_upload_whose_source_ends_before_or_runs_past_the_expected_size_fails() {
+    let fake = server(Cert::Trusted).await;
+    let mut w = signed_in(&fake, "").await;
+    let c = CancelToken::new();
+    for (size, data, known, read) in [(9, b"new".as_slice(), true, "3 of 9"), (4, b"abcdef", false, "6 of 4")]
+    {
+        let options = WriteOptions { expected_size: Some(size), ..WriteOptions::default() };
+        let e = w
+            .upload(b"/f", &options, &mut Data(data.to_vec(), 0, known), &mut Moves::quiet(), &c)
+            .await
+            .unwrap_err();
+        let message = format!("Local file changed during upload ({read} bytes read)");
+        assert_eq!((e.name, e.message), (ErrorName::Internal, message));
+        assert_eq!(fake.get("/f"), None);
+    }
 }
 
 #[tokio::test]
@@ -1152,7 +1169,7 @@ async fn an_upload_from_a_stream_shorter_than_expected_fails() {
         .upload(b"/f", &options, &mut Data(b"new".to_vec(), 0, false), &mut Moves::quiet(), &c)
         .await
         .unwrap_err();
-    assert_eq!(e.name, ErrorName::ConnectionLost);
+    assert_eq!(e.name, ErrorName::Internal);
     assert_eq!(fake.get("/f"), None);
     w.upload(b"/f", &WriteOptions::default(), &mut Data(b"again".to_vec(), 0, true), &mut Moves::quiet(), &c)
         .await

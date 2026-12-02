@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+### SFTP, SMB and FTPS
+
+- An upload whose data stops early, such as a copy from another server that breaks off, now fails instead of reporting the shorter file as complete.
+
 ## 2.0.1 - 2026-12-01
 
 Fixes for Nextcloud, NextcloudPi, nginx and large WebDAV folders, and a leaner bridge. Thanks to cedrix, Gepardi55 and kan_ibal for their reports.

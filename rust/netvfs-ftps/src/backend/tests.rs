@@ -717,6 +717,25 @@ async fn uploads_read_256_kib_at_a_time() {
 }
 
 #[tokio::test]
+async fn an_upload_whose_source_ends_before_or_runs_past_the_expected_size_fails() {
+    let fake = Fake::start(Cert::Trusted).await;
+    let mut f = signed_in(&fake).await;
+    let c = CancelToken::new();
+    let mut up = async |size: u64, data: &[u8]| {
+        let o = WriteOptions { expected_size: Some(size), ..opts(Disposition::Truncate) };
+        f.upload(b"/f", &o, &mut Data(data.to_vec(), 0, 0), &mut Moves::quiet(), &c)
+            .await
+            .map_err(|e| (e.name, e.message))
+    };
+    let changed =
+        |m: &str| Err((ErrorName::Internal, format!("Local file changed during upload ({m} bytes read)")));
+    assert_eq!(up(10, b"abcd").await, changed("4 of 10"));
+    assert_eq!(up(2, b"abcd").await, changed("4 of 2"));
+    assert_eq!(up(4, b"wxyz").await, Ok(()));
+    assert_eq!(fake.get("/f"), Some(file(b"wxyz")));
+}
+
+#[tokio::test]
 async fn downloads_ask_only_for_what_they_need() {
     let fake = Fake::start(Cert::Trusted).await;
     let body = vec![3u8; 8 << 20];

@@ -10,9 +10,9 @@ use crate::mlsx::{self, Line, MAX_ENTRIES, MAX_LISTING};
 use crate::reply;
 use netvfs_tls::{Anchors, Client as Tls};
 use netvfs_vfs::{
-    Backend, CancelToken, Capabilities, Credentials, Disposition, Entry, EntryType, ErrorName, ListOptions,
-    ListSink, NoHandle, Params, Progress, Prompter, RenameMode, ServerIdentity, Sink, Source, Status,
-    WriteOptions, Zeroizing,
+    Backend, CancelToken, Capabilities, Credentials, Disposition, Entry, EntryType, ErrorName, ExactSource,
+    ListOptions, ListSink, NoHandle, Params, Progress, Prompter, RenameMode, ServerIdentity, Sink, Source,
+    Status, WriteOptions, Zeroizing,
 };
 use std::time::Duration;
 
@@ -261,6 +261,7 @@ impl Ftp {
             Disposition::CreateNew | Disposition::Truncate => {}
         }
         let size = source.size();
+        let mut source = ExactSource::new(source, options);
         cancel.guard(self.ensure_ticket()).await?;
         let mut data = match cancel.guard(self.session.data(&command(b"STOR", path)?, "Uploading")).await {
             Ok(d) => d,
