@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+### SFTP
+
+- Copying a file over another one on the server no longer leaves a mix of both when the copy fails or is canceled: the old file stays as it was.
+
 ## 2.0.1 - 2026-12-01
 
 Fixes for Nextcloud, NextcloudPi, nginx and large WebDAV folders, and a leaner bridge. Thanks to cedrix, Gepardi55 and kan_ibal for their reports.
