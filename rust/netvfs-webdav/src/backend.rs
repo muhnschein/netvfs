@@ -208,7 +208,8 @@ pub async fn simple(http: &mut Http, req: Req, op: Op) -> Result<StatusCode, Sta
                 &head.headers,
                 &[],
                 SystemTime::now(),
-            )),
+            )
+            .with_detail(format!("HTTP {MULTI_STATUS}, an item HTTP {code}"))),
             None => Ok(head.status),
         };
     }

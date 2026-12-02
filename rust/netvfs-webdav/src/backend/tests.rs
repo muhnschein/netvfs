@@ -893,6 +893,19 @@ async fn the_first_failed_member_names_the_error() {
 }
 
 #[tokio::test]
+async fn a_tree_copy_whose_member_failed_is_not_called_a_taken_name_when_the_target_exists() {
+    let fake = server(Cert::Trusted).await;
+    fake.put("/d", Node::Dir);
+    fake.put("/d/in", file(b"i"));
+    fake.put("/e", Node::Dir);
+    let mut w = signed_in(&fake, "").await;
+    answer_with_multistatus(&fake, b"COPY", &multistatus_of(&["HTTP/1.1 500 Internal Server Error"]));
+    let copied = w.copy(b"/d", b"/e", true, RenameMode::NoReplace, &CancelToken::new()).await;
+    let e = copied.unwrap_err();
+    assert_eq!((e.name, e.detail.as_str()), (ErrorName::ProtocolError, "HTTP 207, an item HTTP 500"));
+}
+
+#[tokio::test]
 async fn a_multistatus_answer_that_cannot_be_read_is_a_failure() {
     let fake = server(Cert::Trusted).await;
     fake.put("/d", Node::Dir);
