@@ -81,6 +81,10 @@
 - When a WebDAV or FTPS server that the phone used to trust presents a certificate the phone does not trust, updating the sign-in details now warns that the certificate has changed instead of asking as if it were the first connection.
 - `netvfs-cli cp -r` refuses to copy a folder into itself or one of its subfolders.
 - Pressing Ctrl-C at a password prompt no longer leaves the terminal without echo.
+### App access
+
+- Changing the level for new accounts no longer changes the level of accounts you already have.
+- A level change that could not be saved is no longer shown as applied: the page shows the levels in effect and says the change was not saved.
 ### Restore and command line
 
 - A restore or `netvfs-cli get` that cannot put the downloaded file in place no longer deletes the file it was meant to replace.

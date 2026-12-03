@@ -41,6 +41,17 @@ Column {
         text: column.explanation
     }
 
+    Label {
+        visible: column.access ? column.access.saveFailed : false
+        x: Theme.horizontalPageMargin
+        width: parent.width - 2 * x
+        wrapMode: Text.Wrap
+        color: Theme.errorColor
+        font.pixelSize: Theme.fontSizeSmall
+        //% "Could not save the change. The choices shown are the ones in effect."
+        text: qsTrId("settings-accounts-netvfs-la-access_save_failed")
+    }
+
     SectionHeader {
         visible: accounts.count > 0
         //% "Accounts"

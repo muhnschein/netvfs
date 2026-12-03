@@ -338,8 +338,8 @@
   {
     "name": "XB-6 request stores before Save",
     "file": "src/qml/accessmodel.cpp",
-    "search": "    m_consent.accounts.insert(accountId, choice);\n    const QModelIndex changed = index(int(row - m_rows.cbegin()));\n    emit dataChanged(changed, changed, { roleId(Role::Choice) });\n    return !m_autoSave || save();",
-    "replace": "    m_consent.accounts.insert(accountId, choice);\n    const QModelIndex changed = index(int(row - m_rows.cbegin()));\n    emit dataChanged(changed, changed, { roleId(Role::Choice) });\n    return save();",
+    "search": "    if (!m_autoSave)\n        return true;\n    if (save()) {",
+    "replace": "    if (save()) {",
     "test": "dbus-run-session -- build/tests/unit/qml/descriptors/tst_qmldescriptors"
   },
   {
