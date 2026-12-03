@@ -10,6 +10,12 @@
 
 #include <algorithm>
 
+#include <cerrno>
+#include <cstring>
+
+#include <sys/inotify.h>
+#include <unistd.h>
+
 using namespace NetVfs;
 using NetVfs::Test::FakeBackend;
 using NetVfs::Test::FakeServer;
@@ -270,6 +276,37 @@ private slots:
         QCOMPARE(progress.last, qint64(500 * 1024));
     }
 
+    void downloadReplacesAnExistingFileWithoutDeletingItFirst()
+    {
+        QTemporaryDir dir;
+        const QString local = dir.filePath(QStringLiteral("restore.tar"));
+        QFile old(local);
+        QVERIFY(old.open(QIODevice::WriteOnly));
+        old.write("old content");
+        old.close();
+        server->addFile(QStringLiteral("dir/b.tar"), pattern(10));
+        const int watch = ::inotify_init1(IN_NONBLOCK | IN_CLOEXEC);
+        QVERIFY(watch >= 0);
+        QVERIFY(::inotify_add_watch(watch, QFile::encodeName(dir.path()).constData(), IN_DELETE | IN_MOVED_TO) >= 0);
+
+        QVERIFY(Transfer::downloadFile(backend.data(), QStringLiteral("dir/b.tar"), local).ok());
+
+        QStringList events;
+        alignas(inotify_event) char buffer[4096];
+        const ssize_t got = ::read(watch, buffer, sizeof buffer);
+        ::close(watch);
+        for (ssize_t at = 0; at < got;) {
+            const auto *event = reinterpret_cast<const inotify_event *>(buffer + at);
+            events << QStringLiteral("%1 %2").arg(event->mask & IN_DELETE ? "delete" : "moved-to",
+                                                  QFile::decodeName(event->name));
+            at += ssize_t(sizeof(inotify_event)) + event->len;
+        }
+        QCOMPARE(events, QStringList() << QStringLiteral("moved-to restore.tar"));
+        QFile file(local);
+        QVERIFY(file.open(QIODevice::ReadOnly));
+        QCOMPARE(file.readAll(), pattern(10));
+    }
+
     void downloadFailures()
     {
         QTemporaryDir dir;
@@ -282,6 +319,15 @@ private slots:
         QCOMPARE(Transfer::downloadFile(backend.data(), QStringLiteral("dir/b.tar"),
                                         dir.filePath(QStringLiteral("no/such/dir/r.tar"))).error(),
                  Error::PermissionDenied);
+
+        const QString folder = dir.filePath(QStringLiteral("taken"));
+        QVERIFY(QDir().mkpath(folder + QStringLiteral("/inside")));
+        const Result renameFailed = Transfer::downloadFile(backend.data(), QStringLiteral("dir/b.tar"), folder);
+        QCOMPARE(renameFailed.error(), Error::PermissionDenied);
+        QVERIFY2(renameFailed.message().endsWith(QString::fromLocal8Bit(std::strerror(EISDIR))),
+                 qPrintable(renameFailed.message()));
+        QVERIFY(QFileInfo(folder + QStringLiteral("/inside")).isDir());
+        QVERIFY(!QFile::exists(folder + QStringLiteral(".partial")));
 
         server->failOps.insert(QStringLiteral("download"), Result(Error::Timeout));
         QCOMPARE(Transfer::downloadFile(backend.data(), QStringLiteral("dir/b.tar"), local).error(), Error::Timeout);

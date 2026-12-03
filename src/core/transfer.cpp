@@ -7,6 +7,9 @@
 #include <QtCore/QFileInfo>
 #include <QtCore/QRegExp>
 
+#include <cerrno>
+#include <cstdio>
+#include <cstring>
 #include <memory>
 
 #include <unistd.h>
@@ -284,10 +287,9 @@ Result downloadFile(Backend *backend, const QString &remotePath, const QString &
     }
     file.close();
 
-    if (r.ok()) {
-        QFile::remove(localPath);
-        if (!QFile::rename(part, localPath))
-            r = Result(Error::PermissionDenied, QStringLiteral("Cannot rename %1 to %2").arg(part, localPath));
+    if (r.ok() && ::rename(QFile::encodeName(part).constData(), QFile::encodeName(localPath).constData()) != 0) {
+        r = Result(Error::PermissionDenied, QStringLiteral("Cannot rename %1 to %2: %3")
+                                                .arg(part, localPath, QString::fromLocal8Bit(std::strerror(errno))));
     }
     if (!r.ok())
         QFile::remove(part);
