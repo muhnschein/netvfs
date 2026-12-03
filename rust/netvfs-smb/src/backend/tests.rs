@@ -4,7 +4,7 @@ use std::time::Duration;
 use netvfs_vfs::{Entry, ListSink};
 
 use super::*;
-use crate::fake::{self, FT, Peer, Req, close_body, created_body, four, pair};
+use crate::fake::{self, FT, LinkKind, LinkedShare, Peer, Req, close_body, created_body, four, pair};
 use crate::msg::file::FileId;
 use crate::negotiate::Negotiated;
 use crate::wire::Writer;
@@ -1015,4 +1015,97 @@ async fn signing_in_without_a_share_connects_ipc_for_the_share_list() {
         assert_eq!(answer_tree(&mut peer, 2, 50).await, r"\\srv\IPC$");
     });
     assert_eq!(r.unwrap().id, 50);
+}
+
+async fn on_linked_share<T>(peer: &mut Peer, share: &mut LinkedShare, call: impl Future<Output = T>) -> T {
+    let mut call = pin!(call);
+    loop {
+        tokio::select! {
+            biased;
+            r = &mut call => return r,
+            reqs = peer.recv() => {
+                let msgs = share.answer(&reqs);
+                peer.send(&fake::chain(msgs), false).await;
+            }
+        }
+    }
+}
+
+const LINKS: [LinkKind; 3] = [LinkKind::Junction, LinkKind::DirSymlink, LinkKind::FileSymlink];
+
+fn names(share: &LinkedShare) -> (Option<String>, Option<String>) {
+    let name = |n: &Option<Vec<u16>>| n.as_deref().map(String::from_utf16_lossy);
+    (name(&share.link), name(&share.target))
+}
+
+#[tokio::test]
+async fn removing_a_link_removes_the_link_and_keeps_what_it_points_to() {
+    let (mut smb, mut peer) = signed(&share_mode(), 1000).await;
+    let c = CancelToken::new();
+    let mut calls = vec![];
+    for kind in LINKS {
+        calls.push((kind, false));
+        if kind != LinkKind::FileSymlink {
+            calls.push((kind, true));
+        }
+    }
+    let mut got = vec![];
+    for &(kind, as_dir) in &calls {
+        let mut share = LinkedShare::new(kind, "l", "t");
+        let r = if as_dir {
+            on_linked_share(&mut peer, &mut share, smb.remove_dir(b"/l", &c)).await
+        } else {
+            on_linked_share(&mut peer, &mut share, smb.remove_file(b"/l", &c)).await
+        };
+        got.push((kind, as_dir, r, names(&share)));
+    }
+    let want: Vec<_> =
+        calls.iter().map(|&(kind, as_dir)| (kind, as_dir, Ok(()), (None, Some("t".to_owned())))).collect();
+    assert_eq!(got, want);
+}
+
+#[tokio::test]
+async fn renaming_a_link_renames_the_link_and_keeps_what_it_points_to() {
+    let (mut smb, mut peer) = signed(&share_mode(), 1000).await;
+    let c = CancelToken::new();
+    let (mut got, mut want) = (vec![], vec![]);
+    for kind in LINKS {
+        for mode in [RenameMode::NoReplace, RenameMode::Replace] {
+            let mut share = LinkedShare::new(kind, "l", "t");
+            let r = on_linked_share(&mut peer, &mut share, smb.rename(b"/l", b"/m", mode, &c)).await;
+            got.push((kind, mode, r, names(&share)));
+            want.push((kind, mode, Ok(()), (Some("m".to_owned()), Some("t".to_owned()))));
+        }
+    }
+    assert_eq!(got, want);
+}
+
+#[tokio::test]
+async fn lstat_describes_the_link_and_stat_what_it_points_to() {
+    let (mut smb, mut peer) = signed(&share_mode(), 1000).await;
+    let c = CancelToken::new();
+    for kind in LINKS {
+        let mut share = LinkedShare::new(kind, "l", "t");
+        let e = on_linked_share(&mut peer, &mut share, smb.stat(b"/l", false, &c)).await.unwrap();
+        assert_eq!(e.kind, EntryType::Symlink, "{kind:?}");
+        let followed = on_linked_share(&mut peer, &mut share, smb.stat(b"/l", true, &c)).await;
+        if kind == LinkKind::Junction {
+            assert_eq!(followed.unwrap().kind, EntryType::Directory);
+        } else {
+            let e = followed.unwrap_err();
+            assert_eq!(e.name, ErrorName::Unsupported, "{kind:?}: {e:?}");
+            assert!(e.message.starts_with("stat: "), "{e:?}");
+        }
+        assert_eq!(names(&share), (Some("l".to_owned()), Some("t".to_owned())));
+    }
+}
+
+#[tokio::test]
+async fn removing_a_real_folder_as_a_file_is_refused() {
+    let (mut smb, mut peer) = signed(&share_mode(), 1000).await;
+    let c = CancelToken::new();
+    let mut share = LinkedShare::new(LinkKind::Junction, "l", "t");
+    let e = on_linked_share(&mut peer, &mut share, smb.remove_file(b"/t", &c)).await.unwrap_err();
+    assert_eq!(e, Status::new(ErrorName::IsADirectory, "remove: a folder"));
+    assert_eq!(names(&share), (Some("l".to_owned()), Some("t".to_owned())));
 }

@@ -44,6 +44,23 @@ impl Folders for Conn {
     }
 }
 
+/// What an app may see of a checked folder: its access level's `Look` and `Browse`.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum Reach {
+    /// The folder and all its entries.
+    Everything,
+    /// The folder; of its entries, folders only.
+    Subfolders,
+    /// The folder only when it is one, else this refusal; of its entries, folders only.
+    FoldersOnly(Status),
+}
+
+impl Reach {
+    const fn subfolders_only(&self) -> bool {
+        !matches!(self, Self::Everything)
+    }
+}
+
 /// Whether `now` differs from what `known` says ([`netvfs_bridge_proto::check_changed`]).
 #[must_use]
 pub fn changed(known: &CheckItem, now: &WireEntry, now_ms: i64) -> bool {
@@ -121,13 +138,19 @@ fn listing<F: Folders + ?Sized, E: FnMut(Vec<WireCheckResult>, usize) -> bool>(
 fn check_one<F: Folders + ?Sized, E: FnMut(Vec<WireCheckResult>, usize) -> bool>(
     folders: &mut F,
     (index, item): (u32, &CheckItem),
-    (folders_only, now_ms): (bool, i64),
+    (reach, now_ms): (&Reach, i64),
     (b, cancel): (&mut Results<'_, E>, &AtomicBool),
 ) -> Result<bool, Status> {
     let path = item.path.as_bytes();
     let listed = match folders.stat(path) {
+        Ok(entry)
+            if !is_folder(entry.kind, entry.target_kind)
+                && let Reach::FoldersOnly(refusal) = reach =>
+        {
+            return added(b.add(failed(index, refusal)), false);
+        }
         Ok(entry) if changed(item, &entry, now_ms) => {
-            listing(folders, (index, path, &entry), folders_only, (b, cancel))
+            listing(folders, (index, path, &entry), reach.subfolders_only(), (b, cancel))
         }
         Ok(entry) => return added(b.add(part(index, &entry, false, Vec::new())), false),
         Err(status) => Err(status),
@@ -138,10 +161,10 @@ fn check_one<F: Folders + ?Sized, E: FnMut(Vec<WireCheckResult>, usize) -> bool>
     }
 }
 
-/// Checks `items` in order and hands every batch of results to `emit` (see [`check_batches`]); an item's children are folders only where `folders_only` says so.
+/// Checks `items` in order and hands every batch of results to `emit` (see [`check_batches`]); each item shows what its `reach` allows.
 pub fn check<F: Folders + ?Sized, E: FnMut(Vec<WireCheckResult>, usize) -> bool>(
     folders: &mut F,
-    (items, folders_only, now_ms): (&[CheckItem], &[bool], i64),
+    (items, reach, now_ms): (&[CheckItem], &[Reach], i64),
     budget: &FlowBudget,
     cancel: &AtomicBool,
     emit: E,
@@ -149,10 +172,9 @@ pub fn check<F: Folders + ?Sized, E: FnMut(Vec<WireCheckResult>, usize) -> bool>
     let (mut checked, mut listed) = (0_i64, 0_i64);
     let mut batcher = Batcher::new(MAX_CHECK_RESULTS, result_wire_size, emit, budget, cancel);
     let result = drain(&mut batcher, |b| {
-        for (index, item) in items.iter().enumerate() {
-            let only_folders = folders_only.get(index).copied().unwrap_or(true);
+        for (index, (item, item_reach)) in items.iter().zip(reach).enumerate() {
             let place = (u32::try_from(index).unwrap_or(u32::MAX), item);
-            let was_listed = check_one(folders, place, (only_folders, now_ms), (b, cancel))?;
+            let was_listed = check_one(folders, place, (item_reach, now_ms), (b, cancel))?;
             checked = checked.saturating_add(1);
             listed = listed.saturating_add(i64::from(was_listed));
         }

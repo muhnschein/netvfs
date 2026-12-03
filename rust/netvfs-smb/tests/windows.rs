@@ -106,7 +106,12 @@ impl ListSink for Kinds {
 }
 
 fn mklink(kind: &str, link: &Path, target: &Path) {
-    let done = Command::new("cmd").arg("/C").arg("mklink").arg(kind).arg(link).arg(target).status().unwrap();
+    let mut command = Command::new("cmd");
+    command.arg("/C").arg("mklink");
+    if !kind.is_empty() {
+        command.arg(kind);
+    }
+    let done = command.arg(link).arg(target).status().unwrap();
     assert!(done.success(), "mklink {kind} {}", link.display());
 }
 
@@ -247,6 +252,44 @@ async fn junctions_open_as_folders_and_symlinks_stay_links() {
         .await
         .unwrap();
     assert_eq!(inside.0, ["inner.txt"]);
+    smb.disconnect().await;
+    std::fs::remove_dir_all(&dir).unwrap();
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn links_are_renamed_and_removed_themselves_and_what_they_point_to_stays() {
+    let Some(windows) = Windows::get() else { return };
+    let Some(root) = std::env::var_os("NETVFS_INTEROP_SMB_WINDOWS_ROOT").map(PathBuf::from) else {
+        eprintln!("skipped: NETVFS_INTEROP_SMB_WINDOWS_ROOT not set");
+        return;
+    };
+    let name = format!("netvfs-unlink-{}", std::process::id());
+    let dir = root.join(&name);
+    std::fs::create_dir_all(dir.join("real")).unwrap();
+    std::fs::write(dir.join("real").join("inner.txt"), b"x").unwrap();
+    std::fs::write(dir.join("file.txt"), b"y").unwrap();
+    mklink("/J", &dir.join("junction"), &dir.join("real"));
+    mklink("/D", &dir.join("dirlink"), &dir.join("real"));
+    mklink("", &dir.join("filelink"), &dir.join("file.txt"));
+    let mut smb = windows.backend(&[("share", &windows.share)]).await;
+    let cancel = CancelToken::new();
+    let at = |link: &str| format!("{name}/{link}").into_bytes();
+    for link in ["junction", "dirlink", "filelink"] {
+        assert_eq!(smb.stat(&at(link), false, &cancel).await.unwrap().kind, EntryType::Symlink, "{link}");
+    }
+    assert_eq!(smb.stat(&at("junction"), true, &cancel).await.unwrap().kind, EntryType::Directory);
+    let e = smb.stat(&at("filelink"), true, &cancel).await.unwrap_err();
+    assert_eq!(e.name, ErrorName::Unsupported, "{e:?}");
+    smb.rename(&at("junction"), &at("moved"), RenameMode::NoReplace, &cancel).await.unwrap();
+    smb.remove_dir(&at("moved"), &cancel).await.unwrap();
+    smb.remove_file(&at("dirlink"), &cancel).await.unwrap();
+    smb.remove_file(&at("filelink"), &cancel).await.unwrap();
+    let mut left = Names::default();
+    smb.list(name.as_bytes(), ListOptions::default(), &mut left, &cancel).await.unwrap();
+    left.0.sort();
+    assert_eq!(left.0, ["file.txt", "real"]);
+    assert_eq!(std::fs::read(dir.join("real").join("inner.txt")).unwrap(), b"x");
+    assert_eq!(std::fs::read(dir.join("file.txt")).unwrap(), b"y");
     smb.disconnect().await;
     std::fs::remove_dir_all(&dir).unwrap();
 }
