@@ -84,13 +84,6 @@
     "test": "build/tests/unit/core/tst_core"
   },
   {
-    "name": "secret not wiped",
-    "file": "src/core/secure.cpp",
-    "search": "        wipeBytes(data.data(), static_cast<size_t>(data.size()));\n    data.clear();",
-    "replace": "        (void)0;",
-    "test": "build/tests/unit/core/tst_core"
-  },
-  {
     "name": "attention does not flag credentials",
     "file": "src/core/accountstore.cpp",
     "search": "    account->setValue(QLatin1String(Keys::CredentialsNeedUpdate), true);",
@@ -130,6 +123,20 @@
     "file": "src/core/sshkeys.cpp",
     "search": "    QByteArray updated = existing;",
     "replace": "    QByteArray updated;",
+    "test": "build/tests/unit/core/tst_core"
+  },
+  {
+    "name": "authorized_keys read whole",
+    "file": "src/core/sshkeys.cpp",
+    "search": "        options.length = AuthorizedKeysCap + 1;",
+    "replace": "",
+    "test": "build/tests/unit/core/tst_core"
+  },
+  {
+    "name": "authorized_keys over cap accepted",
+    "file": "src/core/sshkeys.cpp",
+    "search": "        if (existing.size() > AuthorizedKeysCap)",
+    "replace": "        if (false)",
     "test": "build/tests/unit/core/tst_core"
   },
   {
@@ -308,6 +315,13 @@
     "test": "build/tests/unit/transfer/tst_transfer"
   },
   {
+    "name": "download removes old file before rename",
+    "file": "src/core/transfer.cpp",
+    "search": "    if (r.ok() && ::rename(",
+    "replace": "    if (r.ok())\n        QFile::remove(localPath);\n    if (r.ok() && ::rename(",
+    "test": "build/tests/unit/transfer/tst_transfer"
+  },
+  {
     "name": "own temporary name truncated",
     "file": "src/core/transfer.cpp",
     "search": "    const bool createNew = ownsTemporaryName(policy)\n        || (",
@@ -327,5 +341,40 @@
     "search": "        if (!(r.error() == Error::AlreadyExists && ownsTemporaryName(policy)))\n",
     "replace": "",
     "test": "build/tests/unit/transfer/tst_transfer"
+  },
+  {
+    "name": "secret not wiped",
+    "file": "src/core/secure.cpp",
+    "search": "void secureWipe(QByteArray &data)\n{\n    if (data.data_ptr()->alloc != 0)\n        wipeUnits(data.data_ptr()->data(), static_cast<size_t>(data.size()));\n    data.clear();",
+    "replace": "void secureWipe(QByteArray &data)\n{\n    if (data.data_ptr()->alloc != 0)\n        (void)0;",
+    "test": "build/tests/unit/core/tst_core"
+  },
+  {
+    "name": "wipe detaches a shared secret",
+    "file": "src/core/secure.cpp",
+    "search": "void secureWipe(QByteArray &data)\n{\n    if (data.data_ptr()->alloc != 0)\n        wipeUnits(data.data_ptr()->data(), static_cast<size_t>(data.size()));",
+    "replace": "void secureWipe(QByteArray &data)\n{\n    if (data.data_ptr()->alloc != 0)\n        wipeUnits(data.data(), static_cast<size_t>(data.size()));",
+    "test": "build/tests/unit/core/tst_core"
+  },
+  {
+    "name": "wipe detaches a shared string",
+    "file": "src/core/secure.cpp",
+    "search": "void secureWipe(QString &data)\n{\n    if (data.data_ptr()->alloc != 0)\n        wipeUnits(data.data_ptr()->data(), static_cast<size_t>(data.size()));",
+    "replace": "void secureWipe(QString &data)\n{\n    if (data.data_ptr()->alloc != 0)\n        wipeUnits(reinterpret_cast<ushort *>(data.data()), static_cast<size_t>(data.size()));",
+    "test": "build/tests/unit/core/tst_core"
+  },
+  {
+    "name": "wipe writes static data",
+    "file": "src/core/secure.cpp",
+    "search": "void secureWipe(QByteArray &data)\n{\n    if (data.data_ptr()->alloc != 0)",
+    "replace": "void secureWipe(QByteArray &data)\n{\n    if (!data.isEmpty())",
+    "test": "build/tests/unit/core/tst_core"
+  },
+  {
+    "name": "decoded key shares the wiped buffer",
+    "file": "src/core/sshkeys.cpp",
+    "search": "        *privateKey = QByteArray(decoded.constData(), decoded.size());",
+    "replace": "        *privateKey = decoded;",
+    "test": "build/tests/unit/core/tst_core"
   }
 ]

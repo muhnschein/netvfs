@@ -63,6 +63,9 @@ pub enum Subsystem {
     Refuse,
     Exit,
     Raw,
+    Stall,
+    StartThenDisconnect,
+    CloseUnanswered,
 }
 
 #[derive(Debug, Clone)]
@@ -147,6 +150,10 @@ impl Server {
             }
         });
         server
+    }
+
+    pub fn log(&self) -> Vec<String> {
+        self.log.lock().unwrap().clone()
     }
 
     pub fn take_log(&self) -> Vec<String> {
@@ -371,6 +378,17 @@ impl server::Handler for Handler {
                     session.channel_success(id)?;
                     session.eof(id)?;
                     session.close(id)?;
+                }
+                (Subsystem::Stall, Some(channel)) => {
+                    self.channels.insert(id, channel);
+                }
+                (Subsystem::CloseUnanswered, Some(_)) => {
+                    session.eof(id)?;
+                    session.close(id)?;
+                }
+                (Subsystem::StartThenDisconnect, Some(_)) => {
+                    session.channel_success(id)?;
+                    session.disconnect(russh::Disconnect::ByApplication, "bye", "")?;
                 }
                 (Subsystem::Raw, Some(_)) => {
                     session.channel_success(id)?;

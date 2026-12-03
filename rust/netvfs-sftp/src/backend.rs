@@ -10,7 +10,7 @@ use crate::client::Client;
 use crate::errors::{connection_closed, connection_lost};
 use crate::io::{Download, SftpRead, SftpWrite, Upload, open_for_read, open_for_write};
 use crate::remote::{DEFAULT_DIR_MODE, MODE_BITS, Remote};
-use crate::session::{self, DEFAULT_PORT, Session, Target, sftp_not_enabled};
+use crate::session::{self, DEFAULT_PORT, Session, Target};
 use data_encoding::BASE64;
 use netvfs_vfs::{
     Attributes, Backend, CancelToken, Capabilities, Credentials, Entry, ErrorName, ListOptions, ListSink,
@@ -163,9 +163,14 @@ async fn sign_in(
     let (reader, channel) = session.open_sftp(timeout, cancel).await?;
     let writer = channel.make_writer();
     let on_end = async move { drop(channel.close().await) };
-    let (client, version) = Client::start(reader, writer, on_end, settings.request_timeout, cancel)
-        .await
-        .map_err(|e| if e.name == ErrorName::ConnectionLost { sftp_not_enabled() } else { e })?;
+    let (client, version) =
+        match Client::start(reader, writer, on_end, settings.request_timeout, cancel).await {
+            Ok(started) => started,
+            Err(e) if e.name == ErrorName::ConnectionLost => {
+                return Err(session.sftp_ended(timeout, cancel).await);
+            }
+            Err(e) => return Err(e),
+        };
     Remote::new(client, &version, settings.dir_mode, cancel).await
 }
 

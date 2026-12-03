@@ -103,9 +103,9 @@ public:
             if (prompt.echo)
                 echoed << prompt.text;
             if (prompt.text.contains(QLatin1String("Password")))
-                answers->append(m_password);
+                answers->append(QByteArray(m_password.constData(), m_password.size()));
             else if (prompt.text.contains(QLatin1String("Verification code")))
-                answers->append(m_code);
+                answers->append(QByteArray(m_code.constData(), m_code.size()));
             else
                 answers->append("label");
         }

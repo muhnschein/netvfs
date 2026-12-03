@@ -12,6 +12,7 @@ const char KeySecretPrefix[] = "netvfs-key-v1:";
 namespace {
 const char SshDir[] = ".ssh";
 const char AuthorizedKeys[] = ".ssh/authorized_keys";
+constexpr qint64 AuthorizedKeysCap = 1024 * 1024;
 
 QByteArray keyPart(const QByteArray &line)
 {
@@ -78,7 +79,7 @@ bool decodeKeySecret(const QByteArray &secret, QByteArray *privateKey)
         return false;
     }
     if (privateKey)
-        *privateKey = decoded;
+        *privateKey = QByteArray(decoded.constData(), decoded.size());
     secureWipe(decoded);
     return true;
 }
@@ -100,9 +101,13 @@ Result installAuthorizedKey(Backend *backend, const QString &publicLine)
     if (r.ok()) {
         QBuffer sink(&existing);
         sink.open(QIODevice::WriteOnly);
-        r = backend->download(QLatin1String(AuthorizedKeys), &sink, DownloadOptions(), nullptr);
+        DownloadOptions options;
+        options.length = AuthorizedKeysCap + 1;
+        r = backend->download(QLatin1String(AuthorizedKeys), &sink, options, nullptr);
         if (!r.ok())
             return r;
+        if (existing.size() > AuthorizedKeysCap)
+            return Result(Error::Unsupported, QStringLiteral("authorized_keys on the server is larger than 1 MiB"));
     } else if (r.error() != Error::NotFound) {
         return r;
     }

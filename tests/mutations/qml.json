@@ -189,6 +189,13 @@
     "test": "build/tests/unit/qml/helpers/tst_qmlhelpers"
   },
   {
+    "name": "probe wipes the caller's secret",
+    "file": "src/qml/netvfsprobe.cpp",
+    "search": "    QByteArray bytes = map.value(QStringLiteral(\"secret\")).toString().toUtf8();",
+    "replace": "    QString secret = map.value(QStringLiteral(\"secret\")).toString();\n    QByteArray bytes = secret.toUtf8();\n    secureWipe(secret);",
+    "test": "dbus-run-session -- build/tests/unit/qml/probe/tst_qmlprobe"
+  },
+  {
     "name": "server without a pin counts as trusted by the system for any key kind",
     "file": "src/qml/netvfshelpers.cpp",
     "search": "    return pin.isEmpty() && identity.value(QStringLiteral(\"kind\")).toString() == QLatin1String(\"tls\");",
@@ -201,5 +208,61 @@
     "search": "    return pin.isEmpty() && identity.value(QStringLiteral(\"kind\")).toString() == QLatin1String(\"tls\");",
     "replace": "    return identity.value(QStringLiteral(\"kind\")).toString() == QLatin1String(\"tls\");",
     "test": "build/tests/unit/qml/helpers/tst_qmlhelpers"
+  },
+  {
+    "name": "changing new accounts re-levels inheriting accounts",
+    "file": "src/qml/accessmodel.cpp",
+    "search": "        m_consent.accounts.insert(id, m_consent.newAccounts);\n",
+    "replace": "",
+    "test": "dbus-run-session -- build/tests/unit/qml/descriptors/tst_qmldescriptors"
+  },
+  {
+    "name": "inheriting accounts pinned again on a second change",
+    "file": "src/qml/accessmodel.cpp",
+    "search": "    m_inheriting.clear();\n    m_consent.newAccounts = choice;",
+    "replace": "    m_consent.newAccounts = choice;",
+    "test": "dbus-run-session -- build/tests/unit/qml/descriptors/tst_qmldescriptors"
+  },
+  {
+    "name": "pinned accounts outside the rows not stored",
+    "file": "src/qml/accessmodel.cpp",
+    "search": "        stored.accounts.insert(id, m_consent.accounts.value(id));\n",
+    "replace": "",
+    "test": "dbus-run-session -- build/tests/unit/qml/descriptors/tst_qmldescriptors"
+  },
+  {
+    "name": "accounts with their own choice counted as inheriting",
+    "file": "src/qml/accessmodel.cpp",
+    "search": "        else if (!m_consent.accounts.contains(account.id))\n",
+    "replace": "        else\n",
+    "test": "dbus-run-session -- build/tests/unit/qml/descriptors/tst_qmldescriptors"
+  },
+  {
+    "name": "failed auto save leaves the unsaved choice shown",
+    "file": "src/qml/accessmodel.cpp",
+    "search": "    reload();\n    m_saveFailed = true;",
+    "replace": "    m_saveFailed = true;",
+    "test": "dbus-run-session -- build/tests/unit/qml/descriptors/tst_qmldescriptors"
+  },
+  {
+    "name": "failed auto save not reported",
+    "file": "src/qml/accessmodel.cpp",
+    "search": "    m_saveFailed = true;\n",
+    "replace": "",
+    "test": "dbus-run-session -- build/tests/unit/qml/descriptors/tst_qmldescriptors"
+  },
+  {
+    "name": "save error stays after a later save works",
+    "file": "src/qml/accessmodel.cpp",
+    "search": "        if (m_saveFailed) {\n            m_saveFailed = false;",
+    "replace": "        if (m_saveFailed) {",
+    "test": "dbus-run-session -- build/tests/unit/qml/descriptors/tst_qmldescriptors"
+  },
+  {
+    "name": "save error stays after reload",
+    "file": "src/qml/accessmodel.cpp",
+    "search": "    m_saveFailed = false;\n    endResetModel();",
+    "replace": "    endResetModel();",
+    "test": "dbus-run-session -- build/tests/unit/qml/descriptors/tst_qmldescriptors"
   }
 ]

@@ -10,8 +10,10 @@
 ### SFTP
 
 - Importing an encrypted PEM key that uses an older kind of encryption the app cannot open now says so and how to fix it, instead of claiming the passphrase is wrong.
+- Jumping around in a file, such as scrubbing through a video, no longer drops the connection on a slow network.
 - A folder listing stops with "The folder has too many entries" after 200,000 entries, as with WebDAV and FTPS, instead of running on for as long as a faulty server keeps sending.
 - Uploading a file dated before 1970 or after 2106 now fails with a clear error before anything is written, instead of storing the file dated 1 January 1970.
+- A connection that drops while signing in is now reported as a lost connection instead of "SFTP is not enabled for this user".
 - Renaming a file with Replace onto itself under another name, such as a change of upper or lower case or a path through a linked folder, no longer deletes it.
 - Copying a file over another one on the server no longer leaves a mix of both when the copy fails or is canceled: the old file stays as it was.
 
@@ -40,6 +42,8 @@
 - A program on the phone can no longer make every network location vanish from apps by recording oversized server keys on accounts.
 - An app allowed only to add files can no longer read a file's size, dates and owner by asking whether it changed.
 - Copying or uploading a file no longer overwrites or deletes an existing file named like its temporary copy ("name.partial"), so an app allowed only to add files can no longer destroy such a file.
+- Passwords fetched from the phone's account store are now cleared from memory after use, as intended; before, only a copy was cleared.
+- Installing an SSH key on a server whose authorized_keys file is larger than 1 MiB is refused instead of loading the whole file into memory.
 
 ### FTPS
 
@@ -63,6 +67,8 @@
 ### Bridge
 
 - Walking, removing or copying a folder that follows links no longer repeats it over and over when a link leads back through a second link.
+- Copying a folder into one of its own subfolders on the same server is refused at once instead of copying it again and again until the server is full.
+- The bridge no longer wakes the phone 50 times a second while an app in the background stops reading a folder listing.
 - With two accounts on one server, work for one account starts as soon as the other account's transfers end, instead of up to a minute later.
 - Checking many folders for changes stops at once with a clear error when the connection drops, instead of failing each folder one by one, and works again on a fresh connection after a server restart.
 - Checking a folder with very many files no longer takes memory for the whole folder, and cancelling it stops it at once.
@@ -73,7 +79,15 @@
 ### Accounts
 
 - When a WebDAV or FTPS server that the phone used to trust presents a certificate the phone does not trust, updating the sign-in details now warns that the certificate has changed instead of asking as if it were the first connection.
+- `netvfs-cli cp -r` refuses to copy a folder into itself or one of its subfolders.
 - Pressing Ctrl-C at a password prompt no longer leaves the terminal without echo.
+### App access
+
+- Changing the level for new accounts no longer changes the level of accounts you already have.
+- A level change that could not be saved is no longer shown as applied: the page shows the levels in effect and says the change was not saved.
+### Restore and command line
+
+- A restore or `netvfs-cli get` that cannot put the downloaded file in place no longer deletes the file it was meant to replace.
 
 ## 2.0.1 - 2026-12-01
 

@@ -42,9 +42,7 @@ Credentials credentialsFromVariant(const QVariantMap &map, const QString &fallba
     QString user = map.value(QStringLiteral("username")).toString().trimmed();
     if (user.isEmpty())
         user = fallbackUser;
-    QString secret = map.value(QStringLiteral("secret")).toString();
-    QByteArray bytes = secret.toUtf8();
-    secureWipe(secret);
+    QByteArray bytes = map.value(QStringLiteral("secret")).toString().toUtf8();
     const Credentials credentials(user, bytes);
     secureWipe(bytes);
     return credentials;

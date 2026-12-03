@@ -9,8 +9,8 @@
 
 namespace NetVfs {
 
-// Overwrite secret material before release (best effort; detaches first so a shared copy is not
-// left behind).
+// Overwrite secret material in place before release (best effort): every implicit copy sharing the
+// buffer reads zeros afterwards; static and raw data is only released.
 NETVFS_EXPORT void secureWipe(QByteArray &data);
 NETVFS_EXPORT void secureWipe(QString &data);
 

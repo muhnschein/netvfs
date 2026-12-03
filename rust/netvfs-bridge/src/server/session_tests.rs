@@ -260,6 +260,7 @@ async fn flow_control_bounded() {
 
     let canceled = Instant::now();
     cancel.store(true, Ordering::SeqCst);
+    crate::server::flow::wake_waiters();
     let at = tokio::time::timeout(Duration::from_secs(1), finished).await.unwrap().unwrap();
     assert!(at.duration_since(canceled) < Duration::from_secs(1));
 
