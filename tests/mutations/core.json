@@ -306,5 +306,26 @@
     "search": "    return path + QStringLiteral(\".partial\");",
     "replace": "    return path + QStringLiteral(\".part\");",
     "test": "build/tests/unit/transfer/tst_transfer"
+  },
+  {
+    "name": "own temporary name truncated",
+    "file": "src/core/transfer.cpp",
+    "search": "    const bool createNew = ownsTemporaryName(policy)\n        || (",
+    "replace": "    const bool createNew = (",
+    "test": "build/tests/unit/transfer/tst_transfer"
+  },
+  {
+    "name": "no unique name after an existing part",
+    "file": "src/core/transfer.cpp",
+    "search": "        part = uniquePartName(target);\n",
+    "replace": "",
+    "test": "build/tests/unit/transfer/tst_transfer"
+  },
+  {
+    "name": "someone else's part removed after failure",
+    "file": "src/core/transfer.cpp",
+    "search": "        if (!(r.error() == Error::AlreadyExists && ownsTemporaryName(policy)))\n",
+    "replace": "",
+    "test": "build/tests/unit/transfer/tst_transfer"
   }
 ]
