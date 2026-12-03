@@ -5,7 +5,7 @@
 use crate::reply::{self, Reply, lost};
 use netvfs_tls::{Client as Tls, TlsStream};
 use netvfs_vfs::{CancelToken, ErrorName, Status};
-use std::net::{IpAddr, SocketAddr};
+use std::net::SocketAddr;
 use std::pin::Pin;
 use std::task::{Context, Poll, Waker};
 use std::time::Duration;
@@ -81,7 +81,7 @@ async fn owed(r: &mut (impl AsyncBufRead + Unpin), torn: &mut bool) -> Result<Re
 pub struct Session {
     ctrl: BufReader<Data>,
     tls: Tls,
-    peer: IpAddr,
+    peer: SocketAddr,
     target: Target,
     pending: u32,
     torn: bool,
@@ -95,7 +95,7 @@ impl Session {
     pub async fn open(tls: Tls, target: Target) -> Result<Self, Status> {
         let addrs = netvfs_tls::resolve(&target.host, target.port).await?;
         let tcp = netvfs_tls::connect_tcp(&addrs, target.connect_timeout).await?;
-        let peer = tcp.peer_addr().map_err(|e| lost(&e.to_string()))?.ip();
+        let peer = tcp.peer_addr().map_err(|e| lost(&e.to_string()))?;
         let mut plain = BufReader::new(tcp);
         timed(target.request_timeout, "greeting", greeting(&mut plain)).await?;
         send(plain.get_mut(), b"AUTH TLS").await?;
@@ -187,8 +187,7 @@ impl Session {
             _ => return Err(reply::error(&epsv, what)),
         }
         let port = epsv_port(&epsv)?;
-        let tcp =
-            netvfs_tls::connect_tcp(&[SocketAddr::new(self.peer, port)], self.target.connect_timeout).await?;
+        let tcp = netvfs_tls::connect_tcp(&[data_addr(self.peer, port)], self.target.connect_timeout).await?;
         if let Some(offset) = restart {
             self.expect(format!("REST {offset}").as_bytes(), &[350], "Reading from an offset").await?;
         }
@@ -319,6 +318,11 @@ impl Session {
     }
 }
 
+const fn data_addr(mut control: SocketAddr, port: u16) -> SocketAddr {
+    control.set_port(port);
+    control
+}
+
 /// The port of a 229 reply: `(|||port|)`, any delimiter.
 ///
 /// # Errors
@@ -411,6 +415,20 @@ mod tests {
             owed(&mut BufReader::new(input), &mut torn).await.unwrap_err();
             assert!(torn, "{input:?}");
         }
+    }
+
+    #[test]
+    fn data_connections_go_to_the_control_peer_with_its_ipv6_scope() {
+        use std::net::{Ipv4Addr, SocketAddrV6};
+        let scoped = SocketAddrV6::new("fe80::1".parse().unwrap(), 21, 7, 3);
+        assert_eq!(
+            data_addr(SocketAddr::V6(scoped), 6446),
+            SocketAddr::V6(SocketAddrV6::new("fe80::1".parse().unwrap(), 6446, 7, 3))
+        );
+        assert_eq!(
+            data_addr(SocketAddr::from((Ipv4Addr::new(192, 0, 2, 1), 21)), 6446),
+            SocketAddr::from((Ipv4Addr::new(192, 0, 2, 1), 6446))
+        );
     }
 
     #[test]
