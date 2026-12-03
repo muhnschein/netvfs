@@ -57,6 +57,7 @@ pub struct State {
     pub quota: Option<(&'static str, &'static str)>,
     pub connections: usize,
     pub drop_after: Option<usize>,
+    pub drop_answer_to: Option<Method>,
     pub forbidden: Option<Vec<u8>>,
     pub owncloud: bool,
     pub dasl: Option<&'static str>,
@@ -121,7 +122,14 @@ impl Fake {
                             if state.lock().unwrap().drop_after.is_some_and(|d| n >= d) {
                                 return Err("dropped");
                             }
-                            Ok(handle(&state, req).await)
+                            let method = req.method().clone();
+                            let out = handle(&state, req).await;
+                            let mut s = state.lock().unwrap();
+                            if s.drop_answer_to.as_ref() == Some(&method) {
+                                s.drop_answer_to = None;
+                                return Err("dropped");
+                            }
+                            Ok(out)
                         }
                     });
                     http1::Builder::new().serve_connection(TokioIo::new(tls), service).await.ok();
