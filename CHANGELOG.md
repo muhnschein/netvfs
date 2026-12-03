@@ -70,6 +70,7 @@
 ### Accounts
 
 - When a WebDAV or FTPS server that the phone used to trust presents a certificate the phone does not trust, updating the sign-in details now warns that the certificate has changed instead of asking as if it were the first connection.
+- Pressing Ctrl-C at a password prompt no longer leaves the terminal without echo.
 
 ## 2.0.1 - 2026-12-01
 
