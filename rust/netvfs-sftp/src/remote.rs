@@ -166,7 +166,16 @@ pub fn check_attributes(changes: &Attributes) -> Result<(), Status> {
     {
         return Err(Status::internal(format!("Invalid mode {mode:o}")));
     }
-    if [changes.mtime_ms, changes.atime_ms].into_iter().flatten().any(|ms| seconds(ms).is_none()) {
+    check_time(changes.mtime_ms)?;
+    check_time(changes.atime_ms)
+}
+
+/// The time fits SFTP v3.
+///
+/// # Errors
+/// `Internal`, before anything changes.
+pub fn check_time(ms: Option<i64>) -> Result<(), Status> {
+    if ms.is_some_and(|ms| seconds(ms).is_none()) {
         return Err(Status::internal("SFTP cannot store times before 1970 or after 2106"));
     }
     Ok(())

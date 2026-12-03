@@ -7,7 +7,9 @@ use crate::client::{Client, Field, Pending, ok};
 use crate::errors::{Failure, invalid_range};
 use crate::paths::display;
 use crate::proto::{Attrs, FX_EOF, FXF_CREAT, FXF_EXCL, FXF_READ, FXF_TRUNC, FXF_WRITE, Reply};
-use crate::remote::{DEFAULT_FILE_MODE, Extensions, MODE_BITS, WINDOW, entry_from, set_times, write_failure};
+use crate::remote::{
+    DEFAULT_FILE_MODE, Extensions, MODE_BITS, WINDOW, check_time, entry_from, set_times, write_failure,
+};
 use netvfs_vfs::{
     CancelToken, Disposition, EntryType, ErrorName, ExactSource, Progress, ReadHandle, Sink, Source, Status,
     WriteHandle, WriteOptions,
@@ -44,14 +46,15 @@ fn len_u64(n: usize) -> u64 {
 /// Opens `remote` for writing as `options` say; `Resume` checks that the file has `resume_offset` bytes.
 ///
 /// # Errors
-/// `IsADirectory`, `AlreadyExists` (`CreateNew`), `ProtocolError` for a
-/// resume offset that is not the size; as the server reports it.
+/// `Internal` for a modification time SFTP cannot store, before anything is sent; `IsADirectory`, `AlreadyExists`
+/// (`CreateNew`), `ProtocolError` for a resume offset that is not the size; as the server reports it.
 pub async fn open_for_write(
     client: &Client,
     remote: &[u8],
     options: &WriteOptions,
     cancel: &CancelToken,
 ) -> Result<Vec<u8>, Status> {
+    check_time(options.mtime_ms)?;
     let flags = FXF_WRITE
         | match options.disposition {
             Disposition::CreateNew => FXF_CREAT | FXF_EXCL,
