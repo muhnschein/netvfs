@@ -1699,6 +1699,14 @@ fn check_limits_and_access(h: &Harness) {
         assert_eq!(error, "");
         let names: Vec<&[u8]> = results[0].children.iter().map(|e| e.name.as_slice()).collect();
         assert_eq!(names, [&b"sub"[..]], "add access sees folders only");
+        let items = [folder(b"/add/file", b"", -1), folder(b"/add/sub", b"", -1)];
+        let job = c.proxy().check(ACCOUNT_LOC, &items, "").await.unwrap();
+        let (results, error, _) = checked(&mut signals, job).await;
+        assert_eq!(error, "");
+        let seen: Vec<(u32, &str, i64)> =
+            results.iter().map(|r| (r.index, r.error.as_str(), r.entry.mtime_ms)).collect();
+        assert_eq!(seen[0], (0, "PermissionDenied", 0), "add access sees nothing of a file it did not add");
+        assert_eq!((seen[1].0, seen[1].1), (1, ""));
     });
 }
 

@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: LGPL-2.1-or-later
 #![allow(clippy::assertions_on_result_states, clippy::arithmetic_side_effects, clippy::indexing_slicing)]
-use super::{Folders, RESULT_FIXED_BYTES, changed, check, result_wire_size};
+use super::{Folders, RESULT_FIXED_BYTES, Reach, changed, check, result_wire_size};
 use crate::jobs::JobOutcome;
 use crate::jobs::batch::entry_wire_size;
 use crate::server::FlowBudget;
@@ -60,12 +60,12 @@ fn item(path: &str, etag: &str, mtime_ms: Option<i64>) -> CheckItem {
     CheckItem { path: normalize(path.as_bytes()).unwrap(), etag: etag.as_bytes().to_vec(), mtime_ms }
 }
 
-fn run(tree: &mut Tree, items: &[CheckItem], folders_only: bool) -> (JobOutcome, Vec<WireCheckResult>) {
+fn run(tree: &mut Tree, items: &[CheckItem], reach: &Reach) -> (JobOutcome, Vec<WireCheckResult>) {
     let budget = FlowBudget::new(usize::MAX);
     let cancel = AtomicBool::new(false);
     let mut results = Vec::new();
-    let only = vec![folders_only; items.len()];
-    let outcome = check(tree, (items, &only, NOW), &budget, &cancel, |batch: Vec<WireCheckResult>, _| {
+    let reach = vec![reach.clone(); items.len()];
+    let outcome = check(tree, (items, &reach, NOW), &budget, &cancel, |batch: Vec<WireCheckResult>, _| {
         results.extend(batch);
         true
     });
@@ -105,7 +105,7 @@ fn an_etag_decides_when_the_folder_has_one() {
 fn only_changed_folders_are_listed_in_the_order_asked() {
     let mut tree = Tree::default().folder("a", "", OLD, 2).folder("b", "", OLD, 2).folder("c", "x", OLD, 1);
     let items = [item("a", "", Some(OLD)), item("b", "", Some(OLD - 5)), item("c", "x", None)];
-    let (outcome, results) = run(&mut tree, &items, false);
+    let (outcome, results) = run(&mut tree, &items, &Reach::Everything);
     assert!(outcome.result.is_ok());
     assert_eq!((extra(&outcome, "folders"), extra(&outcome, "listed")), (3, 1));
     assert_eq!(tree.lists, [b"b".to_vec()]);
@@ -119,7 +119,8 @@ fn only_changed_folders_are_listed_in_the_order_asked() {
 #[test]
 fn a_missing_folder_is_reported_and_the_rest_checked() {
     let mut tree = Tree::default().folder("b", "", OLD, 0);
-    let (outcome, results) = run(&mut tree, &[item("gone", "", None), item("b", "", None)], false);
+    let (outcome, results) =
+        run(&mut tree, &[item("gone", "", None), item("b", "", None)], &Reach::Everything);
     assert!(outcome.result.is_ok());
     assert_eq!(extra(&outcome, "folders"), 2);
     assert_eq!((results[0].error.as_str(), results[0].listed), ("NotFound", false));
@@ -129,15 +130,39 @@ fn a_missing_folder_is_reported_and_the_rest_checked() {
 #[test]
 fn a_long_listing_spans_results_and_add_access_sees_folders_only() {
     let mut tree = Tree::default().folder("big", "", OLD, 1200);
-    let (outcome, results) = run(&mut tree, &[item("big", "", None)], false);
+    let (outcome, results) = run(&mut tree, &[item("big", "", None)], &Reach::Everything);
     assert!(outcome.result.is_ok());
     let sizes: Vec<usize> = results.iter().map(|r| r.children.len()).collect();
     assert_eq!(sizes, [512, 512, 177]);
     assert!(results.iter().all(|r| r.index == 0 && r.listed));
-    let (_, results) = run(&mut tree, &[item("big", "", None)], true);
+    let (_, results) = run(&mut tree, &[item("big", "", None)], &Reach::Subfolders);
     assert_eq!(results.len(), 1);
     let names: Vec<&[u8]> = results[0].children.iter().map(|e| e.name.as_slice()).collect();
     assert_eq!(names, [&b"sub"[..]]);
+}
+
+#[test]
+fn a_file_is_refused_where_only_folders_may_be_seen() {
+    let mut file = WireEntry::unknown(b"f.txt", entry_kind::FILE);
+    file.size = 7;
+    let mut tree = Tree::default().folder("d", "", OLD, 1);
+    tree.folders.insert(b"f.txt".to_vec(), (file, Vec::new()));
+    let refusal = Status::new(ErrorName::PermissionDenied, "add only");
+    let items = [item("f.txt", "", None), item("d", "", None)];
+    let (outcome, results) = run(&mut tree, &items, &Reach::FoldersOnly(refusal));
+    assert!(outcome.result.is_ok());
+    assert_eq!((extra(&outcome, "folders"), extra(&outcome, "listed")), (2, 1));
+    assert_eq!(tree.lists, [b"d".to_vec()]);
+    assert_eq!(
+        (results[0].index, results[0].error.as_str(), results[0].listed),
+        (0, "PermissionDenied", false)
+    );
+    assert_eq!(results[0].entry, WireEntry::default());
+    assert_eq!((results[1].index, results[1].error.as_str()), (1, ""));
+    let names: Vec<&[u8]> = results[1].children.iter().map(|e| e.name.as_slice()).collect();
+    assert_eq!(names, [&b"sub"[..]]);
+    let (_, results) = run(&mut tree, &items[..1], &Reach::Subfolders);
+    assert_eq!((results[0].error.as_str(), results[0].entry.size), ("", 7), "the app's own file is shown");
 }
 
 #[test]
@@ -152,7 +177,7 @@ fn a_listing_of_large_entries_is_cut_by_bytes() {
         .collect();
     assert_eq!(entry_wire_size(&kids[0]), 8192);
     tree.folders.insert(b"big".to_vec(), (WireEntry::unknown(b"big", entry_kind::DIRECTORY), kids));
-    let (outcome, results) = run(&mut tree, &[item("big", "", None)], false);
+    let (outcome, results) = run(&mut tree, &[item("big", "", None)], &Reach::Everything);
     assert!(outcome.result.is_ok());
     let sizes: Vec<usize> = results.iter().map(|r| r.children.len()).collect();
     assert_eq!(sizes, [64, 36], "half a batch of bytes per result, the limit itself included");
@@ -162,7 +187,7 @@ fn a_listing_of_large_entries_is_cut_by_bytes() {
 fn an_empty_changed_folder_still_reports_one_listed_result() {
     let mut tree = Tree::default();
     tree.folders.insert(b"e".to_vec(), (WireEntry::unknown(b"e", entry_kind::DIRECTORY), Vec::new()));
-    let (_, results) = run(&mut tree, &[item("e", "", None)], false);
+    let (_, results) = run(&mut tree, &[item("e", "", None)], &Reach::Everything);
     assert_eq!(results.len(), 1);
     assert!(results[0].listed && results[0].children.is_empty());
 }
@@ -179,25 +204,40 @@ fn results_go_out_in_batches_and_a_stop_ends_the_job() {
     let budget = FlowBudget::new(usize::MAX);
     let cancel = AtomicBool::new(false);
     let mut sizes = Vec::new();
-    let outcome =
-        check(&mut tree, (&items, &[false; 100], NOW), &budget, &cancel, |b: Vec<WireCheckResult>, bytes| {
+    let outcome = check(
+        &mut tree,
+        (&items, &vec![Reach::Everything; 100], NOW),
+        &budget,
+        &cancel,
+        |b: Vec<WireCheckResult>, bytes| {
             assert!(bytes >= b.len() * RESULT_FIXED_BYTES);
             sizes.push(b.len());
             true
-        });
+        },
+    );
     assert!(outcome.result.is_ok());
     assert_eq!(sizes, [64, 36]);
     let mut calls = 0;
-    let outcome =
-        check(&mut tree, (&items, &[false; 100], NOW), &budget, &cancel, |_: Vec<WireCheckResult>, _| {
+    let outcome = check(
+        &mut tree,
+        (&items, &vec![Reach::Everything; 100], NOW),
+        &budget,
+        &cancel,
+        |_: Vec<WireCheckResult>, _| {
             calls += 1;
             false
-        });
+        },
+    );
     assert_eq!(outcome.result.unwrap_err().name, ErrorName::Canceled);
     assert_eq!(calls, 1);
     cancel.store(true, Ordering::Release);
-    let outcome =
-        check(&mut tree, (&items, &[false; 100], NOW), &budget, &cancel, |_: Vec<WireCheckResult>, _| true);
+    let outcome = check(
+        &mut tree,
+        (&items, &vec![Reach::Everything; 100], NOW),
+        &budget,
+        &cancel,
+        |_: Vec<WireCheckResult>, _| true,
+    );
     assert_eq!(outcome.result.unwrap_err().name, ErrorName::Canceled);
 }
 
@@ -254,10 +294,11 @@ fn run_failing(failing: &mut Failing, paths: &[&str]) -> (JobOutcome, Vec<WireCh
     let budget = FlowBudget::new(usize::MAX);
     let cancel = AtomicBool::new(false);
     let mut results = Vec::new();
-    let outcome = check(failing, (&items, &vec![false; items.len()], NOW), &budget, &cancel, |batch, _| {
-        results.extend(batch);
-        true
-    });
+    let outcome =
+        check(failing, (&items, &vec![Reach::Everything; items.len()], NOW), &budget, &cancel, |batch, _| {
+            results.extend(batch);
+            true
+        });
     (outcome, results)
 }
 
@@ -323,8 +364,13 @@ fn a_cancel_stops_a_listing_that_is_being_collected() {
     let cancel = AtomicBool::new(false);
     let mut endless = Endless { cancel: &cancel, cancel_at: 2, sent: 0 };
     let budget = FlowBudget::new(usize::MAX);
-    let outcome =
-        check(&mut endless, (&[item("/d", "old", None)], &[false], NOW), &budget, &cancel, |_, _| true);
+    let outcome = check(
+        &mut endless,
+        (&[item("/d", "old", None)], &[Reach::Everything], NOW),
+        &budget,
+        &cancel,
+        |_, _| true,
+    );
     assert_eq!((endless.sent, outcome.result.map_err(|e| e.name)), (2, Err(ErrorName::Canceled)));
 }
 
@@ -334,11 +380,16 @@ fn a_consumer_that_is_gone_stops_a_listing_at_its_first_batch() {
     let mut endless = Endless { cancel: &cancel, cancel_at: usize::MAX, sent: 0 };
     let budget = FlowBudget::new(usize::MAX);
     let mut batches = 0;
-    let outcome =
-        check(&mut endless, (&[item("/d", "old", None)], &[false], NOW), &budget, &cancel, |_, _| {
+    let outcome = check(
+        &mut endless,
+        (&[item("/d", "old", None)], &[Reach::Everything], NOW),
+        &budget,
+        &cancel,
+        |_, _| {
             batches += 1;
             false
-        });
+        },
+    );
     assert_eq!(outcome.result.map_err(|e| e.name), Err(ErrorName::Canceled));
     assert_eq!(batches, 1);
     assert!(endless.sent < 1000, "{} of 1000 chunks listed", endless.sent);
@@ -383,7 +434,7 @@ fn a_big_listing_waits_for_the_consumer_while_the_budget_is_full() {
             let emit = move |results: Vec<WireCheckResult>, bytes| {
                 tx.send((results.iter().map(|r| r.children.len()).sum(), bytes)).is_ok()
             };
-            let outcome = check(&mut huge, (&items, &[false], NOW), &budget, &cancel, emit);
+            let outcome = check(&mut huge, (&items, &[Reach::Everything], NOW), &budget, &cancel, emit);
             (outcome.result, huge.listed, huge.most_held)
         });
         loop {

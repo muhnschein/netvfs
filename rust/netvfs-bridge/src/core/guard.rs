@@ -3,6 +3,7 @@
 use super::{Core, Effect};
 use crate::access::{self, After, Op, Own, Verdict};
 use crate::consent::Level;
+use crate::jobs::check::Reach;
 use crate::server::args::{CheckItem, Disposition, LocId};
 use crate::server::{Call, NPath, ReplyTo, SessionId};
 use crate::status::Status;
@@ -184,19 +185,23 @@ impl Core {
         lane: Lane,
     ) {
         let Some(level) = self.book.find(loc.as_str()).map(|spec| spec.access) else {
-            let only = vec![false; items.len()];
-            return self.on_check(sid, reply, (loc, lane), items, only);
+            let reach = vec![Reach::Everything; items.len()];
+            return self.on_check(sid, reply, (loc, lane), items, reach);
         };
-        let mut only = Vec::with_capacity(items.len());
+        let mut reach = Vec::with_capacity(items.len());
         for item in &items {
             let own =
                 if level.changes() { Own::No } else { self.own_state(loc.as_str(), item.path.as_bytes()) };
-            match access::check(level, Op::Browse, own) {
-                Verdict::Deny => return reply.fail(&access::refused(level)),
-                verdict => only.push(verdict == Verdict::FoldersOnly),
-            }
+            let item_reach =
+                match (access::check(level, Op::Browse, own), access::check(level, Op::Look, own)) {
+                    (Verdict::Deny, _) => return reply.fail(&access::refused(level)),
+                    (Verdict::FoldersOnly, Verdict::IfFolder) => Reach::FoldersOnly(access::refused(level)),
+                    (Verdict::FoldersOnly, _) => Reach::Subfolders,
+                    _ => Reach::Everything,
+                };
+            reach.push(item_reach);
         }
-        self.on_check(sid, reply, (loc, lane), items, only);
+        self.on_check(sid, reply, (loc, lane), items, reach);
     }
 
     fn on_remove(
