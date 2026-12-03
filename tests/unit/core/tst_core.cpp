@@ -109,6 +109,17 @@ public:
 
 }
 
+class RangeRecordingBackend : public FakeBackend
+{
+public:
+    QList<qint64> lengths;
+    Result download(const QString &path, QIODevice *sink, const DownloadOptions &options, Progress *progress) override
+    {
+        lengths << options.length;
+        return FakeBackend::download(path, sink, options, progress);
+    }
+};
+
 class TestCore : public QObject
 {
     Q_OBJECT
@@ -558,6 +569,21 @@ private slots:
         QCOMPARE(NetVfs::installAuthorizedKey(&backend, line).error(), Error::Timeout);
         server->failOps.insert(QStringLiteral("download"), Result(Error::PermissionDenied));
         QCOMPARE(NetVfs::installAuthorizedKey(&backend, line).error(), Error::PermissionDenied);
+    }
+
+    void installAuthorizedKeyRefusesAFileOverOneMebibyteAndReadsNoMore()
+    {
+        FakeServer *server = FakeServer::instance();
+        RangeRecordingBackend backend;
+        QVERIFY(establish(&backend, ConnectionParams(), Credentials(QStringLiteral("user"), "secret")).ok());
+        const QByteArray big(1024 * 1024 + 1, 'x');
+        server->addFile(QStringLiteral(".ssh/authorized_keys"), big);
+
+        const Result r = NetVfs::installAuthorizedKey(&backend, QStringLiteral("ssh-ed25519 AAAAC3Nza sailfish-backup"));
+
+        QCOMPARE(r.error(), Error::Unsupported);
+        QCOMPARE(backend.lengths, QList<qint64>() << 1024 * 1024 + 1);
+        QCOMPARE(server->fileData(QStringLiteral(".ssh/authorized_keys")), big);
     }
 
     void loaderHasNoKeyToolsWithoutSftp()

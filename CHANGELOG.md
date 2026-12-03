@@ -25,6 +25,7 @@
 
 - An encrypted SSH key file with unusually long or short lines no longer slips past the limit on how long opening a key may take; such a file could keep the phone busy for hours.
 - An app allowed only to add files can no longer take over someone else's file by cancelling an upload or copy onto its name.
+- Installing an SSH key on a server whose authorized_keys file is larger than 1 MiB is refused instead of loading the whole file into memory.
 
 ### FTPS
 
