@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Updating no longer fails with "installed netvfs-devel-2.0.0-1 requires 'netvfs = 2.0.0-1'" on phones that got netvfs-devel from an earlier release: the update removes that package. Thanks to doctorflynt, PatsJolla and cedrix for their reports.
+
 ### SFTP, SMB and FTPS
 
 - An upload whose data stops early, such as a copy from another server that breaks off, now fails instead of reporting the shorter file as complete.
