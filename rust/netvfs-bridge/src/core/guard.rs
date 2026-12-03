@@ -194,7 +194,6 @@ impl Core {
                 if level.changes() { Own::No } else { self.own_state(loc.as_str(), item.path.as_bytes()) };
             let item_reach =
                 match (access::check(level, Op::Browse, own), access::check(level, Op::Look, own)) {
-                    (Verdict::Deny, _) => return reply.fail(&access::refused(level)),
                     (Verdict::FoldersOnly, Verdict::IfFolder) => Reach::FoldersOnly(access::refused(level)),
                     (Verdict::FoldersOnly, _) => Reach::Subfolders,
                     _ => Reach::Everything,
