@@ -83,7 +83,7 @@ Second service per provider `<p>-files`, type `netvfs-files` (not `storage`, so 
 | `auth_mode=interactive` | no | yes |
 | else | yes | yes |
 
-Secrets read only by Buteo plugins (in msyncd) and the bridge. Interactive and guest accounts may have no secret. Settings no longer offers `interactive` (nothing answers its prompts: netvfs#52); accounts made before keep it and fail sign-in.
+Secrets read only by Buteo plugins (in msyncd), the bridge and Settings (account UI: *Test connection* and *Update sign-in details* sign in with the stored secret). Interactive and guest accounts may have no secret. Settings no longer offers `interactive` (nothing answers its prompts: netvfs#52); accounts made before keep it and fail sign-in.
 
 ## Bridge: sandboxed consumers
 
@@ -205,7 +205,7 @@ SMB 3.1.1 only, NEGOTIATE offers 0x0311 alone, preauth SHA-512; ciphers AES-128-
 | `msyncd` loads plugins after `%post` restart | document reboot |
 | `backupFileDeviceId()` on replacement device; restore finds old device's backups | "restore from another device's folder" picker later |
 | Backup page schedules and runs profile unattended | none; reference path |
-| signond ACL lets bridge read `createSignInCredentials("netvfs", …)` identities | ACL with msyncd's and bridge's tokens only, never `*` |
+| signond ACL lets bridge and Settings read `createSignInCredentials("netvfs", …)` identities | ACL with msyncd's, bridge's and Settings' tokens only, never `*` |
 | Settings D-Bus entry points for account page and creation flow | adjust `handoff.conf` |
 
 Acceptance: account per auth mode (wrong input: specific message, no account); backup, list, restore byte-identical; scheduled with screen off; server unreachable: connection error, nothing left locally; upload cut: no file without `.partial`, stale part removed after 24 h; changed host key or password: fails before auth, not signed in, update flow fixes; account delete: profiles and identity gone, server files untouched; device restore: account present, flagged, usable after update.
