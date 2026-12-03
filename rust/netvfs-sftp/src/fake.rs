@@ -36,6 +36,7 @@ pub enum Action {
     Reply(u8, Vec<u8>),
     Ignore,
     Delay(Duration),
+    Hold,
     ShortRead(u32),
     Hangup,
 }
@@ -109,6 +110,7 @@ enum Open {
 #[derive(Debug, Clone)]
 pub struct Fake {
     state: Arc<Mutex<State>>,
+    gate: Arc<tokio::sync::watch::Sender<bool>>,
 }
 
 pub const ALL_EXTENSIONS: [(&str, &str); 7] = [
@@ -149,7 +151,7 @@ impl Fake {
             next_handle: 1,
             version: 3,
         };
-        Self { state: Arc::new(Mutex::new(state)) }
+        Self { state: Arc::new(Mutex::new(state)), gate: Arc::new(tokio::sync::watch::Sender::new(false)) }
     }
 
     pub fn state(&self) -> MutexGuard<'_, State> {
@@ -159,6 +161,10 @@ impl Fake {
     pub fn with_extensions(self, extensions: &[(&'static str, &'static str)]) -> Self {
         self.state().extensions = extensions.to_vec();
         self
+    }
+
+    pub fn release(&self) {
+        self.gate.send_replace(true);
     }
 
     pub fn rule(&self, rule: Rule) {
@@ -245,6 +251,21 @@ impl Fake {
     async fn run<S: AsyncRead + AsyncWrite + Unpin + Send + 'static>(&self, stream: S) {
         let (mut read, write) = tokio::io::split(stream);
         let write = Arc::new(tokio::sync::Mutex::new(write));
+        let (held, mut held_queue) = tokio::sync::mpsc::unbounded_channel::<Vec<u8>>();
+        let mut gate = self.gate.subscribe();
+        let held_write = Arc::downgrade(&write);
+        tokio::spawn(async move {
+            if gate.wait_for(|open| *open).await.is_err() {
+                return;
+            }
+            while let Some(bytes) = held_queue.recv().await {
+                let Some(write) = held_write.upgrade() else { return };
+                let mut w = write.lock().await;
+                drop(w.write_all(&bytes).await);
+                drop(w.flush().await);
+                drop(w);
+            }
+        });
         loop {
             let mut len = [0; 4];
             if read.read_exact(&mut len).await.is_err() {
@@ -262,6 +283,7 @@ impl Fake {
             match answer {
                 Answer::None => {}
                 Answer::Hangup => return,
+                Answer::Held(bytes) => drop(held.send(bytes)),
                 Answer::Bytes(bytes) => {
                     let write = Arc::clone(&write);
                     let send = async move {
@@ -287,6 +309,7 @@ impl Fake {
 enum Answer {
     None,
     Hangup,
+    Held(Vec<u8>),
     Bytes(Vec<u8>),
 }
 
@@ -534,6 +557,7 @@ impl State {
         self.log.push(logged);
         let mut delay = None;
         let mut short = None;
+        let mut hold = false;
         match action {
             Some(Action::Status(code, message)) => return (Answer::Bytes(status(id, code, message)), None),
             Some(Action::Raw(bytes)) => return (Answer::Bytes(bytes), None),
@@ -541,6 +565,7 @@ impl State {
             Some(Action::Ignore) => return (Answer::None, None),
             Some(Action::Hangup) => return (Answer::Hangup, None),
             Some(Action::Delay(d)) => delay = Some(d),
+            Some(Action::Hold) => hold = true,
             Some(Action::ShortRead(n)) => short = Some(n),
             None => {}
         }
@@ -548,6 +573,9 @@ impl State {
             Ok(bytes) => bytes,
             Err((code, message)) => status(id, code, message),
         };
+        if hold {
+            return (Answer::Held(reply), None);
+        }
         (Answer::Bytes(reply), delay)
     }
 

@@ -852,6 +852,29 @@ async fn read_handle_failures() {
 }
 
 #[tokio::test]
+async fn seeks_and_cancels_while_replies_are_on_their_way_keep_the_connection() {
+    let (fake, remote) = setup().await;
+    let data = digits(4096);
+    fake.file("/home/u/f", &data);
+    let mut h = reader(&fake, &remote, b"/home/u/f", 4).await;
+    fake.rule(Rule::new(FXP_READ, Action::Hold));
+    for seek in 0..70 {
+        let offset = seek * 48;
+        h.read_ahead(offset, 64);
+        let c = cancel();
+        let mut buf = [0; 4];
+        let (read, ()) = tokio::join!(biased; h.read(offset, &mut buf, &c), async { c.cancel() });
+        assert_eq!(read.unwrap_err().name, ErrorName::Canceled, "seek {seek}");
+    }
+    assert!(fake.requests(FXP_READ).len() <= WINDOW, "{} reads on their way", fake.requests(FXP_READ).len());
+    fake.release();
+    assert_eq!(read(&mut h, 3400, 8).await.unwrap(), data[3400..3408]);
+    assert!(!remote.client().is_ended());
+    h.read_ahead(3600, 64);
+    eventually(|| fake.requests(FXP_READ).len() == WINDOW + 2 + 16).await;
+}
+
+#[tokio::test]
 async fn open_for_read_refuses_a_folder() {
     let (fake, remote) = setup().await;
     fake.dir("/home/u/d");
