@@ -3,6 +3,7 @@
 ## Unreleased
 
 - A copy between two servers that you cancel now ends as canceled, not with an error such as a lost connection.
+- Drives and the network kind no longer stay unavailable until the bridge restarts when the first look at them came too early after boot.
 - Updating no longer fails with "installed netvfs-devel-2.0.0-1 requires 'netvfs = 2.0.0-1'" on phones that got netvfs-devel from an earlier release: the update removes that package. Thanks to doctorflynt, PatsJolla and cedrix for their reports.
 
 ### SFTP
