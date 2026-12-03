@@ -491,6 +491,11 @@ QVariantMap Helpers::identityFromPin(const QString &pin) const
     return identityToVariant(ServerIdentity::fromPin(pin));
 }
 
+bool Helpers::trustedBySystem(const QString &pin, const QVariantMap &identity) const
+{
+    return pin.isEmpty() && identity.value(QStringLiteral("kind")).toString() == QLatin1String("tls");
+}
+
 QString Helpers::seenPin(const QString &provider, const QVariantMap &configuration) const
 {
     return configuration.value(providerOptionKey(provider, str(Keys::HostKeySeen))).toString();

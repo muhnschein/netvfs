@@ -294,7 +294,9 @@ fn new_connections_follow_a_new_upstream() {
 
 #[test]
 fn a_dead_upstream_resets_the_client() {
-    let gone = TcpListener::bind((Ipv4Addr::LOCALHOST, 0)).unwrap().local_addr().unwrap();
+    let held = tokio::net::TcpSocket::new_v4().unwrap();
+    held.bind((Ipv4Addr::LOCALHOST, 0).into()).unwrap();
+    let gone = held.local_addr().unwrap();
     let proxy = Proxy::start(gone).unwrap();
     assert_eq!(proxy.port(), proxy.addr().port());
     let (got, error) = match TcpStream::connect(proxy.addr()) {

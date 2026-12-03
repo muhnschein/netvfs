@@ -16,6 +16,7 @@ namespace NetVfs::Ops {
 
 namespace {
 constexpr int MaxTreeDepth = 4096;
+constexpr int MaxLinkHops = 40;
 
 bool isFatal(const Result &r)
 {
@@ -88,6 +89,7 @@ private:
     Result step(const Frame &parent, const Entry &entry);
     Result finish(const Frame &frame);
     bool followTarget(const QString &path, const Frame &parent, const Entry &entry, QString *identity);
+    bool canonical(const QString &base, const QString &target, int *hops, QString *out);
     Result leaf(const QString &path, const Entry &entry, int depth);
 
     Backend *m_backend;
@@ -140,7 +142,33 @@ bool Walker::followTarget(const QString &path, const Frame &parent, const Entry 
     QString link;
     if (target != EntryType::Directory || !m_backend->readLink(path, &link).ok())
         return false;
-    *identity = resolveTarget(parent.identity, link);
+    int hops = MaxLinkHops;
+    return canonical(parent.identity, link, &hops, identity);
+}
+
+bool Walker::canonical(const QString &base, const QString &target, int *hops, QString *out)
+{
+    QString current = target.startsWith(QLatin1Char('/')) ? QStringLiteral("/") : base;
+    for (const QString &part : Paths::components(target)) {
+        if (part == QLatin1String("."))
+            continue;
+        if (part == QLatin1String("..")) {
+            current = resolveTarget(current, part);
+            continue;
+        }
+        const QString candidate = Paths::join(current, part);
+        Entry entry;
+        if (!m_backend->lstat(candidate, &entry).ok())
+            return false;
+        if (entry.type != EntryType::Symlink) {
+            current = candidate;
+            continue;
+        }
+        QString link;
+        if (--*hops < 0 || !m_backend->readLink(candidate, &link).ok() || !canonical(current, link, hops, &current))
+            return false;
+    }
+    *out = current;
     return true;
 }
 

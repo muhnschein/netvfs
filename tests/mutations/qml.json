@@ -243,5 +243,19 @@
     "search": "    m_saveFailed = false;\n    endResetModel();",
     "replace": "    endResetModel();",
     "test": "dbus-run-session -- build/tests/unit/qml/descriptors/tst_qmldescriptors"
+  },
+  {
+    "name": "server without a pin counts as trusted by the system for any key kind",
+    "file": "src/qml/netvfshelpers.cpp",
+    "search": "    return pin.isEmpty() && identity.value(QStringLiteral(\"kind\")).toString() == QLatin1String(\"tls\");",
+    "replace": "    return pin.isEmpty();",
+    "test": "build/tests/unit/qml/helpers/tst_qmlhelpers"
+  },
+  {
+    "name": "pinned certificate counts as trusted by the system",
+    "file": "src/qml/netvfshelpers.cpp",
+    "search": "    return pin.isEmpty() && identity.value(QStringLiteral(\"kind\")).toString() == QLatin1String(\"tls\");",
+    "replace": "    return identity.value(QStringLiteral(\"kind\")).toString() == QLatin1String(\"tls\");",
+    "test": "build/tests/unit/qml/helpers/tst_qmlhelpers"
   }
 ]

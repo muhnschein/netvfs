@@ -7,6 +7,7 @@ use crate::status::{Op, error};
 use bytes::Bytes;
 use http::header::{CONTENT_RANGE, IF_NONE_MATCH, RANGE};
 use http::{HeaderMap, HeaderValue, Method, StatusCode};
+use http_body::Body as _;
 use netvfs_vfs::{
     CancelToken, Disposition, EntryType, ErrorName, ExactSource, Progress, ReadHandle, Sink, Source, Status,
     WriteOptions,
@@ -110,7 +111,11 @@ async fn pump(
             }
         }
         if limit.is_some_and(|l| done >= l) {
-            http.close();
+            if body.is_end_stream() {
+                http.done();
+            } else {
+                http.close();
+            }
             return Ok(done);
         }
     }
