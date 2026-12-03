@@ -2,9 +2,29 @@
 
 ## Unreleased
 
+- Updating no longer fails with "installed netvfs-devel-2.0.0-1 requires 'netvfs = 2.0.0-1'" on phones that got netvfs-devel from an earlier release: the update removes that package. Thanks to doctorflynt, PatsJolla and cedrix for their reports.
+
+### SFTP
+
+- Renaming a file with Replace onto itself under another name, such as a change of upper or lower case or a path through a linked folder, no longer deletes it.
+
+### WebDAV and Nextcloud
+
+- Uploads that take longer than a minute no longer fail with "The server did not answer in time".
+
 ### SMB
 
+- Pipe and printer shares, such as IPC$, can no longer be opened as folders; only disk shares can. A sign-in onto such a share is refused.
+- After the server drops a share or ends the session (for example a Samba "close-share" or an expired session), the connection is replaced at once instead of every call failing for about a minute.
 - Removing a folder that another computer still has open is no longer reported as failed.
+
+### Security
+
+- An encrypted SSH key file with unusually long or short lines no longer slips past the limit on how long opening a key may take; such a file could keep the phone busy for hours.
+
+### FTPS
+
+- Reading a file from the middle (resumed downloads, ranged reads) no longer returns the wrong bytes on FTP servers that forget the restart position when a transfer is prepared.
 
 ## 2.0.1 - 2026-12-01
 
