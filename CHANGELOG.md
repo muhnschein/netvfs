@@ -7,6 +7,7 @@
 
 ### SFTP
 
+- Importing an encrypted PEM key that uses an older kind of encryption the app cannot open now says so and how to fix it, instead of claiming the passphrase is wrong.
 - Renaming a file with Replace onto itself under another name, such as a change of upper or lower case or a path through a linked folder, no longer deletes it.
 - Copying a file over another one on the server no longer leaves a mix of both when the copy fails or is canceled: the old file stays as it was.
 
@@ -16,6 +17,7 @@
 - Removing a folder that looks empty no longer deletes files in it that the server names in a way the app cannot read, such as a bare "%" in the name. The folder is left alone instead, and moving a file onto such a folder no longer replaces it.
 - Copying, moving or removing a folder no longer reports success when the server could not handle some of the files in it.
 - When the connection drops right after the server carried out a rename, move, copy, removal or new folder, the app reports the lost connection instead of sending the request again and failing with "not found" or "already exists".
+- Playing media and showing previews from the server no longer opens a new connection for every part of the file read.
 
 ### SMB
 
@@ -35,6 +37,7 @@
 
 - Reading a file from the middle (resumed downloads, ranged reads) no longer returns the wrong bytes on FTP servers that forget the restart position when a transfer is prepared.
 - A server that will not set up protected transfers (PBSZ) is now reported as not protecting file transfers, instead of the account asking for a new password.
+- Cancelling a request while the server has not answered yet no longer breaks the connection, so the next request goes on without signing in again.
 
 ### SFTP, SMB and FTPS
 
@@ -46,6 +49,7 @@
 
 ### Bridge
 
+- Walking, removing or copying a folder that follows links no longer repeats it over and over when a link leads back through a second link.
 - Copying a folder into one of its own subfolders on the same server is refused at once instead of copying it again and again until the server is full.
 - With two accounts on one server, work for one account starts as soon as the other account's transfers end, instead of up to a minute later.
 - Checking many folders for changes stops at once with a clear error when the connection drops, instead of failing each folder one by one, and works again on a fresh connection after a server restart.
