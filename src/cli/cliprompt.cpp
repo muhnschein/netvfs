@@ -4,8 +4,8 @@
 #include "cliformat.h"
 #include "secure.h"
 
+#include <array>
 #include <csignal>
-#include <iterator>
 
 #include <fcntl.h>
 #include <termios.h>
@@ -14,42 +14,56 @@
 namespace NetVfs::Cli {
 
 namespace {
-constexpr int EndingSignals[] = { SIGINT, SIGTERM, SIGHUP, SIGQUIT };
-volatile sig_atomic_t hiddenFd = -1;
-termios shownSettings;
-struct sigaction previousActions[std::size(EndingSignals)];
+constexpr std::array EndingSignals { SIGINT, SIGTERM, SIGHUP, SIGQUIT };
+
+struct HiddenEcho
+{
+    volatile sig_atomic_t fd = -1;
+    termios shown = {};
+    std::array<struct sigaction, EndingSignals.size()> previous = {};
+};
+
+HiddenEcho &hiddenEcho()
+{
+    static HiddenEcho state;
+    return state;
+}
 
 void restoreEchoAndEnd(int signal)
 {
-    if (hiddenFd >= 0)
-        ::tcsetattr(hiddenFd, TCSAFLUSH, &shownSettings);
-    for (size_t i = 0; i < std::size(EndingSignals); ++i) {
+    HiddenEcho &state = hiddenEcho();
+    if (state.fd >= 0)
+        ::tcsetattr(state.fd, TCSAFLUSH, &state.shown);
+    state.fd = -1;
+    for (size_t i = 0; i < EndingSignals.size(); ++i) {
         if (EndingSignals[i] == signal)
-            ::sigaction(signal, &previousActions[i], nullptr);
+            ::sigaction(signal, &state.previous[i], nullptr);
     }
     ::raise(signal);
 }
 
 void restoreEchoOnSignals(int fd, const termios &shown)
 {
-    if (hiddenFd >= 0)
+    HiddenEcho &state = hiddenEcho();
+    if (state.fd >= 0)
         return;
-    shownSettings = shown;
-    hiddenFd = fd;
+    state.shown = shown;
+    state.fd = fd;
     struct sigaction action = {};
     action.sa_handler = restoreEchoAndEnd;
     ::sigemptyset(&action.sa_mask);
-    for (size_t i = 0; i < std::size(EndingSignals); ++i)
-        ::sigaction(EndingSignals[i], &action, &previousActions[i]);
+    for (size_t i = 0; i < EndingSignals.size(); ++i)
+        ::sigaction(EndingSignals[i], &action, &state.previous[i]);
 }
 
 void releaseSignals()
 {
-    if (hiddenFd < 0)
+    HiddenEcho &state = hiddenEcho();
+    if (state.fd < 0)
         return;
-    for (size_t i = 0; i < std::size(EndingSignals); ++i)
-        ::sigaction(EndingSignals[i], &previousActions[i], nullptr);
-    hiddenFd = -1;
+    for (size_t i = 0; i < EndingSignals.size(); ++i)
+        ::sigaction(EndingSignals[i], &state.previous[i], nullptr);
+    state.fd = -1;
 }
 }
 
@@ -58,11 +72,16 @@ bool Terminal::open()
     const int fd = ::open("/dev/tty", O_RDWR);
     if (fd < 0)
         return false;
-    if (!m_file.open(fd, QIODevice::ReadOnly, QFile::AutoCloseHandle)) {
+    if (!adopt(fd)) {
         ::close(fd);
         return false;
     }
     return true;
+}
+
+bool Terminal::adopt(int fd)
+{
+    return m_file.open(fd, QIODevice::ReadOnly, QFile::AutoCloseHandle);
 }
 
 bool Terminal::setEcho(bool on)

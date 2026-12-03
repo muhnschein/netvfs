@@ -19,7 +19,6 @@
 #include <csignal>
 
 #include <fcntl.h>
-#include <sys/wait.h>
 #include <termios.h>
 #include <time.h>
 #include <unistd.h>
@@ -28,6 +27,17 @@ using namespace NetVfs;
 using NetVfs::Test::FakeServer;
 
 namespace {
+
+volatile sig_atomic_t &interruptsSeen()
+{
+    static volatile sig_atomic_t seen = 0;
+    return seen;
+}
+
+void countInterrupt(int)
+{
+    interruptsSeen() = interruptsSeen() + 1;
+}
 
 int code(Error error)
 {
@@ -733,31 +743,67 @@ private slots:
         QVERIFY(!err.contains(QChar(0x07)));
     }
 
-    void ctrlCAtAHiddenPromptLeavesEchoOn()
+    void ctrlCAtAHiddenPromptRestoresEchoAndPassesTheSignalOn()
     {
         const int master = ::posix_openpt(O_RDWR | O_NOCTTY);
         QVERIFY(master >= 0);
         QVERIFY(::grantpt(master) == 0 && ::unlockpt(master) == 0);
-        const QByteArray slave = ::ptsname(master);
-        const pid_t child = ::fork();
-        QVERIFY(child >= 0);
-        if (child == 0) {
-            ::signal(SIGINT, SIG_DFL);
-            ::setsid();
-            const int fd = ::open(slave.constData(), O_RDWR);
-            Cli::Terminal terminal;
-            if (fd < 0 || !terminal.open() || !terminal.setEcho(false))
-                ::_exit(2);
-            ::raise(SIGINT);
-            ::_exit(3);
-        }
-        int status = 0;
-        QCOMPARE(::waitpid(child, &status, 0), child);
-        QVERIFY(WIFSIGNALED(status));
-        QCOMPARE(WTERMSIG(status), SIGINT);
-        termios settings;
-        QCOMPARE(::tcgetattr(master, &settings), 0);
+        const int slave = ::open(::ptsname(master), O_RDWR | O_NOCTTY);
+        QVERIFY(slave >= 0);
+        struct sigaction counting = {};
+        counting.sa_handler = countInterrupt;
+        ::sigemptyset(&counting.sa_mask);
+        struct sigaction original = {};
+        QCOMPARE(::sigaction(SIGINT, &counting, &original), 0);
+        interruptsSeen() = 0;
+        Cli::Terminal terminal;
+        const bool adopted = terminal.adopt(slave);
+        const bool hidden = adopted && terminal.setEcho(false);
+        termios whileHidden = {};
+        const int hiddenRead = ::tcgetattr(master, &whileHidden);
+        ::raise(SIGINT);
+        termios afterSignal = {};
+        const int shownRead = ::tcgetattr(master, &afterSignal);
+        struct sigaction left = {};
+        ::sigaction(SIGINT, &original, &left);
         ::close(master);
+        QVERIFY(hidden);
+        QCOMPARE(hiddenRead, 0);
+        QVERIFY(!(whileHidden.c_lflag & ECHO));
+        QCOMPARE(shownRead, 0);
+        QVERIFY(afterSignal.c_lflag & ECHO);
+        QCOMPARE(int(interruptsSeen()), 1);
+        QVERIFY(left.sa_handler == countInterrupt);
+    }
+
+    void echoOnGivesTheSignalsBack()
+    {
+        const int master = ::posix_openpt(O_RDWR | O_NOCTTY);
+        QVERIFY(master >= 0);
+        QVERIFY(::grantpt(master) == 0 && ::unlockpt(master) == 0);
+        const int slave = ::open(::ptsname(master), O_RDWR | O_NOCTTY);
+        QVERIFY(slave >= 0);
+        struct sigaction counting = {};
+        counting.sa_handler = countInterrupt;
+        ::sigemptyset(&counting.sa_mask);
+        struct sigaction original = {};
+        QCOMPARE(::sigaction(SIGTERM, &counting, &original), 0);
+        Cli::Terminal terminal;
+        const bool adopted = terminal.adopt(slave);
+        const bool hidden = adopted && terminal.setEcho(false);
+        struct sigaction whileHidden = {};
+        ::sigaction(SIGTERM, nullptr, &whileHidden);
+        const bool shown = terminal.setEcho(true);
+        struct sigaction left = {};
+        ::sigaction(SIGTERM, &original, &left);
+        termios settings = {};
+        const int read = ::tcgetattr(master, &settings);
+        ::close(master);
+        QVERIFY(hidden);
+        QVERIFY(whileHidden.sa_handler != countInterrupt);
+        QVERIFY(shown);
+        QVERIFY(left.sa_handler == countInterrupt);
+        QCOMPARE(read, 0);
         QVERIFY(settings.c_lflag & ECHO);
     }
 

@@ -240,7 +240,7 @@
   {
     "name": "echo not restored on signal",
     "file": "src/cli/cliprompt.cpp",
-    "search": "    if (hiddenFd >= 0)\n        ::tcsetattr(hiddenFd, TCSAFLUSH, &shownSettings);",
+    "search": "    if (state.fd >= 0)\n        ::tcsetattr(state.fd, TCSAFLUSH, &state.shown);",
     "replace": "",
     "test": "build/tests/unit/cli/tst_cli"
   },
@@ -256,6 +256,20 @@
     "file": "src/cli/cliprompt.cpp",
     "search": "    ::raise(signal);",
     "replace": "",
+    "test": "build/tests/unit/cli/tst_cli"
+  },
+  {
+    "name": "echo on keeps the signal handlers",
+    "file": "src/cli/cliprompt.cpp",
+    "search": "        const bool set = ::tcsetattr(fd, TCSAFLUSH, &settings) == 0;\n        releaseSignals();",
+    "replace": "        const bool set = ::tcsetattr(fd, TCSAFLUSH, &settings) == 0;",
+    "test": "build/tests/unit/cli/tst_cli"
+  },
+  {
+    "name": "signal leaves the echo marked hidden",
+    "file": "src/cli/cliprompt.cpp",
+    "search": "        ::tcsetattr(state.fd, TCSAFLUSH, &state.shown);\n    state.fd = -1;",
+    "replace": "        ::tcsetattr(state.fd, TCSAFLUSH, &state.shown);",
     "test": "build/tests/unit/cli/tst_cli"
   },
   {
