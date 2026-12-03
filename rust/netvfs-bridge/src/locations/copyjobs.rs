@@ -101,7 +101,10 @@ impl<B: Backend> CopyJobs<B> {
             let (backend, events, cancels, task) =
                 (Arc::clone(&self.backend), self.events.clone(), Arc::clone(&cancels), task.clone());
             move || {
-                let result = run_copy(&*backend, &cancels, &source, &destination, &task, body);
+                let result = crate::jobs::settle(
+                    run_copy(&*backend, &cancels, &source, &destination, &task, body),
+                    task.canceled(),
+                );
                 events.send(WorkerEvent::CopyDone { id, result });
             }
         };
@@ -313,6 +316,47 @@ mod tests {
         assert_eq!(done(&mut rx), (id, Err(status(ErrorName::NoSpace))));
         jobs.finish(id, &mut pools);
         assert_eq!(mock.live(), 0);
+    }
+
+    #[test]
+    fn a_canceled_copy_ends_canceled_whatever_failed() {
+        let (mock, mut pools, mut jobs, mut rx) = jobs(4);
+        let t = task();
+        let (tx, started) = mpsc::channel();
+        let lost: CopyBody<Mock> = Box::new(move |src: &mut MockConn, _dst: &mut MockConn| {
+            tx.send(()).unwrap();
+            while !src.canceled() {
+                std::thread::park_timeout(Duration::from_millis(2));
+            }
+            Err(status(ErrorName::ConnectionLost))
+        });
+        let id = jobs.start(&mut pools, spec("a", "h"), spec("b", "i"), t.clone(), lost).unwrap();
+        started.recv().unwrap();
+        t.cancel.store(true, Ordering::Release);
+        jobs.kick();
+        assert_eq!(done(&mut rx).1.unwrap_err().name, ErrorName::Canceled);
+        jobs.finish(id, &mut pools);
+
+        let t = task();
+        t.cancel.store(true, Ordering::Release);
+        mock.fail_establish(status(ErrorName::Timeout));
+        let (tx, seen) = mpsc::channel();
+        let id = jobs.start(&mut pools, spec("a", "h"), spec("b", "i"), t, body(&tx, Ok(()))).unwrap();
+        assert_eq!(done(&mut rx).1.unwrap_err().name, ErrorName::Canceled);
+        jobs.finish(id, &mut pools);
+        assert!(seen.try_recv().is_err());
+
+        let id = jobs
+            .start(
+                &mut pools,
+                spec("a", "h"),
+                spec("b", "i"),
+                task(),
+                body(&tx, Err(status(ErrorName::ConnectionLost))),
+            )
+            .unwrap();
+        assert_eq!(done(&mut rx).1.unwrap_err().name, ErrorName::ConnectionLost);
+        jobs.finish(id, &mut pools);
     }
 
     #[test]
