@@ -1552,6 +1552,35 @@ async fn read_handles_read_ranges() {
 }
 
 #[tokio::test]
+async fn a_ranged_read_answered_to_its_end_keeps_the_connection() {
+    let fake = server(Cert::Trusted).await;
+    fake.put("/f", file(b"0123456789"));
+    fake.put("/big", Node::File(vec![7; 4 * 1024 * 1024]));
+    let mut w = signed_in(&fake, "").await;
+    let c = CancelToken::new();
+    let connections = || fake.state.lock().unwrap().connections;
+    let mut h = w.open_read(b"/f", &c).await.unwrap();
+    let before = connections();
+    let mut buf = [0u8; 4];
+    assert_eq!(h.read(2, &mut buf, &c).await.unwrap(), 4);
+    assert_eq!(h.read(6, &mut buf, &c).await.unwrap(), 4);
+    assert_eq!(&buf, b"6789");
+    let mut out = Out::default();
+    w.download(b"/f", 3, Some(4), &mut out, &mut Moves::quiet(), &c).await.unwrap();
+    assert_eq!(out.0, b"3456");
+    w.stat(b"/f", false, &c).await.unwrap();
+    assert_eq!(connections(), before);
+    fake.with(|s| s.no_ranges = true);
+    let mut big = w.open_read(b"/big", &c).await.unwrap();
+    assert_eq!(big.read(2, &mut buf, &c).await.unwrap(), 4);
+    w.upload(b"/g", &WriteOptions::default(), &mut Data(b"y".to_vec(), 0, true), &mut Moves::quiet(), &c)
+        .await
+        .unwrap();
+    assert_eq!(fake.get("/g"), Some(file(b"y")));
+    assert_eq!(connections(), before + 1, "the rest of a whole-file answer is not read");
+}
+
+#[tokio::test]
 async fn a_server_that_closes_each_connection_is_reopened() {
     let fake = server(Cert::Trusted).await;
     fake.put("/f", file(b"x"));
