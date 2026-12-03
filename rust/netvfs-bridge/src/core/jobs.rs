@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: LGPL-2.1-or-later
 
 use super::{Core, Effect, Event, quota};
+use crate::Status;
 use crate::ffi::Conn;
 use crate::jobs::JobOutcome;
 use crate::jobs::check::{check, check_batches};
@@ -244,6 +245,9 @@ impl Core {
             Ok(spec) => spec,
             Err(status) => return reply.fail(&status),
         };
+        if opts.recursive && source.same_connection(&destination.params) && path.holds(&dest_path) {
+            return reply.fail(&Status::invalid_name("A folder cannot be copied into itself"));
+        }
         let Some((job, cancel)) = self.start_job(sid, reply) else { return };
         let report = self.reporter(sid, job);
         let flag = Arc::clone(&cancel);

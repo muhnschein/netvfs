@@ -493,6 +493,21 @@ private slots:
         QVERIFY(server->log.contains(S("copy:src/f->single")));
     }
 
+    void copyIntoItsOwnSubfolderIsRefused()
+    {
+        FakeServer *server = FakeServer::instance();
+        server->addFile(S("src/sub/g"), "more");
+        server->capabilities.flags.remove(Capability::ServerCopy);
+        QCOMPARE(run({ S("cp"), S("-r"), S("src"), S("src/sub/inner") }), code(Error::InvalidName));
+        QCOMPARE(run({ S("cp"), S("-r"), S("src/"), S("src") }), code(Error::InvalidName));
+        QVERIFY(!server->nodes.contains(S("src/sub/inner")));
+        server->capabilities.flags.insert(Capability::ServerCopy);
+        QCOMPARE(run({ S("cp"), S("-r"), S("src"), S("src/sub/inner") }), code(Error::InvalidName));
+        QVERIFY(!server->log.contains(S("copy:src->src/sub/inner")));
+        QCOMPARE(run({ S("cp"), S("-r"), S("src"), S("src2") }), 0);
+        QCOMPARE(server->fileData(S("src2/sub/g")), QByteArray("more"));
+    }
+
     void copyToOtherLocation()
     {
         if (!localPluginAvailable())

@@ -1191,6 +1191,9 @@ fn fd_validation(h: &Harness) {
 fn walk_remove_tree_copy_across(h: &Harness) {
     let f = Fixture::new(h, Consent::all(FULL));
     f.accounts.state().accounts.push(FakeAccounts::fake_account(2));
+    let mut elsewhere = FakeAccounts::fake_account(3);
+    "other.example".clone_into(&mut elsewhere.params.host);
+    f.accounts.state().accounts.push(elsewhere);
     f.accounts_changed();
     let fake = h.fake;
     fake.add_file(b"/t/a/1", b"1");
@@ -1238,6 +1241,20 @@ fn walk_remove_tree_copy_across(h: &Harness) {
             error_name(&c.proxy().copy_across(ACCOUNT_LOC, b"/t", "account:9", b"/c", &opts).await),
             name(ErrorName::NotFound)
         );
+
+        for (into, dest) in [(ACCOUNT_LOC, &b"/t/a/inner"[..]), ("account:2", b"/t"), (ACCOUNT_LOC, b"/t/")] {
+            assert_eq!(
+                error_name(&c.proxy().copy_across(ACCOUNT_LOC, b"/t", into, dest, &opts).await),
+                name(ErrorName::InvalidName)
+            );
+        }
+        assert!(fake.file_data(b"/t/a/inner/b").is_none());
+        let job = c.proxy().copy_across(ACCOUNT_LOC, b"/t", "account:3", b"/t", &opts).await.unwrap();
+        assert_eq!(finished(&mut signals, job).await.0, "AlreadyExists");
+        let file_only = OptsBuilder::new().bool("recursive", false).build();
+        let job =
+            c.proxy().copy_across(ACCOUNT_LOC, b"/t/b", ACCOUNT_LOC, b"/t/b", &file_only).await.unwrap();
+        assert_eq!(finished(&mut signals, job).await.0, "AlreadyExists");
 
         let job = c.proxy().remove_tree(ACCOUNT_LOC, b"/t").await.unwrap();
         let (error, _, extra) = finished(&mut signals, job).await;
