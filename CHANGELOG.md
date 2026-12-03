@@ -14,21 +14,25 @@
 - Uploads that take longer than a minute no longer fail with "The server did not answer in time".
 - Removing a folder that looks empty no longer deletes files in it that the server names in a way the app cannot read, such as a bare "%" in the name. The folder is left alone instead, and moving a file onto such a folder no longer replaces it.
 - Copying, moving or removing a folder no longer reports success when the server could not handle some of the files in it.
+- When the connection drops right after the server carried out a rename, move, copy, removal or new folder, the app reports the lost connection instead of sending the request again and failing with "not found" or "already exists".
 
 ### SMB
 
 - Pipe and printer shares, such as IPC$, can no longer be opened as folders; only disk shares can. A sign-in onto such a share is refused.
 - After the server drops a share or ends the session (for example a Samba "close-share" or an expired session), the connection is replaced at once instead of every call failing for about a minute.
 - Removing a folder that another computer still has open is no longer reported as failed.
+- A folder listing stops with an error after 200,000 entries, as on WebDAV and FTPS, so a faulty server can no longer keep a listing running and growing forever.
 
 ### Security
 
 - An encrypted SSH key file with unusually long or short lines no longer slips past the limit on how long opening a key may take; such a file could keep the phone busy for hours.
 - An app allowed only to add files can no longer take over someone else's file by cancelling an upload or copy onto its name.
+- A program on the phone can no longer make every network location vanish from apps by recording oversized server keys on accounts.
 
 ### FTPS
 
 - Reading a file from the middle (resumed downloads, ranged reads) no longer returns the wrong bytes on FTP servers that forget the restart position when a transfer is prepared.
+- A server that will not set up protected transfers (PBSZ) is now reported as not protecting file transfers, instead of the account asking for a new password.
 - Servers reached at an IPv6 link-local address (fe80::…%wlan0) now list folders and transfer files, not only sign in.
 
 ### SFTP, SMB and FTPS
