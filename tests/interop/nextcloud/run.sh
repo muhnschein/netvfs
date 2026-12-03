@@ -127,7 +127,8 @@ conformance() {
     } }
 ] }
 JSON
-    NETVFS_CONFORMANCE_SECRET="$password" NETVFS_CONFORMANCE_CONFIG="$work/conformance-$version.json" \
+    QTEST_FUNCTION_TIMEOUT=1800000 NETVFS_CONFORMANCE_SECRET="$password" \
+        NETVFS_CONFORMANCE_CONFIG="$work/conformance-$version.json" \
         "$build/tests/conformance/tst_conformance"
 }
 
