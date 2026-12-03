@@ -9,7 +9,7 @@ use std::net::SocketAddr;
 use std::pin::Pin;
 use std::task::{Context, Poll, Waker};
 use std::time::Duration;
-use tokio::io::{AsyncBufRead, AsyncReadExt, AsyncWrite, AsyncWriteExt, BufReader};
+use tokio::io::{AsyncBufRead, AsyncBufReadExt, AsyncReadExt, AsyncWrite, AsyncWriteExt, BufReader};
 use tokio::net::TcpStream;
 
 /// Where to connect.
@@ -66,6 +66,14 @@ async fn greeting(r: &mut (impl AsyncBufRead + Unpin)) -> Result<(), Status> {
             _ => return Err(reply::error(&r, "Connecting")),
         }
     }
+}
+
+async fn owed(r: &mut (impl AsyncBufRead + Unpin), torn: &mut bool) -> Result<Reply, Status> {
+    r.fill_buf().await.map_err(|e| lost(&e.to_string()))?;
+    *torn = true;
+    let reply = reply::read(r).await?;
+    *torn = reply.code == 421;
+    Ok(reply)
 }
 
 /// A signed-out control connection, TLS from `AUTH TLS` on.
@@ -156,9 +164,8 @@ impl Session {
         if self.torn {
             return Err(lost("an earlier command did not finish"));
         }
-        self.torn = true;
-        let r = timed(self.target.request_timeout, "reply", reply::read(&mut self.ctrl)).await?;
-        self.torn = r.code == 421;
+        let read = owed(&mut self.ctrl, &mut self.torn);
+        let r = timed(self.target.request_timeout, "reply", read).await.inspect_err(|_| self.torn = true)?;
         if r.class() != 1 {
             self.pending = self.pending.saturating_sub(1);
         }
@@ -368,6 +375,46 @@ mod tests {
             assert_eq!(epsv_port(&r229(bad)).unwrap_err().name, ErrorName::ProtocolError, "{bad:?}");
         }
         epsv_port(&Reply { code: 229, lines: vec![] }).unwrap_err();
+    }
+
+    fn poll_once<T>(work: Pin<&mut impl Future<Output = T>>) -> Poll<T> {
+        work.poll(&mut Context::from_waker(Waker::noop()))
+    }
+
+    #[tokio::test]
+    async fn a_reply_wait_dropped_before_any_byte_leaves_the_reply_owed() {
+        let (mut server, client) = tokio::io::duplex(1024);
+        let mut r = BufReader::new(client);
+        let mut torn = false;
+        assert!(poll_once(std::pin::pin!(owed(&mut r, &mut torn))).is_pending());
+        assert!(!torn);
+        server.write_all(b"250-Listing\r\n x\r\n250 End\r\n").await.unwrap();
+        let reply = owed(&mut r, &mut torn).await.unwrap();
+        assert_eq!((reply.code, reply.lines.len(), torn), (250, 3, false));
+        server.write_all(b"421 Bye\r\n").await.unwrap();
+        assert_eq!(owed(&mut r, &mut torn).await.unwrap().code, 421);
+        assert!(torn);
+    }
+
+    #[tokio::test]
+    async fn a_reply_wait_dropped_after_part_of_the_reply_tears_the_connection() {
+        for part in [&b"2"[..], b"250-Listing\r\n", b"250-Listing\r\n x\r\n"] {
+            let (mut server, client) = tokio::io::duplex(1024);
+            let mut r = BufReader::new(client);
+            let mut torn = false;
+            server.write_all(part).await.unwrap();
+            assert!(poll_once(std::pin::pin!(owed(&mut r, &mut torn))).is_pending());
+            assert!(torn, "{part:?}");
+        }
+    }
+
+    #[tokio::test]
+    async fn a_closed_or_garbled_control_connection_tears_it() {
+        for input in [&b""[..], b"hello\r\n"] {
+            let mut torn = false;
+            owed(&mut BufReader::new(input), &mut torn).await.unwrap_err();
+            assert!(torn, "{input:?}");
+        }
     }
 
     #[test]
