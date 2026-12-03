@@ -581,7 +581,7 @@ impl State {
             FXP_REMOVE => self.remove(id, r),
             FXP_MKDIR => self.make_dir(id, r),
             FXP_RMDIR => self.remove_dir(id, r),
-            FXP_REALPATH => Ok(one_name(id, &self.absolute(&arg(r)))),
+            FXP_REALPATH => Ok(one_name(id, &self.resolve(&arg(r), true)?)),
             FXP_RENAME => self.rename(id, r),
             FXP_READLINK => self.read_link(id, r),
             FXP_SYMLINK => self.symlink(id, r),

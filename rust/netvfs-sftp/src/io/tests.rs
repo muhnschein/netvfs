@@ -173,6 +173,44 @@ async fn upload_reads_the_source_until_its_end() {
 }
 
 #[tokio::test]
+async fn an_upload_whose_source_ends_before_the_expected_size_fails() {
+    let (fake, remote) = setup().await;
+    let mut source = Bytes { size: None, ..Bytes::new(b"abcd") };
+    let options = WriteOptions { expected_size: Some(10), ..create_new() };
+    let sent = upload(&remote, b"/home/u/new", &options, &mut source).await;
+    assert!(sent.is_err(), "committed {:?}", fake.data("/home/u/new"));
+    assert_eq!(
+        err(sent),
+        named(ErrorName::Internal, "Local file changed during upload (4 of 10 bytes read)")
+    );
+}
+
+#[tokio::test]
+async fn an_upload_whose_source_runs_past_the_expected_size_fails() {
+    let (_fake, remote) = setup().await;
+    let options = WriteOptions { expected_size: Some(4), ..create_new() };
+    let sent = upload(&remote, b"/home/u/new", &options, &mut Bytes::new(b"abcdef")).await;
+    assert_eq!(err(sent), named(ErrorName::Internal, "Local file changed during upload (6 of 4 bytes read)"));
+}
+
+#[tokio::test]
+async fn an_upload_that_meets_its_expected_size_succeeds() {
+    let (fake, remote) = setup().await;
+    let mut source = Bytes { size: None, ..Bytes::new(b"abcdefghij") };
+    let options = WriteOptions { expected_size: Some(10), ..create_new() };
+    upload(&remote, b"/home/u/new", &options, &mut source).await.unwrap();
+    assert_eq!(fake.data("/home/u/new"), Some(b"abcdefghij".to_vec()));
+    let resume = WriteOptions {
+        disposition: Disposition::Resume,
+        resume_offset: 10,
+        expected_size: Some(13),
+        ..WriteOptions::default()
+    };
+    upload(&remote, b"/home/u/new", &resume, &mut Bytes::new(b"klm")).await.unwrap();
+    assert_eq!(fake.data("/home/u/new"), Some(b"abcdefghijklm".to_vec()));
+}
+
+#[tokio::test]
 async fn upload_dispositions() {
     let (fake, remote) = setup().await;
     fake.file("/home/u/f", b"old content");

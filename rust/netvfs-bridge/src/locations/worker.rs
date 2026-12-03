@@ -8,11 +8,12 @@
 //!
 //! The worker reports its phase ([`Worker::phase`]) and how a connect attempt ended to its pool's [`StateTracker`]: a failed attempt is recorded unless canceled (`Canceled`, or the request's flag set by the consumer or a stop); a success clears the record.
 //! The record is set before the phase leaves `Connecting`, so the pool never shows the end of a failed attempt as a plain disconnect.
+//! Each time its queue runs empty, the worker raises the idle signal it was started with.
 //!
 //! Shared with the core: only the queue, phase and the connection's cancel handle, under one mutex: a cancel never overlaps or follows the free of the connection, because the thread takes the handle out under it first.
 
 use super::spec::LocationSpec;
-use super::state::{Phase, StateTracker};
+use super::state::{Phase, StateSignal, StateTracker};
 use super::{TaskContext, canceled};
 use crate::Status;
 use netvfs_bridge_proto::{ErrorName, Lane};
@@ -243,6 +244,7 @@ struct Shared<B: Backend> {
     finished: AtomicBool,
     handles: Arc<AtomicUsize>,
     tracker: Arc<StateTracker>,
+    idle: StateSignal,
 }
 
 impl<B: Backend> Shared<B> {
@@ -279,7 +281,7 @@ impl<B: Backend> fmt::Debug for Worker<B> {
 
 impl<B: Backend> Worker<B> {
     /// Starts the thread of a connection to `spec` in `lane`, which reports
-    /// to its pool's `tracker`.
+    /// to its pool's `tracker` and raises `idle` each time its queue runs empty.
     ///
     /// # Errors
     /// The thread could not be started.
@@ -288,6 +290,7 @@ impl<B: Backend> Worker<B> {
         spec: Arc<LocationSpec>,
         lane: Lane,
         tracker: Arc<StateTracker>,
+        idle: StateSignal,
     ) -> io::Result<Self> {
         let shared = Arc::new(Shared {
             backend,
@@ -304,6 +307,7 @@ impl<B: Backend> Worker<B> {
             finished: AtomicBool::new(false),
             handles: Arc::new(AtomicUsize::new(0)),
             tracker,
+            idle,
         });
         let id = WorkerId::next();
         let theirs = Arc::clone(&shared);
@@ -525,6 +529,11 @@ fn run<B: Backend>(shared: &Shared<B>, spec: &LocationSpec, id: WorkerId) {
         let mut state = shared.lock();
         state.running = false;
         state.last_activity = Instant::now();
+        let idle = state.queue.is_empty();
+        drop(state);
+        if idle {
+            shared.idle.raise();
+        }
     }
     local.reset(shared);
     shared.finished.store(true, Ordering::Release);

@@ -218,6 +218,52 @@ async fn make_dir_and_an_existing_name() {
 }
 
 #[tokio::test]
+async fn a_folder_another_client_still_has_open_is_removed_once_its_delete_is_pending() {
+    let (conn, mut peer) = started().await;
+    let c = CancelToken::new();
+    let (r, ()) = tokio::join!(remove_dir(&conn, TREE, units!("d"), &c), async {
+        let reqs = peer.recv().await;
+        let ok = vec![
+            (NtStatus::SUCCESS, created_body(0x10, 0, FID)),
+            (NtStatus::SUCCESS, set_info_body()),
+            (NtStatus::SUCCESS, close_body()),
+        ];
+        answer(&mut peer, &reqs, ok).await;
+        let reqs = peer.recv().await;
+        answer(
+            &mut peer,
+            &reqs,
+            vec![(NtStatus::DELETE_PENDING, vec![]), (NtStatus::DELETE_PENDING, vec![])],
+        )
+        .await;
+    });
+    assert_eq!(r, Ok(()));
+}
+
+#[tokio::test]
+async fn a_removed_folder_whose_path_is_gone_is_removed() {
+    let (conn, mut peer) = started().await;
+    let c = CancelToken::new();
+    let (r, ()) = tokio::join!(remove_dir(&conn, TREE, units!("d"), &c), async {
+        let reqs = peer.recv().await;
+        let ok = vec![
+            (NtStatus::SUCCESS, created_body(0x10, 0, FID)),
+            (NtStatus::SUCCESS, set_info_body()),
+            (NtStatus::SUCCESS, close_body()),
+        ];
+        answer(&mut peer, &reqs, ok).await;
+        let reqs = peer.recv().await;
+        answer(
+            &mut peer,
+            &reqs,
+            vec![(NtStatus::OBJECT_PATH_NOT_FOUND, vec![]), (NtStatus::OBJECT_PATH_NOT_FOUND, vec![])],
+        )
+        .await;
+    });
+    assert_eq!(r, Ok(()));
+}
+
+#[tokio::test]
 async fn remove_file_and_folder() {
     let (conn, mut peer) = started().await;
     let c = CancelToken::new();

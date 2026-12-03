@@ -12,7 +12,8 @@ use hyper_util::rt::TokioIo;
 use netvfs_tls::Client as Tls;
 use netvfs_vfs::{ErrorName, Status};
 use std::convert::Infallible;
-use std::pin::Pin;
+use std::pin::{Pin, pin};
+use std::sync::{Arc, Mutex, PoisonError};
 use std::task::{Context, Poll, ready};
 use std::time::{Duration, Instant};
 use tokio::io::{AsyncBufRead, AsyncRead, ReadBuf};
@@ -87,6 +88,65 @@ impl HttpBody for Body {
     }
 }
 
+#[derive(Debug, Clone)]
+struct HandedOver(Arc<Mutex<tokio::time::Instant>>);
+
+impl HandedOver {
+    fn now() -> Self {
+        Self(Arc::new(Mutex::new(tokio::time::Instant::now())))
+    }
+
+    fn last(&self) -> tokio::time::Instant {
+        *self.0.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+
+    fn touch(&self) {
+        *self.0.lock().unwrap_or_else(PoisonError::into_inner) = tokio::time::Instant::now();
+    }
+
+    async fn within<F: Future>(&self, limit: Duration, work: F) -> Option<F::Output> {
+        let mut work = pin!(work);
+        loop {
+            let last = self.last();
+            let left = limit.saturating_sub(last.elapsed());
+            match tokio::time::timeout(left, &mut work).await {
+                Ok(done) => return Some(done),
+                Err(_elapsed) if self.last() == last => return None,
+                Err(_elapsed) => {}
+            }
+        }
+    }
+}
+
+#[derive(Debug)]
+struct Outgoing {
+    body: Body,
+    handed: HandedOver,
+}
+
+impl HttpBody for Outgoing {
+    type Data = Bytes;
+    type Error = Infallible;
+
+    fn poll_frame(
+        self: Pin<&mut Self>,
+        cx: &mut Context<'_>,
+    ) -> Poll<Option<Result<Frame<Bytes>, Infallible>>> {
+        let this = self.get_mut();
+        let frame = ready!(Pin::new(&mut this.body).poll_frame(cx));
+        this.handed.touch();
+        Poll::Ready(frame)
+    }
+
+    fn is_end_stream(&self) -> bool {
+        self.body.is_end_stream()
+    }
+
+    fn size_hint(&self) -> SizeHint {
+        self.body.size_hint()
+    }
+}
+
 /// One request: method, decoded server path, extra headers, body.
 #[derive(Debug)]
 pub struct Req {
@@ -148,7 +208,7 @@ impl Target {
 
 #[derive(Debug)]
 struct Conn {
-    sender: SendRequest<Body>,
+    sender: SendRequest<Outgoing>,
     busy: bool,
     last: bool,
     idle_since: Instant,
@@ -283,7 +343,7 @@ impl Http {
         })
     }
 
-    fn build(&self, req: &mut Req) -> Result<Request<Body>, Status> {
+    fn build(&self, req: &mut Req, handed: &HandedOver) -> Result<Request<Outgoing>, Status> {
         let mut b = Request::builder().method(req.method.clone()).uri(encode(&req.path));
         b = b.header(HOST, self.host.clone()).header(USER_AGENT, HeaderValue::from_static(AGENT));
         if let Some(auth) = &self.auth {
@@ -295,10 +355,13 @@ impl Http {
         for (name, value) in &req.headers {
             b = b.header(name, value);
         }
-        b.body(req.body.take()).map_err(|e| Status::internal(format!("Cannot build the request: {e}")))
+        b.body(Outgoing { body: req.body.take(), handed: handed.clone() })
+            .map_err(|e| Status::internal(format!("Cannot build the request: {e}")))
     }
 
     /// Sends `req` and returns the answer head; the body is the caller's to read, then [`done`](Self::done).
+    /// The request timeout bounds each wait: for the connection and the first body chunk, between body chunks
+    /// handed over, for the answer head after the body.
     /// A request that fails on a reused connection before any answer is sent once more on a new one when its
     /// body allows.
     ///
@@ -314,29 +377,31 @@ impl Http {
             self.open().await?;
         }
         loop {
-            let request = self.build(&mut req)?;
+            let handed = HandedOver::now();
+            let request = self.build(&mut req, &handed)?;
             let timeout = self.target.request_timeout;
             let conn = self.conn.as_mut().ok_or_else(|| lost("no connection"))?;
             conn.busy = true;
-            let sent = tokio::time::timeout(timeout, async {
-                conn.sender.ready().await?;
-                conn.sender.send_request(request).await
-            })
-            .await;
+            let sent = handed
+                .within(timeout, async {
+                    conn.sender.ready().await?;
+                    conn.sender.send_request(request).await
+                })
+                .await;
             match sent {
-                Ok(Ok(response)) => {
+                Some(Ok(response)) => {
                     conn.last = ends_connection(&response);
                     return Ok(response);
                 }
-                Ok(Err(e)) if !fresh && replayable && dropped_unanswered(&e) => {
+                Some(Err(e)) if !fresh && replayable && dropped_unanswered(&e) => {
                     self.open().await?;
                     fresh = true;
                 }
-                Ok(Err(e)) => {
+                Some(Err(e)) => {
                     self.conn = None;
                     return Err(lost(e.to_string()));
                 }
-                Err(_elapsed) => {
+                None => {
                     self.conn = None;
                     return Err(timed_out());
                 }
