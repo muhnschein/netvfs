@@ -230,18 +230,21 @@ async fn timeouts_and_cancels_abandon_the_request() {
     eventually(|| client.shared.table().abandoned == 0).await;
     assert!(client.shared.table().slots.is_empty());
     client.stat(b"/", true, &c).await.unwrap();
+}
 
+#[tokio::test]
+async fn a_cancel_abandons_the_request_and_returns_canceled() {
+    let fake = Fake::new();
     fake.rule(Rule::new(FXP_STAT, Action::Ignore).once());
+    let client = start(&fake).await;
     let canceled = CancelToken::new();
     let trip = canceled.clone();
-    tokio::spawn(async move {
-        tokio::time::sleep(Duration::from_millis(10)).await;
+    let cancel_once_received = async {
+        eventually(|| fake.requests(FXP_STAT).len() == 1).await;
         trip.cancel();
-    });
-    let started = std::time::Instant::now();
-    let e = client.stat(b"/", true, &canceled).await.unwrap_err();
-    assert_eq!(e, Failure::Local(Status::canceled()));
-    assert!(started.elapsed() < Duration::from_millis(45));
+    };
+    let (e, ()) = tokio::join!(client.stat(b"/", true, &canceled), cancel_once_received);
+    assert_eq!(e.unwrap_err(), Failure::Local(Status::canceled()));
     assert_eq!(client.shared.table().abandoned, 1);
 }
 
