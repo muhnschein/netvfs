@@ -15,6 +15,7 @@
 ### SMB
 
 - Pipe and printer shares, such as IPC$, can no longer be opened as folders; only disk shares can. A sign-in onto such a share is refused.
+- After the server drops a share or ends the session (for example a Samba "close-share" or an expired session), the connection is replaced at once instead of every call failing for about a minute.
 
 ## 2.0.1 - 2026-12-01
 
