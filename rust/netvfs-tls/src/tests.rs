@@ -312,6 +312,15 @@ async fn names_resolve_and_closed_ports_are_unreachable() {
     assert_eq!(connect_tcp(&[], LONG).await.unwrap_err().name, ErrorName::NetworkUnreachable);
 }
 
+#[tokio::test]
+async fn a_server_whose_first_address_never_answers_is_reached_on_the_next() {
+    let hole = netvfs_faults::Blackhole::open().await.unwrap();
+    let listener = TcpListener::bind((Ipv4Addr::LOCALHOST, 0)).await.unwrap();
+    let live = listener.local_addr().unwrap();
+    let tcp = connect_tcp(&[hole.addr(), live], LONG).await.unwrap();
+    assert_eq!(tcp.peer_addr().unwrap(), live);
+}
+
 #[test]
 fn the_system_store_loads_once() {
     let a = system_roots();

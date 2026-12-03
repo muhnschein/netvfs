@@ -568,6 +568,12 @@ impl<B: Backend> PoolSet<B> {
         self.notify_released(host);
     }
 
+    /// Whether [`PoolSet::maintain`] has work: connections open or closing.
+    #[must_use]
+    pub fn needs_maintenance(&self) -> bool {
+        self.closing() > 0 || self.pools.iter().any(|p| p.connection_count() > 0)
+    }
+
     /// Stopped connections whose threads have not finished yet.
     #[must_use]
     pub fn closing(&self) -> usize {
