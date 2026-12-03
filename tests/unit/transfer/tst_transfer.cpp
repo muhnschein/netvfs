@@ -110,6 +110,45 @@ private slots:
         QCOMPARE(server->log, expected);
     }
 
+    void uploadLeavesAnExistingPartialFileAlone()
+    {
+        server->addFile(QStringLiteral("dir/b.tar.partial"), "someone else's");
+        QByteArray data = pattern(1000);
+        QBuffer buffer(&data);
+        buffer.open(QIODevice::ReadOnly);
+        QVERIFY(Transfer::upload(backend.data(), &buffer, data.size(), QStringLiteral("dir/b.tar")).ok());
+        QCOMPARE(server->fileData(QStringLiteral("dir/b.tar")), data);
+        QCOMPARE(server->fileData(QStringLiteral("dir/b.tar.partial")), QByteArray("someone else's"));
+        const QStringList uploads = server->log.filter(QStringLiteral("upload:"));
+        QCOMPARE(uploads.size(), 2);
+        QCOMPARE(uploads.at(0), QStringLiteral("upload:dir/b.tar.partial"));
+        QVERIFY2(QRegularExpression(QStringLiteral("^upload:dir/b\\.tar\\.[0-9a-f]{8}\\.partial$")).match(uploads.at(1)).hasMatch(),
+                 qPrintable(uploads.at(1)));
+        const QString unique = uploads.at(1).mid(int(sizeof("upload:") - 1));
+        QVERIFY(!server->exists(unique));
+
+        server->failUploadAfterBytes = 10;
+        buffer.seek(0);
+        QCOMPARE(Transfer::upload(backend.data(), &buffer, data.size(), QStringLiteral("dir/c.tar")).error(),
+                 Error::ConnectionLost);
+        server->addFile(QStringLiteral("dir/c.tar.partial"), "kept");
+        server->failUploadAfterBytes = 10;
+        buffer.seek(0);
+        QCOMPARE(Transfer::upload(backend.data(), &buffer, data.size(), QStringLiteral("dir/c.tar")).error(),
+                 Error::ConnectionLost);
+        QCOMPARE(server->fileData(QStringLiteral("dir/c.tar.partial")), QByteArray("kept"));
+        QCOMPARE(server->log.filter(QRegularExpression(QStringLiteral("^removeFile:dir/c\\.tar\\.[0-9a-f]{8}\\.partial$"))).size(), 1);
+
+        server->log.clear();
+        server->failOps.insert(QStringLiteral("upload:dir/c.tar.partial"), Result(Error::AlreadyExists));
+        server->failOps.insert(QStringLiteral("upload"), Result(Error::AlreadyExists));
+        buffer.seek(0);
+        QCOMPARE(Transfer::upload(backend.data(), &buffer, data.size(), QStringLiteral("dir/c.tar")).error(),
+                 Error::AlreadyExists);
+        QCOMPARE(server->log.filter(QStringLiteral("upload:")).size(), 2);
+        QVERIFY(server->log.filter(QStringLiteral("removeFile:")).isEmpty());
+    }
+
     void noSpaceBeforeTransfer()
     {
         server->freeBytes = 10;

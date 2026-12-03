@@ -25,8 +25,10 @@ struct TransferPolicy {
 };
 
 // Free-space check, upload to the temporary name, size check against bytes sent, rename to
-// "<final>" with policy.commitMode. Temporary removed (best effort) on failure, except canceled or
-// failed resumable upload, which keeps it. `size` -1: unknown, free-space check skipped.
+// "<final>" with policy.commitMode. Without tempName or resume the temporary "<final>.partial" is
+// created new, never replaced: when it exists, "<final>.<random>.partial" is created instead.
+// Temporary removed (best effort) on failure, except canceled or failed resumable upload, which
+// keeps it. `size` -1: unknown, free-space check skipped.
 NETVFS_EXPORT Result upload(Backend *backend, QIODevice *source, qint64 size,
                             const QString &finalPath, Progress *progress = nullptr,
                             const TransferPolicy &policy = TransferPolicy());
