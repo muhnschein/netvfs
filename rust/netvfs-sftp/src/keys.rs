@@ -6,8 +6,9 @@
 //! key whose passphrase protection would take minutes (or more memory than a phone has) to open, before the
 //! passphrase is asked for.
 
-use data_encoding::BASE64;
+use data_encoding::{BASE64, BASE64_MIME};
 use netvfs_vfs::{ErrorName, Status};
+use pkcs8::der::Decode;
 use pkcs8::pkcs5::{EncryptionScheme, pbes2};
 use russh::keys::ssh_key::{Kdf, LineEnding};
 use russh::keys::{Algorithm, EcdsaCurve, HashAlg, PrivateKey, PublicKey};
@@ -105,19 +106,25 @@ fn too_costly() -> Status {
 fn check_bcrypt_cost(kdf: &Kdf) -> Result<(), Status> {
     match kdf {
         Kdf::Bcrypt { rounds, .. } if *rounds > MAX_BCRYPT_ROUNDS => Err(too_costly()),
-        _ => Ok(()),
+        Kdf::None | Kdf::Bcrypt { .. } => Ok(()),
+        _ => Err(unusable()),
     }
 }
 
-fn check_pkcs8_cost(text: &str) -> Result<(), Status> {
-    let Ok((_label, document)) = pkcs8::SecretDocument::from_pem(text) else {
-        return Ok(());
-    };
-    let Ok(info) = document.decode_msg::<pkcs8::EncryptedPrivateKeyInfoRef<'_>>() else {
-        return Ok(());
-    };
+fn pkcs8_encrypted_der(text: &str) -> Result<Vec<u8>, Status> {
+    let body: String = text
+        .lines()
+        .skip_while(|l| *l != PKCS8_ENCRYPTED_BEGIN)
+        .skip(1)
+        .take_while(|l| !l.starts_with("-----END "))
+        .collect();
+    BASE64_MIME.decode(body.as_bytes()).map_err(|_not_base64| unusable())
+}
+
+fn check_pkcs8_cost(der: &[u8]) -> Result<(), Status> {
+    let info = pkcs8::EncryptedPrivateKeyInfoRef::from_der(der).map_err(|_unreadable| unusable())?;
     let EncryptionScheme::Pbes2(parameters) = info.encryption_algorithm else {
-        return Ok(());
+        return Err(unusable());
     };
     let within = match parameters.kdf {
         pbes2::Kdf::Pbkdf2(p) => p.iteration_count <= MAX_PBKDF2_ITERATIONS,
@@ -125,7 +132,7 @@ fn check_pkcs8_cost(text: &str) -> Result<(), Status> {
             let memory = 128u64.saturating_mul(u64::from(p.block_size)).saturating_mul(p.cost_parameter);
             memory <= MAX_SCRYPT_MEMORY && p.parallelization <= MAX_SCRYPT_PARALLELISM
         }
-        _ => true,
+        _ => false,
     };
     if within { Ok(()) } else { Err(too_costly()) }
 }
@@ -222,14 +229,12 @@ pub fn read_private_key(file: &[u8], passphrase: &[u8]) -> Result<PrivateKey, St
             }
         }
         Armour::Pkcs8Encrypted => {
-            check_pkcs8_cost(text)?;
+            let der = pkcs8_encrypted_der(text)?;
+            check_pkcs8_cost(&der)?;
             if passphrase.is_empty() {
                 return Err(passphrase_needed());
             }
-            let Ok(passphrase) = std::str::from_utf8(passphrase) else {
-                return Err(wrong_passphrase());
-            };
-            russh::keys::decode_secret_key(text, Some(passphrase)).map_err(|e| match e {
+            russh::keys::pkcs8::decode_pkcs8(&der, Some(passphrase)).map_err(|e| match e {
                 russh::keys::Error::Pkcs8(_) => wrong_passphrase(),
                 other => decoding_failure(&other),
             })?
