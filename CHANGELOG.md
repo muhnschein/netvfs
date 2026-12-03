@@ -21,6 +21,7 @@
 - Pipe and printer shares, such as IPC$, can no longer be opened as folders; only disk shares can. A sign-in onto such a share is refused.
 - After the server drops a share or ends the session (for example a Samba "close-share" or an expired session), the connection is replaced at once instead of every call failing for about a minute.
 - Removing a folder that another computer still has open is no longer reported as failed.
+- A folder listing stops with an error after 200,000 entries, as on WebDAV and FTPS, so a faulty server can no longer keep a listing running and growing forever.
 
 ### Security
 
