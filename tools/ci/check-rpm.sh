@@ -118,7 +118,8 @@ else
         *libnetvfs-smb.so*) ;;
         *) fail "libnetvfs-smb.so is not a plugin of libnetvfs-rs.so" ;;
     esac
-    sh tools/ci/check-rs-lib.sh "$work/main$rs_path" "$target_glibc" "$rs_path" $rs_plugins \
+    rs_core=$(find "$work/main" -name 'libnetvfs.so.*' -type f | head -n 1)
+    sh tools/ci/check-rs-lib.sh "$work/main$rs_path" "$target_glibc" "$rs_path" $rs_plugins "$rs_core" \
         || fail "libnetvfs-rs.so: see above"
 fi
 

@@ -910,6 +910,7 @@ private slots:
 
 int main(int argc, char **argv)
 {
+    qputenv("NETVFS_RS_LIB", NETVFS_TEST_RS_LIB);
     QCoreApplication app(argc, argv);
     int status = runDnsMessageTests(argc, argv);
     TestDiscovery discoveryTests;

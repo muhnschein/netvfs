@@ -12,6 +12,7 @@ cargo-fuzz = true
 [dependencies]
 libfuzzer-sys = "0.4"
 netvfs-accounts = { path = "../netvfs-accounts" }
+netvfs-backend = { path = "../netvfs-backend" }
 netvfs-bridge = { path = "../netvfs-bridge", features = ["testing"] }
 netvfs-bridge-proto = { path = "../netvfs-bridge-proto" }
 netvfs-smb = { path = "../netvfs-smb" }
@@ -147,6 +148,13 @@ bench = false
 [[bin]]
 name = "ftps_replies"
 path = "fuzz_targets/ftps_replies.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "dns_message"
+path = "fuzz_targets/dns_message.rs"
 test = false
 doc = false
 bench = false

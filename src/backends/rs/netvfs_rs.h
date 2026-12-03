@@ -42,6 +42,37 @@ typedef struct nvr_key {
     nvb_bytes fingerprint;
 } nvr_key;
 
+#define NVR_DNS_QUESTION 0
+#define NVR_DNS_ANSWER 1
+#define NVR_DNS_AUTHORITY 2
+#define NVR_DNS_ADDITIONAL 3
+
+typedef struct nvr_dns_record {
+    nvb_bytes name;
+    nvb_bytes target;
+    nvb_bytes data;
+    const nvb_bytes *txt;
+    size_t n_txt;
+    uint32_t ttl;
+    uint16_t section;
+    uint16_t type;
+    uint16_t cls;
+    uint16_t priority;
+    uint16_t weight;
+    uint16_t port;
+    uint8_t address[16];
+    uint8_t top_bit;
+} nvr_dns_record;
+
+typedef struct nvr_dns_message {
+    const nvr_dns_record *records;
+    size_t n_records;
+    uint16_t id;
+    uint16_t flags;
+} nvr_dns_message;
+
+typedef void (*nvr_dns_sink_fn)(void *ctx, const nvr_dns_message *message);
+
 typedef struct nvr_table {
     void (*free)(void *p);
     void (*reply_set)(nvb_reply *r, const nvb_bytes *answers, size_t n);
@@ -93,6 +124,8 @@ typedef struct nvr_table {
     nvb_error *(*search)(nvr_conn *c, nvb_bytes root, nvb_bytes text, uint32_t limit,
                          nvb_list_sink_fn sink, void *ctx);
     int32_t (*alive)(nvr_conn *c);
+
+    nvb_error *(*dns_decode)(nvb_bytes packet, nvr_dns_sink_fn sink, void *ctx);
 } nvr_table;
 
 typedef const nvr_table *(*nvr_get_fn)(void);
