@@ -81,6 +81,7 @@ public:
     Q_INVOKABLE QString attentionText(const QString &state) const;
 
     Q_INVOKABLE QVariantMap identityFromPin(const QString &pin) const;
+    Q_INVOKABLE bool trustedBySystem(const QString &pin, const QVariantMap &identity) const;
     Q_INVOKABLE QString seenPin(const QString &provider, const QVariantMap &configuration) const;
 
     Q_INVOKABLE QString hostKeyHint(const QString &algorithm) const;
