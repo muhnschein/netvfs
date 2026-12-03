@@ -414,6 +414,9 @@ private slots:
                  QVariantMap({ { QStringLiteral("host_key"), tlsPin } }));
         QVERIFY(helpers.identityFromPin(QStringLiteral("garbage")).isEmpty());
         QVERIFY(helpers.identityFromPin(QString()).isEmpty());
+        QVERIFY(helpers.trustedBySystem(QString(), certificate));
+        QVERIFY(!helpers.trustedBySystem(tlsPin, certificate));
+        QVERIFY(!helpers.trustedBySystem(QString(), identity));
 
         ServerIdentity seen;
         seen.algorithm = QStringLiteral("ssh-rsa");
