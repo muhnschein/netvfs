@@ -236,5 +236,12 @@
     "search": "triplet(mode, 6, (mode & ModeSetUid) != 0, QLatin1Char('s'))",
     "replace": "triplet(mode, 6, false, QLatin1Char('s'))",
     "test": "build/tests/unit/cli/tst_cli"
+  },
+  {
+    "name": "error text printed raw",
+    "file": "src/cli/cli.cpp",
+    "search": "sanitizeForTerminal(result.toString())",
+    "replace": "result.toString()",
+    "test": "build/tests/unit/cli/tst_cli"
   }
 ]
