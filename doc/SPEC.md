@@ -176,7 +176,7 @@ SMB 3.1.1 only, NEGOTIATE offers 0x0311 alone, preauth SHA-512; ciphers AES-128-
 ## Budgets
 
 - `cancel()` from any thread ends in-flight call with `Canceled` within 2 s on healthy connection (Rust: 1 s grace then call dropped).
-- Timeouts: connect 15 s, single request 60 s; no automatic retry in library (bridge's one read retry: Budgets pools line). SMB request timeout ends connection.
+- Timeouts: connect 15 s, single request 60 s (WebDAV: each wait: each body chunk sent or read, answer head after body; long transfer fails only when server stalls); no automatic retry in library (bridge's one read retry: Budgets pools line). SMB request timeout ends connection.
 - Transfers stream in bounded memory. SFTP: 16 requests in flight, chunks ≤ 256 KiB (32 KiB without `limits@openssh.com`), read-ahead ≤ 4 MiB. SMB: ≤ 4 MiB in flight, chunks ≤ 1 MiB. WebDAV: one request per connection at a time, chunks 256 KiB. FTPS: one transfer per connection, chunks 256 KiB.
 - Backend calls block; one thread at a time per backend; owner keeps event loop running.
 - Bridge per consumer: 64 concurrent requests, 16 handles, 8 jobs, `ListBatch` ≤ 512 entries or 1 MiB, `Read` ≤ 1 MiB; over → `TooManyConnections` + `retryAfterMs`. Message header > 2 MiB or > 2 fds closes connection before body; ≤ 16 received messages waiting. Outgoing in order, only as fast as consumer reads: batches pause at 4 MiB unwritten, reading stops at 64 queued.
