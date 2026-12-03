@@ -1,30 +1,31 @@
 // SPDX-License-Identifier: LGPL-2.1-or-later
 #include "secure.h"
 
-#include <cstring>
+#include <cstddef>
 
 namespace NetVfs {
 
 namespace {
-void wipeBytes(char *data, size_t count)
+template <typename Unit>
+void wipeUnits(Unit *data, size_t count)
 {
-    volatile char *p = data;
+    volatile Unit *p = data;
     while (count--)
-        *p++ = 0;
+        *p++ = Unit {};
 }
 }
 
 void secureWipe(QByteArray &data)
 {
-    if (!data.isEmpty())
-        wipeBytes(data.data(), static_cast<size_t>(data.size()));
+    if (data.data_ptr()->alloc != 0)
+        wipeUnits(data.data_ptr()->data(), static_cast<size_t>(data.size()));
     data.clear();
 }
 
 void secureWipe(QString &data)
 {
-    if (!data.isEmpty())
-        data.fill(QChar());
+    if (data.data_ptr()->alloc != 0)
+        wipeUnits(data.data_ptr()->data(), static_cast<size_t>(data.size()));
     data.clear();
 }
 

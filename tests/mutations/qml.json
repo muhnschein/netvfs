@@ -189,6 +189,13 @@
     "test": "build/tests/unit/qml/helpers/tst_qmlhelpers"
   },
   {
+    "name": "probe wipes the caller's secret",
+    "file": "src/qml/netvfsprobe.cpp",
+    "search": "    QByteArray bytes = map.value(QStringLiteral(\"secret\")).toString().toUtf8();",
+    "replace": "    QString secret = map.value(QStringLiteral(\"secret\")).toString();\n    QByteArray bytes = secret.toUtf8();\n    secureWipe(secret);",
+    "test": "dbus-run-session -- build/tests/unit/qml/probe/tst_qmlprobe"
+  },
+  {
     "name": "server without a pin counts as trusted by the system for any key kind",
     "file": "src/qml/netvfshelpers.cpp",
     "search": "    return pin.isEmpty() && identity.value(QStringLiteral(\"kind\")).toString() == QLatin1String(\"tls\");",

@@ -40,6 +40,7 @@
 - A program on the phone can no longer make every network location vanish from apps by recording oversized server keys on accounts.
 - An app allowed only to add files can no longer read a file's size, dates and owner by asking whether it changed.
 - Copying or uploading a file no longer overwrites or deletes an existing file named like its temporary copy ("name.partial"), so an app allowed only to add files can no longer destroy such a file.
+- Passwords fetched from the phone's account store are now cleared from memory after use, as intended; before, only a copy was cleared.
 - Installing an SSH key on a server whose authorized_keys file is larger than 1 MiB is refused instead of loading the whole file into memory.
 
 ### FTPS

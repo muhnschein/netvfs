@@ -56,7 +56,7 @@ public:
 private:
     static void fill(SshKeyMaterial *out, const QString &algorithm)
     {
-        out->privateKey = PrivateKey;
+        out->privateKey = QByteArray(PrivateKey.constData(), PrivateKey.size());
         out->algorithm = algorithm;
         out->publicLine = PublicLine;
         out->fingerprint = QStringLiteral("SHA256:fake");

@@ -238,6 +238,13 @@
     "test": "build/tests/unit/cli/tst_cli"
   },
   {
+    "name": "prompt answer shares the wiped line",
+    "file": "src/cli/cliprompt.cpp",
+    "search": "    *answer = QByteArray(line.constData(), line.size());",
+    "replace": "    *answer = line;",
+    "test": "build/tests/unit/cli/tst_cli"
+  },
+  {
     "name": "echo not restored on signal",
     "file": "src/cli/cliprompt.cpp",
     "search": "    if (state.fd >= 0)\n        ::tcsetattr(state.fd, TCSAFLUSH, &state.shown);",
