@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+- Updating no longer fails with "installed netvfs-devel-2.0.0-1 requires 'netvfs = 2.0.0-1'" on phones that got netvfs-devel from an earlier release: the update removes that package. Thanks to doctorflynt, PatsJolla and cedrix for their reports.
+
+### SFTP
+
+- Renaming a file with Replace onto itself under another name, such as a change of upper or lower case or a path through a linked folder, no longer deletes it.
+
 ### WebDAV and Nextcloud
 
 - Uploads that take longer than a minute no longer fail with "The server did not answer in time".
