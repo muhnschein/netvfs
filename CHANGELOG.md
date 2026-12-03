@@ -11,6 +11,7 @@
 ### WebDAV and Nextcloud
 
 - Uploads that take longer than a minute no longer fail with "The server did not answer in time".
+- Removing a folder that looks empty no longer deletes files in it that the server names in a way the app cannot read, such as a bare "%" in the name. The folder is left alone instead, and moving a file onto such a folder no longer replaces it.
 
 ### SMB
 
