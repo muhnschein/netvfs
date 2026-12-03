@@ -26,6 +26,7 @@
 
 ### Security
 
+- Narrowing or revoking an app's access in Settings now takes effect even when the bridge can no longer watch its settings file, for example after an app used up the system's file watches: the bridge then reads the file before each call. Calls the app sent just before a narrowing are no longer carried out.
 - An encrypted SSH key file with unusually long or short lines no longer slips past the limit on how long opening a key may take; such a file could keep the phone busy for hours.
 - An app allowed only to add files can no longer take over someone else's file by cancelling an upload or copy onto its name.
 - A program on the phone can no longer make every network location vanish from apps by recording oversized server keys on accounts.
