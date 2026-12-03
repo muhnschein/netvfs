@@ -103,6 +103,7 @@ const TESTS: &[(&str, Test)] = &[
     ("ffi_nearby_lives_on_the_qt_thread", ffi_nearby_lives_on_the_qt_thread),
     ("cancel_copy_across", cancel_copy_across),
     ("cancel_pending_job", cancel_pending_job),
+    ("pending_job_runs_once_another_account_is_idle", pending_job_runs_once_another_account_is_idle),
     ("idle_exit_after_a_tap", idle_exit_after_a_tap),
     ("debug_output", debug_output),
 ];
@@ -1985,6 +1986,50 @@ fn cancel_pending_job(h: &Harness) {
         assert_eq!(finished(&mut signals, pending).await.0, "Canceled");
         assert_eq!(probe.wait_until(WAIT, |n| n.jobs == 4).await.unwrap().jobs, 4);
         drop(pipes);
+    });
+}
+
+fn pending_job_runs_once_another_account_is_idle(h: &Harness) {
+    let f = Fixture::new(h, Consent::all(FULL));
+    let mut accounts = f.accounts.state();
+    accounts.accounts.push(FakeAccounts::fake_account(2));
+    accounts.accounts.push(FakeAccounts::fake_account(3));
+    drop(accounts);
+    f.accounts_changed();
+    h.fake.add_file(b"/big", &vec![b'x'; 4 << 20]);
+    block_on(async {
+        let c = f.hello_client().await;
+        let mut signals = c.signals();
+        let probe = f.probe();
+        let started = Instant::now();
+        while c.proxy().list_locations().await.unwrap().len() < 3 {
+            assert!(started.elapsed() < WAIT, "accounts 2 and 3 never came");
+            tokio::time::sleep(Duration::from_millis(20)).await;
+        }
+        let mut pipes = Vec::new();
+        let mut download = async |loc: &str| {
+            let (reader, writer) = std::io::pipe().unwrap();
+            let job = c.proxy().download(loc, b"/big", Fd::from(writer.as_fd()), &no_opts()).await.unwrap();
+            pipes.push(reader);
+            job
+        };
+        for loc in [ACCOUNT_LOC, ACCOUNT_LOC, "account:2", "account:2"] {
+            download(loc).await;
+        }
+        assert_eq!(POOL_PER_HOST, 4);
+        let pending = download("account:3").await;
+        assert_eq!(probe.wait_until(WAIT, |n| n.jobs == 5).await.unwrap().jobs, 5);
+        assert!(wait_for(WAIT, || h.fake.live_backends() == 4).await);
+        let readers: Vec<_> = pipes
+            .into_iter()
+            .map(|mut pipe| {
+                std::thread::spawn(move || std::io::copy(&mut pipe, &mut std::io::sink()).unwrap())
+            })
+            .collect();
+        assert_eq!(finished(&mut signals, pending).await.0, "");
+        for reader in readers {
+            assert_eq!(reader.join().unwrap(), 4 << 20);
+        }
     });
 }
 
