@@ -34,6 +34,10 @@
 
 - An upload whose data stops early, such as a copy from another server that breaks off, now fails instead of reporting the shorter file as complete.
 
+### WebDAV and FTPS
+
+- Servers with an older kind of self-signed certificate (X.509 version 1, found on some older NAS boxes) can now be accepted and pinned, instead of every connection failing with "The TLS handshake failed".
+
 ### Bridge
 
 - With two accounts on one server, work for one account starts as soon as the other account's transfers end, instead of up to a minute later.
