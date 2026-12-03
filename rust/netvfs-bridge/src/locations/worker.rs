@@ -208,18 +208,19 @@ pub fn retrying<B: Backend, T: Attempted + 'static>(
 /// A work item.
 pub type Work<B> = Box<dyn for<'a> FnOnce(Turn<'a, B>) -> Result<(), Status> + Send>;
 
+/// Whether an item that ends with `name` drops the connection.
+#[must_use]
+pub const fn drops_connection_on(name: ErrorName) -> bool {
+    matches!(
+        name,
+        ErrorName::Canceled | ErrorName::ConnectionLost | ErrorName::Timeout | ErrorName::NetworkUnreachable
+    )
+}
+
 /// Whether a result drops the connection.
 #[must_use]
 pub fn drops_connection(result: &Result<(), Status>) -> bool {
-    result.as_ref().is_err_and(|s| {
-        matches!(
-            s.name,
-            ErrorName::Canceled
-                | ErrorName::ConnectionLost
-                | ErrorName::Timeout
-                | ErrorName::NetworkUnreachable
-        )
-    })
+    result.as_ref().is_err_and(|s| drops_connection_on(s.name))
 }
 
 struct Item<B: Backend> {

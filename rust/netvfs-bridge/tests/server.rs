@@ -1290,13 +1290,17 @@ fn reads_run_once_more_when_a_reused_connection_is_lost(h: &Harness) {
         fake.fail_op("openRead", ErrorName::ConnectionLost);
         let (handle, size) = p.open_read(ACCOUNT_LOC, b"/r/a.txt", "interactive").await.unwrap();
         assert_eq!((size, p.read(handle, 0, 3).await.unwrap()), (3, b"abc".to_vec()));
-        assert_eq!(fake.log_count("connect"), connects + 3);
+        fake.fail_op("lstat", ErrorName::ConnectionLost);
+        let job = p.check(ACCOUNT_LOC, &[folder(b"/r", b"", -1)], "interactive").await.unwrap();
+        let (results, error, _) = checked(&mut signals, job).await;
+        assert_eq!((error.as_str(), results.len(), results[0].children.len()), ("", 1, 2));
+        assert_eq!(fake.log_count("connect"), connects + 4);
         fake.fail_op("stat", ErrorName::Timeout);
         assert_eq!(
             error_name(&p.stat(ACCOUNT_LOC, b"/r/a.txt", true, "interactive").await),
             name(ErrorName::Timeout)
         );
-        assert_eq!(fake.log_count("connect"), connects + 3);
+        assert_eq!(fake.log_count("connect"), connects + 4);
     });
 }
 
@@ -1324,7 +1328,16 @@ fn writes_and_reads_already_answering_are_not_run_again(h: &Harness) {
         let request = p.list(ACCOUNT_LOC, b"/m", "interactive", 100).await.unwrap();
         assert_eq!(listed(&mut signals, request).await, (100, "ConnectionLost".to_owned()));
         assert_eq!(p.stat(ACCOUNT_LOC, b"/m", true, "interactive").await.unwrap().name, b"m");
-        assert_eq!(fake.log_count("connect"), connects + 1);
+        let mut items = vec![folder(b"/m", b"", -1); 64];
+        items.push(folder(b"/n", b"", -1));
+        fake.fail_op("lstat:n", ErrorName::ConnectionLost);
+        let job = p.check(ACCOUNT_LOC, &items, "interactive").await.unwrap();
+        let (results, error, _) = checked(&mut signals, job).await;
+        assert_eq!(error, "ConnectionLost");
+        assert!(!results.is_empty());
+        assert_eq!(fake.log_count("lstat:n"), 1);
+        assert_eq!(p.stat(ACCOUNT_LOC, b"/m", true, "interactive").await.unwrap().name, b"m");
+        assert_eq!(fake.log_count("connect"), connects + 2);
     });
 }
 

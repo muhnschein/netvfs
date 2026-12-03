@@ -221,9 +221,10 @@ impl Core {
         let Some(started) = self.start_job(sid, reply) else { return };
         let job = started.0;
         let now_ms = super::own::now_ms();
-        self.run_job(sid, (loc, lane), started, move |conn, cancel| {
-            let outbox: Outbox = outbox;
-            check(conn, (&items, &folders_only, now_ms), outbox.flow(), cancel, check_batches(&outbox, job))
+        self.run_read_job(sid, (loc, lane), started, move |conn, cancel, sent| {
+            let outbox: &Outbox = &outbox;
+            let what = (items.as_slice(), folders_only.as_slice(), now_ms);
+            check(conn, what, outbox.flow(), cancel, noting(sent, check_batches(outbox, job)))
         });
     }
 

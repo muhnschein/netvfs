@@ -7,11 +7,14 @@ use crate::server::FlowBudget;
 use crate::server::args::CheckItem;
 use crate::server::paths::normalize;
 use crate::status::Status;
-use netvfs_bridge_proto::limits::CHECK_RACY_MS;
+use netvfs_bridge_proto::limits::{CHECK_RACY_MS, MAX_LIST_BATCH_BYTES};
 use netvfs_bridge_proto::wire::entry_kind;
 use netvfs_bridge_proto::{ErrorName, WireCheckResult, WireEntry};
 use std::collections::HashMap;
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
+use std::sync::mpsc::{self, RecvTimeoutError};
+use std::thread;
+use std::time::Duration;
 
 const NOW: i64 = 1_800_000_000_000;
 const OLD: i64 = 1_700_000_000_000;
@@ -209,4 +212,197 @@ fn result_size_counts_path_error_and_every_entry() {
         children: vec![e.clone(), e.clone()],
     };
     assert_eq!(result_wire_size(&r), RESULT_FIXED_BYTES + 3 * entry_wire_size(&e) + 8);
+}
+
+#[derive(Default)]
+struct Failing {
+    stat: Option<ErrorName>,
+    list: Option<(usize, ErrorName)>,
+    stats: usize,
+    lists: usize,
+}
+
+impl Folders for Failing {
+    fn stat(&mut self, _: &[u8]) -> Result<WireEntry, Status> {
+        self.stats += 1;
+        if let Some(name) = self.stat {
+            return Err(Status::new(name, "failed"));
+        }
+        let mut entry = WireEntry::unknown(b"d", entry_kind::DIRECTORY);
+        entry.etag = b"new".to_vec();
+        Ok(entry)
+    }
+
+    fn list(&mut self, _: &[u8], sink: &mut dyn FnMut(&[WireEntry]) -> bool) -> Result<(), Status> {
+        self.lists += 1;
+        let (count, failure) = match self.list {
+            Some((count, name)) if self.lists == 1 => (count, Some(name)),
+            _ => (1, None),
+        };
+        let chunk = vec![WireEntry::unknown(b"f", entry_kind::FILE); 100];
+        for start in (0..count).step_by(100) {
+            if !sink(&chunk[..(count - start).min(100)]) {
+                return Err(crate::locations::canceled());
+            }
+        }
+        failure.map_or(Ok(()), |name| Err(Status::new(name, "failed")))
+    }
+}
+
+fn run_failing(failing: &mut Failing, paths: &[&str]) -> (JobOutcome, Vec<WireCheckResult>) {
+    let items: Vec<CheckItem> = paths.iter().map(|p| item(p, "old", None)).collect();
+    let budget = FlowBudget::new(usize::MAX);
+    let cancel = AtomicBool::new(false);
+    let mut results = Vec::new();
+    let outcome = check(failing, (&items, &vec![false; items.len()], NOW), &budget, &cancel, |batch, _| {
+        results.extend(batch);
+        true
+    });
+    (outcome, results)
+}
+
+#[test]
+fn a_lost_connection_ends_the_check() {
+    for name in [ErrorName::ConnectionLost, ErrorName::Timeout, ErrorName::NetworkUnreachable] {
+        let mut stat_lost = Failing { stat: Some(name), ..Failing::default() };
+        let (outcome, results) = run_failing(&mut stat_lost, &["/a", "/b", "/c"]);
+        assert_eq!((stat_lost.stats, outcome.result.map_err(|e| e.name)), (1, Err(name)), "{name:?} in stat");
+        assert!(results.is_empty(), "{name:?} in stat");
+        let mut list_lost = Failing { list: Some((0, name)), ..Failing::default() };
+        let (outcome, results) = run_failing(&mut list_lost, &["/a", "/b", "/c"]);
+        assert_eq!(
+            (list_lost.stats, list_lost.lists, outcome.result.map_err(|e| e.name)),
+            (1, 1, Err(name)),
+            "{name:?} in list"
+        );
+        assert!(results.is_empty(), "{name:?} in list");
+    }
+}
+
+#[test]
+fn a_folder_that_fails_while_listing_fails_alone_after_what_was_sent() {
+    let mut failing = Failing { list: Some((600, ErrorName::ProtocolError)), ..Failing::default() };
+    let (outcome, results) = run_failing(&mut failing, &["/a", "/b"]);
+    assert!(outcome.result.is_ok());
+    assert_eq!((extra(&outcome, "folders"), extra(&outcome, "listed")), (2, 1));
+    let summary: Vec<(u32, &str, bool, usize)> =
+        results.iter().map(|r| (r.index, r.error.as_str(), r.listed, r.children.len())).collect();
+    assert_eq!(summary, [(0, "", true, 512), (0, "ProtocolError", false, 0), (1, "", true, 1)]);
+}
+
+struct Endless<'a> {
+    cancel: &'a AtomicBool,
+    cancel_at: usize,
+    sent: usize,
+}
+
+impl Folders for Endless<'_> {
+    fn stat(&mut self, _: &[u8]) -> Result<WireEntry, Status> {
+        let mut entry = WireEntry::unknown(b"d", entry_kind::DIRECTORY);
+        entry.etag = b"new".to_vec();
+        Ok(entry)
+    }
+
+    fn list(&mut self, _: &[u8], sink: &mut dyn FnMut(&[WireEntry]) -> bool) -> Result<(), Status> {
+        let chunk = vec![WireEntry::unknown(b"f", entry_kind::FILE); 100];
+        while self.sent < 1000 {
+            self.sent += 1;
+            if self.sent == self.cancel_at {
+                self.cancel.store(true, Ordering::Release);
+            }
+            if !sink(&chunk) {
+                return Err(crate::locations::canceled());
+            }
+        }
+        Ok(())
+    }
+}
+
+#[test]
+fn a_cancel_stops_a_listing_that_is_being_collected() {
+    let cancel = AtomicBool::new(false);
+    let mut endless = Endless { cancel: &cancel, cancel_at: 2, sent: 0 };
+    let budget = FlowBudget::new(usize::MAX);
+    let outcome =
+        check(&mut endless, (&[item("/d", "old", None)], &[false], NOW), &budget, &cancel, |_, _| true);
+    assert_eq!((endless.sent, outcome.result.map_err(|e| e.name)), (2, Err(ErrorName::Canceled)));
+}
+
+#[test]
+fn a_consumer_that_is_gone_stops_a_listing_at_its_first_batch() {
+    let cancel = AtomicBool::new(false);
+    let mut endless = Endless { cancel: &cancel, cancel_at: usize::MAX, sent: 0 };
+    let budget = FlowBudget::new(usize::MAX);
+    let mut batches = 0;
+    let outcome =
+        check(&mut endless, (&[item("/d", "old", None)], &[false], NOW), &budget, &cancel, |_, _| {
+            batches += 1;
+            false
+        });
+    assert_eq!(outcome.result.map_err(|e| e.name), Err(ErrorName::Canceled));
+    assert_eq!(batches, 1);
+    assert!(endless.sent < 1000, "{} of 1000 chunks listed", endless.sent);
+}
+
+struct Huge<'a> {
+    taken: &'a AtomicUsize,
+    listed: usize,
+    most_held: usize,
+}
+
+impl Folders for Huge<'_> {
+    fn stat(&mut self, _: &[u8]) -> Result<WireEntry, Status> {
+        let mut entry = WireEntry::unknown(b"d", entry_kind::DIRECTORY);
+        entry.etag = b"new".to_vec();
+        Ok(entry)
+    }
+
+    fn list(&mut self, _: &[u8], sink: &mut dyn FnMut(&[WireEntry]) -> bool) -> Result<(), Status> {
+        let chunk = vec![WireEntry::unknown(b"f", entry_kind::FILE); 100];
+        for _ in 0..1000 {
+            self.most_held = self.most_held.max(self.listed - self.taken.load(Ordering::Acquire));
+            if !sink(&chunk) {
+                return Err(crate::locations::canceled());
+            }
+            self.listed += chunk.len();
+        }
+        Ok(())
+    }
+}
+
+#[test]
+fn a_big_listing_waits_for_the_consumer_while_the_budget_is_full() {
+    let budget = FlowBudget::new(0);
+    let cancel = AtomicBool::new(false);
+    let taken = AtomicUsize::new(0);
+    let (tx, rx) = mpsc::channel::<(usize, usize)>();
+    let (result, listed, most_held) = thread::scope(|s| {
+        let worker = s.spawn(|| {
+            let mut huge = Huge { taken: &taken, listed: 0, most_held: 0 };
+            let items = [item("/d", "old", None)];
+            let emit = move |results: Vec<WireCheckResult>, bytes| {
+                tx.send((results.iter().map(|r| r.children.len()).sum(), bytes)).is_ok()
+            };
+            let outcome = check(&mut huge, (&items, &[false], NOW), &budget, &cancel, emit);
+            (outcome.result, huge.listed, huge.most_held)
+        });
+        loop {
+            match rx.recv_timeout(Duration::from_secs(10)) {
+                Ok((entries, bytes)) => {
+                    taken.fetch_add(entries, Ordering::AcqRel);
+                    budget.release(bytes);
+                }
+                Err(RecvTimeoutError::Disconnected) => break,
+                Err(RecvTimeoutError::Timeout) => {
+                    cancel.store(true, Ordering::Release);
+                    break;
+                }
+            }
+        }
+        worker.join().unwrap()
+    });
+    assert!(result.is_ok(), "{result:?}");
+    assert_eq!((listed, taken.load(Ordering::Acquire)), (100_000, 100_000));
+    let bound = 3 * MAX_LIST_BATCH_BYTES / entry_wire_size(&WireEntry::unknown(b"f", entry_kind::FILE));
+    assert!(most_held <= bound, "{most_held} entries held, at most {bound}");
 }
