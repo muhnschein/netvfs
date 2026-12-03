@@ -95,7 +95,8 @@ AccountCredentialsAgent {
         if (status === NetVfsProbe.IdentityChanged || status === NetVfsProbe.IdentityUnknown) {
             pageStack.replace(identityComponent, {
                                   "identity": _probe.serverIdentity,
-                                  "storedIdentity": NetVfsHelpers.identityFromPin(_storedPin)
+                                  "storedIdentity": NetVfsHelpers.identityFromPin(_storedPin),
+                                  "trustedBySystem": NetVfsHelpers.trustedBySystem(_storedPin, _probe.serverIdentity)
                               })
             return
         }

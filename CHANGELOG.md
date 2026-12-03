@@ -59,6 +59,9 @@
 ### Command line
 
 - Error messages from a server can no longer change the terminal's colours, title or contents: control characters in them are shown as "?".
+### Accounts
+
+- When a WebDAV or FTPS server that the phone used to trust presents a certificate the phone does not trust, updating the sign-in details now warns that the certificate has changed instead of asking as if it were the first connection.
 
 ## 2.0.1 - 2026-12-01
 
