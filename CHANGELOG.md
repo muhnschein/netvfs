@@ -20,6 +20,7 @@
 - Pipe and printer shares, such as IPC$, can no longer be opened as folders; only disk shares can. A sign-in onto such a share is refused.
 - After the server drops a share or ends the session (for example a Samba "close-share" or an expired session), the connection is replaced at once instead of every call failing for about a minute.
 - Removing a folder that another computer still has open is no longer reported as failed.
+- On Windows servers, removing or renaming a junction or symbolic link now removes or renames the link itself. Before, removing a junction could delete the files in the folder it points to, and renaming one moved that folder; symbolic links could not be removed or renamed at all. Opening a symbolic link now says that following it is not supported instead of failing with an unknown error.
 
 ### Security
 

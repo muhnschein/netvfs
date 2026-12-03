@@ -279,7 +279,7 @@ async fn remove_file_and_folder() {
         let cmds: Vec<Command> = reqs.iter().map(Req::command).collect();
         assert_eq!(cmds, [Command::Create, Command::SetInfo, Command::Close]);
         assert_eq!(related_flags(&reqs), [false, true, true]);
-        assert_eq!(create_of(&reqs[0]), (0x0011_0080, 1, 0x40, units!("f").to_vec()));
+        assert_eq!(create_of(&reqs[0]), (0x0011_0080, 1, 0x0020_0040, units!("f").to_vec()));
         let b = reqs[1].body();
         assert_eq!((b[2], b[3]), (1, 13));
         assert_eq!(b[32], 1);
@@ -295,12 +295,20 @@ async fn remove_file_and_folder() {
     let (r, mut peer) = tokio::join!(remove_file(&conn, TREE, units!("d"), &c), async {
         let reqs = peer.recv().await;
         answer(&mut peer, &reqs, is_dir).await;
+        let reqs = peer.recv().await;
+        assert_eq!(create_of(&reqs[0]), (0x0010_0080, 1, 0x0020_0000, units!("d").to_vec()));
+        answer(
+            &mut peer,
+            &reqs,
+            vec![(NtStatus::SUCCESS, created_body(0x10, 0, FID)), (NtStatus::SUCCESS, close_body())],
+        )
+        .await;
         peer
     });
     assert_eq!(r, Err(local(ErrorName::IsADirectory, "remove: a folder")));
     let (r, mut peer) = tokio::join!(remove_dir(&conn, TREE, units!("d"), &c), async {
         let reqs = peer.recv().await;
-        assert_eq!(create_of(&reqs[0]).2, options::DIRECTORY);
+        assert_eq!(create_of(&reqs[0]).2, options::DIRECTORY | options::OPEN_REPARSE_POINT);
         answer(&mut peer, &reqs, ok3()).await;
         let reqs = peer.recv().await;
         answer(
@@ -360,7 +368,7 @@ async fn rename_with_and_without_replace() {
     };
     let (r, mut peer) = tokio::join!(rename(&conn, TREE, units!("a"), units!(r"d\b"), false, &c), async {
         let reqs = peer.recv().await;
-        assert_eq!(create_of(&reqs[0]), (0x0011_0080, 1, 0, units!("a").to_vec()));
+        assert_eq!(create_of(&reqs[0]), (0x0011_0080, 1, 0x0020_0000, units!("a").to_vec()));
         let b = reqs[1].body();
         assert_eq!((b[2], b[3]), (1, 10));
         let info = &b[32..];
