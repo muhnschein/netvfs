@@ -4,8 +4,9 @@
 use libfuzzer_sys::fuzz_target;
 use netvfs_smb::crypto::Cipher;
 use netvfs_smb::msg::file::{
-    Created, check_close_response, check_flush_response, check_set_info_response, fs_full_size_response,
-    ioctl_response, parse_id_both_directory, query_directory_response, read_response, write_response,
+    Created, attribute_tag_response, check_close_response, check_flush_response, check_set_info_response,
+    fs_full_size_response, ioctl_response, parse_id_both_directory, query_directory_response, read_response,
+    write_response,
 };
 use netvfs_smb::msg::negotiate::NegotiateResponse;
 use netvfs_smb::msg::session::{SetupResponse, check_four_byte_response};
@@ -49,6 +50,7 @@ fuzz_target!(|data: &[u8]| {
         }
         let _ = parse_id_both_directory(msg);
         let _ = fs_full_size_response(msg);
+        let _ = attribute_tag_response(msg);
         let _ = check_close_response(msg);
         let _ = check_flush_response(msg);
         let _ = check_set_info_response(msg);

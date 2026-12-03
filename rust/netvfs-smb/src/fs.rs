@@ -51,6 +51,12 @@ impl Info {
         self.attributes & attributes::DIRECTORY != 0
     }
 
+    /// A link: its entry is a symlink.
+    #[must_use]
+    pub fn is_link(&self) -> bool {
+        self.kinds().0 == EntryType::Symlink
+    }
+
     /// The entry named `name` (protocol bytes).
     #[must_use]
     pub fn entry(&self, name: Vec<u8>) -> Entry {
@@ -131,17 +137,51 @@ fn local(name: ErrorName, message: &str) -> Error {
     Error::Local(Status::new(name, message))
 }
 
-/// The entry at `path` (CREATE for attributes, CLOSE).
+/// The entry at `path` (CREATE for attributes, CLOSE), what a link there points to; a reparse point with its tag (a second chain with QUERY_INFO FileAttributeTagInformation; tag withheld: none).
 ///
 /// # Errors
 /// The server's refusal, the connection's failures.
 pub async fn stat(conn: &Conn, target: Target, path: &[u16], cancel: &CancelToken) -> Result<Info> {
-    let chain = vec![
-        create(path, access::READ_ATTRIBUTES | access::SYNCHRONIZE, disposition::OPEN, 0, 0)?,
-        close_related(),
-    ];
+    stat_opened(conn, target, path, 0, cancel).await
+}
+
+/// The entry at `path` itself, a link rather than what it points to (FILE_OPEN_REPARSE_POINT), with its tag.
+///
+/// # Errors
+/// The server's refusal, the connection's failures.
+pub async fn lstat(conn: &Conn, target: Target, path: &[u16], cancel: &CancelToken) -> Result<Info> {
+    stat_opened(conn, target, path, options::OPEN_REPARSE_POINT, cancel).await
+}
+
+async fn stat_opened(
+    conn: &Conn,
+    target: Target,
+    path: &[u16],
+    options: u32,
+    cancel: &CancelToken,
+) -> Result<Info> {
+    let open = || create(path, access::READ_ATTRIBUTES | access::SYNCHRONIZE, disposition::OPEN, options, 0);
+    let responses = conn.compound(target, vec![open()?, close_related()], cancel).await?;
+    let mut info = Info::of(&created(&responses)?);
+    if info.attributes & attributes::REPARSE_POINT == 0 {
+        return Ok(info);
+    }
+    let query = file::query_file_info_request(
+        &RELATED_FILE_ID,
+        file::ATTRIBUTE_TAG_INFORMATION,
+        file::ATTRIBUTE_TAG_LEN,
+    )?;
+    let chain =
+        vec![open()?, related(Command::QueryInfo, query).payload(file::ATTRIBUTE_TAG_LEN), close_related()];
     let responses = conn.compound(target, chain, cancel).await?;
-    Ok(Info::of(&created(&responses)?))
+    created(&responses)?;
+    let answer = responses.get(1).ok_or_else(|| crate::error::protocol("short chain"))?;
+    info.reparse_tag = match answer.ok() {
+        Ok(()) => Some(file::attribute_tag_response(&answer.msg)?),
+        Err(Error::Status(_)) => None,
+        Err(e) => return Err(e),
+    };
+    Ok(info)
 }
 
 /// A folder; an existing one is `AlreadyExists` with `exclusive`, success without it (a file of that name is `AlreadyExists`).
@@ -200,25 +240,29 @@ async fn delete(conn: &Conn, target: Target, path: &[u16], options: u32, cancel:
     chain_ok(&conn.compound(target, chain, cancel).await?)
 }
 
-/// A file; a folder is `IsADirectory`.
+/// A file or a link (a link to a folder too, never what a link points to); a folder is `IsADirectory`.
 ///
 /// # Errors
 /// As described, the server's refusal, the connection's failures.
 pub async fn remove_file(conn: &Conn, target: Target, path: &[u16], cancel: &CancelToken) -> Result<()> {
-    match delete(conn, target, path, options::NON_DIRECTORY, cancel).await {
+    match delete(conn, target, path, options::NON_DIRECTORY | options::OPEN_REPARSE_POINT, cancel).await {
         Err(Error::Status(NtStatus::FILE_IS_A_DIRECTORY)) => {
-            Err(local(ErrorName::IsADirectory, "remove: a folder"))
+            if lstat(conn, target, path, cancel).await?.is_link() {
+                delete(conn, target, path, options::DIRECTORY | options::OPEN_REPARSE_POINT, cancel).await
+            } else {
+                Err(local(ErrorName::IsADirectory, "remove: a folder"))
+            }
         }
         other => other,
     }
 }
 
-/// An empty folder; a non-empty one is `DirectoryNotEmpty`, a file `NotADirectory`.
+/// An empty folder or a link to a folder (the link, never what it points to); a non-empty folder is `DirectoryNotEmpty`, a file `NotADirectory`.
 ///
 /// # Errors
 /// As described, the server's refusal, the connection's failures.
 pub async fn remove_dir(conn: &Conn, target: Target, path: &[u16], cancel: &CancelToken) -> Result<()> {
-    match delete(conn, target, path, options::DIRECTORY, cancel).await {
+    match delete(conn, target, path, options::DIRECTORY | options::OPEN_REPARSE_POINT, cancel).await {
         Err(Error::Status(NtStatus::NOT_A_DIRECTORY)) => {
             return Err(local(ErrorName::NotADirectory, "remove folder: not a folder"));
         }
@@ -233,7 +277,7 @@ pub async fn remove_dir(conn: &Conn, target: Target, path: &[u16], cancel: &Canc
     }
 }
 
-/// `from` to `to` on one tree. Without `replace` the server refuses an existing target (NativeNoReplace); with it a file is replaced atomically (ReplaceIfExists, AtomicReplace), a folder never.
+/// `from` (a link itself, never what it points to) to `to` on one tree. Without `replace` the server refuses an existing target (NativeNoReplace); with it a file is replaced atomically (ReplaceIfExists, AtomicReplace), a folder never.
 ///
 /// # Errors
 /// As described, the server's refusal, the connection's failures.
@@ -260,7 +304,7 @@ pub async fn rename(
             from,
             access::DELETE | access::READ_ATTRIBUTES | access::SYNCHRONIZE,
             disposition::OPEN,
-            0,
+            options::OPEN_REPARSE_POINT,
             0,
         )?,
         related(

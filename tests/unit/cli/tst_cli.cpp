@@ -16,12 +16,28 @@
 #include <QtCore/QTextStream>
 #include <QtTest/QtTest>
 
+#include <csignal>
+
+#include <fcntl.h>
+#include <termios.h>
 #include <time.h>
+#include <unistd.h>
 
 using namespace NetVfs;
 using NetVfs::Test::FakeServer;
 
 namespace {
+
+volatile sig_atomic_t &interruptsSeen()
+{
+    static volatile sig_atomic_t seen = 0;
+    return seen;
+}
+
+void countInterrupt(int)
+{
+    interruptsSeen() = interruptsSeen() + 1;
+}
 
 int code(Error error)
 {
@@ -725,6 +741,70 @@ private slots:
         QVERIFY(err.contains(S("no?]0;x?such")));
         QVERIFY(!err.contains(QChar(0x1b)));
         QVERIFY(!err.contains(QChar(0x07)));
+    }
+
+    void ctrlCAtAHiddenPromptRestoresEchoAndPassesTheSignalOn()
+    {
+        const int master = ::posix_openpt(O_RDWR | O_NOCTTY);
+        QVERIFY(master >= 0);
+        QVERIFY(::grantpt(master) == 0 && ::unlockpt(master) == 0);
+        const int slave = ::open(::ptsname(master), O_RDWR | O_NOCTTY);
+        QVERIFY(slave >= 0);
+        struct sigaction counting = {};
+        counting.sa_handler = countInterrupt;
+        ::sigemptyset(&counting.sa_mask);
+        struct sigaction original = {};
+        QCOMPARE(::sigaction(SIGINT, &counting, &original), 0);
+        interruptsSeen() = 0;
+        Cli::Terminal terminal;
+        const bool adopted = terminal.adopt(slave);
+        const bool hidden = adopted && terminal.setEcho(false);
+        termios whileHidden = {};
+        const int hiddenRead = ::tcgetattr(master, &whileHidden);
+        ::raise(SIGINT);
+        termios afterSignal = {};
+        const int shownRead = ::tcgetattr(master, &afterSignal);
+        struct sigaction left = {};
+        ::sigaction(SIGINT, &original, &left);
+        ::close(master);
+        QVERIFY(hidden);
+        QCOMPARE(hiddenRead, 0);
+        QVERIFY(!(whileHidden.c_lflag & ECHO));
+        QCOMPARE(shownRead, 0);
+        QVERIFY(afterSignal.c_lflag & ECHO);
+        QCOMPARE(int(interruptsSeen()), 1);
+        QVERIFY(left.sa_handler == countInterrupt);
+    }
+
+    void echoOnGivesTheSignalsBack()
+    {
+        const int master = ::posix_openpt(O_RDWR | O_NOCTTY);
+        QVERIFY(master >= 0);
+        QVERIFY(::grantpt(master) == 0 && ::unlockpt(master) == 0);
+        const int slave = ::open(::ptsname(master), O_RDWR | O_NOCTTY);
+        QVERIFY(slave >= 0);
+        struct sigaction counting = {};
+        counting.sa_handler = countInterrupt;
+        ::sigemptyset(&counting.sa_mask);
+        struct sigaction original = {};
+        QCOMPARE(::sigaction(SIGTERM, &counting, &original), 0);
+        Cli::Terminal terminal;
+        const bool adopted = terminal.adopt(slave);
+        const bool hidden = adopted && terminal.setEcho(false);
+        struct sigaction whileHidden = {};
+        ::sigaction(SIGTERM, nullptr, &whileHidden);
+        const bool shown = terminal.setEcho(true);
+        struct sigaction left = {};
+        ::sigaction(SIGTERM, &original, &left);
+        termios settings = {};
+        const int read = ::tcgetattr(master, &settings);
+        ::close(master);
+        QVERIFY(hidden);
+        QVERIFY(whileHidden.sa_handler != countInterrupt);
+        QVERIFY(shown);
+        QVERIFY(left.sa_handler == countInterrupt);
+        QCOMPARE(read, 0);
+        QVERIFY(settings.c_lflag & ECHO);
     }
 
     void promptHidesSecrets()
