@@ -17,6 +17,8 @@ use crate::status::NtStatus;
 pub const DIR_BUFFER: usize = 65_536;
 const FS_INFO_BUFFER: usize = 32;
 const MAX_BYTES: u64 = i64::MAX.unsigned_abs();
+/// Most entries one listing may hold, as WebDAV and FTPS.
+pub const MAX_ENTRIES: usize = 200_000;
 
 /// What a CREATE response says about a file.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -386,11 +388,16 @@ async fn deliver(
     cancel: &CancelToken,
 ) -> Result<()> {
     let mut pending: Vec<Entry> = Vec::new();
+    let mut records: usize = 0;
     loop {
         if response.expect(&[NtStatus::NO_MORE_FILES])? == NtStatus::NO_MORE_FILES {
             break;
         }
         let entries = file::query_directory_response(&response.msg, DIR_BUFFER)?;
+        records = records.saturating_add(entries.len());
+        if records > MAX_ENTRIES {
+            return Err(crate::error::protocol("the folder has too many entries"));
+        }
         for d in entries.iter().filter(|d| is_entry_name(&d.name)) {
             pending.push(dir_entry(d));
             if pending.len() == batch {
