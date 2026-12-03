@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: LGPL-2.1-or-later
 #include "memorybackend.h"
 #include "ops.h"
+#include "paths.h"
 
 #include <QtCore/QElapsedTimer>
 #include <QtTest/QtTest>
@@ -629,6 +630,81 @@ private slots:
         options.symlinks = SymlinkPolicy::Follow;
         QVERIFY(walk(&be, QStringLiteral("/q"), &visitor, options).ok());
         QCOMPARE(visitor.events, QStringList({ QStringLiteral("V /q/sub 0"), QStringLiteral("V /q/sub/self 1") }));
+    }
+
+    void walkDetectsLoopsThroughASecondLink()
+    {
+        MemoryBackend be;
+        be.addDir(QStringLiteral("s"));
+        be.addFile(QStringLiteral("s/f"), "f");
+        be.addSymlink(QStringLiteral("s/x"), QStringLiteral("y"));
+        be.addSymlink(QStringLiteral("s/y"), QStringLiteral("."));
+        be.addDir(QStringLiteral("u"));
+        be.addDir(QStringLiteral("u/d"));
+        be.addSymlink(QStringLiteral("u/d/back"), QStringLiteral("../alias"));
+        be.addSymlink(QStringLiteral("u/alias"), QStringLiteral("d"));
+        Recorder visitor;
+        WalkOptions options;
+        options.symlinks = SymlinkPolicy::Follow;
+        QVERIFY(walk(&be, QStringLiteral("s"), &visitor, options).ok());
+        QVERIFY(walk(&be, QStringLiteral("u"), &visitor, options).ok());
+        QStringList events = visitor.events;
+        events.sort();
+        QCOMPARE(events, QStringList({ QStringLiteral("V s/f 0"), QStringLiteral("V s/x 0"), QStringLiteral("V s/y 0"),
+                                       QStringLiteral("V u/alias 0"), QStringLiteral("V u/alias/back 1"),
+                                       QStringLiteral("V u/d 0"), QStringLiteral("V u/d/back 1") }));
+    }
+
+    void walkGivesUpOnALinkThatNeverResolves()
+    {
+        class SelfLinkBackend : public MemoryBackend
+        {
+        public:
+            Result readLink(const QString &path, QString *target) override
+            {
+                const Result r = MemoryBackend::readLink(path, target);
+                if (r.ok())
+                    *target = Paths::fileName(path);
+                return r;
+            }
+        };
+        SelfLinkBackend be;
+        be.addDir(QStringLiteral("v"));
+        be.addDir(QStringLiteral("v/d"));
+        be.addSymlink(QStringLiteral("v/x"), QStringLiteral("d"));
+        Recorder visitor;
+        WalkOptions options;
+        options.symlinks = SymlinkPolicy::Follow;
+        QVERIFY(walk(&be, QStringLiteral("v"), &visitor, options).ok());
+        QStringList events = visitor.events;
+        events.sort();
+        QCOMPARE(events, QStringList({ QStringLiteral("V v/d 0"), QStringLiteral("V v/x 0") }));
+    }
+
+    void walkTreatsALinkWhosePathCannotBeCheckedAsALeaf()
+    {
+        class HiddenFolderBackend : public MemoryBackend
+        {
+        public:
+            Result lstat(const QString &path, Entry *out) override
+            {
+                if (path == QLatin1String("z/d"))
+                    return Result(Error::PermissionDenied);
+                return MemoryBackend::lstat(path, out);
+            }
+        };
+        HiddenFolderBackend be;
+        be.addDir(QStringLiteral("z"));
+        be.addDir(QStringLiteral("z/d"));
+        be.addFile(QStringLiteral("z/d/f"), "f");
+        be.addSymlink(QStringLiteral("z/x"), QStringLiteral("d"));
+        Recorder visitor;
+        WalkOptions options;
+        options.symlinks = SymlinkPolicy::Follow;
+        QVERIFY(walk(&be, QStringLiteral("z"), &visitor, options).ok());
+        QStringList events = visitor.events;
+        events.sort();
+        QCOMPARE(events, QStringList({ QStringLiteral("V z/d 0"), QStringLiteral("V z/d/f 1"), QStringLiteral("V z/x 0") }));
     }
 
     void walkFollowedLinkToSiblingIsNotALoop()

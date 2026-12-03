@@ -83,7 +83,7 @@ Second service per provider `<p>-files`, type `netvfs-files` (not `storage`, so 
 | `auth_mode=interactive` | no | yes |
 | else | yes | yes |
 
-Secrets read only by Buteo plugins (in msyncd) and the bridge. Interactive and guest accounts may have no secret. Settings no longer offers `interactive` (nothing answers its prompts: netvfs#52); accounts made before keep it and fail sign-in.
+Secrets read only by Buteo plugins (in msyncd), the bridge and Settings (account UI: *Test connection* and *Update sign-in details* sign in with the stored secret). Interactive and guest accounts may have no secret. Settings no longer offers `interactive` (nothing answers its prompts: netvfs#52); accounts made before keep it and fail sign-in.
 
 ## Bridge: sandboxed consumers
 
@@ -93,7 +93,7 @@ Trust model: bridge acts on netvfs accounts for a consumer, at the level the use
 - Rendezvous: Sailjail always whitelists app's own `~/.local/share/<Org>/<App>`. Socket `%h/<DataDir>/netvfs/bridge.sock`, mode 0600, dir 0700. `.path` unit re-creates socket when app's data is cleared or app reinstalled. Bridge writes nothing else there. Fallback idea if fragile: call into consumer's own D-Bus name, hand over socketpair.
 - One bridge per consumer, socket activated, idle exit 30 s after last client and job. Runs with user's groups: everything parsing server data stays outside `privileged`. No Qt in binary; backends' Qt loop on main thread via FFI library.
 - Peer check every connection: `SO_PEERCRED` uid = own uid; `/proc/<pid>/exe` (via pidfd, start-time reads around open against pid reuse) same file as registered `Executable`, or same size and bytes: Sailjail's `firejail --private-bin` runs a tmpfs copy at another inode. Else closed silently, warning logged.
-- Access per consumer and account, in `~/.config/netvfs/bridge.conf`; only Settings writes it, bridge watches it. `[Consent] <id>=ask|<level>|denied` once decided: for accounts without own choice (`ask`: they wait for user). `[Access] <id>\<accountId>=<level>|denied`. Legacy `granted` = `full`.
+- Access per consumer and account, in `~/.config/netvfs/bridge.conf`; only Settings writes it, bridge watches it; watch failed or ended → bridge reads it before each call. `[Consent] <id>=ask|<level>|denied` once decided: for accounts without own choice (`ask`: they wait for user). `[Access] <id>\<accountId>=<level>|denied`. Legacy `granted` = `full`.
 - Levels: `full`; `read-add` (read, add new items); `read`; `add` (see folders, add new items). Add levels never change or remove what others put there; app's own items (created by it, kept 24 h in bridge's `added` file) it may finish, resume, rename, remove. Failed create: own (being written) only when lookup without following links on same connection right before found nothing; create that never got a connection changes nothing. Consumer file `Access=` = level app asks for (default `read`), shown in request.
 - Request: first `Hello` while undecided or an account waits for a choice: notification "*Lautta* wants to use your network locations", no buttons. Tap → Settings entry `accounts/netvfs_access`, listed nowhere (`handoff.conf` `OpenAccessRequest`): dialog, level per account, all "Not allowed" at first, new accounts "Ask me"; once decided only accounts waiting. *Settings → Accounts → Apps using network locations* changes levels any time.
 - Until decided: no locations, location calls `PermissionDenied`. `GetConsent`/`ConsentChanged`: `unknown`/`decided`. Denied account: not listed, its calls `PermissionDenied` detail `denied`. `ListLocations` info `access` = level. Call level forbids: `PermissionDenied`, detail = level word, before any network work. `Discover`, `AddAccount` allowed once decided. Narrowing any level or undeciding closes all consumer's connections at once. Drives and `OpenStorageSettings` need no decision (show no network locations; polkit lets any user process do same).
@@ -137,13 +137,14 @@ Any process can start it, so it trusts nothing of caller:
 - KEX `mlkem768x25519-sha256`, `curve25519-sha256`; ciphers `chacha20-poly1305`, `aes256-gcm`, `aes128-gcm`; host keys Ed25519, ECDSA P-256/384/521, `rsa-sha2-512/256`. No `ssh-rsa` SHA-1, DSA, CBC, finite-field DH, certificates, compression. `sftp` subsystem only; no shell, exec, server-opened channels. One SSH connection per backend.
 - Trust on first use: no pin → `ServerIdentityUnknown`, UI shows algorithm and full `SHA256:` fingerprint (as `ssh-keygen -lf`), explicit accept. Mismatch → disconnect before any auth request, `ServerIdentityChanged`. Pinned key narrows host-key list to its type; server without that type retried once unrestricted so caller sees current key. Never silent re-pin, never by background plugin: only update flow.
 - Auth: `none` first to learn methods. Without prompter: stored password answers one non-echo keyboard-interactive prompt only; partial success (2FA) = `AuthFailed` naming multi-factor. Denied → message names accepted methods.
-- Keys: generate Ed25519; import Ed25519, ECDSA (OpenSSH, PKCS#8 incl. encrypted, SEC1). KDF cost capped before trying passphrase: bcrypt ≤ 1024 rounds, PBKDF2 ≤ 1,000,000, scrypt ≤ 64 MiB, parallelism 4. Cost unreadable or KDF unknown: refused.
+- Keys: generate Ed25519; import Ed25519, ECDSA (OpenSSH, PKCS#8 incl. encrypted, SEC1). KDF cost capped before trying passphrase: bcrypt ≤ 1024 rounds, PBKDF2 ≤ 1,000,000, scrypt ≤ 64 MiB, parallelism 4. Cost unreadable or KDF unknown: refused. PKCS#8 encryption other than PBES2 with AES and PBKDF2 (HMAC-SHA-2) or scrypt (PBES1, PKCS#12, 3DES, HMAC-SHA-1): refused naming re-encryption, never called wrong passphrase.
 
 ### WebDAV
 
 - HTTPS only: TLS 1.3 (rustls, ring), ALPN `http/1.1`, HTTP/1.1. `dav://`, `http://` refused before any packet. No TLS 1.2, no plain HTTP, no HTTP/2.
-- Trust: certificate chain valid for host under system CAs → no pin, no prompt. Else identity `tls-spki-sha256` (SHA-256 of leaf's SubjectPublicKeyInfo): no pin → `ServerIdentityUnknown`, explicit accept; pinned key then required on every connection, chain and name not checked. Mismatch → `ServerIdentityChanged` before any request. Re-pin only by update flow.
+- Trust: certificate chain valid for host under system CAs → no pin, no prompt. Else identity `tls-spki-sha256` (SHA-256 of leaf's SubjectPublicKeyInfo; any X.509 version, extensions not read): no pin → `ServerIdentityUnknown`, explicit accept; pinned key then required on every connection, chain and name not checked. Mismatch → `ServerIdentityChanged` before any request. Re-pin only by update flow.
 - Auth: Basic only, over TLS only; 401 → `AuthFailed`. No redirects followed (3xx → `ProtocolError`). Account folder (`base_path`) checked at sign-in: must be a collection; quota there → space info.
+- Keep-alive: read (`GET`, `HEAD`, `OPTIONS`, `PROPFIND`, `SEARCH`) dropped unanswered on reused connection sent once more on new one. Write never sent twice (server may have done it): goes on new connection when old one idle ≥ 1 s; dropped → `ConnectionLost`.
 - Multistatus parsed as it arrives, never held whole; listing hands entries on in batches as they are parsed. Caps: body ≤ 128 MiB (200,000 responses of some 600 bytes), ≤ 200,000 responses, text ≤ 32 KiB, depth ≤ 32, href ≤ 8 KiB; error body ≤ 64 KiB.
 - Backups: `backups_path` below account folder (`base_path`).
 - ownCloud family: sign-in PROPFIND also asks `oc:fileid` (`http://owncloud.org/ns`); answered → capability `DeepETags`: folder etag changes with anything below it (their sync relies on it). Not true for changes made behind the server's back on external storage until the server rescans.
@@ -153,7 +154,7 @@ Any process can start it, so it trusts nothing of caller:
 
 - Explicit TLS only: `AUTH TLS` on the plain greeting, then TLS 1.3 (netvfs-tls). `ftp://` refused before any packet; no implicit TLS (990), no TLS 1.2, no plain data. `PBSZ 0` + `PROT P` required, else `SecurityPolicy`. Trust as WebDAV; no `USER` before identity check.
 - Data: `EPSV` only, to control connection's peer address; each data connection a TLS client of its own, resuming control session (servers require it). `TYPE I`. Listings `MLSD`/`MLST` only (FEAT without `MLST` → `Unsupported`); no `LIST` parsing, no `PASV`. `OPTS UTF8 ON` when offered.
-- Reads `REST` + `RETR`; writes `STOR` whole, no resume, no handles. Download stopped early (range read, cancel) ends with `ABOR` and TLS close, upload with TLS close only (part sent stays; proftpd answers `ABOR` during `STOR` with garbage); never a dropped data connection: proftpd then ends session. No TLS ticket left (TLS 1.3 uses each once; proftpd issues none on upload connections) → fresh session first. Other canceled call: next command first reads replies still owed. Timeout, 421 or half-sent command ends connection (`ConnectionLost`).
+- Reads `REST` + `RETR`; writes `STOR` whole, no resume, no handles. Download stopped early (range read, cancel) ends with `ABOR` and TLS close, upload with TLS close only (part sent stays; proftpd answers `ABOR` during `STOR` with garbage); never a dropped data connection: proftpd then ends session. No TLS ticket left (TLS 1.3 uses each once; proftpd issues none on upload connections) → fresh session first. Other canceled call: next command first reads replies still owed. Timeout, 421, half-sent command or half-read reply ends connection (`ConnectionLost`).
 - Caps: reply line ≤ 8 KiB, reply ≤ 64 KiB, listing ≤ 32 MiB, ≤ 200,000 entries.
 - Backups: `backups_path` relative to login folder, or absolute.
 
@@ -172,6 +173,7 @@ SMB 3.1.1 only, NEGOTIATE offers 0x0311 alone, preauth SHA-512; ciphers AES-128-
 - Remaining risk: unencrypted signed connection can't verify interim STATUS_PENDING (MS-SMB2 3.2.5.1.3): ≤ 8 per request, credits capped 8192. Every server contacted gets an NTLMv2 response → offline guessing; password should be strong and unique (creation dialog says so). NTLM-disabled servers unusable. No multichannel, DFS (`Unsupported` "DFS referral"), Kerberos, compression, oplocks, leases, AES-CCM, GMAC.
 - Server mode: no `share` → root lists disk shares via srvsvc over IPC$ (saved `shares` first, `$` shares with `show_admin_shares`); ≤ 4 shares connected, least recently used without open handles dropped. Non-disk share (pipe, print) by path or as `share` option: tree disconnected, NotFound (server mode) or sign-in refused (share mode).
 - Names: `\ : * ? " < > |`, control chars, trailing space or dot → `InvalidName` before any request.
+- Caps: listing ≤ 200,000 directory records (`.` and `..` count), ≤ 4,096 per QUERY_DIRECTORY answer; more → `ProtocolError`.
 
 ## Budgets
 
@@ -200,7 +202,7 @@ SMB 3.1.1 only, NEGOTIATE offers 0x0311 alone, preauth SHA-512; ciphers AES-128-
 | `msyncd` loads plugins after `%post` restart | document reboot |
 | `backupFileDeviceId()` on replacement device; restore finds old device's backups | "restore from another device's folder" picker later |
 | Backup page schedules and runs profile unattended | none; reference path |
-| signond ACL lets bridge read `createSignInCredentials("netvfs", …)` identities | ACL with msyncd's and bridge's tokens only, never `*` |
+| signond ACL lets bridge and Settings read `createSignInCredentials("netvfs", …)` identities | ACL with msyncd's, bridge's and Settings' tokens only, never `*` |
 | Settings D-Bus entry points for account page and creation flow | adjust `handoff.conf` |
 
 Acceptance: account per auth mode (wrong input: specific message, no account); backup, list, restore byte-identical; scheduled with screen off; server unreachable: connection error, nothing left locally; upload cut: no file without `.partial`, stale part removed after 24 h; changed host key or password: fails before auth, not signed in, update flow fixes; account delete: profiles and identity gone, server files untouched; device restore: account present, flagged, usable after update.
