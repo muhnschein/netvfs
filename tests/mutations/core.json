@@ -156,8 +156,8 @@
   {
     "name": "XH-1 direct NoReplace upload truncates",
     "file": "src/core/transfer.cpp",
-    "search": "        ? WriteOptions::Disposition::CreateNew : WriteOptions::Disposition::Truncate;",
-    "replace": "        ? WriteOptions::Disposition::Truncate : WriteOptions::Disposition::Truncate;",
+    "search": "createNew ? WriteOptions::Disposition::CreateNew : WriteOptions::Disposition::Truncate;",
+    "replace": "createNew ? WriteOptions::Disposition::Truncate : WriteOptions::Disposition::Truncate;",
     "test": "build/tests/unit/transfer/tst_transfer"
   },
   {
