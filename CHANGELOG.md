@@ -9,6 +9,7 @@
 
 ### SFTP
 
+- A folder listing stops with "The folder has too many entries" after 200,000 entries, as with WebDAV and FTPS, instead of running on for as long as a faulty server keeps sending.
 - Importing an encrypted PEM key that uses an older kind of encryption the app cannot open now says so and how to fix it, instead of claiming the passphrase is wrong.
 - A connection that drops while signing in is now reported as a lost connection instead of "SFTP is not enabled for this user".
 - Jumping around in a file, such as scrubbing through a video, no longer drops the connection on a slow network.

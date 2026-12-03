@@ -22,6 +22,9 @@ pub const FALLBACK_CHUNK: u32 = 32 * 1024;
 /// Requests in flight per transfer or handle.
 pub const WINDOW: usize = 16;
 const MAX_SYMLINK_RESOLUTIONS: u32 = 512;
+/// Most entries one listing may hold: a folder of 200 000 entries.
+pub const MAX_ENTRIES: usize = 200_000;
+const MAX_NAMES_WITH_DOTS: usize = MAX_ENTRIES.saturating_add(2);
 const MAX_CACHED_NAMES: usize = 4096;
 /// Mode of a new folder without `dir_mode`.
 pub const DEFAULT_DIR_MODE: u32 = 0o777;
@@ -136,6 +139,10 @@ pub fn entry_from(attrs: &Attrs, name: &[u8]) -> Entry {
         entry.flags = entry.flags.union(EntryFlags::NAME_NOT_UTF8);
     }
     entry
+}
+
+fn too_many_entries() -> Status {
+    Status::new(ErrorName::ProtocolError, "The folder has too many entries")
 }
 
 fn fatal(s: &Status) -> bool {
@@ -506,6 +513,7 @@ impl Remote {
         let batch_size = options.batch_size.max(1);
         let mut budget = MAX_SYMLINK_RESOLUTIONS;
         let mut batch = Vec::new();
+        let mut seen: usize = 0;
         loop {
             cancel.check()?;
             let Some(names) =
@@ -513,6 +521,10 @@ impl Remote {
             else {
                 return Ok(());
             };
+            seen = seen.saturating_add(names.len());
+            if seen > MAX_NAMES_WITH_DOTS {
+                return Err(too_many_entries());
+            }
             for name in names.into_iter().filter(|n| is_entry_name(&n.filename)) {
                 let mut entry = entry_from(&name.attrs, &name.filename);
                 if options.resolve_symlink_types && entry.kind == EntryType::Symlink {
@@ -640,9 +652,14 @@ impl Remote {
             return false;
         };
         let mut found = false;
+        let mut seen: usize = 0;
         while let Ok(Some(names)) = self.client.readdir(&handle, cancel).await {
             if names.iter().any(|n| n.filename != b"." && n.filename != b"..") {
                 found = true;
+                break;
+            }
+            seen = seen.saturating_add(names.len());
+            if seen > MAX_NAMES_WITH_DOTS {
                 break;
             }
         }
@@ -709,11 +726,17 @@ impl Remote {
         };
         let mut listed = true;
         let mut found = false;
+        let mut seen: usize = 0;
         loop {
             match self.client.readdir(&handle, cancel).await {
                 Ok(Some(names)) => {
                     if names.iter().any(|n| n.filename == name) {
                         found = true;
+                        break;
+                    }
+                    seen = seen.saturating_add(names.len());
+                    if seen > MAX_NAMES_WITH_DOTS {
+                        listed = false;
                         break;
                     }
                 }
