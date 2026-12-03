@@ -278,6 +278,23 @@ async fn upload_mode_and_modification_time() {
 }
 
 #[tokio::test]
+async fn uploads_with_a_time_sftp_cannot_store_are_refused_before_anything_is_written() {
+    let (fake, remote) = setup().await;
+    let times = named(ErrorName::Internal, "SFTP cannot store times before 1970 or after 2106");
+    for ms in [-1000, (i64::from(u32::MAX) + 1) * 1000] {
+        let options = WriteOptions { mtime_ms: Some(ms), ..WriteOptions::default() };
+        assert_eq!(err(upload(&remote, b"/home/u/f", &options, &mut Bytes::new(b"x")).await), times);
+        assert_eq!(err(open_for_write(remote.client(), b"/home/u/g", &options, &cancel()).await), times);
+    }
+    assert_eq!(fake.kinds(), Vec::<String>::new());
+    assert_eq!(fake.node("/home/u/f"), None);
+    assert_eq!(fake.node("/home/u/g"), None);
+    let latest = WriteOptions { mtime_ms: Some(i64::from(u32::MAX) * 1000 + 999), ..WriteOptions::default() };
+    upload(&remote, b"/home/u/f", &latest, &mut Bytes::new(b"x")).await.unwrap();
+    assert_eq!(fake.requests(FXP_SETSTAT)[0].attrs.unwrap().times, Some((5000, u32::MAX)));
+}
+
+#[tokio::test]
 async fn upload_without_fsync() {
     let fake = Fake::new().with_extensions(&[]);
     let remote = fake.remote().await;
