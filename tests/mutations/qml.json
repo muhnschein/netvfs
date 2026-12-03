@@ -250,5 +250,19 @@
     "search": "    QByteArray bytes = map.value(QStringLiteral(\"secret\")).toString().toUtf8();",
     "replace": "    QString secret = map.value(QStringLiteral(\"secret\")).toString();\n    QByteArray bytes = secret.toUtf8();\n    secureWipe(secret);",
     "test": "dbus-run-session -- build/tests/unit/qml/probe/tst_qmlprobe"
+  },
+  {
+    "name": "server without a pin counts as trusted by the system for any key kind",
+    "file": "src/qml/netvfshelpers.cpp",
+    "search": "    return pin.isEmpty() && identity.value(QStringLiteral(\"kind\")).toString() == QLatin1String(\"tls\");",
+    "replace": "    return pin.isEmpty();",
+    "test": "build/tests/unit/qml/helpers/tst_qmlhelpers"
+  },
+  {
+    "name": "pinned certificate counts as trusted by the system",
+    "file": "src/qml/netvfshelpers.cpp",
+    "search": "    return pin.isEmpty() && identity.value(QStringLiteral(\"kind\")).toString() == QLatin1String(\"tls\");",
+    "replace": "    return identity.value(QStringLiteral(\"kind\")).toString() == QLatin1String(\"tls\");",
+    "test": "build/tests/unit/qml/helpers/tst_qmlhelpers"
   }
 ]
