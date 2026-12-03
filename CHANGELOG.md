@@ -9,6 +9,7 @@
 
 ### SFTP
 
+- Jumping around in a file, such as scrubbing through a video, no longer drops the connection on a slow network.
 - Uploading a file dated before 1970 or after 2106 now fails with a clear error before anything is written, instead of storing the file dated 1 January 1970.
 - Renaming a file with Replace onto itself under another name, such as a change of upper or lower case or a path through a linked folder, no longer deletes it.
 - Copying a file over another one on the server no longer leaves a mix of both when the copy fails or is canceled: the old file stays as it was.
