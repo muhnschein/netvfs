@@ -20,17 +20,24 @@ use zbus::Message;
 /// Messages waiting for the writer above which the session reads no calls.
 pub const MAX_QUEUED: usize = 64;
 
-static WAITING: Mutex<()> = Mutex::new(());
+static WAITING: Mutex<u64> = Mutex::new(0);
 static WOKEN: Condvar = Condvar::new();
 
-fn lock_waiting() -> MutexGuard<'static, ()> {
+fn lock_waiting() -> MutexGuard<'static, u64> {
     WAITING.lock().unwrap_or_else(PoisonError::into_inner)
 }
 
 /// Wakes every producer waiting in [`FlowBudget::acquire`] to look at its budget and cancel flag again; call after setting a cancel flag.
 pub fn wake_waiters() {
-    drop(lock_waiting());
+    let mut wakes = lock_waiting();
+    *wakes = wakes.wrapping_add(1);
+    drop(wakes);
     WOKEN.notify_all();
+}
+
+#[cfg(test)]
+fn wakes() -> u64 {
+    *lock_waiting()
 }
 
 /// Bytes of streamed signals that are enqueued but not yet written to the socket (one per session).

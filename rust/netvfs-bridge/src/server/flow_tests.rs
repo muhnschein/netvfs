@@ -3,7 +3,7 @@
 
 use super::{
     Arc, AtomicBool, FlowBudget, Link, MAX_QUEUED, Ordering, OutSignal, SessionId, UnixStream, mpsc, outbox,
-    run_writer, wake_waiters,
+    run_writer, wake_waiters, wakes,
 };
 use crate::test_support::{pair, raw_pair, wire_entry};
 use futures_lite::StreamExt as _;
@@ -118,10 +118,13 @@ fn a_canceled_wait_sleeps_until_woken_without_polling() {
     assert!(budget.acquire(1, &cancel));
     let mut waiting = acquire_on_thread(&budget, 1, &cancel);
     assert!(still_waiting(&mut waiting));
+    let wakes_before = wakes();
     cancel.store(true, Ordering::Release);
-    assert!(still_waiting(&mut waiting), "the flag alone wakes nothing: nothing polls it");
+    thread::sleep(Duration::from_millis(60));
+    let early = waiting.try_recv().ok();
+    assert!(early.is_none() || wakes() != wakes_before, "the flag alone wakes nothing: nothing polls it");
     wake_waiters();
-    assert!(!result(&mut waiting).0);
+    assert!(!early.unwrap_or_else(|| result(&mut waiting)).0);
     assert_eq!(budget.in_flight(), 1);
 }
 
