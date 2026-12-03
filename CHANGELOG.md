@@ -6,6 +6,7 @@
 
 ### SFTP
 
+- A connection that drops while signing in is now reported as a lost connection instead of "SFTP is not enabled for this user".
 - Renaming a file with Replace onto itself under another name, such as a change of upper or lower case or a path through a linked folder, no longer deletes it.
 - Copying a file over another one on the server no longer leaves a mix of both when the copy fails or is canceled: the old file stays as it was.
 
