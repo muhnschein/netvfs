@@ -101,6 +101,12 @@ impl<B: Backend> LocationBook<B> {
         self.pools.maintain(now, idle)
     }
 
+    /// Whether [`LocationBook::maintain`] has work: connections open or closing.
+    #[must_use]
+    pub fn needs_maintenance(&self) -> bool {
+        self.pools.needs_maintenance()
+    }
+
     /// What `ListLocations` shows.
     pub fn visible(&self) -> impl Iterator<Item = &Arc<LocationSpec>> {
         self.accounts.iter()
