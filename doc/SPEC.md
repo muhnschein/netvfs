@@ -172,6 +172,7 @@ SMB 3.1.1 only, NEGOTIATE offers 0x0311 alone, preauth SHA-512; ciphers AES-128-
 - Remaining risk: unencrypted signed connection can't verify interim STATUS_PENDING (MS-SMB2 3.2.5.1.3): ≤ 8 per request, credits capped 8192. Every server contacted gets an NTLMv2 response → offline guessing; password should be strong and unique (creation dialog says so). NTLM-disabled servers unusable. No multichannel, DFS (`Unsupported` "DFS referral"), Kerberos, compression, oplocks, leases, AES-CCM, GMAC.
 - Server mode: no `share` → root lists disk shares via srvsvc over IPC$ (saved `shares` first, `$` shares with `show_admin_shares`); ≤ 4 shares connected, least recently used without open handles dropped. Non-disk share (pipe, print) by path or as `share` option: tree disconnected, NotFound (server mode) or sign-in refused (share mode).
 - Names: `\ : * ? " < > |`, control chars, trailing space or dot → `InvalidName` before any request.
+- Caps: listing ≤ 200,000 directory records (`.` and `..` count), ≤ 4,096 per QUERY_DIRECTORY answer; more → `ProtocolError`.
 
 ## Budgets
 
