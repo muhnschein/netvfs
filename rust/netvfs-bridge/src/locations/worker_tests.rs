@@ -8,6 +8,8 @@ use super::{
 use crate::Status;
 use crate::locations::mock::{Mock, MockHandle, Seen, blocking, recv, reporting, spec, status, task};
 use crate::locations::state::StateSignal;
+use crate::server::FlowBudget;
+use std::sync::atomic::AtomicBool;
 use std::sync::mpsc;
 use std::time::Duration;
 
@@ -215,6 +217,30 @@ fn stop_cancels_the_running_item_and_drains_the_queue() {
     assert_eq!(w.load(), 1);
     drop(w);
     assert_eq!(recv(&rx), Seen::Pending(ErrorName::Canceled));
+}
+
+#[test]
+fn stop_wakes_an_item_waiting_for_flow_budget() {
+    let mock = Mock::new();
+    let w = worker(&mock);
+    let budget = Arc::new(FlowBudget::new(0));
+    assert!(budget.acquire(1, &AtomicBool::new(false)));
+    let running = task();
+    let flag = Arc::clone(&running.cancel);
+    let (tx, rx) = mpsc::channel();
+    let waiting = Arc::clone(&budget);
+    w.post(
+        running,
+        Box::new(move |_turn: Turn<'_, Mock>| {
+            assert!(tx.send(None).is_ok());
+            assert!(tx.send(Some(waiting.acquire(1, &flag))).is_ok());
+            Ok(())
+        }),
+    );
+    assert_eq!(rx.recv_timeout(Duration::from_secs(10)), Ok(None));
+    w.stop();
+    assert_eq!(rx.recv_timeout(Duration::from_secs(10)), Ok(Some(false)), "the waiting item gave up");
+    assert_eq!(budget.in_flight(), 1);
 }
 
 #[test]
