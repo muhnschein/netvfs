@@ -96,6 +96,7 @@ const TESTS: &[(&str, Test)] = &[
     ("locations_changed", locations_changed),
     ("connection_states", connection_states),
     ("connection_states_of_idle_connections", connection_states_of_idle_connections),
+    ("maintenance_runs_only_while_connections_are_open", maintenance_runs_only_while_connections_are_open),
     (
         "heap_is_trimmed_once_each_time_the_last_connection_closes",
         heap_is_trimmed_once_each_time_the_last_connection_closes,
@@ -1933,6 +1934,23 @@ fn connection_states_of_idle_connections(h: &Harness) {
         c.proxy().capabilities(ACCOUNT_LOC).await.unwrap();
         assert!(wait_for(MAINTENANCE_INTERVAL + WAIT, || h.fake.live_backends() == 0).await);
         assert_eq!(state_of(&c, ACCOUNT_LOC).await, disconnected());
+    });
+}
+
+fn maintenance_runs_only_while_connections_are_open(h: &Harness) {
+    let setup = Setup { connection_idle: Duration::from_millis(100), ..Setup::default() };
+    let f = Fixture::start(h, setup);
+    block_on(async {
+        let c = f.hello_client().await;
+        let probe = f.probe();
+        assert!(!probe.counters().await.unwrap().maintenance_armed, "armed without a connection");
+        c.proxy().capabilities(ACCOUNT_LOC).await.unwrap();
+        let open = probe.counters().await.unwrap();
+        assert_eq!((open.pools, open.maintenance_armed), (1, true));
+        let closed =
+            probe.wait_until(MAINTENANCE_INTERVAL * 3 + WAIT, |n| !n.maintenance_armed).await.unwrap();
+        assert!(!closed.maintenance_armed, "still armed after the idle connection closed");
+        assert_eq!(h.fake.live_backends(), 0);
     });
 }
 

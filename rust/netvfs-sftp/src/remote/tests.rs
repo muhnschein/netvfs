@@ -4,7 +4,7 @@
 use super::*;
 use crate::fake::{Action, Fake, Node, Rule};
 use crate::proto::{
-    Extension, FX_BAD_MESSAGE, FX_NO_SUCH_FILE, FX_OK, FX_PERMISSION_DENIED, FXF_TRUNC, FXP_ATTRS,
+    Extension, FX_BAD_MESSAGE, FX_EOF, FX_NO_SUCH_FILE, FX_OK, FX_PERMISSION_DENIED, FXF_TRUNC, FXP_ATTRS,
     FXP_EXTENDED, FXP_EXTENDED_REPLY, FXP_LSTAT, FXP_MKDIR, FXP_NAME, FXP_OPEN, FXP_OPENDIR, FXP_READDIR,
     FXP_READLINK, FXP_REALPATH, FXP_REMOVE, FXP_RENAME, FXP_RMDIR, FXP_SETSTAT, FXP_STAT, FXP_SYMLINK,
 };
@@ -534,6 +534,94 @@ async fn list_failures() {
     assert_eq!(sink.batches.len(), 0);
 }
 
+#[derive(Default)]
+struct Count(usize);
+
+impl ListSink for Count {
+    fn entries(&mut self, batch: &[Entry]) -> bool {
+        self.0 += batch.len();
+        true
+    }
+}
+
+fn names_reply(names: &[Vec<u8>]) -> Vec<u8> {
+    let mut rest = u32::try_from(names.len()).unwrap().to_be_bytes().to_vec();
+    for name in names {
+        rest.extend(crate::fake::string(name));
+        rest.extend(crate::fake::string(b"long name"));
+        rest.extend(crate::fake::encode_attrs(&Attrs::default()));
+    }
+    rest
+}
+
+#[tokio::test]
+async fn a_listing_ends_at_200000_entries() {
+    let fake = Fake::new();
+    fake.dir("/home/u/d");
+    let mut remote = fake.remote().await;
+    let c = cancel();
+    let thousand: Vec<Vec<u8>> = (0..1000).map(|i| format!("e{i}").into_bytes()).collect();
+    let reply = names_reply(&thousand);
+    fake.rule(Rule { times: 200, ..Rule::new(FXP_READDIR, Action::Reply(FXP_NAME, reply.clone())) });
+    let mut sink = Count::default();
+    remote.list(b"d", ListOptions::default(), &mut sink, &c).await.unwrap();
+    assert_eq!(sink.0, 200_000);
+    fake.rule(Rule { times: 200, ..Rule::new(FXP_READDIR, Action::Reply(FXP_NAME, reply.clone())) });
+    fake.rule(Rule::new(FXP_READDIR, Action::Reply(FXP_NAME, names_reply(&[b"one more".to_vec()]))).once());
+    assert_eq!(
+        err(remote.list(b"d", ListOptions::default(), &mut Count::default(), &c).await),
+        named(ErrorName::ProtocolError, "The folder has too many entries")
+    );
+    fake.rule(Rule::new(FXP_READDIR, Action::Reply(FXP_NAME, reply)));
+    let mut sink = Count::default();
+    let listed = tokio::time::timeout(
+        std::time::Duration::from_secs(30),
+        remote.list(b"d", ListOptions::default(), &mut sink, &c),
+    )
+    .await
+    .expect("the listing ends");
+    assert_eq!(err(listed), named(ErrorName::ProtocolError, "The folder has too many entries"));
+    assert!(sink.0 <= 200_000, "{} entries", sink.0);
+    no_open_handles(&fake).await;
+}
+
+#[tokio::test]
+async fn removing_a_folder_whose_listing_never_ends_ends() {
+    let fake = Fake::new();
+    fake.dir("/home/u/d");
+    let mut remote = fake.remote().await;
+    fake.rule(Rule::new(FXP_RMDIR, Action::Status(FX_FAILURE, "Failure")).once());
+    let dots: Vec<Vec<u8>> =
+        (0..1000).map(|i| if i % 2 == 0 { b".".to_vec() } else { b"..".to_vec() }).collect();
+    fake.rule(Rule::new(FXP_READDIR, Action::Reply(FXP_NAME, names_reply(&dots))));
+    let removed =
+        tokio::time::timeout(std::time::Duration::from_secs(30), remote.remove_dir(b"d", &cancel()))
+            .await
+            .expect("remove_dir ends");
+    assert_eq!(err(removed), named(ErrorName::ProtocolError, "/home/u/d: Failure"));
+}
+
+fn listing_of_exactly_the_cap(fake: &Fake, filler: impl Fn(usize) -> Vec<u8>) {
+    let thousand: Vec<Vec<u8>> = (0..1000).map(&filler).collect();
+    let two: Vec<Vec<u8>> = (1000..1002).map(&filler).collect();
+    fake.rule(Rule { times: 200, ..Rule::new(FXP_READDIR, Action::Reply(FXP_NAME, names_reply(&thousand))) });
+    fake.rule(Rule::new(FXP_READDIR, Action::Reply(FXP_NAME, names_reply(&two))).once());
+}
+
+#[tokio::test]
+async fn removing_a_folder_sees_a_child_after_200002_dot_entries() {
+    let fake = Fake::new();
+    fake.dir("/home/u/d");
+    let mut remote = fake.remote().await;
+    fake.rule(Rule::new(FXP_RMDIR, Action::Status(FX_FAILURE, "Failure")).once());
+    listing_of_exactly_the_cap(&fake, |i| if i % 2 == 0 { b".".to_vec() } else { b"..".to_vec() });
+    fake.rule(Rule::new(FXP_READDIR, Action::Reply(FXP_NAME, names_reply(&[b"c".to_vec()]))).once());
+    assert_eq!(
+        err(remote.remove_dir(b"d", &cancel()).await),
+        named(ErrorName::DirectoryNotEmpty, "/home/u/d is not empty")
+    );
+}
+
 struct CancelOnFirst(CancelToken);
 
 impl ListSink for CancelOnFirst {
@@ -745,6 +833,36 @@ async fn rename_without_replacing_keeps_a_listed_name_that_differs_only_in_case(
     assert_eq!(fake.requests(FXP_RENAME), []);
     assert_eq!(fake.data("/home/u/A"), Some(b"A".to_vec()));
     assert_eq!(fake.open_handles(), 0);
+}
+
+#[tokio::test]
+async fn rename_without_replacing_refuses_a_case_change_when_the_folder_listing_never_ends() {
+    let fake = Fake::new();
+    fake.file("/home/u/a", b"A");
+    fake.rule(Rule::new(FXP_LSTAT, Action::Reply(FXP_ATTRS, file_attrs())).on("/home/u/A").once());
+    let others: Vec<Vec<u8>> = (0..1000).map(|i| format!("x{i}").into_bytes()).collect();
+    fake.rule(Rule::new(FXP_READDIR, Action::Reply(FXP_NAME, names_reply(&others))));
+    let mut remote = fake.remote().await;
+    let renamed = tokio::time::timeout(
+        std::time::Duration::from_secs(30),
+        remote.rename(b"a", b"A", RenameMode::NoReplace, &cancel()),
+    )
+    .await
+    .expect("the rename ends");
+    assert_eq!(err(renamed), named(ErrorName::AlreadyExists, "/home/u/A exists"));
+    assert_eq!(fake.requests(FXP_RENAME), []);
+}
+
+#[tokio::test]
+async fn rename_without_replacing_changes_case_after_a_listing_of_exactly_200002_names() {
+    let fake = Fake::new();
+    fake.file("/home/u/a", b"A");
+    fake.rule(Rule::new(FXP_LSTAT, Action::Reply(FXP_ATTRS, file_attrs())).on("/home/u/A").once());
+    listing_of_exactly_the_cap(&fake, |i| format!("x{i}").into_bytes());
+    fake.rule(Rule::new(FXP_READDIR, Action::Status(FX_EOF, "End of file")).once());
+    let mut remote = fake.remote().await;
+    remote.rename(b"a", b"A", RenameMode::NoReplace, &cancel()).await.unwrap();
+    assert_eq!(fake.requests(FXP_RENAME).len(), 1);
 }
 
 #[tokio::test]

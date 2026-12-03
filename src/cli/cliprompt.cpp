@@ -4,22 +4,84 @@
 #include "cliformat.h"
 #include "secure.h"
 
+#include <array>
+#include <csignal>
+
 #include <fcntl.h>
 #include <termios.h>
 #include <unistd.h>
 
 namespace NetVfs::Cli {
 
+namespace {
+constexpr std::array EndingSignals { SIGINT, SIGTERM, SIGHUP, SIGQUIT };
+
+struct HiddenEcho
+{
+    volatile sig_atomic_t fd = -1;
+    termios shown = {};
+    std::array<struct sigaction, EndingSignals.size()> previous = {};
+};
+
+HiddenEcho &hiddenEcho()
+{
+    static HiddenEcho state;
+    return state;
+}
+
+void restoreEchoAndEnd(int signal)
+{
+    HiddenEcho &state = hiddenEcho();
+    if (state.fd >= 0)
+        ::tcsetattr(state.fd, TCSAFLUSH, &state.shown);
+    state.fd = -1;
+    for (size_t i = 0; i < EndingSignals.size(); ++i) {
+        if (EndingSignals[i] == signal)
+            ::sigaction(signal, &state.previous[i], nullptr);
+    }
+    ::raise(signal);
+}
+
+void restoreEchoOnSignals(int fd, const termios &shown)
+{
+    HiddenEcho &state = hiddenEcho();
+    if (state.fd >= 0)
+        return;
+    state.shown = shown;
+    state.fd = fd;
+    struct sigaction action = {};
+    action.sa_handler = restoreEchoAndEnd;
+    ::sigemptyset(&action.sa_mask);
+    for (size_t i = 0; i < EndingSignals.size(); ++i)
+        ::sigaction(EndingSignals[i], &action, &state.previous[i]);
+}
+
+void releaseSignals()
+{
+    HiddenEcho &state = hiddenEcho();
+    if (state.fd < 0)
+        return;
+    for (size_t i = 0; i < EndingSignals.size(); ++i)
+        ::sigaction(EndingSignals[i], &state.previous[i], nullptr);
+    state.fd = -1;
+}
+}
+
 bool Terminal::open()
 {
     const int fd = ::open("/dev/tty", O_RDWR);
     if (fd < 0)
         return false;
-    if (!m_file.open(fd, QIODevice::ReadOnly, QFile::AutoCloseHandle)) {
+    if (!adopt(fd)) {
         ::close(fd);
         return false;
     }
     return true;
+}
+
+bool Terminal::adopt(int fd)
+{
+    return m_file.open(fd, QIODevice::ReadOnly, QFile::AutoCloseHandle);
 }
 
 bool Terminal::setEcho(bool on)
@@ -28,11 +90,18 @@ bool Terminal::setEcho(bool on)
     const int fd = m_file.handle();
     if (fd < 0 || ::tcgetattr(fd, &settings) != 0)
         return false;
-    if (on)
+    if (on) {
         settings.c_lflag |= ECHO;
-    else
-        settings.c_lflag &= ~static_cast<tcflag_t>(ECHO);
-    return ::tcsetattr(fd, TCSAFLUSH, &settings) == 0;
+        const bool set = ::tcsetattr(fd, TCSAFLUSH, &settings) == 0;
+        releaseSignals();
+        return set;
+    }
+    restoreEchoOnSignals(fd, settings);
+    settings.c_lflag &= ~static_cast<tcflag_t>(ECHO);
+    if (::tcsetattr(fd, TCSAFLUSH, &settings) == 0)
+        return true;
+    releaseSignals();
+    return false;
 }
 
 TerminalPrompter::TerminalPrompter(QIODevice *input, QTextStream *prompts, EchoControl *echo)

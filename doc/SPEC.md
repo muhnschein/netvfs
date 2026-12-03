@@ -138,6 +138,8 @@ Any process can start it, so it trusts nothing of caller:
 - Trust on first use: no pin → `ServerIdentityUnknown`, UI shows algorithm and full `SHA256:` fingerprint (as `ssh-keygen -lf`), explicit accept. Mismatch → disconnect before any auth request, `ServerIdentityChanged`. Pinned key narrows host-key list to its type; server without that type retried once unrestricted so caller sees current key. Never silent re-pin, never by background plugin: only update flow.
 - Auth: `none` first to learn methods. Without prompter: stored password answers one non-echo keyboard-interactive prompt only; partial success (2FA) = `AuthFailed` naming multi-factor. Denied → message names accepted methods.
 - Keys: generate Ed25519; import Ed25519, ECDSA (OpenSSH, PKCS#8 incl. encrypted, SEC1). KDF cost capped before trying passphrase: bcrypt ≤ 1024 rounds, PBKDF2 ≤ 1,000,000, scrypt ≤ 64 MiB, parallelism 4. Cost unreadable or KDF unknown: refused. PKCS#8 encryption other than PBES2 with AES and PBKDF2 (HMAC-SHA-2) or scrypt (PBES1, PKCS#12, 3DES, HMAC-SHA-1): refused naming re-encryption, never called wrong passphrase.
+- Keys: generate Ed25519; import Ed25519, ECDSA (OpenSSH, PKCS#8 incl. encrypted, SEC1). KDF cost capped before trying passphrase: bcrypt ≤ 1024 rounds, PBKDF2 ≤ 1,000,000, scrypt ≤ 64 MiB, parallelism 4. Cost unreadable or KDF unknown: refused.
+- Caps: listing ≤ 200,000 entries.
 
 ### WebDAV
 
@@ -174,6 +176,7 @@ SMB 3.1.1 only, NEGOTIATE offers 0x0311 alone, preauth SHA-512; ciphers AES-128-
 - Server mode: no `share` → root lists disk shares via srvsvc over IPC$ (saved `shares` first, `$` shares with `show_admin_shares`); ≤ 4 shares connected, least recently used without open handles dropped. Non-disk share (pipe, print) by path or as `share` option: tree disconnected, NotFound (server mode) or sign-in refused (share mode).
 - Names: `\ : * ? " < > |`, control chars, trailing space or dot → `InvalidName` before any request.
 - Caps: listing ≤ 200,000 directory records (`.` and `..` count), ≤ 4,096 per QUERY_DIRECTORY answer; more → `ProtocolError`.
+- Links (junctions, symbolic links): remove, rename and `lstat` open the link itself (FILE_OPEN_REPARSE_POINT), never what it points to; a link to a folder removed as a file goes as a folder open. Server follows junctions on other opens; symbolic link there (STATUS_STOPPED_ON_SYMLINK, left to client) → `Unsupported`, no client-side following.
 
 ## Budgets
 

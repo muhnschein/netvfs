@@ -22,5 +22,6 @@ der = { version = "0.8", default-features = false }
 tokio = { version = "1", default-features = false, features = ["net", "time"] }
 
 [dev-dependencies]
+netvfs-faults = { path = "../netvfs-faults" }
 rustls = { version = "0.23", default-features = false, features = ["ring", "std", "tls12"] }
 tokio = { version = "1", default-features = false, features = ["rt", "rt-multi-thread", "net", "io-util", "time", "macros"] }
