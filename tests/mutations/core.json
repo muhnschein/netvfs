@@ -133,6 +133,20 @@
     "test": "build/tests/unit/core/tst_core"
   },
   {
+    "name": "authorized_keys read whole",
+    "file": "src/core/sshkeys.cpp",
+    "search": "        options.length = AuthorizedKeysCap + 1;",
+    "replace": "",
+    "test": "build/tests/unit/core/tst_core"
+  },
+  {
+    "name": "authorized_keys over cap accepted",
+    "file": "src/core/sshkeys.cpp",
+    "search": "        if (existing.size() > AuthorizedKeysCap)",
+    "replace": "        if (false)",
+    "test": "build/tests/unit/core/tst_core"
+  },
+  {
     "name": "signond outage flags the account",
     "file": "src/core/secretsource.cpp",
     "search": "        return Result(Error::Internal, QStringLiteral(\"The credentials service is not available\"));",
