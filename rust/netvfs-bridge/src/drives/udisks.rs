@@ -45,7 +45,7 @@ pub struct UDisks(Rc<Inner>);
 struct Inner {
     bus: Bus,
     timeout: Duration,
-    conn: OnceCell<Option<Connection>>,
+    conn: OnceCell<Connection>,
     last: RefCell<Option<Vec<Drive>>>,
     watching: Cell<bool>,
     changed: Box<dyn Fn() -> bool>,
@@ -78,7 +78,7 @@ impl UDisks {
     }
 
     async fn connection(&self) -> Option<&Connection> {
-        self.0.conn.get_or_init(|| connect(&self.0.bus)).await.as_ref()
+        self.0.conn.get_or_try_init(|| async { connect(&self.0.bus).await.ok_or(()) }).await.ok()
     }
 
     async fn listing(&self) -> Vec<Drive> {
