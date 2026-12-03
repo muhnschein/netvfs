@@ -4,7 +4,7 @@ Rust parts:
 
 - `netvfs-accounts` (package netvfs-bridge): setgid accounts helper. Requests `list`, `files <id>`, `attention <id> <state> [pin]`; `QDataStream` answer on stdout. Process with group `privileged` links libc, libgcc_s, libsqlite3 only: no Qt, GLib, libaccounts, GIO modules. All `unsafe` in `sandbox.rs` (descriptors, set-id, Landlock, seccomp).
 - `netvfs-bridge` (package netvfs-bridge): only netvfs process a sandboxed consumer reaches. Everything a consumer sends decoded and checked in Rust: zbus p2p server with own inbound limits, peer check, argument validation, consent, locations, jobs. Reaches backends through `libnetvfs-bridge-ffi.so` (`src/bridge/ffi`, C ABI `netvfs_bridge_ffi.h`, one export), `dlopen`ed from `/usr/lib64/netvfs`. Binary links libc, libgcc_s, libm only. Protocol = `tests/bridge/contract`.
-- `libnetvfs-rs.so` (package netvfs): Rust backends `sftp`, `smb` (own SMB 3.1.1 client), `webdav` (HTTP/1.1 over TLS 1.3 only), `ftps` (explicit TLS 1.3 only), `mem` (tests). C++ plugins (`src/backends/rs` shim) `dlopen` it from `/usr/lib64/netvfs`; C ABI `src/backends/rs/netvfs_rs.h`: `nvr_get()` returns one table.
+- `libnetvfs-rs.so` (package netvfs): Rust backends `sftp`, `smb` (own SMB 3.1.1 client), `webdav` (HTTP/1.1 over TLS 1.3 only), `ftps` (explicit TLS 1.3 only), `mem` (tests); mDNS decoder (`dns_decode`) for libnetvfs's discovery. C++ plugins (`src/backends/rs` shim) and libnetvfs (`Dns::decode`) `dlopen` it from `/usr/lib64/netvfs`; C ABI `src/backends/rs/netvfs_rs.h`: `nvr_get()` returns one table.
 
 Rest is C++.
 
@@ -23,7 +23,7 @@ Rest is C++.
 | `rust/netvfs-bridge/src/accounts/`, `drives/` | helper as bridge runs it; memory cards and USB drives via UDisks2 (`classify.rs` pure, fuzzed) |
 | `rust/netvfs-bridge/src/network/` | kind of network via Connman (`classify.rs` pure, `connman.rs` client) |
 | `rust/netvfs-bridge/src/sys/` | libc calls: socket, peer creds, pidfd, fds, inotify, `flock` |
-| `rust/netvfs-backend/` | `libnetvfs-rs.so`: `ffi/` table, `runtime.rs` tokio runtime and cancel cut, `erased.rs`, `providers.rs`, `mem/` (feature `testing`) |
+| `rust/netvfs-backend/` | `libnetvfs-rs.so`: `ffi/` table, `runtime.rs` tokio runtime and cancel cut, `erased.rs`, `providers.rs`, `dns.rs` mDNS decoder (pure, fuzzed: `dns_message`), `mem/` (feature `testing`) |
 | `rust/netvfs-sftp/` | `policy.rs` algorithms, `session.rs`, `auth.rs`, `keys.rs`, `wire.rs`/`proto.rs`/`client.rs` SFTP v3, `remote.rs`, `io.rs`, `backend.rs` |
 | `rust/netvfs-smb/` | `transport`, `msg/` codecs, `negotiate`, `auth` (sspi), `crypto`, `conn`, `session`, `fs`, `files`, `rpc` (srvsvc), `names`, `status`, `profile`, `backend` |
 | `rust/netvfs-tls/` | TLS client for TLS-based backends: rustls with ring, TLS 1.3 only, system CAs, SPKI pins (`tls-spki-sha256`) |
@@ -80,7 +80,7 @@ No SDK target ships rustc 1.95: RPM job builds Rust with host cargo against SDK'
 ## libnetvfs-rs.so rules
 
 - No version handshake: library and plugins ship in one package.
-- Shim opens it `RTLD_NOW | RTLD_LOCAL` on first use (`NETVFS_RS_LIB` for tests); missing → Internal "netvfs Rust backends not installed".
+- Shim and libnetvfs (`rsloader.cpp`, compiled into each) open it `RTLD_NOW | RTLD_LOCAL` on first use (`NETVFS_RS_LIB` for tests); missing → Internal "netvfs Rust backends not installed", `Dns::decode` false.
 - Every result one `malloc`ed block freed (key material wiped) by table's `free`; `catch_unwind` around every function; nothing unwinds into C.
 - One tokio runtime per process, workers `nvr-io-0`, `nvr-io-1`. Table functions `block_on` on caller's thread; callbacks run there before return.
 - One call per connection at a time, any thread; overlap or call from own callback → Internal "The connection is busy: one call at a time, none from a callback".

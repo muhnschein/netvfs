@@ -10,10 +10,10 @@
 #include <QtCore/QVector>
 #include <QtNetwork/QHostAddress>
 
-// DNS wire format for mDNS-SD (RFC 6762, 6763): questions and A, AAAA, PTR, SRV, TXT. Pure
-// encoder/decoder, fuzzed (tests/fuzz/fuzz_dns_message.cpp).
-// decode() takes UNTRUSTED input: bounds-checked, no forward pointers, names <= 255 wire bytes,
-// labels <= 63, record counts must fit the packet. Malformed = whole message rejected.
+// DNS wire format for mDNS-SD (RFC 6762, 6763): questions and A, AAAA, PTR, SRV, TXT.
+// decode() takes UNTRUSTED input, decoded in Rust (libnetvfs-rs.so, dns_decode; fuzz target
+// dns_message): bounds-checked, no forward pointers, names <= 255 wire bytes, labels <= 63, record
+// counts must fit the packet. Malformed = whole message rejected.
 // Names in presentation form: labels joined by '.', '.' and '\' in a label as "\." and "\\",
 // control bytes "\DDD". No trailing dot; root is empty. Bytes >= 0x80 and spaces kept.
 namespace NetVfs::Dns {
@@ -84,7 +84,8 @@ struct NETVFS_EXPORT Message {
     int rcode() const { return flags & 0x0F; }
 };
 
-// On failure returns false, leaves `*out` empty, sets short English `error` if given.
+// On failure returns false, leaves `*out` empty, sets short English `error` if given; also fails
+// when libnetvfs-rs.so cannot be loaded (NETVFS_RS_LIB overrides its path).
 NETVFS_EXPORT bool decode(const QByteArray &packet, Message *out, QString *error = nullptr);
 
 // Names compressed unless `compress` false (SRV targets never, RFC 2782). Empty result when

@@ -12,6 +12,9 @@ PKGCONFIG += accounts-qt5 libsignon-qt5
 
 DEFINES += NETVFS_BUILD_CORE
 DEFINES += NETVFS_BACKEND_DIR=\\\"$$NETVFS_BACKEND_INSTALL_DIR\\\"
+DEFINES += NETVFS_RS_LIB_PATH=\\\"$$[QT_INSTALL_LIBS]/netvfs/libnetvfs-rs.so\\\"
+INCLUDEPATH += $$NETVFS_ROOT/src/backends/rs
+LIBS += -ldl
 
 PUBLIC_HEADERS = \
     accountsession.h \
@@ -43,7 +46,9 @@ PUBLIC_HEADERS = \
 HEADERS = $$PUBLIC_HEADERS \
     addressclass.h \
     statemutex.h \
-    discoverycache.h
+    discoverycache.h \
+    ../backends/rs/netvfs_rs.h \
+    ../backends/rs/rsloader.h
 
 SOURCES = \
     accountsession.cpp \
@@ -55,6 +60,7 @@ SOURCES = \
     discovery.cpp \
     discoverycache.cpp \
     discoverytransport.cpp \
+    dnsdecode.cpp \
     dnsmessage.cpp \
     error.cpp \
     identity.cpp \
@@ -64,6 +70,7 @@ SOURCES = \
     paths.cpp \
     probe.cpp \
     prompter.cpp \
+    ../backends/rs/rsloader.cpp \
     secretsource.cpp \
     secure.cpp \
     servicepolicy.cpp \

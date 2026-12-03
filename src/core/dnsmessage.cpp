@@ -8,29 +8,16 @@ namespace NetVfs::Dns {
 namespace {
 
 constexpr int PointerFlag = 0xC0;
-constexpr int PointerOffsetMask = 0x3F;
 constexpr int MaxPointerTarget = 0x3FFF;
 constexpr quint16 CacheFlushBit = 0x8000;
-constexpr int QuestionMinSize = 5;
-constexpr int RecordMinSize = 11;
-constexpr int Ipv4Size = 4;
 constexpr int Ipv6Size = 16;
-constexpr int SrvFixedSize = 6;
 constexpr int MaxTxtStringSize = 255;
 constexpr int MaxRdataSize = 0xFFFF;
-constexpr int OpcodeShift = 11;
 constexpr int EscapeDigits = 3;
 constexpr int DecimalBase = 10;
 constexpr int MaxEscapeValue = 255;
 constexpr uchar FirstPrintable = 0x20;
 constexpr uchar Delete = 0x7F;
-
-bool fail(QString *error, const char *why)
-{
-    if (error)
-        *error = QString::fromLatin1(why);
-    return false;
-}
 
 void appendEscaped(QByteArray *out, char c)
 {
@@ -46,243 +33,6 @@ void appendEscaped(QByteArray *out, char c)
     } else {
         out->append(c);
     }
-}
-
-class Reader
-{
-public:
-    explicit Reader(const QByteArray &data) : m_data(data.constData()), m_size(data.size()) {}
-
-    int pos() const { return m_pos; }
-    int size() const { return m_size; }
-    int remaining() const { return m_size - m_pos; }
-    void seek(int pos) { m_pos = pos; }
-
-    bool u8(int *v)
-    {
-        if (remaining() < 1)
-            return false;
-        *v = byteAt(m_pos++);
-        return true;
-    }
-
-    bool u16(quint16 *v)
-    {
-        if (remaining() < 2)
-            return false;
-        *v = static_cast<quint16>((byteAt(m_pos) << 8) | byteAt(m_pos + 1));
-        m_pos += 2;
-        return true;
-    }
-
-    bool u32(quint32 *v)
-    {
-        quint16 hi = 0;
-        quint16 lo = 0;
-        if (!u16(&hi) || !u16(&lo))
-            return false;
-        *v = (static_cast<quint32>(hi) << 16) | lo;
-        return true;
-    }
-
-    bool bytes(int n, QByteArray *out)
-    {
-        if (n < 0 || remaining() < n)
-            return false;
-        *out = QByteArray(m_data + m_pos, n);
-        m_pos += n;
-        return true;
-    }
-
-    bool name(QByteArray *out, QString *error)
-    {
-        QByteArray result;
-        int p = m_pos;
-        int resume = -1;
-        int wireLength = 1;
-        for (;;) {
-            if (p >= m_size)
-                return fail(error, "name runs past the end of the packet");
-            const int len = byteAt(p);
-            if (len == 0)
-                break;
-            if ((len & PointerFlag) == PointerFlag) {
-                if (!followPointer(&p, &resume, error))
-                    return false;
-                continue;
-            }
-            if ((len & PointerFlag) != 0)
-                return fail(error, "reserved label type");
-            if (p + 1 + len > m_size)
-                return fail(error, "label runs past the end of the packet");
-            wireLength += len + 1;
-            if (wireLength > MaxNameLength)
-                return fail(error, "name longer than 255 bytes");
-            appendLabel(&result, p + 1, len);
-            p += 1 + len;
-        }
-        m_pos = resume >= 0 ? resume : p + 1;
-        *out = result;
-        return true;
-    }
-
-private:
-    int byteAt(int i) const { return static_cast<uchar>(m_data[i]); }
-
-    bool followPointer(int *p, int *resume, QString *error) const
-    {
-        if (*p + 1 >= m_size)
-            return fail(error, "truncated compression pointer");
-        const int target = ((byteAt(*p) & PointerOffsetMask) << 8) | byteAt(*p + 1);
-        if (*resume < 0)
-            *resume = *p + 2;
-        if (target >= *p)
-            return fail(error, "compression pointer does not point backwards");
-        *p = target;
-        return true;
-    }
-
-    void appendLabel(QByteArray *result, int start, int len) const
-    {
-        if (!result->isEmpty())
-            result->append('.');
-        for (int i = 0; i < len; ++i)
-            appendEscaped(result, m_data[start + i]);
-    }
-
-    const char *m_data;
-    int m_size;
-    int m_pos = 0;
-};
-
-bool decodeQuestion(Reader *r, Question *q, QString *error)
-{
-    quint16 cls = 0;
-    if (!r->name(&q->name, error))
-        return false;
-    if (!r->u16(&q->type) || !r->u16(&cls))
-        return fail(error, "truncated question");
-    q->unicastResponse = (cls & CacheFlushBit) != 0;
-    q->cls = static_cast<quint16>(cls & ~CacheFlushBit);
-    return true;
-}
-
-bool decodeTxt(Reader *r, int end, QList<QByteArray> *txt, QString *error)
-{
-    if (r->pos() == end) {
-        txt->append(QByteArray());
-        return true;
-    }
-    while (r->pos() < end) {
-        int len = 0;
-        QByteArray s;
-        if (!r->u8(&len) || !r->bytes(len, &s))
-            return fail(error, "malformed TXT record");
-        txt->append(s);
-    }
-    return true;
-}
-
-bool decodeAddress(Reader *r, quint16 type, int rdlength, QHostAddress *address, QString *error)
-{
-    QByteArray raw;
-    if (type == TypeA) {
-        if (rdlength != Ipv4Size || !r->bytes(Ipv4Size, &raw))
-            return fail(error, "bad A record length");
-        quint32 v = 0;
-        for (int i = 0; i < Ipv4Size; ++i)
-            v = (v << 8) | static_cast<uchar>(raw[i]);
-        address->setAddress(v);
-        return true;
-    }
-    if (rdlength != Ipv6Size || !r->bytes(Ipv6Size, &raw))
-        return fail(error, "bad AAAA record length");
-    Q_IPV6ADDR v6 = {};
-    for (int i = 0; i < Ipv6Size; ++i)
-        v6[i] = static_cast<quint8>(raw[i]);
-    address->setAddress(v6);
-    return true;
-}
-
-bool decodeSrv(Reader *r, int end, Record *rec, QString *error)
-{
-    if (end - r->pos() < SrvFixedSize + 1)
-        return fail(error, "SRV record too short");
-    if (!r->u16(&rec->priority) || !r->u16(&rec->weight) || !r->u16(&rec->port))
-        return fail(error, "SRV record too short");
-    return r->name(&rec->target, error);
-}
-
-bool decodeRdata(Reader *r, int end, Record *rec, QString *error)
-{
-    const int rdlength = end - r->pos();
-    switch (rec->type) {
-    case TypePtr:
-        return r->name(&rec->target, error);
-    case TypeSrv:
-        return decodeSrv(r, end, rec, error);
-    case TypeTxt:
-        return decodeTxt(r, end, &rec->txt, error);
-    case TypeA:
-    case TypeAaaa:
-        return decodeAddress(r, rec->type, rdlength, &rec->address, error);
-    default:
-        return r->bytes(rdlength, &rec->rdata);
-    }
-}
-
-bool decodeRecord(Reader *r, Record *rec, QString *error)
-{
-    quint16 cls = 0;
-    quint16 rdlength = 0;
-    if (!r->name(&rec->name, error))
-        return false;
-    if (!r->u16(&rec->type) || !r->u16(&cls) || !r->u32(&rec->ttl) || !r->u16(&rdlength))
-        return fail(error, "truncated record header");
-    rec->cacheFlush = (cls & CacheFlushBit) != 0;
-    rec->cls = static_cast<quint16>(cls & ~CacheFlushBit);
-    if (r->remaining() < rdlength)
-        return fail(error, "record data runs past the end of the packet");
-    const int end = r->pos() + rdlength;
-    if (!decodeRdata(r, end, rec, error))
-        return false;
-    if (r->pos() != end)
-        return fail(error, "record data length mismatch");
-    return true;
-}
-
-bool decodeRecords(Reader *r, int count, QVector<Record> *out, QString *error)
-{
-    out->reserve(count);
-    for (int i = 0; i < count; ++i) {
-        Record rec;
-        if (!decodeRecord(r, &rec, error))
-            return false;
-        out->append(rec);
-    }
-    return true;
-}
-
-struct Counts {
-    quint16 questions = 0;
-    quint16 answers = 0;
-    quint16 authority = 0;
-    quint16 additional = 0;
-    int records() const { return answers + authority + additional; }
-};
-
-bool decodeBody(Reader *r, const Counts &c, Message *msg, QString *error)
-{
-    msg->questions.reserve(c.questions);
-    for (int i = 0; i < c.questions; ++i) {
-        Question q;
-        if (!decodeQuestion(r, &q, error))
-            return false;
-        msg->questions.append(q);
-    }
-    return decodeRecords(r, c.answers, &msg->answers, error)
-        && decodeRecords(r, c.authority, &msg->authority, error)
-        && decodeRecords(r, c.additional, &msg->additional, error);
 }
 
 class Writer
@@ -445,34 +195,6 @@ void writeSection(Writer *w, const QVector<Record> &records)
 }
 
 }
-bool decode(const QByteArray &packet, Message *out, QString *error)
-{
-    *out = Message();
-    if (packet.size() < HeaderSize || packet.size() > MaxPacketSize)
-        return fail(error, "packet size out of range");
-    Reader r(packet);
-    Counts c;
-    quint16 flags = 0;
-    quint16 id = 0;
-    r.u16(&id);
-    r.u16(&flags);
-    r.u16(&c.questions);
-    r.u16(&c.answers);
-    r.u16(&c.authority);
-    r.u16(&c.additional);
-    if (c.questions + c.records() > MaxRecords)
-        return fail(error, "too many records");
-    if (c.questions * QuestionMinSize + c.records() * RecordMinSize > r.remaining())
-        return fail(error, "record counts exceed the packet size");
-    Message msg;
-    msg.id = id;
-    msg.flags = flags;
-    if (!decodeBody(&r, c, &msg, error))
-        return false;
-    *out = msg;
-    return true;
-}
-
 QByteArray encode(const Message &message, bool compress)
 {
     if (!countFits(message))

@@ -1,37 +1,72 @@
 [
   {
-    "name": "dns: compression pointers may point forward or to themselves (loop guard)",
-    "file": "src/core/dnsmessage.cpp",
-    "search": "if (target >= *p)",
-    "replace": "if (false)",
-    "test": "timeout 20 build/tests/unit/discovery/tst_discovery"
-  },
-  {
-    "name": "dns: record counts are not capped",
-    "file": "src/core/dnsmessage.cpp",
-    "search": "if (c.questions + c.records() > MaxRecords)",
-    "replace": "if (false)",
+    "name": "dns: authority records land among the answers",
+    "file": "src/core/dnsdecode.cpp",
+    "search": "        case NVR_DNS_AUTHORITY:\n            out->authority.append(recordOf(r));",
+    "replace": "        case NVR_DNS_AUTHORITY:\n            out->answers.append(recordOf(r));",
     "test": "timeout 120 build/tests/unit/discovery/tst_discovery"
   },
   {
-    "name": "dns: header fields are read without a bounds check",
-    "file": "src/core/dnsmessage.cpp",
-    "search": "        if (remaining() < 2)\n            return false;\n        *v = static_cast<quint16>",
-    "replace": "        if (remaining() < 0)\n            return false;\n        *v = static_cast<quint16>",
+    "name": "dns: additional records land among the answers",
+    "file": "src/core/dnsdecode.cpp",
+    "search": "        default:\n            out->additional.append(recordOf(r));",
+    "replace": "        default:\n            out->answers.append(recordOf(r));",
     "test": "timeout 120 build/tests/unit/discovery/tst_discovery"
   },
   {
-    "name": "dns: names may grow beyond 255 bytes (cap loosened, loops still end)",
-    "file": "src/core/dnsmessage.cpp",
-    "search": "if (wireLength > MaxNameLength)",
-    "replace": "if (wireLength > MaxNameLength + 1000)",
+    "name": "dns: the cache-flush bit is dropped",
+    "file": "src/core/dnsdecode.cpp",
+    "search": "rec.cacheFlush = r.top_bit != 0;",
+    "replace": "rec.cacheFlush = false;",
     "test": "timeout 120 build/tests/unit/discovery/tst_discovery"
   },
   {
-    "name": "dns: record data may be shorter or longer than its length field says",
-    "file": "src/core/dnsmessage.cpp",
-    "search": "    if (r->pos() != end)\n        return fail(error, \"record data length mismatch\");",
+    "name": "dns: the unicast-response bit is dropped",
+    "file": "src/core/dnsdecode.cpp",
+    "search": "q.unicastResponse = r.top_bit != 0;",
+    "replace": "q.unicastResponse = false;",
+    "test": "timeout 120 build/tests/unit/discovery/tst_discovery"
+  },
+  {
+    "name": "dns: IPv4 address bytes are read in reverse",
+    "file": "src/core/dnsdecode.cpp",
+    "search": "v4 = (v4 << 8) | r.address[i];",
+    "replace": "v4 = (v4 << 8) | r.address[Ipv4Size - 1 - i];",
+    "test": "timeout 120 build/tests/unit/discovery/tst_discovery"
+  },
+  {
+    "name": "dns: AAAA records carry no address",
+    "file": "src/core/dnsdecode.cpp",
+    "search": "    if (r.type == TypeAaaa)\n        return QHostAddress(r.address);",
     "replace": "",
+    "test": "timeout 120 build/tests/unit/discovery/tst_discovery"
+  },
+  {
+    "name": "dns: TXT strings after the first are dropped",
+    "file": "src/core/dnsdecode.cpp",
+    "search": "for (size_t i = 0; i < r.n_txt; ++i)",
+    "replace": "for (size_t i = 0; i < 1 && i < r.n_txt; ++i)",
+    "test": "timeout 120 build/tests/unit/discovery/tst_discovery"
+  },
+  {
+    "name": "dns: SRV ports are dropped",
+    "file": "src/core/dnsdecode.cpp",
+    "search": "rec.port = r.port;",
+    "replace": "",
+    "test": "timeout 120 build/tests/unit/discovery/tst_discovery"
+  },
+  {
+    "name": "dns: the decoder's reason is not passed on",
+    "file": "src/core/dnsdecode.cpp",
+    "search": "*error = QString::fromUtf8(bytesOf(failed->message));",
+    "replace": "*error = QStringLiteral(\"malformed\");",
+    "test": "timeout 120 build/tests/unit/discovery/tst_discovery"
+  },
+  {
+    "name": "dns: a rejected packet leaves the previous message in place",
+    "file": "src/core/dnsdecode.cpp",
+    "search": "    *out = Message();\n    Result loaded;",
+    "replace": "    Result loaded;",
     "test": "timeout 120 build/tests/unit/discovery/tst_discovery"
   },
   {
