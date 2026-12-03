@@ -50,6 +50,10 @@
 - Checking many folders for changes stops at once with a clear error when the connection drops, instead of failing each folder one by one, and works again on a fresh connection after a server restart.
 - Checking a folder with very many files no longer takes memory for the whole folder, and cancelling it stops it at once.
 
+### Command line
+
+- Error messages from a server can no longer change the terminal's colours, title or contents: control characters in them are shown as "?".
+
 ## 2.0.1 - 2026-12-01
 
 Fixes for Nextcloud, NextcloudPi, nginx and large WebDAV folders, and a leaner bridge. Thanks to cedrix, Gepardi55 and kan_ibal for their reports.
