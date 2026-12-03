@@ -41,6 +41,10 @@
 - A server that will not set up protected transfers (PBSZ) is now reported as not protecting file transfers, instead of the account asking for a new password.
 - Cancelling a request while the server has not answered yet no longer breaks the connection, so the next request goes on without signing in again.
 
+### SFTP, SMB, WebDAV and FTPS
+
+- A server whose first address does not answer, often its IPv6 address, is now reached on its next address instead of failing with a timeout.
+
 ### SFTP, SMB and FTPS
 
 - An upload whose data stops early, such as a copy from another server that breaks off, now fails instead of reporting the shorter file as complete.
