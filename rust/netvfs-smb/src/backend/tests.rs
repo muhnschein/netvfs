@@ -680,6 +680,51 @@ async fn upload_writes_commits_and_sets_the_time() {
 }
 
 #[tokio::test]
+async fn an_upload_whose_source_ends_before_or_runs_past_the_expected_size_is_not_committed() {
+    let (mut smb, mut peer) = signed(&share_mode(), 1000).await;
+    let c = CancelToken::new();
+    let expecting = |size| WriteOptions {
+        disposition: Disposition::Truncate,
+        expected_size: Some(size),
+        ..WriteOptions::default()
+    };
+    let (short, exact) = (expecting(10), expecting(4));
+    let mut source = Bytes { data: b"abcd".to_vec(), at: 0, fail: false };
+    let mut progress = Moves::default();
+    let (r, ()) = tokio::join!(smb.upload(b"/f", &short, &mut source, &mut progress, &c), async {
+        create(&mut peer, NtStatus::SUCCESS, 0x20, 0).await;
+        answer_close(&mut peer).await;
+    });
+    let e = r.unwrap_err();
+    assert_eq!(
+        (e.name, e.message.as_str()),
+        (ErrorName::Internal, "Local file changed during upload (4 of 10 bytes read)")
+    );
+    let mut source = Bytes { data: b"abcdef".to_vec(), at: 0, fail: false };
+    let (r, ()) = tokio::join!(smb.upload(b"/f", &exact, &mut source, &mut progress, &c), async {
+        create(&mut peer, NtStatus::SUCCESS, 0x20, 0).await;
+        answer_close(&mut peer).await;
+    });
+    let e = r.unwrap_err();
+    assert_eq!(
+        (e.name, e.message.as_str()),
+        (ErrorName::Internal, "Local file changed during upload (6 of 4 bytes read)")
+    );
+    let mut source = Bytes { data: b"abcd".to_vec(), at: 0, fail: false };
+    let (r, ()) = tokio::join!(smb.upload(b"/f", &exact, &mut source, &mut progress, &c), async {
+        create(&mut peer, NtStatus::SUCCESS, 0x20, 0).await;
+        let write = peer.recv_one().await;
+        assert_eq!(write.command(), Command::Write);
+        peer.send(&[fake::response(&write, NtStatus::SUCCESS, &write_body(4), 1)], false).await;
+        let flush = peer.recv_one().await;
+        assert_eq!(flush.command(), Command::Flush);
+        peer.send(&[fake::response(&flush, NtStatus::SUCCESS, &four(), 1)], false).await;
+        answer_close(&mut peer).await;
+    });
+    r.unwrap();
+}
+
+#[tokio::test]
 async fn open_write_refusals() {
     let (mut smb, mut peer) = signed(&share_mode(), 1000).await;
     let c = CancelToken::new();
@@ -716,6 +761,7 @@ async fn open_write_refusals() {
     tokio::join!(w.abort(), answer_close(&mut peer));
     let mut source = Bytes { data: b"abc".to_vec(), at: 0, fail: false };
     let mut progress = Moves::default();
+    let resume = WriteOptions { expected_size: Some(8), ..resume };
     let (r, ()) = tokio::join!(smb.upload(b"/f", &resume, &mut source, &mut progress, &c), async {
         create(&mut peer, NtStatus::SUCCESS, 0x20, 5).await;
         let write = peer.recv_one().await;

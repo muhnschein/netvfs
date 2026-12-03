@@ -13,7 +13,9 @@ mod cancel;
 pub mod status;
 mod types;
 
-pub use backend::{Backend, ListSink, NoHandle, Progress, Prompter, ReadHandle, Sink, Source, WriteHandle};
+pub use backend::{
+    Backend, ExactSource, ListSink, NoHandle, Progress, Prompter, ReadHandle, Sink, Source, WriteHandle,
+};
 pub use cancel::CancelToken;
 pub use status::{ErrorName, Status};
 pub use types::{

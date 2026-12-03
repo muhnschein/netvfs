@@ -12,8 +12,8 @@ use std::time::Duration;
 
 use netvfs_vfs::{
     Attributes, Backend, CancelToken, Capabilities, Capability, Credentials, Disposition, Entry, EntryType,
-    ErrorName, ListOptions, ListSink, Params, Progress, Prompter, ReadHandle, RenameMode, ServerIdentity,
-    Sink, Source, SpaceInfo, Status, Value, WriteHandle, WriteOptions,
+    ErrorName, ExactSource, ListOptions, ListSink, Params, Progress, Prompter, ReadHandle, RenameMode,
+    ServerIdentity, Sink, Source, SpaceInfo, Status, Value, WriteHandle, WriteOptions,
 };
 use zeroize::Zeroizing;
 
@@ -765,6 +765,7 @@ impl Backend for Smb {
         let mut writer = self.open_writer(path, options, cancel).await?;
         let base = if options.disposition == Disposition::Resume { options.resume_offset } else { 0 };
         let total = source.size().map(|s| s.saturating_add(base));
+        let mut source = ExactSource::new(source, options);
         let chunk = self.signed.as_ref().map_or(1, |s| s.write_chunk);
         let mut buffer = vec![0u8; chunk];
         let result = async {
