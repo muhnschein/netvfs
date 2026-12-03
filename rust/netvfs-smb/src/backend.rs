@@ -568,7 +568,7 @@ impl Backend for Smb {
     async fn stat(
         &mut self,
         path: &[u8],
-        _follow: bool,
+        follow: bool,
         cancel: &CancelToken,
     ) -> std::result::Result<Entry, Status> {
         let place = self.place(path)?;
@@ -577,9 +577,12 @@ impl Backend for Smb {
         };
         let tree = self.tree(&place, cancel).await?;
         let s = self.signed_in()?;
-        let info = fs::stat(s.conn(), tree.target(), &place.path, cancel)
-            .await
-            .map_err(|e| established(e, "stat"))?;
+        let info = if follow {
+            fs::stat(s.conn(), tree.target(), &place.path, cancel).await
+        } else {
+            fs::lstat(s.conn(), tree.target(), &place.path, cancel).await
+        }
+        .map_err(|e| established(e, "stat"))?;
         let name = if place.path.is_empty() && self.server_mode() { share.into_bytes() } else { place.name };
         Ok(info.entry(name))
     }

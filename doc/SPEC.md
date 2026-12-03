@@ -138,6 +138,8 @@ Any process can start it, so it trusts nothing of caller:
 - Trust on first use: no pin → `ServerIdentityUnknown`, UI shows algorithm and full `SHA256:` fingerprint (as `ssh-keygen -lf`), explicit accept. Mismatch → disconnect before any auth request, `ServerIdentityChanged`. Pinned key narrows host-key list to its type; server without that type retried once unrestricted so caller sees current key. Never silent re-pin, never by background plugin: only update flow.
 - Auth: `none` first to learn methods. Without prompter: stored password answers one non-echo keyboard-interactive prompt only; partial success (2FA) = `AuthFailed` naming multi-factor. Denied → message names accepted methods.
 - Keys: generate Ed25519; import Ed25519, ECDSA (OpenSSH, PKCS#8 incl. encrypted, SEC1). KDF cost capped before trying passphrase: bcrypt ≤ 1024 rounds, PBKDF2 ≤ 1,000,000, scrypt ≤ 64 MiB, parallelism 4. Cost unreadable or KDF unknown: refused. PKCS#8 encryption other than PBES2 with AES and PBKDF2 (HMAC-SHA-2) or scrypt (PBES1, PKCS#12, 3DES, HMAC-SHA-1): refused naming re-encryption, never called wrong passphrase.
+- Keys: generate Ed25519; import Ed25519, ECDSA (OpenSSH, PKCS#8 incl. encrypted, SEC1). KDF cost capped before trying passphrase: bcrypt ≤ 1024 rounds, PBKDF2 ≤ 1,000,000, scrypt ≤ 64 MiB, parallelism 4. Cost unreadable or KDF unknown: refused.
+- Caps: listing ≤ 200,000 entries.
 
 ### WebDAV
 
@@ -145,7 +147,7 @@ Any process can start it, so it trusts nothing of caller:
 - Trust: certificate chain valid for host under system CAs → no pin, no prompt. Else identity `tls-spki-sha256` (SHA-256 of leaf's SubjectPublicKeyInfo; any X.509 version, extensions not read): no pin → `ServerIdentityUnknown`, explicit accept; pinned key then required on every connection, chain and name not checked. Mismatch → `ServerIdentityChanged` before any request. Re-pin only by update flow.
 - Auth: Basic only, over TLS only; 401 → `AuthFailed`. No redirects followed (3xx → `ProtocolError`). Account folder (`base_path`) checked at sign-in: must be a collection; quota there → space info.
 - Keep-alive: read (`GET`, `HEAD`, `OPTIONS`, `PROPFIND`, `SEARCH`) dropped unanswered on reused connection sent once more on new one. Write never sent twice (server may have done it): goes on new connection when old one idle ≥ 1 s; dropped → `ConnectionLost`.
-- Multistatus parsed as it arrives, never held whole; listing hands entries on in batches as they are parsed. Caps: body ≤ 128 MiB (200,000 responses of some 600 bytes), ≤ 200,000 responses, text ≤ 32 KiB, depth ≤ 32, href ≤ 8 KiB; error body ≤ 64 KiB.
+- Multistatus parsed as it arrives, never held whole; listing hands entries on in batches as they are parsed. Caps: body ≤ 128 MiB (200,000 responses of some 600 bytes), ≤ 200,000 responses, text ≤ 32 KiB, depth ≤ 32, href ≤ 8 KiB, one tag, text run, comment or declaration ≤ 68 KiB on the wire (refused before read whole); error body ≤ 64 KiB.
 - Backups: `backups_path` below account folder (`base_path`).
 - ownCloud family: sign-in PROPFIND also asks `oc:fileid` (`http://owncloud.org/ns`); answered → capability `DeepETags`: folder etag changes with anything below it (their sync relies on it). Not true for changes made behind the server's back on external storage until the server rescans.
 - Search: capability `Search` only when base path is `…/remote.php/dav/files/<user>…` and `OPTIONS` on `…/remote.php/dav/` answers `DASL` with `DAV:basicsearch` (RFC 5323; one request per sign-in, ownCloud family only). `SEARCH` there: scope = folder, depth infinity, `like` on `displayname` with `%`, `_`, `\` escaped, `nresults` limit. Answer = multistatus, same parser and caps; result kept only if its href lies below the folder asked. Tested against own fake server and real Nextcloud (CI interop `tests/interop/nextcloud`).
@@ -174,6 +176,7 @@ SMB 3.1.1 only, NEGOTIATE offers 0x0311 alone, preauth SHA-512; ciphers AES-128-
 - Server mode: no `share` → root lists disk shares via srvsvc over IPC$ (saved `shares` first, `$` shares with `show_admin_shares`); ≤ 4 shares connected, least recently used without open handles dropped. Non-disk share (pipe, print) by path or as `share` option: tree disconnected, NotFound (server mode) or sign-in refused (share mode).
 - Names: `\ : * ? " < > |`, control chars, trailing space or dot → `InvalidName` before any request.
 - Caps: listing ≤ 200,000 directory records (`.` and `..` count), ≤ 4,096 per QUERY_DIRECTORY answer; more → `ProtocolError`.
+- Links (junctions, symbolic links): remove, rename and `lstat` open the link itself (FILE_OPEN_REPARSE_POINT), never what it points to; a link to a folder removed as a file goes as a folder open. Server follows junctions on other opens; symbolic link there (STATUS_STOPPED_ON_SYMLINK, left to client) → `Unsupported`, no client-side following.
 
 ## Budgets
 

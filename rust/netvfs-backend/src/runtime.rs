@@ -97,8 +97,9 @@ mod tests {
         let canceler = token.clone();
         let t = std::thread::spawn(move || {
             std::thread::sleep(Duration::from_millis(100));
+            let canceled = Instant::now();
             canceler.cancel();
-            Instant::now()
+            canceled
         });
         let r = run(&token, std::future::pending::<Result<(), Status>>());
         let returned = Instant::now();

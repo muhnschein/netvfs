@@ -355,6 +355,24 @@ fn removing_a_pool_ends_its_work_and_keeps_slots_until_finished() {
 }
 
 #[test]
+fn maintenance_is_needed_while_connections_are_open_or_closing() {
+    let (_mock, mut set) = set(1);
+    assert!(!set.needs_maintenance());
+    set.add(spec("a", "h"));
+    assert!(!set.needs_maintenance(), "a pool without connections");
+    let (go, seen) = busy(&mut set, "a", Lane::Bulk);
+    assert_eq!(seen, Seen::Conn(1));
+    assert!(set.needs_maintenance());
+    set.remove("a");
+    drop(go);
+    wait_until(|| set.orphans.iter().all(|r| r.worker.finished()));
+    assert_eq!((set.pools.len(), set.closing()), (0, 1));
+    assert!(set.needs_maintenance(), "a connection still closing");
+    assert!(set.maintain(Instant::now(), IDLE));
+    assert!(!set.needs_maintenance());
+}
+
+#[test]
 fn finished_orphans_free_their_slots_for_waiting_work() {
     let (_mock, mut set) = set(1);
     set.add(spec("a", "h"));
