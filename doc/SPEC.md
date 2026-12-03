@@ -137,7 +137,7 @@ Any process can start it, so it trusts nothing of caller:
 - KEX `mlkem768x25519-sha256`, `curve25519-sha256`; ciphers `chacha20-poly1305`, `aes256-gcm`, `aes128-gcm`; host keys Ed25519, ECDSA P-256/384/521, `rsa-sha2-512/256`. No `ssh-rsa` SHA-1, DSA, CBC, finite-field DH, certificates, compression. `sftp` subsystem only; no shell, exec, server-opened channels. One SSH connection per backend.
 - Trust on first use: no pin → `ServerIdentityUnknown`, UI shows algorithm and full `SHA256:` fingerprint (as `ssh-keygen -lf`), explicit accept. Mismatch → disconnect before any auth request, `ServerIdentityChanged`. Pinned key narrows host-key list to its type; server without that type retried once unrestricted so caller sees current key. Never silent re-pin, never by background plugin: only update flow.
 - Auth: `none` first to learn methods. Without prompter: stored password answers one non-echo keyboard-interactive prompt only; partial success (2FA) = `AuthFailed` naming multi-factor. Denied → message names accepted methods.
-- Keys: generate Ed25519; import Ed25519, ECDSA (OpenSSH, PKCS#8 incl. encrypted, SEC1). KDF cost capped before trying passphrase: bcrypt ≤ 1024 rounds, PBKDF2 ≤ 1,000,000, scrypt ≤ 64 MiB, parallelism 4. Cost unreadable or KDF unknown: refused.
+- Keys: generate Ed25519; import Ed25519, ECDSA (OpenSSH, PKCS#8 incl. encrypted, SEC1). KDF cost capped before trying passphrase: bcrypt ≤ 1024 rounds, PBKDF2 ≤ 1,000,000, scrypt ≤ 64 MiB, parallelism 4. Cost unreadable or KDF unknown: refused. PKCS#8 encryption other than PBES2 with AES and PBKDF2 (HMAC-SHA-2) or scrypt (PBES1, PKCS#12, 3DES, HMAC-SHA-1): refused naming re-encryption, never called wrong passphrase.
 
 ### WebDAV
 

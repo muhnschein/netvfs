@@ -9,6 +9,7 @@
 
 ### SFTP
 
+- Importing an encrypted PEM key that uses an older kind of encryption the app cannot open now says so and how to fix it, instead of claiming the passphrase is wrong.
 - A connection that drops while signing in is now reported as a lost connection instead of "SFTP is not enabled for this user".
 - Jumping around in a file, such as scrubbing through a video, no longer drops the connection on a slow network.
 - Uploading a file dated before 1970 or after 2106 now fails with a clear error before anything is written, instead of storing the file dated 1 January 1970.

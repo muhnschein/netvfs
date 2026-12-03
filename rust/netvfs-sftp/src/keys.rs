@@ -8,7 +8,8 @@
 
 use data_encoding::{BASE64, BASE64_MIME};
 use netvfs_vfs::{ErrorName, Status};
-use pkcs8::der::Decode;
+use pkcs8::der::asn1::OctetStringRef;
+use pkcs8::der::{Decode, Reader, SliceReader};
 use pkcs8::pkcs5::{EncryptionScheme, pbes2};
 use russh::keys::ssh_key::{Kdf, LineEnding};
 use russh::keys::{Algorithm, EcdsaCurve, HashAlg, PrivateKey, PublicKey};
@@ -83,6 +84,12 @@ fn legacy_encryption_refused() -> Status {
     Status::unsupported("Keys encrypted in the legacy PEM format are not supported; generate a new key")
 }
 
+fn encryption_refused() -> Status {
+    Status::unsupported(
+        "The key's encryption is not supported; re-encrypt it with ssh-keygen -p, or generate a new key",
+    )
+}
+
 fn security_key_refused() -> Status {
     Status::unsupported("Security-key (FIDO) keys are not supported")
 }
@@ -121,10 +128,22 @@ fn pkcs8_encrypted_der(text: &str) -> Result<Vec<u8>, Status> {
     BASE64_MIME.decode(body.as_bytes()).map_err(|_not_base64| unusable())
 }
 
+fn is_encrypted_key_info(der: &[u8]) -> bool {
+    let Ok(mut reader) = SliceReader::new(der) else {
+        return false;
+    };
+    let read = reader.sequence(|r| {
+        pkcs8::AlgorithmIdentifierRef::decode(r)?;
+        <&OctetStringRef>::decode(r).map(drop)
+    });
+    read.is_ok() && reader.finish().is_ok()
+}
+
 fn check_pkcs8_cost(der: &[u8]) -> Result<(), Status> {
-    let info = pkcs8::EncryptedPrivateKeyInfoRef::from_der(der).map_err(|_unreadable| unusable())?;
+    let info = pkcs8::EncryptedPrivateKeyInfoRef::from_der(der)
+        .map_err(|_unreadable| if is_encrypted_key_info(der) { encryption_refused() } else { unusable() })?;
     let EncryptionScheme::Pbes2(parameters) = info.encryption_algorithm else {
-        return Err(unusable());
+        return Err(encryption_refused());
     };
     let within = match parameters.kdf {
         pbes2::Kdf::Pbkdf2(p) => p.iteration_count <= MAX_PBKDF2_ITERATIONS,
@@ -235,6 +254,9 @@ pub fn read_private_key(file: &[u8], passphrase: &[u8]) -> Result<PrivateKey, St
                 return Err(passphrase_needed());
             }
             russh::keys::pkcs8::decode_pkcs8(&der, Some(passphrase)).map_err(|e| match e {
+                russh::keys::Error::Pkcs8(pkcs8::Error::EncryptedPrivateKey(
+                    pkcs8::pkcs5::Error::UnsupportedAlgorithm { .. },
+                )) => encryption_refused(),
                 russh::keys::Error::Pkcs8(_) => wrong_passphrase(),
                 other => decoding_failure(&other),
             })?
