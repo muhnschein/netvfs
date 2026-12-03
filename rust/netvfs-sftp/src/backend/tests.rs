@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: LGPL-2.1-or-later
 use super::*;
+use crate::session::sftp_not_enabled;
 use crate::testserver::{Proxy, Script, Server, Subsystem};
 use netvfs_vfs::{Capability, Disposition, EntryType, ReadHandle, Value, WriteHandle};
 use std::net::SocketAddr;
@@ -36,6 +37,16 @@ async fn signed_in(server: &Server) -> Sftp {
     sftp.connect(&params(server.addr), &c()).await.unwrap();
     sftp.authenticate(&password(b"secret"), None, &c()).await.unwrap();
     sftp
+}
+
+async fn eventually(mut check: impl FnMut() -> bool) {
+    for _ in 0..500 {
+        if check() {
+            return;
+        }
+        tokio::time::sleep(Duration::from_millis(10)).await;
+    }
+    panic!("condition not reached");
 }
 
 fn fresh() -> Status {
@@ -388,13 +399,43 @@ async fn a_canceled_sign_in_closes_the_connection() {
 
 #[tokio::test]
 async fn sftp_that_is_not_set_up() {
-    for subsystem in [Subsystem::Refuse, Subsystem::Exit] {
+    for subsystem in [Subsystem::Refuse, Subsystem::Exit, Subsystem::CloseUnanswered] {
         let server = Server::start(Script { subsystem, ..Script::password() }).await;
         let mut sftp = Sftp::new();
         sftp.connect(&params(server.addr), &c()).await.unwrap();
         let e = sftp.authenticate(&password(b"secret"), None, &c()).await;
         assert_eq!(e, Err(sftp_not_enabled()), "{subsystem:?}");
     }
+}
+
+#[tokio::test]
+async fn a_connection_lost_while_sftp_starts_is_not_sftp_missing() {
+    let server = Server::start(Script { subsystem: Subsystem::Stall, ..Script::password() }).await;
+    let proxy = Proxy::start(server.addr).await;
+    let mut sftp = Sftp::new();
+    sftp.connect(&params(proxy.addr), &c()).await.unwrap();
+    let cut_once_asked = async {
+        eventually(|| server.log().iter().any(|l| l == "subsystem sftp")).await;
+        proxy.cut();
+    };
+    let (credentials, cancel) = (password(b"secret"), c());
+    let (e, ()) = tokio::join!(sftp.authenticate(&credentials, None, &cancel), cut_once_asked);
+    assert_eq!(e.unwrap_err().name, ErrorName::ConnectionLost);
+    let server =
+        Server::start(Script { subsystem: Subsystem::StartThenDisconnect, ..Script::password() }).await;
+    let mut sftp = Sftp::new();
+    sftp.connect(&params(server.addr), &c()).await.unwrap();
+    let e = sftp.authenticate(&password(b"secret"), None, &c()).await.unwrap_err();
+    assert_eq!(e.name, ErrorName::ConnectionLost, "{e:?}");
+}
+
+#[tokio::test]
+async fn a_server_that_does_not_speak_sftp_is_not_sftp_missing() {
+    let server = Server::start(Script { subsystem: Subsystem::Raw, ..Script::password() }).await;
+    let mut sftp = Sftp::new();
+    sftp.connect(&params(server.addr), &c()).await.unwrap();
+    let e = sftp.authenticate(&password(b"secret"), None, &c()).await.unwrap_err();
+    assert_eq!(e.name, ErrorName::ProtocolError, "{e:?}");
 }
 
 #[tokio::test]

@@ -580,7 +580,7 @@ impl Session {
     /// # Errors
     /// `TooManyConnections` (the server allows no further session),
     /// `ProtocolError` (another refusal), `Unsupported` (the subsystem is
-    /// refused), `ConnectionLost`, `Timeout`, `Canceled`.
+    /// refused, or its channel ends while the session lives), `ConnectionLost`, `Timeout`, `Canceled`.
     pub async fn open_sftp(
         &self,
         timeout: Duration,
@@ -591,7 +591,11 @@ impl Session {
             let (mut read, write) = channel.split();
             let started = async {
                 write.request_subsystem(true, "sftp").await.map_err(|e| self.failure(&e))?;
-                subsystem_reply(&mut read).await
+                if subsystem_reply(&mut read).await? {
+                    Ok(())
+                } else {
+                    Err(self.sftp_ended(timeout, cancel).await)
+                }
             };
             match started.await {
                 Ok(()) => Ok((ChannelReader::new(read), write)),
@@ -602,6 +606,15 @@ impl Session {
             }
         };
         bounded(open, timeout, cancel).await
+    }
+
+    /// The status for an `sftp` subsystem refused, or its channel ended before SFTP started: `Unsupported` while
+    /// the session answers a keep-alive, else why the session ended.
+    pub async fn sftp_ended(&self, timeout: Duration, cancel: &CancelToken) -> Status {
+        match self.keep_alive(timeout, cancel).await {
+            Ok(()) => sftp_not_enabled(),
+            Err(e) => e,
+        }
     }
 
     fn channel_failure(&self, e: &russh::Error) -> Status {
@@ -638,13 +651,11 @@ pub fn sftp_not_enabled() -> Status {
     Status::unsupported("SFTP is not enabled for this user")
 }
 
-async fn subsystem_reply(read: &mut ChannelReadHalf) -> Result<(), Status> {
+async fn subsystem_reply(read: &mut ChannelReadHalf) -> Result<bool, Status> {
     loop {
         match read.wait().await {
-            Some(ChannelMsg::Success) => return Ok(()),
-            Some(ChannelMsg::Failure | ChannelMsg::Eof | ChannelMsg::Close) | None => {
-                return Err(sftp_not_enabled());
-            }
+            Some(ChannelMsg::Success) => return Ok(true),
+            Some(ChannelMsg::Failure | ChannelMsg::Eof | ChannelMsg::Close) | None => return Ok(false),
             Some(ChannelMsg::Data { .. }) => {
                 return Err(Status::new(
                     ErrorName::ProtocolError,
