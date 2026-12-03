@@ -156,7 +156,8 @@ class NETVFS_EXPORT AuthPrompter
 public:
     virtual ~AuthPrompter();
     // Called on the backend thread; may block until the user answers. false if declined
-    // (AuthFailed) or on cancel(). Backend wipes `answers` after use.
+    // (AuthFailed) or on cancel(). Backend wipes `answers` in place after use, which zeroes every
+    // implicit copy: hand over buffers nobody needs again.
     virtual bool answer(const QString &name, const QString &instruction,
                         const QVector<AuthPrompt> &prompts, QVector<QByteArray> *answers) = 0;
     // Backend::cancel() calls this from any thread while answer() runs. An answer() that waits for
