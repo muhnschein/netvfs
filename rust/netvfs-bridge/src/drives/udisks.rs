@@ -39,13 +39,39 @@ pub enum Bus {
     Address(String),
 }
 
+impl Bus {
+    /// The connection in `cell`, made on first use and again after a failed try; `without` names what is missing
+    /// in the warning.
+    pub async fn connection<'a>(
+        &self,
+        cell: &'a OnceCell<Connection>,
+        without: &str,
+    ) -> Option<&'a Connection> {
+        cell.get_or_try_init(|| async { self.connect(without).await.ok_or(()) }).await.ok()
+    }
+
+    async fn connect(&self, without: &str) -> Option<Connection> {
+        let builder = match self {
+            Self::System => zbus::connection::Builder::system(),
+            Self::Address(address) => zbus::connection::Builder::address(address.as_str()),
+        };
+        let connected = match builder {
+            Ok(builder) => builder.build().await,
+            Err(e) => Err(e),
+        };
+        connected
+            .inspect_err(|e| crate::log::warning(format_args!("No system bus, so no {without}: {e}")))
+            .ok()
+    }
+}
+
 /// UDisks2's drives; the core holds one.
 pub struct UDisks(Rc<Inner>);
 
 struct Inner {
     bus: Bus,
     timeout: Duration,
-    conn: OnceCell<Option<Connection>>,
+    conn: OnceCell<Connection>,
     last: RefCell<Option<Vec<Drive>>>,
     watching: Cell<bool>,
     changed: Box<dyn Fn() -> bool>,
@@ -78,7 +104,7 @@ impl UDisks {
     }
 
     async fn connection(&self) -> Option<&Connection> {
-        self.0.conn.get_or_init(|| connect(&self.0.bus)).await.as_ref()
+        self.0.bus.connection(&self.0.conn, "drives").await
     }
 
     async fn listing(&self) -> Vec<Drive> {
@@ -183,18 +209,6 @@ async fn relist(inner: &Weak<Inner>) -> bool {
         Some(inner) => UDisks(inner).relisted().await,
         None => false,
     }
-}
-
-async fn connect(bus: &Bus) -> Option<Connection> {
-    let builder = match bus {
-        Bus::System => zbus::connection::Builder::system(),
-        Bus::Address(address) => zbus::connection::Builder::address(address.as_str()),
-    };
-    let connected = match builder {
-        Ok(builder) => builder.build().await,
-        Err(e) => Err(e),
-    };
-    connected.inspect_err(|e| crate::log::warning(format_args!("No system bus, so no drives: {e}"))).ok()
 }
 
 async fn drives(conn: &Connection) -> Result<Vec<Drive>, Status> {
