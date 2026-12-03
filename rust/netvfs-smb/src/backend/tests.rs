@@ -814,3 +814,82 @@ async fn namespace_calls_reach_the_share() {
     let e = h.read(0, &mut [0; 4], &c).await.unwrap_err();
     assert_eq!(e.name, ErrorName::ConnectionLost);
 }
+
+async fn answer_tree(peer: &mut Peer, share_type: u8, tree_id: u32) -> String {
+    let req = peer.recv_one().await;
+    assert_eq!(req.command(), Command::TreeConnect);
+    let body = [16, 0, share_type, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0xff, 0x01, 0x1f, 0x00];
+    let mut msg = fake::response(&req, NtStatus::SUCCESS, &body, 1);
+    msg[36..40].copy_from_slice(&tree_id.to_le_bytes());
+    peer.send(&[msg], false).await;
+    unc(&req)
+}
+
+async fn answer_tree_disconnect(peer: &mut Peer, tree_id: u32) {
+    let req = peer.recv_one().await;
+    assert_eq!((req.command(), req.header.tree_id), (Command::TreeDisconnect, tree_id));
+    peer.send(&[fake::response(&req, NtStatus::SUCCESS, &four(), 1)], false).await;
+}
+
+#[tokio::test]
+async fn a_pipe_or_printer_share_is_refused_before_any_create() {
+    let (mut smb, mut peer) = signed(&[], 1 << 20).await;
+    let c = CancelToken::new();
+    for (share, share_type, id) in [("IPC$", 2, 30), ("lp", 3, 31)] {
+        let path = format!("/{share}/srvsvc");
+        let (r, ()) = tokio::join!(smb.open_read(path.as_bytes(), &c), async {
+            assert_eq!(answer_tree(&mut peer, share_type, id).await, format!(r"\\srv\{share}"));
+            answer_tree_disconnect(&mut peer, id).await;
+        });
+        let e = r.err().unwrap();
+        assert_eq!(e.name, ErrorName::NotFound, "{share}");
+        assert!(
+            e.message.starts_with("Sign-in failed: ") && e.message.contains("not a folder share"),
+            "{e:?}"
+        );
+    }
+    let (r, ()) = tokio::join!(smb.open_read(b"/IPC$/srvsvc", &c), async {
+        answer_tree(&mut peer, 2, 32).await;
+        answer_tree_disconnect(&mut peer, 32).await;
+    });
+    assert!(r.is_err(), "the refused tree was cached");
+}
+
+#[tokio::test]
+async fn a_disk_share_still_opens() {
+    let (mut smb, mut peer) = signed(&[], 1 << 20).await;
+    let c = CancelToken::new();
+    let (r, ()) = tokio::join!(smb.open_read(b"/data/f", &c), async {
+        assert_eq!(answer_tree(&mut peer, 1, 30).await, r"\\srv\data");
+        create(&mut peer, NtStatus::SUCCESS, 0x20, 5).await;
+    });
+    r.unwrap();
+}
+
+#[tokio::test]
+async fn signing_in_onto_a_pipe_or_printer_share_is_refused() {
+    for (share_type, id) in [(2, 40), (3, 41)] {
+        let (smb, mut peer) = signed(&share_mode(), 1 << 20).await;
+        let c = CancelToken::new();
+        let session = &smb.signed.as_ref().unwrap().session;
+        let (r, ()) = tokio::join!(main_tree(session, "srv", Some("data"), &c), async {
+            assert_eq!(answer_tree(&mut peer, share_type, id).await, r"\\srv\data");
+            answer_tree_disconnect(&mut peer, id).await;
+        });
+        let e = r.unwrap_err();
+        assert!(session.conn.usable().is_err(), "the connection stayed open");
+        assert_eq!(e.name, ErrorName::NotFound);
+        assert!(e.message.starts_with("Sign-in failed: data is a pipe or printer share"), "{e:?}");
+    }
+}
+
+#[tokio::test]
+async fn signing_in_without_a_share_connects_ipc_for_the_share_list() {
+    let (smb, mut peer) = signed(&[], 1 << 20).await;
+    let c = CancelToken::new();
+    let session = &smb.signed.as_ref().unwrap().session;
+    let (r, ()) = tokio::join!(main_tree(session, "srv", None, &c), async {
+        assert_eq!(answer_tree(&mut peer, 2, 50).await, r"\\srv\IPC$");
+    });
+    assert_eq!(r.unwrap().id, 50);
+}
