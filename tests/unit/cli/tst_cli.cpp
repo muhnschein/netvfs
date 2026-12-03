@@ -765,6 +765,8 @@ private slots:
         QCOMPARE(::tcgetattr(master, &settings), 0);
         ::close(master);
         QVERIFY(settings.c_lflag & ECHO);
+    }
+
     void errorTextFromTheServerIsSanitised()
     {
         QVERIFY(run({ S("ls"), S("no\x1b]0;x\x07such") }) > 2);
