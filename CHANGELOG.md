@@ -20,6 +20,7 @@
 - Pipe and printer shares, such as IPC$, can no longer be opened as folders; only disk shares can. A sign-in onto such a share is refused.
 - After the server drops a share or ends the session (for example a Samba "close-share" or an expired session), the connection is replaced at once instead of every call failing for about a minute.
 - Removing a folder that another computer still has open is no longer reported as failed.
+- Files that Windows stores in a special way, such as deduplicated files or OneDrive placeholders, now show as files or folders when opened or checked directly, as they do in the folder listing, instead of as links.
 
 ### Security
 

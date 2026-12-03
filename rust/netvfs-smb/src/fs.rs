@@ -129,17 +129,33 @@ fn local(name: ErrorName, message: &str) -> Error {
     Error::Local(Status::new(name, message))
 }
 
-/// The entry at `path` (CREATE for attributes, CLOSE).
+/// The entry at `path` (CREATE for attributes, CLOSE); a reparse point with its tag (a second chain with QUERY_INFO FileAttributeTagInformation; tag withheld: none).
 ///
 /// # Errors
 /// The server's refusal, the connection's failures.
 pub async fn stat(conn: &Conn, target: Target, path: &[u16], cancel: &CancelToken) -> Result<Info> {
-    let chain = vec![
-        create(path, access::READ_ATTRIBUTES | access::SYNCHRONIZE, disposition::OPEN, 0, 0)?,
-        close_related(),
-    ];
+    let open = || create(path, access::READ_ATTRIBUTES | access::SYNCHRONIZE, disposition::OPEN, 0, 0);
+    let responses = conn.compound(target, vec![open()?, close_related()], cancel).await?;
+    let mut info = Info::of(&created(&responses)?);
+    if info.attributes & attributes::REPARSE_POINT == 0 {
+        return Ok(info);
+    }
+    let query = file::query_file_info_request(
+        &RELATED_FILE_ID,
+        file::ATTRIBUTE_TAG_INFORMATION,
+        file::ATTRIBUTE_TAG_LEN,
+    )?;
+    let chain =
+        vec![open()?, related(Command::QueryInfo, query).payload(file::ATTRIBUTE_TAG_LEN), close_related()];
     let responses = conn.compound(target, chain, cancel).await?;
-    Ok(Info::of(&created(&responses)?))
+    created(&responses)?;
+    let answer = responses.get(1).ok_or_else(|| crate::error::protocol("short chain"))?;
+    info.reparse_tag = match answer.ok() {
+        Ok(()) => Some(file::attribute_tag_response(&answer.msg)?),
+        Err(Error::Status(_)) => None,
+        Err(e) => return Err(e),
+    };
+    Ok(info)
 }
 
 /// A folder; an existing one is `AlreadyExists` with `exclusive`, success without it (a file of that name is `AlreadyExists`).
