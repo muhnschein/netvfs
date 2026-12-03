@@ -837,6 +837,117 @@ async fn rename_replacing_without_posix_rename_removes_first() {
 }
 
 #[tokio::test]
+async fn rename_replacing_that_changes_only_case_on_a_server_that_ignores_case_removes_nothing() {
+    let fake = Fake::new();
+    fake.file("/home/u/a", b"A");
+    fake.rule(Rule::new(FXP_LSTAT, Action::Reply(FXP_ATTRS, file_attrs())).on("/home/u/A").once());
+    fake.rule(Rule::new(FXP_LSTAT, Action::Reply(FXP_ATTRS, file_attrs())).on("/home/u/a").once());
+    fake.rule(Rule::new(FXP_REMOVE, Action::Status(FX_OK, "")).on("/home/u/a").once());
+    let mut remote = fake.remote().await;
+    remote.rename(b"a", b"A", RenameMode::Replace, &cancel()).await.unwrap();
+    assert_eq!(fake.requests(FXP_REMOVE).len(), 0, "{:?}", fake.kinds());
+    assert_eq!((fake.data("/home/u/a"), fake.data("/home/u/A")), (None, Some(b"A".to_vec())));
+    assert_eq!(fake.open_handles(), 0);
+}
+
+#[tokio::test]
+async fn rename_replacing_without_posix_rename_that_changes_only_case_on_a_server_that_ignores_case_removes_nothing()
+ {
+    let fake = Fake::new().with_extensions(&[]);
+    fake.file("/home/u/a", b"A");
+    fake.rule(Rule::new(FXP_LSTAT, Action::Reply(FXP_ATTRS, file_attrs())).on("/home/u/A").once());
+    let mut remote = fake.remote().await;
+    remote.rename(b"a", b"A", RenameMode::Replace, &cancel()).await.unwrap();
+    assert_eq!(fake.requests(FXP_REMOVE), []);
+    assert_eq!(fake.requests(FXP_RENAME)[0].strings, [b"/home/u/a".to_vec(), b"/home/u/A".to_vec()]);
+    assert_eq!((fake.data("/home/u/a"), fake.data("/home/u/A")), (None, Some(b"A".to_vec())));
+    assert_eq!(fake.open_handles(), 0);
+}
+
+fn linked_folder() -> Fake {
+    let fake = Fake::new();
+    fake.dir("/home/u/d");
+    fake.file("/home/u/d/f", b"F");
+    fake.link("/home/u/l", "d");
+    fake
+}
+
+#[tokio::test]
+async fn rename_replacing_onto_the_same_file_through_a_linked_folder_changes_nothing() {
+    for extensions in [&crate::fake::ALL_EXTENSIONS[..], &[]] {
+        let fake = linked_folder().with_extensions(extensions);
+        let mut remote = fake.remote().await;
+        fake.take_log();
+        remote.rename(b"d/f", b"l/f", RenameMode::Replace, &cancel()).await.unwrap();
+        assert_eq!(fake.kinds(), ["LSTAT", "REALPATH", "REALPATH"], "{extensions:?}");
+        assert_eq!(fake.data("/home/u/d/f"), Some(b"F".to_vec()), "{extensions:?}");
+    }
+}
+
+#[tokio::test]
+async fn rename_replacing_through_a_linked_folder_that_changes_only_case_on_a_server_that_ignores_case() {
+    for extensions in [&crate::fake::ALL_EXTENSIONS[..], &[]] {
+        let fake = linked_folder().with_extensions(extensions);
+        fake.rule(Rule::new(FXP_LSTAT, Action::Reply(FXP_ATTRS, file_attrs())).on("/home/u/l/F").once());
+        let mut remote = fake.remote().await;
+        remote.rename(b"d/f", b"l/F", RenameMode::Replace, &cancel()).await.unwrap();
+        assert_eq!(fake.requests(FXP_REMOVE), [], "{extensions:?}");
+        assert_eq!((fake.data("/home/u/d/f"), fake.data("/home/u/d/F")), (None, Some(b"F".to_vec())));
+        assert_eq!(fake.open_handles(), 0, "{extensions:?}");
+    }
+}
+
+#[tokio::test]
+async fn rename_replacing_onto_another_file_of_the_same_name_or_case_replaces_it() {
+    for extensions in [&crate::fake::ALL_EXTENSIONS[..], &[]] {
+        let fake = linked_folder().with_extensions(extensions);
+        fake.dir("/home/u/e");
+        fake.file("/home/u/e/f", b"E");
+        fake.file("/home/u/a", b"a");
+        fake.file("/home/u/A", b"A");
+        let mut remote = fake.remote().await;
+        let c = cancel();
+        remote.rename(b"l/f", b"e/f", RenameMode::Replace, &c).await.unwrap();
+        assert_eq!((fake.data("/home/u/d/f"), fake.data("/home/u/e/f")), (None, Some(b"F".to_vec())));
+        assert_eq!(fake.requests(FXP_REALPATH).len(), 3, "{extensions:?}");
+        remote.rename(b"a", b"A", RenameMode::Replace, &c).await.unwrap();
+        assert_eq!((fake.data("/home/u/a"), fake.data("/home/u/A")), (None, Some(b"a".to_vec())));
+        assert_eq!(fake.open_handles(), 0, "{extensions:?}");
+    }
+}
+
+#[tokio::test]
+async fn rename_replacing_into_another_folder_stops_when_the_server_cannot_resolve_it() {
+    let fake = linked_folder();
+    fake.rule(
+        Rule::new(FXP_REALPATH, Action::Status(FX_PERMISSION_DENIED, "denied")).on("/home/u/l/").once(),
+    );
+    let mut remote = fake.remote().await;
+    assert_eq!(
+        err(remote.rename(b"d/f", b"l/f", RenameMode::Replace, &cancel()).await),
+        named(ErrorName::PermissionDenied, "/home/u/l/: permission denied")
+    );
+    assert_eq!(fake.data("/home/u/d/f"), Some(b"F".to_vec()));
+    assert_eq!(fake.requests(FXP_REMOVE), []);
+}
+
+#[tokio::test]
+async fn rename_replacing_without_a_start_folder_resolves_the_current_folder() {
+    let fake = Fake::new();
+    fake.rule(Rule::new(FXP_REALPATH, Action::Status(FX_FAILURE, "no")).once());
+    fake.file("/home/u/f", b"F");
+    fake.link("/home/u/l", ".");
+    let mut remote = fake.remote().await;
+    assert_eq!(remote.home(), b"");
+    fake.take_log();
+    remote.rename(b"f", b"l/f", RenameMode::Replace, &cancel()).await.unwrap();
+    let asked: Vec<_> = fake.requests(FXP_REALPATH).into_iter().map(|l| l.strings).collect();
+    assert_eq!(asked, [[b".".to_vec()], [b"l/".to_vec()]]);
+    assert_eq!(fake.requests(FXP_REMOVE), []);
+    assert_eq!(fake.data("/home/u/f"), Some(b"F".to_vec()));
+}
+
+#[tokio::test]
 async fn set_attributes() {
     let fake = Fake::new();
     fake.file("/home/u/f", b"");

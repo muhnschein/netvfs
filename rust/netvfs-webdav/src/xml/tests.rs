@@ -132,6 +132,36 @@ fn failed_responses_and_bad_hrefs_are_left_out() {
     assert_eq!(paths, vec![b"/kept".to_vec(), b"/ok".to_vec()]);
 }
 
+#[tokio::test]
+async fn responses_left_out_are_reported_but_absent_ones() {
+    let body = ms(&[
+        "<d:response><d:href>/gone</d:href><d:status>HTTP/1.1 404 Not Found</d:status></d:response>",
+        "<d:response><d:href>/locked</d:href><d:status>HTTP/1.1 403 Forbidden</d:status></d:response>",
+        "<d:response><d:href>/a</d:href><d:href>/b</d:href><d:status>HTTP/1.1 200 OK</d:status></d:response>",
+        "<d:response><d:href>/a</d:href><d:href>/b</d:href><d:status>HTTP/1.1 404 Not Found</d:status></d:response>",
+        &response("relative", "", "HTTP/1.1 200 OK"),
+        "<d:response><d:href>/bad%zz</d:href><d:status>HTTP/1.1 404 Not Found</d:status></d:response>",
+        &response("/nul%00", "", "HTTP/1.1 200 OK"),
+        "<d:response><d:propstat><d:prop/><d:status>HTTP/1.1 200 OK</d:status></d:propstat></d:response>",
+        &response("/kept", "", "HTTP/1.1 200 OK"),
+    ]
+    .concat());
+    let mut kept = Vec::new();
+    let mut hidden = Vec::new();
+    read(
+        body.as_bytes(),
+        |r| {
+            kept.push(r.path);
+            Ok(())
+        },
+        |path| hidden.push(path.map(<[u8]>::to_vec)),
+    )
+    .await
+    .unwrap();
+    assert_eq!(kept, [b"/kept".to_vec()]);
+    assert_eq!(hidden, [Some(b"/locked".to_vec()), None, None, None, None, None, None]);
+}
+
 #[test]
 fn entities_cdata_and_absolute_hrefs() {
     let r = one(&response(

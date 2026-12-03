@@ -131,6 +131,15 @@ pub struct Dav {
     pub search_root: Option<Vec<u8>>,
 }
 
+/// What a folder's listing says beside its entries.
+#[derive(Debug, Default)]
+pub struct Listing {
+    /// The folder's own properties, when the server answered with them.
+    pub own: Option<Props>,
+    /// Responses left out that may be entries of the folder.
+    pub hidden: usize,
+}
+
 fn propfind_req(path: Vec<u8>, depth: &'static str, body: &'static str) -> Result<Req, Status> {
     Ok(Req::new(Method::from_bytes(b"PROPFIND").map_err(|e| Status::internal(e.to_string()))?, path)
         .header(DEPTH, HeaderValue::from_static(depth))
@@ -157,15 +166,21 @@ pub async fn propfind(
 /// The answer's error; `ProtocolError` for anything but a multistatus.
 pub async fn multistatus(http: &mut Http, req: Req) -> Result<Vec<Response>, Status> {
     let mut all = Vec::new();
-    each_response(http, req, |r| {
-        all.push(r);
-        Ok(())
-    })
+    each_response(
+        http,
+        req,
+        |r| {
+            all.push(r);
+            Ok(())
+        },
+        |_| {},
+    )
     .await?;
     Ok(all)
 }
 
-/// Sends `req` and hands each response of the multistatus it is answered with to `on` as it arrives.
+/// Sends `req` and hands each response of the multistatus it is answered with to `on` as it arrives, and those
+/// left out to `hidden` (as [`xml::read`]).
 ///
 /// # Errors
 /// The answer's error; `ProtocolError` for anything but a multistatus; the first error of `on`.
@@ -173,6 +188,7 @@ pub async fn each_response(
     http: &mut Http,
     req: Req,
     on: impl FnMut(Response) -> Result<(), Status>,
+    hidden: impl FnMut(Option<&[u8]>),
 ) -> Result<(), Status> {
     let answer = http.send(req).await?;
     let (head, body) = answer.into_parts();
@@ -186,7 +202,7 @@ pub async fn each_response(
         });
     }
     let mut reader = BodyReader::new(http, body, MAX_MULTISTATUS);
-    let read = xml::read(&mut reader, on).await;
+    let read = xml::read(&mut reader, on, hidden).await;
     reader.finish(read)
 }
 
@@ -217,42 +233,49 @@ impl Dav {
     /// The entry at location path `path`.
     ///
     /// # Errors
-    /// `NotFound`, and request errors.
+    /// `NotFound`; `ProtocolError` when the server answered for it in a way that cannot be read; request errors.
     pub async fn stat(&self, path: &[u8]) -> Result<Entry, Status> {
         let decoded = self.base.resolve(path, false)?;
-        let answer = propfind(&mut *self.http.lock().await, decoded, "0", PROPFIND_ENTRY).await;
-        let found = match answer {
-            Ok(found) => found,
-            Err(e) => return Err(self.explain(path, e).await),
-        };
-        let first = found
-            .into_iter()
-            .next()
-            .ok_or_else(|| Status::new(ErrorName::NotFound, "No such file or folder"))?;
-        Ok(entry(last_name(path), &first.props))
+        let mut first = None;
+        let mut hidden = false;
+        let answer = each_response(
+            &mut *self.http.lock().await,
+            propfind_req(decoded.clone(), "0", PROPFIND_ENTRY)?,
+            |r| {
+                first.get_or_insert(r.props);
+                Ok(())
+            },
+            |p| hidden |= p.is_none_or(|p| same(p, &decoded)),
+        )
+        .await;
+        if let Err(e) = answer {
+            return Err(self.explain(path, e).await);
+        }
+        match first {
+            Some(props) => Ok(entry(last_name(path), &props)),
+            None if hidden => {
+                Err(Status::new(ErrorName::ProtocolError, "The server described the entry unreadably"))
+            }
+            None => Err(Status::new(ErrorName::NotFound, "No such file or folder")),
+        }
     }
 
     /// The entries of folder `dir`.
     ///
     /// # Errors
     /// `NotADirectory` for a file, and request errors.
-    pub async fn entries(
-        &self,
-        dir: &[u8],
-        body: &'static str,
-    ) -> Result<(Option<Props>, Vec<Entry>), Status> {
+    pub async fn entries(&self, dir: &[u8], body: &'static str) -> Result<(Listing, Vec<Entry>), Status> {
         let mut entries = Vec::new();
-        let own = self
+        let listing = self
             .each_entry(dir, body, |e| {
                 entries.push(e);
                 Ok(())
             })
             .await?;
-        Ok((own, entries))
+        Ok((listing, entries))
     }
 
-    /// Hands each entry of folder `dir` to `on` as it arrives; the folder's own properties, when the server
-    /// answered with them.
+    /// Hands each entry of folder `dir` to `on` as it arrives.
     ///
     /// # Errors
     /// `NotADirectory` for a file, request errors, and the first error of `on`.
@@ -261,24 +284,33 @@ impl Dav {
         dir: &[u8],
         body: &'static str,
         mut on: impl FnMut(Entry) -> Result<(), Status>,
-    ) -> Result<Option<Props>, Status> {
+    ) -> Result<Listing, Status> {
         let target = self.base.resolve(dir, false)?;
         let decoded = self.base.resolve(dir, true)?;
-        let mut own = None;
-        let answer = each_response(&mut *self.http.lock().await, propfind_req(target, "1", body)?, |r| {
-            if same(&r.path, &decoded) {
-                if !r.props.collection {
-                    return Err(Status::new(ErrorName::NotADirectory, "Not a folder"));
+        let mut listing = Listing::default();
+        let answer = each_response(
+            &mut *self.http.lock().await,
+            propfind_req(target, "1", body)?,
+            |r| {
+                if same(&r.path, &decoded) {
+                    if !r.props.collection {
+                        return Err(Status::new(ErrorName::NotADirectory, "Not a folder"));
+                    }
+                    listing.own = Some(r.props);
+                } else if let Some(name) = child_name(&decoded, &r.path) {
+                    on(entry(name, &r.props))?;
                 }
-                own = Some(r.props);
-            } else if let Some(name) = child_name(&decoded, &r.path) {
-                on(entry(name, &r.props))?;
-            }
-            Ok(())
-        })
+                Ok(())
+            },
+            |path| {
+                if path.is_none_or(|p| child_name(&decoded, p).is_some()) {
+                    listing.hidden = listing.hidden.saturating_add(1);
+                }
+            },
+        )
         .await;
         match answer {
-            Ok(()) => Ok(own),
+            Ok(()) => Ok(listing),
             Err(e) => Err(self.explain(dir, e).await),
         }
     }
@@ -367,12 +399,16 @@ impl Dav {
         if last_name(path).is_empty() {
             return Err(Status::permission_denied("Refusing to remove the account's folder"));
         }
-        let (own, entries) = self.entries(path, PROPFIND_ENTRY).await?;
-        if own.is_none() {
+        let (listing, entries) = self.entries(path, PROPFIND_ENTRY).await?;
+        if listing.own.is_none() {
             return Err(Status::new(ErrorName::NotFound, "No such folder"));
         }
         if !entries.is_empty() {
             return Err(Status::new(ErrorName::DirectoryNotEmpty, "The folder is not empty"));
+        }
+        if listing.hidden > 0 {
+            return Err(Status::new(ErrorName::DirectoryNotEmpty, "The folder is not empty")
+                .with_detail("The server listed entries it could not describe"));
         }
         let decoded = self.base.resolve(path, true)?;
         let mut http = self.http.lock().await;
@@ -674,7 +710,7 @@ impl Backend for Webdav {
             batch.clear();
             if more { Ok(()) } else { Err(Status::canceled()) }
         };
-        let own = cancel
+        let listing = cancel
             .guard(dav.each_entry(dir, PROPFIND_ENTRY, |e| {
                 batch.push(e);
                 if batch.len() < size { Ok(()) } else { hand_on(&mut batch) }
@@ -683,7 +719,7 @@ impl Backend for Webdav {
         if !batch.is_empty() {
             hand_on(&mut batch)?;
         }
-        if own.is_none() && !handed {
+        if listing.own.is_none() && !handed {
             return Err(Status::new(ErrorName::NotFound, "No such folder"));
         }
         Ok(())
