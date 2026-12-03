@@ -12,7 +12,7 @@ mod quiet;
 pub mod quota;
 pub mod states;
 
-use crate::access::{self, After, Own};
+use crate::access::{After, Own};
 use crate::accounts::helper::HelperDirectory;
 use crate::accounts::watch::AccountChanges;
 use crate::accounts::{AccountDirectory, AccountLocation, Attention, FilesAccess};
@@ -391,6 +391,7 @@ pub(crate) struct Effect {
     loc: String,
     path: Vec<u8>,
     after: After,
+    existed: bool,
 }
 
 pub(crate) struct Core {
@@ -409,7 +410,7 @@ pub(crate) struct Core {
     handoff: Handoff<DynLauncher>,
     book: LocationBook<Connector>,
     copy_jobs: CopyJobs<Connector>,
-    copy_owners: HashMap<CopyId, (SessionId, u32, Option<Effect>)>,
+    copy_owners: HashMap<CopyId, (SessionId, u32)>,
     quota: Quota,
     nearby: Nearby,
     states: StateReport,
@@ -796,10 +797,7 @@ impl Core {
             WorkerEvent::CopyDone { id, result } => {
                 self.copy_jobs.finish(id, self.book.pools_mut());
                 self.quota.release_job();
-                if let Some((sid, job, effect)) = self.copy_owners.remove(&id) {
-                    if let Some(effect) = effect {
-                        self.on_own(&effect, result.as_ref().err().map(|s| s.name));
-                    }
+                if let Some((sid, job)) = self.copy_owners.remove(&id) {
                     self.finish_job(sid, job, JobOutcome { result, extra: HashMap::new() });
                 }
             }
@@ -870,8 +868,7 @@ impl Core {
     fn on_own(&mut self, effect: &Effect, error: Option<ErrorName>) {
         let now = own::now_ms();
         let before = self.own.own(&effect.loc, &effect.path, now);
-        let after = access::after(before, effect.after, error);
-        self.own.set(&effect.loc, &effect.path, after, now);
+        self.own.set(&effect.loc, &effect.path, effect.own(before, error), now);
     }
 
     fn own_state(&self, loc: &str, path: &[u8]) -> Own {
@@ -927,7 +924,13 @@ impl Core {
         let Some((op, cancel)) = self.start_request(sid, reply) else { return };
         let tx = self.tx.clone();
         let work: Work<Connector> = Box::new(move |turn: Turn<'_, Connector>| {
-            let result = turn.ready.and_then(body);
+            let (result, effect) = match turn.ready {
+                Ok(conn) => {
+                    let effect = effect.map(|e| e.looked(conn));
+                    (body(conn), effect)
+                }
+                Err(status) => (Err(status), None),
+            };
             let kept = result.as_ref().map(|_| ()).map_err(Status::clone);
             if let Some(effect) = effect {
                 drop(tx.send(Event::Own { effect, error: kept.as_ref().err().map(|s| s.name) }));
