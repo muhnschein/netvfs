@@ -249,6 +249,27 @@ async fn a_cancel_abandons_the_request_and_returns_canceled() {
 }
 
 #[tokio::test]
+async fn a_request_kept_after_a_cancel_is_answered_later_and_never_abandoned() {
+    let fake = Fake::new();
+    fake.rule(Rule::new(FXP_STAT, Action::Hold));
+    let client = start(&fake).await;
+    let canceled = CancelToken::new();
+    canceled.cancel();
+    let mut pending = client.send(Packet::request(FXP_STAT).string(b"/")).unwrap();
+    assert_eq!(pending.reply(&canceled).await.unwrap_err(), Failure::Local(Status::canceled()));
+    assert!(!pending.answered());
+    fake.release();
+    eventually(|| pending.answered()).await;
+    drop(pending);
+    let mut answered = client.send(Packet::request(FXP_STAT).string(b"/")).unwrap();
+    assert!(matches!(answered.reply(&CancelToken::new()).await, Ok(Reply::Attrs(_))));
+    assert!(answered.answered());
+    drop(answered);
+    assert_eq!(client.shared.table().abandoned, 0);
+    assert!(client.shared.table().slots.is_empty());
+}
+
+#[tokio::test]
 async fn a_canceled_request_whose_reply_is_there_gives_the_reply() {
     let fake = Fake::new();
     let client = start(&fake).await;

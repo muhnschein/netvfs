@@ -171,6 +171,15 @@ impl Pending {
     /// # Errors
     /// [`Failure::Local`]: canceled, timed out, or the client ended.
     pub async fn wait(mut self, cancel: &CancelToken) -> Result<Reply, Failure> {
+        self.reply(cancel).await
+    }
+
+    /// The reply as [`wait`](Self::wait) gives it, but a canceled or timed-out request stays on its way: wait
+    /// again, or drop it to abandon it.
+    ///
+    /// # Errors
+    /// [`Failure::Local`]: canceled, timed out, or the client ended.
+    pub async fn reply(&mut self, cancel: &CancelToken) -> Result<Reply, Failure> {
         let timeout = self.shared.timeout;
         let Some(rx) = self.rx.as_mut() else {
             return Err(Failure::Local(Status::internal("The request was already answered")));
@@ -188,6 +197,20 @@ impl Pending {
             }
             None => Err(Failure::Local(Status::canceled())),
         }
+    }
+}
+
+impl Pending {
+    /// Whether the reply came or the client ended; a reply that came is dropped.
+    pub fn answered(&mut self) -> bool {
+        let Some(rx) = self.rx.as_mut() else {
+            return true;
+        };
+        if matches!(rx.try_recv(), Err(oneshot::error::TryRecvError::Empty)) {
+            return false;
+        }
+        self.rx = None;
+        true
     }
 }
 

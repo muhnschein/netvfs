@@ -10,6 +10,7 @@
 ### SFTP
 
 - Importing an encrypted PEM key that uses an older kind of encryption the app cannot open now says so and how to fix it, instead of claiming the passphrase is wrong.
+- Jumping around in a file, such as scrubbing through a video, no longer drops the connection on a slow network.
 - A folder listing stops with "The folder has too many entries" after 200,000 entries, as with WebDAV and FTPS, instead of running on for as long as a faulty server keeps sending.
 - Uploading a file dated before 1970 or after 2106 now fails with a clear error before anything is written, instead of storing the file dated 1 January 1970.
 - Renaming a file with Replace onto itself under another name, such as a change of upper or lower case or a path through a linked folder, no longer deletes it.

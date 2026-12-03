@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: LGPL-2.1-or-later
 //! Transfers and handles: READ and WRITE pipelined in a window of [`WINDOW`] requests; a read handle reads ahead
-//! while access is sequential or a hint asks for it, at most [`MAX_READ_AHEAD`] bytes in flight; a write handle's
-//! errors show at a later write or at commit.
+//! while access is sequential or a hint asks for it, at most [`MAX_READ_AHEAD`] bytes in flight; reads a seek or
+//! cancel overtook stay in its window until answered, never abandoned; a write handle's errors show at a later write
+//! or at commit.
 
 use crate::client::{Client, Field, Pending, ok};
 use crate::errors::{Failure, invalid_range};
@@ -364,6 +365,7 @@ pub struct SftpRead {
     chunk: u32,
     window: usize,
     pending: VecDeque<InFlight>,
+    overtaken: VecDeque<Pending>,
     next: u64,
     buffer: Vec<u8>,
     buffer_at: u64,
@@ -387,6 +389,7 @@ impl SftpRead {
             chunk: chunk.max(1),
             window,
             pending: VecDeque::new(),
+            overtaken: VecDeque::new(),
             next: 0,
             buffer: Vec::new(),
             buffer_at: 0,
@@ -405,12 +408,27 @@ impl SftpRead {
     }
 
     fn restart_at(&mut self, offset: u64) {
-        self.pending.clear();
+        self.overtaken.extend(self.pending.drain(..).map(|f| f.pending));
         self.next = offset;
     }
 
+    fn room(&mut self) -> usize {
+        self.overtaken.retain_mut(|p| !p.answered());
+        self.window.saturating_sub(self.overtaken.len())
+    }
+
+    async fn make_room(&mut self, cancel: &CancelToken) -> Result<(), Status> {
+        while self.room() == 0 {
+            if let Some(oldest) = self.overtaken.front_mut() {
+                oldest.reply(cancel).await.map_err(|f| f.status(&display(&self.remote)))?;
+            }
+        }
+        Ok(())
+    }
+
     fn issue(&mut self, until: u64) -> Result<(), Failure> {
-        while self.pending.len() < self.window && self.next < until {
+        let room = self.room();
+        while self.pending.len() < room && self.next < until {
             let len = u32::try_from(until.saturating_sub(self.next).min(u64::from(self.chunk)))
                 .unwrap_or(self.chunk);
             let pending = self.client.read(&self.handle, self.next, len)?;
@@ -456,12 +474,13 @@ impl SftpRead {
         filled: &mut usize,
         cancel: &CancelToken,
     ) -> Result<bool, Status> {
-        let Some(InFlight { offset, len, pending }) = self.pending.pop_front() else {
+        let Some(InFlight { offset, len, mut pending }) = self.pending.pop_front() else {
             return Ok(false);
         };
-        let data = match pending.wait(cancel).await.and_then(|r| data_of(r, len)) {
+        let data = match pending.reply(cancel).await.and_then(|r| data_of(r, len)) {
             Ok(data) => data,
             Err(f) => {
+                self.overtaken.push_back(pending);
                 self.restart_at(*position);
                 return Err(f.status(&display(&self.remote)));
             }
@@ -521,6 +540,7 @@ impl ReadHandle for SftpRead {
         }
         while position < end {
             cancel.check()?;
+            self.make_room(cancel).await?;
             let hinted = self.hint.0 <= end;
             let wanted = end.saturating_add(self.ahead).max(if hinted { self.hint.1 } else { end });
             let known = self.size.map_or(u64::MAX, |s| s.max(end));
