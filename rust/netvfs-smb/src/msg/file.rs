@@ -45,6 +45,8 @@ pub mod options {
     pub const DIRECTORY: u32 = 0x0000_0001;
     /// FILE_NON_DIRECTORY_FILE: the object must not be a folder.
     pub const NON_DIRECTORY: u32 = 0x0000_0040;
+    /// FILE_OPEN_REPARSE_POINT: open a link itself, not what it points to.
+    pub const OPEN_REPARSE_POINT: u32 = 0x0020_0000;
 }
 
 /// FileAttributes bits (MS-FSCC 2.6).

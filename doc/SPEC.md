@@ -174,6 +174,7 @@ SMB 3.1.1 only, NEGOTIATE offers 0x0311 alone, preauth SHA-512; ciphers AES-128-
 - Server mode: no `share` → root lists disk shares via srvsvc over IPC$ (saved `shares` first, `$` shares with `show_admin_shares`); ≤ 4 shares connected, least recently used without open handles dropped. Non-disk share (pipe, print) by path or as `share` option: tree disconnected, NotFound (server mode) or sign-in refused (share mode).
 - Names: `\ : * ? " < > |`, control chars, trailing space or dot → `InvalidName` before any request.
 - Caps: listing ≤ 200,000 directory records (`.` and `..` count), ≤ 4,096 per QUERY_DIRECTORY answer; more → `ProtocolError`.
+- Links (junctions, symbolic links): remove, rename and `lstat` open the link itself (FILE_OPEN_REPARSE_POINT), never what it points to; a link to a folder removed as a file goes as a folder open. Server follows junctions on other opens; symbolic link there (STATUS_STOPPED_ON_SYMLINK, left to client) → `Unsupported`, no client-side following.
 
 ## Budgets
 

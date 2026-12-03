@@ -187,6 +187,128 @@ pub fn close_body() -> Vec<u8> {
     b
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum LinkKind {
+    Junction,
+    DirSymlink,
+    FileSymlink,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Object {
+    Link,
+    Target,
+}
+
+pub struct LinkedShare {
+    pub kind: LinkKind,
+    pub link: Option<Vec<u16>>,
+    pub target: Option<Vec<u16>>,
+}
+
+impl LinkedShare {
+    pub fn new(kind: LinkKind, link: &str, target: &str) -> Self {
+        Self {
+            kind,
+            link: Some(link.encode_utf16().collect()),
+            target: Some(target.encode_utf16().collect()),
+        }
+    }
+
+    fn target_is_dir(&self) -> bool {
+        self.kind != LinkKind::FileSymlink
+    }
+
+    fn attributes(&self, object: Object) -> u32 {
+        let dir = if self.target_is_dir() { 0x10 } else { 0 };
+        match object {
+            Object::Link => 0x400 | dir,
+            Object::Target if dir == 0 => 0x20,
+            Object::Target => dir,
+        }
+    }
+
+    fn open(&self, name: &[u16], options: u32) -> Result<Object, NtStatus> {
+        let object = if self.link.as_deref() == Some(name) {
+            if options & 0x0020_0000 != 0 {
+                Object::Link
+            } else if self.kind != LinkKind::Junction {
+                return Err(NtStatus(0x8000_002D));
+            } else if self.target.is_some() {
+                Object::Target
+            } else {
+                return Err(NtStatus::OBJECT_NAME_NOT_FOUND);
+            }
+        } else if self.target.as_deref() == Some(name) {
+            Object::Target
+        } else {
+            return Err(NtStatus::OBJECT_NAME_NOT_FOUND);
+        };
+        let dir = self.attributes(object) & 0x10 != 0;
+        if dir && options & 0x40 != 0 {
+            return Err(NtStatus::FILE_IS_A_DIRECTORY);
+        }
+        if !dir && options & 0x1 != 0 {
+            return Err(NtStatus::NOT_A_DIRECTORY);
+        }
+        Ok(object)
+    }
+
+    fn place(&mut self, object: Object) -> &mut Option<Vec<u16>> {
+        match object {
+            Object::Link => &mut self.link,
+            Object::Target => &mut self.target,
+        }
+    }
+
+    pub fn answer(&mut self, reqs: &[Req]) -> Vec<Vec<u8>> {
+        let mut opened: Result<Object, NtStatus> = Err(NtStatus::FILE_CLOSED);
+        let mut delete = false;
+        reqs.iter()
+            .map(|req| {
+                let b = req.body();
+                let status = match req.command() {
+                    Command::Create => {
+                        let len = usize::from(u16::from_le_bytes([b[46], b[47]]));
+                        let name: Vec<u16> =
+                            b[56..][..len].chunks(2).map(|c| u16::from_le_bytes([c[0], c[1]])).collect();
+                        let options = u32::from_le_bytes(b[40..44].try_into().unwrap());
+                        opened = self.open(&name, options);
+                        opened.map(|o| created_body(self.attributes(o), 0, [0x44; 16]))
+                    }
+                    Command::SetInfo => opened.map(|o| {
+                        let info = &b[32..];
+                        match b[3] {
+                            13 => delete = info[0] != 0,
+                            10 => {
+                                let len =
+                                    usize::try_from(u32::from_le_bytes(info[16..20].try_into().unwrap()))
+                                        .unwrap();
+                                let to =
+                                    info[20..][..len].chunks(2).map(|c| u16::from_le_bytes([c[0], c[1]]));
+                                *self.place(o) = Some(to.collect());
+                            }
+                            class => panic!("SET_INFO class {class}"),
+                        }
+                        vec![2, 0]
+                    }),
+                    Command::Close => opened.map(|o| {
+                        if delete {
+                            *self.place(o) = None;
+                        }
+                        close_body()
+                    }),
+                    other => panic!("{other:?} on a linked share"),
+                };
+                match status {
+                    Ok(body) => response(req, NtStatus::SUCCESS, &body, 1),
+                    Err(status) => error(req, status, 1),
+                }
+            })
+            .collect()
+    }
+}
+
 pub struct Acceptor {
     ctx: sspi::Negotiate,
     creds: Option<sspi::CredentialsBuffers>,
