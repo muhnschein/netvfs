@@ -625,3 +625,50 @@ async fn an_empty_folder_lists_nothing() {
     r.unwrap();
     assert_eq!(sink.got, Vec::<Vec<Vec<u8>>>::new());
 }
+
+struct Counted(usize);
+
+impl ListSink for Counted {
+    fn entries(&mut self, batch: &[Entry]) -> bool {
+        self.0 = self.0.saturating_add(batch.len());
+        true
+    }
+}
+
+#[tokio::test]
+async fn a_listing_that_never_ends_stops_at_the_entry_cap() {
+    const PAGE: usize = 500;
+    let (conn, mut peer) = started().await;
+    let c = CancelToken::new();
+    let names: Vec<String> = (0..PAGE).map(|i| format!("e{i}")).collect();
+    let names: Vec<&str> = names.iter().map(String::as_str).collect();
+    let page = dir_body(&names);
+    let full_pages = MAX_ENTRIES / PAGE;
+    let pages_past_cap = full_pages.saturating_add(2);
+    let mut sink = Counted(0);
+    let (r, served) = tokio::join!(list(&conn, TREE, units!("d"), 512, &mut sink, &c), async {
+        let reqs = peer.recv().await;
+        answer(
+            &mut peer,
+            &reqs,
+            vec![(NtStatus::SUCCESS, created_body(0x10, 0, FID)), (NtStatus::SUCCESS, page.clone())],
+        )
+        .await;
+        let mut served = 1;
+        loop {
+            let req = peer.recv_one().await;
+            if req.command() == Command::Close {
+                break served;
+            }
+            if served < pages_past_cap {
+                served = served.saturating_add(1);
+                answer(&mut peer, &[req], vec![(NtStatus::SUCCESS, page.clone())]).await;
+            } else {
+                answer(&mut peer, &[req], vec![(NtStatus::NO_MORE_FILES, vec![])]).await;
+            }
+        }
+    });
+    assert_eq!(r, Err(Error::Protocol("the folder has too many entries".to_owned())));
+    assert!(sink.0 <= MAX_ENTRIES, "{}", sink.0);
+    assert_eq!(served, full_pages.saturating_add(1));
+}

@@ -2,6 +2,7 @@
 use super::*;
 use rustls::ServerConfig;
 use rustls::pki_types::{PrivateKeyDer, PrivatePkcs8KeyDer};
+use rustls::sign::{CertifiedKey, SingleCertAndKey};
 use std::net::Ipv4Addr;
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
 use tokio::net::TcpListener;
@@ -12,6 +13,10 @@ const LEAF: &[u8] = include_bytes!("../testdata/leaf.der");
 const LEAF_KEY: &[u8] = include_bytes!("../testdata/leaf.key.der");
 const SELF: &[u8] = include_bytes!("../testdata/self.der");
 const SELF_KEY: &[u8] = include_bytes!("../testdata/self.key.der");
+const V1: &[u8] = include_bytes!("../testdata/v1-self.der");
+const V1_KEY: &[u8] = include_bytes!("../testdata/v1-self.key.der");
+const CRITICAL: &[u8] = include_bytes!("../testdata/critical-self.der");
+const CRITICAL_KEY: &[u8] = include_bytes!("../testdata/critical-self.key.der");
 const LONG: Duration = Duration::from_secs(20);
 
 fn anchors() -> Anchors {
@@ -29,12 +34,22 @@ fn server_config(
         .with_protocol_versions(versions)
         .unwrap()
         .with_no_client_auth()
-        .with_single_cert(
+        .with_cert_resolver(Arc::new(SingleCertAndKey::from(CertifiedKey::new(
             vec![CertificateDer::from(cert.to_vec())],
-            PrivateKeyDer::Pkcs8(PrivatePkcs8KeyDer::from(key.to_vec())),
-        )
-        .unwrap();
+            signing_key(key),
+        ))));
     Arc::new(config)
+}
+
+fn signing_key(key: &[u8]) -> Arc<dyn rustls::sign::SigningKey> {
+    provider()
+        .key_provider
+        .load_private_key(PrivateKeyDer::Pkcs8(PrivatePkcs8KeyDer::from(key.to_vec())))
+        .unwrap()
+}
+
+fn key_spki(key: &[u8]) -> Vec<u8> {
+    signing_key(key).public_key().unwrap().to_vec()
 }
 
 async fn server(certs: Vec<(&'static [u8], &'static [u8])>) -> SocketAddr {
@@ -85,6 +100,26 @@ fn the_spki_is_the_certificates_own() {
         spki_of(&CertificateDer::from(b"not a certificate".to_vec())),
         Err(rustls::Error::InvalidCertificate(CertificateError::BadEncoding))
     );
+}
+
+#[test]
+fn the_spki_of_any_certificate_version_is_read_without_its_extensions() {
+    for cert in [LEAF, SELF, CA] {
+        assert_eq!(cert_spki(cert), Some(spki(cert).as_slice()));
+    }
+    assert_eq!(cert_spki(V1), Some(key_spki(V1_KEY).as_slice()));
+    assert_eq!(cert_spki(CRITICAL), Some(key_spki(CRITICAL_KEY).as_slice()));
+    assert_eq!(spki(V1), key_spki(V1_KEY));
+    for cert in [V1, CRITICAL, SELF] {
+        assert_eq!(cert_spki(&cert[..cert.len() - 1]), None);
+        assert_eq!(cert_spki(&[cert, &[0]].concat()), None);
+    }
+    let mut no_key = V1.to_vec();
+    let at = no_key.windows(4).position(|w| w == [0x30, 0x59, 0x30, 0x13]).unwrap();
+    no_key[at] = 0x31;
+    assert_eq!(cert_spki(&no_key), None);
+    assert_eq!(cert_spki(b""), None);
+    assert_eq!(cert_spki(&[0x30, 0x00]), None);
 }
 
 #[tokio::test]
@@ -152,6 +187,31 @@ async fn later_handshakes_must_present_the_settled_key() {
     let e = shake(&client, addr).await.unwrap_err();
     assert_eq!(e.name, ErrorName::ServerIdentityChanged, "{e:?}");
     assert_eq!(client.seen().unwrap().spki, spki(LEAF));
+}
+
+#[tokio::test]
+async fn certificates_webpki_cannot_read_are_pinned_by_their_key() {
+    for (cert, key) in [(V1, V1_KEY), (CRITICAL, CRITICAL_KEY)] {
+        assert!(webpki::EndEntityCert::try_from(&CertificateDer::from(cert)).is_err());
+        let addr = server(vec![(cert, key), (cert, key), (SELF, SELF_KEY)]).await;
+        let client = Client::new("localhost", &[], &anchors()).unwrap();
+        shake(&client, addr).await.unwrap();
+        assert_eq!(client.seen(), Some(Seen { spki: key_spki(key), system_trusted: false }));
+        assert_eq!(client.settle(false), Some(identity(key_spki(key))));
+        shake(&client, addr).await.unwrap();
+        let e = shake(&client, addr).await.unwrap_err();
+        assert_eq!(e.name, ErrorName::ServerIdentityChanged, "{e:?}");
+    }
+}
+
+#[tokio::test]
+async fn a_handshake_signed_by_another_key_than_the_certificates_fails() {
+    for (cert, key) in [(V1, SELF_KEY), (SELF, V1_KEY), (LEAF, SELF_KEY)] {
+        let addr = server(vec![(cert, key)]).await;
+        let client = Client::new("localhost", &[], &anchors()).unwrap();
+        let e = shake(&client, addr).await.unwrap_err();
+        assert_eq!(e.name, ErrorName::ConnectionLost, "{e:?}");
+    }
 }
 
 #[tokio::test]

@@ -8,13 +8,14 @@
 //! when the first one was system trusted.
 #![forbid(unsafe_code)]
 
+use der::{Reader, SliceReader, Tag, TagNumber};
 use netvfs_vfs::{ErrorName, IdentityKind, Params, ServerIdentity, Status};
 use rustls::client::danger::{HandshakeSignatureValid, ServerCertVerified, ServerCertVerifier};
 use rustls::client::{
     ClientSessionStore, Resumption, Tls12ClientSessionValue, Tls13ClientSessionValue, WebPkiServerVerifier,
 };
 use rustls::crypto::{CryptoProvider, WebPkiSupportedAlgorithms, ring};
-use rustls::pki_types::{CertificateDer, ServerName, UnixTime};
+use rustls::pki_types::{CertificateDer, ServerName, SubjectPublicKeyInfoDer, UnixTime};
 use rustls::{
     CertificateError, ClientConfig, DigitallySignedStruct, NamedGroup, RootCertStore, SignatureScheme,
 };
@@ -70,10 +71,45 @@ impl Verifier {
     }
 }
 
+/// The DER SubjectPublicKeyInfo of DER X.509 certificate `cert` of any version, extensions unread.
+#[must_use]
+pub fn cert_spki(cert: &[u8]) -> Option<&[u8]> {
+    let mut reader = SliceReader::new(cert).ok()?;
+    let spki = reader
+        .sequence(|cert| {
+            let spki = cert.sequence(|tbs| {
+                let v3 = Tag::ContextSpecific { constructed: true, number: TagNumber(0) };
+                if Tag::peek(tbs)? == v3 {
+                    tbs.tlv_bytes()?;
+                }
+                let _serial = tbs.tlv_bytes()?;
+                let _signature = tbs.tlv_bytes()?;
+                let _issuer = tbs.tlv_bytes()?;
+                let _validity = tbs.tlv_bytes()?;
+                let _subject = tbs.tlv_bytes()?;
+                Tag::peek(tbs)?.assert_eq(Tag::Sequence)?;
+                let spki = tbs.tlv_bytes()?;
+                while !tbs.is_finished() {
+                    tbs.tlv_bytes()?;
+                }
+                Ok::<_, der::Error>(spki)
+            })?;
+            cert.tlv_bytes()?;
+            cert.tlv_bytes()?;
+            Ok::<_, der::Error>(spki)
+        })
+        .ok()?;
+    reader.finish().ok()?;
+    Some(spki)
+}
+
 fn spki_of(cert: &CertificateDer<'_>) -> Result<Vec<u8>, rustls::Error> {
-    let parsed = webpki::EndEntityCert::try_from(cert)
-        .map_err(|_bad| rustls::Error::InvalidCertificate(CertificateError::BadEncoding))?;
-    Ok(parsed.subject_public_key_info().as_ref().to_vec())
+    if let Ok(parsed) = webpki::EndEntityCert::try_from(cert) {
+        return Ok(parsed.subject_public_key_info().as_ref().to_vec());
+    }
+    cert_spki(cert)
+        .map(<[u8]>::to_vec)
+        .ok_or(rustls::Error::InvalidCertificate(CertificateError::BadEncoding))
 }
 
 impl ServerCertVerifier for Verifier {
@@ -119,7 +155,8 @@ impl ServerCertVerifier for Verifier {
         cert: &CertificateDer<'_>,
         dss: &DigitallySignedStruct,
     ) -> Result<HandshakeSignatureValid, rustls::Error> {
-        rustls::crypto::verify_tls13_signature(message, cert, dss, &self.algorithms)
+        let spki = SubjectPublicKeyInfoDer::from(spki_of(cert)?);
+        rustls::crypto::verify_tls13_signature_with_raw_key(message, &spki, dss, &self.algorithms)
     }
 
     fn supported_verify_schemes(&self) -> Vec<SignatureScheme> {
