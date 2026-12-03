@@ -161,7 +161,7 @@ async fn descriptors_reach_the_core() {
     let client = zbus_client(stream).await;
     let _outbox = accepted(&mut seen).await;
     call(&client, OBJECT_PATH, INTERFACE, "Hello", &("t",)).await.unwrap();
-    let dir = crate::test_support::TempDir::new();
+    let dir = crate::testutil::TempDir::new();
     let path = dir.path().join("data");
     std::fs::write(&path, b"twelve bytes").unwrap();
     let file = std::fs::File::open(&path).unwrap();

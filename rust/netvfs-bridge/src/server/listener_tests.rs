@@ -5,7 +5,8 @@ use super::{
     Duration, ErrorName, ListenAddress, Listener, PathBuf, PeerChecker, SessionId, UnixStream, bind, io,
     is_transient, systemd_socket, unescape,
 };
-use crate::test_support::{Seen, TempDir, stub_core};
+use crate::test_support::{Seen, stub_core};
+use crate::testutil::TempDir;
 
 #[test]
 fn addresses() {

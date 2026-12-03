@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: LGPL-2.1-or-later
 #![allow(missing_docs, clippy::unwrap_used, clippy::expect_used, clippy::panic, clippy::print_stdout)]
 
-use netvfs_bridge::testutil::{TempDir, TestChild};
+use netvfs_bridge::testutil::{TempDir, TestChild, write_executable};
 use std::path::Path;
 use std::process::{Command, Stdio};
 use std::time::Duration;
@@ -150,8 +150,8 @@ fn a_bridge_that_ends_with_an_error_instead_of_an_idle_exit_fails_the_soak() {
         return;
     }
     let dir = TempDir::new();
-    let wrapper = dir.write("bridge", format!("#!/bin/sh\n'{BRIDGE}' \"$@\"\nexit 3\n"));
-    std::fs::set_permissions(&wrapper, std::os::unix::fs::PermissionsExt::from_mode(0o755)).unwrap();
+    let wrapper = dir.join("bridge");
+    write_executable(&wrapper, &format!("#!/bin/sh\n'{BRIDGE}' \"$@\"\nexit 3\n"));
     let args = [
         "--rounds",
         "2",

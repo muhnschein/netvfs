@@ -174,7 +174,8 @@ fn write_chunks(
 mod tests {
     use super::*;
     use crate::jobs::fd::{FdAccess, check_transfer_fd};
-    use crate::test_support::{TempDir, write_file};
+    use crate::test_support::write_file;
+    use crate::testutil::TempDir;
     use std::fs::{File, OpenOptions};
     use std::io::{Seek as _, SeekFrom, Write as _};
     use std::os::fd::{AsFd as _, AsRawFd as _, OwnedFd};

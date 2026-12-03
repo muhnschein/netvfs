@@ -5,7 +5,8 @@ use super::{
     Action, Call, INTERFACE, INTROSPECTABLE, INTROSPECTION_XML, Message, OBJECT_PATH, PEER, State, Type,
     classify, machine_id,
 };
-use crate::test_support::{TempDir, write_file};
+use crate::test_support::write_file;
+use crate::testutil::TempDir;
 use netvfs_bridge_proto::errors::{INVALID_ARGS, UNKNOWN_METHOD};
 use zbus::export::serde::Serialize;
 use zbus::message::{Builder, Flags};

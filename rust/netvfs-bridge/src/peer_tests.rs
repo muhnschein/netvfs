@@ -5,7 +5,8 @@ use super::{
     COMPARE_CHUNK_BYTES, Environment, File, OwnedFd, Path, PathBuf, PeerChecker, PeerCredentials, Status,
     parse_fdinfo_pid, parse_start_time, read_fully, same_content, system_boot_ticks_now, uptime_ticks,
 };
-use crate::test_support::{TempDir, write_file};
+use crate::test_support::write_file;
+use crate::testutil::TempDir;
 use netvfs_bridge_proto::ErrorName;
 use std::os::fd::AsRawFd as _;
 use std::os::unix::fs::MetadataExt as _;
