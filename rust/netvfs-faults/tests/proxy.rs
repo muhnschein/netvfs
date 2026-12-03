@@ -9,6 +9,8 @@
 )]
 
 use netvfs_faults::{Action, Fault, Pace, Proxy, Side, Totals};
+use std::collections::HashSet;
+use std::fs;
 use std::io::{ErrorKind, Read as _, Write as _};
 use std::net::{Ipv4Addr, Shutdown, SocketAddr, TcpListener, TcpStream};
 use std::sync::{Arc, mpsc};
@@ -64,6 +66,19 @@ fn sender(len: usize) -> (SocketAddr, mpsc::Receiver<Vec<u8>>) {
         heard.send(Vec::new()).unwrap();
     });
     (addr, hears)
+}
+
+fn answerer(len: usize) -> SocketAddr {
+    upstream(move |mut stream| {
+        let mut request = [0_u8; 1];
+        if stream.read_exact(&mut request).is_ok() {
+            drop(stream.write_all(&pattern(len)));
+        }
+    })
+}
+
+fn request(stream: &mut TcpStream) {
+    stream.write_all(b"?").unwrap();
 }
 
 fn client(proxy: &Proxy) -> TcpStream {
@@ -154,11 +169,12 @@ fn a_reset_cuts_the_first_connection_after_its_count_and_spares_the_next() {
 
 #[test]
 fn a_fault_for_every_connection_cuts_each_at_its_own_count() {
-    let (addr, _hears) = sender(10_000);
+    let addr = answerer(10_000);
     let proxy = Proxy::start(addr).unwrap();
     proxy.arm(Fault { side: Side::ToClient, after: 2500, action: Action::Reset, every: true });
     for round in 1..=3 {
         let mut stream = client(&proxy);
+        request(&mut stream);
         let (got, error) = read_to_the_end(&mut stream);
         assert_eq!(error, Some(ErrorKind::ConnectionReset));
         assert!(got.len() <= 2500);
@@ -166,6 +182,7 @@ fn a_fault_for_every_connection_cuts_each_at_its_own_count() {
     }
     proxy.clear();
     let mut stream = client(&proxy);
+    request(&mut stream);
     assert!(read_some(&mut stream, 10_000) == pattern(10_000));
 }
 
@@ -280,7 +297,13 @@ fn a_dead_upstream_resets_the_client() {
     let gone = TcpListener::bind((Ipv4Addr::LOCALHOST, 0)).unwrap().local_addr().unwrap();
     let proxy = Proxy::start(gone).unwrap();
     assert_eq!(proxy.port(), proxy.addr().port());
-    let (got, error) = read_to_the_end(&mut client(&proxy));
+    let (got, error) = match TcpStream::connect(proxy.addr()) {
+        Ok(mut stream) => {
+            stream.set_read_timeout(Some(HANG)).unwrap();
+            read_to_the_end(&mut stream)
+        }
+        Err(e) => (Vec::new(), Some(e.kind())),
+    };
     assert_eq!((got, error), (Vec::new(), Some(ErrorKind::ConnectionReset)));
 }
 
@@ -307,6 +330,25 @@ fn socket_reset(stream: TcpStream) {
     });
 }
 
+fn our_listeners_on(at: SocketAddr) -> HashSet<String> {
+    let ours: HashSet<String> = fs::read_dir("/proc/self/fd")
+        .unwrap()
+        .filter_map(|entry| fs::read_link(entry.ok()?.path()).ok())
+        .filter_map(|link| Some(link.to_str()?.strip_prefix("socket:[")?.strip_suffix(']')?.to_owned()))
+        .collect();
+    let port = format!("{:04X}", at.port());
+    fs::read_to_string("/proc/self/net/tcp")
+        .unwrap()
+        .lines()
+        .skip(1)
+        .filter_map(|row| {
+            let fields: Vec<&str> = row.split_whitespace().collect();
+            let listens = fields[1].rsplit(':').next() == Some(port.as_str()) && fields[3] == "0A";
+            (listens && ours.contains(fields[9])).then(|| fields[9].to_owned())
+        })
+        .collect()
+}
+
 #[test]
 fn dropping_the_proxy_closes_its_connections_and_its_port() {
     let (addr, hears) = sender(10);
@@ -314,8 +356,10 @@ fn dropping_the_proxy_closes_its_connections_and_its_port() {
     let at = proxy.addr();
     let mut stream = client(&proxy);
     assert!(read_some(&mut stream, 10) == pattern(10));
+    let listener = our_listeners_on(at);
+    assert_eq!(listener.len(), 1);
     drop(proxy);
-    assert_eq!(TcpStream::connect(at).map(drop).map_err(|e| e.kind()), Err(ErrorKind::ConnectionRefused));
+    assert!(our_listeners_on(at).is_disjoint(&listener));
     let (got, _) = read_to_the_end(&mut stream);
     assert_eq!(got, b"");
     assert_eq!(hears.recv_timeout(HANG).unwrap(), b"");
@@ -327,8 +371,10 @@ fn a_dropped_proxy_has_closed_its_port_by_the_time_drop_returns() {
     for _ in 0..50 {
         let proxy = Proxy::start(upstream).unwrap();
         let at = proxy.addr();
+        let listener = our_listeners_on(at);
+        assert_eq!(listener.len(), 1);
         drop(proxy);
-        assert_eq!(TcpStream::connect(at).map(drop).map_err(|e| e.kind()), Err(ErrorKind::ConnectionRefused));
+        assert!(our_listeners_on(at).is_disjoint(&listener));
     }
 }
 
