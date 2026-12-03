@@ -30,7 +30,7 @@ pub struct Connman(Rc<Inner>);
 struct Inner {
     bus: Bus,
     timeout: Duration,
-    conn: OnceCell<Option<Connection>>,
+    conn: OnceCell<Connection>,
     last: RefCell<Option<String>>,
     watching: Cell<bool>,
     changed: Box<dyn Fn(String) -> bool>,
@@ -63,7 +63,7 @@ impl Connman {
     }
 
     async fn connection(&self) -> Option<&Connection> {
-        self.0.conn.get_or_init(|| connect(&self.0.bus)).await.as_ref()
+        self.0.bus.connection(&self.0.conn, "network kind").await
     }
 
     async fn current(&self) -> String {
@@ -127,20 +127,6 @@ async fn ask_again(inner: &Weak<Inner>) -> bool {
         Some(inner) => Connman(inner).asked_again().await,
         None => false,
     }
-}
-
-async fn connect(bus: &Bus) -> Option<Connection> {
-    let builder = match bus {
-        Bus::System => zbus::connection::Builder::system(),
-        Bus::Address(address) => zbus::connection::Builder::address(address.as_str()),
-    };
-    let connected = match builder {
-        Ok(builder) => builder.build().await,
-        Err(e) => Err(e),
-    };
-    connected
-        .inspect_err(|e| crate::log::warning(format_args!("No system bus, so no network kind: {e}")))
-        .ok()
 }
 
 async fn services(conn: &Connection) -> Option<Services> {
