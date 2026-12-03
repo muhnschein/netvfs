@@ -86,7 +86,7 @@
   {
     "name": "secret not wiped",
     "file": "src/core/secure.cpp",
-    "search": "        wipeBytes(data.data(), static_cast<size_t>(data.size()));\n    data.clear();",
+    "search": "        wipeBytes(const_cast<char *>(data.constData()), static_cast<size_t>(data.size()));\n    data.clear();",
     "replace": "        (void)0;",
     "test": "build/tests/unit/core/tst_core"
   },
@@ -130,6 +130,34 @@
     "file": "src/core/sshkeys.cpp",
     "search": "    QByteArray updated = existing;",
     "replace": "    QByteArray updated;",
+    "test": "build/tests/unit/core/tst_core"
+  },
+  {
+    "name": "wipe detaches a shared secret",
+    "file": "src/core/secure.cpp",
+    "search": "        wipeBytes(const_cast<char *>(data.constData()), static_cast<size_t>(data.size()));",
+    "replace": "        wipeBytes(data.data(), static_cast<size_t>(data.size()));",
+    "test": "build/tests/unit/core/tst_core"
+  },
+  {
+    "name": "wipe detaches a shared string",
+    "file": "src/core/secure.cpp",
+    "search": "        wipeBytes(reinterpret_cast<char *>(const_cast<QChar *>(data.constData())),",
+    "replace": "        wipeBytes(reinterpret_cast<char *>(data.data()),",
+    "test": "build/tests/unit/core/tst_core"
+  },
+  {
+    "name": "wipe writes static data",
+    "file": "src/core/secure.cpp",
+    "search": "void secureWipe(QByteArray &data)\n{\n    if (data.data_ptr()->alloc != 0)",
+    "replace": "void secureWipe(QByteArray &data)\n{\n    if (!data.isEmpty())",
+    "test": "build/tests/unit/core/tst_core"
+  },
+  {
+    "name": "decoded key shares the wiped buffer",
+    "file": "src/core/sshkeys.cpp",
+    "search": "        *privateKey = QByteArray(decoded.constData(), decoded.size());",
+    "replace": "        *privateKey = decoded;",
     "test": "build/tests/unit/core/tst_core"
   },
   {

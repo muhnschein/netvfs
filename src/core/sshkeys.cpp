@@ -78,7 +78,7 @@ bool decodeKeySecret(const QByteArray &secret, QByteArray *privateKey)
         return false;
     }
     if (privateKey)
-        *privateKey = decoded;
+        *privateKey = QByteArray(decoded.constData(), decoded.size());
     secureWipe(decoded);
     return true;
 }

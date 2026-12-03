@@ -430,6 +430,32 @@ private slots:
         QCOMPARE(establish(&unreachable, params, Credentials()).error(), Error::NetworkUnreachable);
     }
 
+    void secureWipeZeroesEveryImplicitCopyButLeavesStaticData()
+    {
+        QByteArray secret("hunter2");
+        const QByteArray shared = secret;
+        secureWipe(secret);
+        QVERIFY(secret.isEmpty());
+        QCOMPARE(shared, QByteArray(7, '\0'));
+
+        QString text = QString::fromLatin1("pw");
+        const QString sharedText = text;
+        secureWipe(text);
+        QVERIFY(text.isEmpty());
+        QCOMPARE(sharedText, QString(2, QChar()));
+
+        QByteArray literal = QByteArrayLiteral("static");
+        secureWipe(literal);
+        QVERIFY(literal.isEmpty());
+        QString literalText = QStringLiteral("static");
+        secureWipe(literalText);
+        QVERIFY(literalText.isEmpty());
+        const char raw[] = "raw";
+        QByteArray borrowed = QByteArray::fromRawData(raw, 3);
+        secureWipe(borrowed);
+        QCOMPARE(QByteArray(raw), QByteArray("raw"));
+    }
+
     void credentialsWipe()
     {
         QByteArray secret("hunter2");
@@ -521,7 +547,7 @@ private slots:
         QVERIFY(!decodeKeySecret("netvfs-key-v1:", &decoded));
         QVERIFY(!decodeKeySecret("netvfs-key-v1:%%%", &decoded));
         SshKeyMaterial material;
-        material.privateKey = key;
+        material.privateKey = QByteArray(key.constData(), key.size());
         SshKeyMaterial copy = material;
         material.wipe();
         QVERIFY(material.privateKey.isEmpty());

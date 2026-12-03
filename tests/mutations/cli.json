@@ -236,5 +236,12 @@
     "search": "triplet(mode, 6, (mode & ModeSetUid) != 0, QLatin1Char('s'))",
     "replace": "triplet(mode, 6, false, QLatin1Char('s'))",
     "test": "build/tests/unit/cli/tst_cli"
+  },
+  {
+    "name": "prompt answer shares the wiped line",
+    "file": "src/cli/cliprompt.cpp",
+    "search": "    *answer = QByteArray(line.constData(), line.size());",
+    "replace": "    *answer = line;",
+    "test": "build/tests/unit/cli/tst_cli"
   }
 ]

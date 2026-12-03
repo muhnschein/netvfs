@@ -16,15 +16,16 @@ void wipeBytes(char *data, size_t count)
 
 void secureWipe(QByteArray &data)
 {
-    if (!data.isEmpty())
-        wipeBytes(data.data(), static_cast<size_t>(data.size()));
+    if (data.data_ptr()->alloc != 0)
+        wipeBytes(const_cast<char *>(data.constData()), static_cast<size_t>(data.size()));
     data.clear();
 }
 
 void secureWipe(QString &data)
 {
-    if (!data.isEmpty())
-        data.fill(QChar());
+    if (data.data_ptr()->alloc != 0)
+        wipeBytes(reinterpret_cast<char *>(const_cast<QChar *>(data.constData())),
+                  static_cast<size_t>(data.size()) * sizeof(QChar));
     data.clear();
 }
 

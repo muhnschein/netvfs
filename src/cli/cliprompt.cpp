@@ -58,7 +58,7 @@ bool TerminalPrompter::readAnswer(const AuthPrompt &prompt, QByteArray *answer) 
     const bool complete = !line.isEmpty();
     while (line.endsWith('\n') || line.endsWith('\r'))
         line.chop(1);
-    *answer = line;
+    *answer = QByteArray(line.constData(), line.size());
     secureWipe(line);
     return complete;
 }
