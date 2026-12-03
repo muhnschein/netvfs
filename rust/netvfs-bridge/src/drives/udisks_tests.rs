@@ -5,7 +5,7 @@ use super::{Bus, CALL_TIMEOUT, DEBOUNCE, ERROR_PREFIX, MANAGER, SERVICE, UDisks,
 use crate::drives::DriveSource;
 use crate::drives::classify::{BLOCK_DEVICES, Drive, FILESYSTEM, ManagedObjects};
 use crate::drives::sample::{CARD, device, luks, owned, phone, set, unlock};
-use crate::testutil::TestBus;
+use crate::testutil::{TempDir, TestBus};
 use futures_lite::StreamExt;
 use netvfs_bridge_proto::{ErrorName, value_bool};
 use std::cell::{Cell, RefCell};
@@ -343,6 +343,20 @@ fn without_udisks_nothing_is_listed() {
         let none = UDisks::new(Bus::Address("unix:path=/nonexistent/bus".to_owned()), CALL_TIMEOUT, || true);
         assert_eq!(none.list().await, []);
         assert_eq!(none.unmount("sda1").await.unwrap_err().name, ErrorName::Unsupported);
+    });
+}
+
+#[test]
+fn a_system_bus_missing_at_first_is_tried_again() {
+    let Some(bus) = TestBus::start() else { return };
+    let dir = TempDir::new();
+    let (address, bus_appears) = bus.link(&dir);
+    run(async {
+        let _fake = FakeUDisks::start(&bus).await;
+        let udisks = UDisks::new(Bus::Address(address), CALL_TIMEOUT, || true);
+        assert_eq!(udisks.list().await, []);
+        bus_appears();
+        assert_eq!(ids(&udisks.list().await), ["mmcblk1p1", "sda1"]);
     });
 }
 

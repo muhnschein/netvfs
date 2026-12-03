@@ -9,7 +9,9 @@ Dialog {
     property var identity: ({})
     property var storedIdentity: ({})
 
-    readonly property bool changed: storedIdentity !== undefined && storedIdentity.fingerprint !== undefined
+    property bool trustedBySystem
+    readonly property bool hasStored: storedIdentity !== undefined && storedIdentity.fingerprint !== undefined
+    readonly property bool changed: hasStored || trustedBySystem
     readonly property bool isTls: identity !== undefined && identity.kind === "tls"
 
     function _value(map, key) {
@@ -76,6 +78,10 @@ Dialog {
                 wrapMode: Text.Wrap
                 color: Theme.secondaryHighlightColor
                 text: {
+                    if (dialog.changed && !dialog.hasStored) {
+                        //% "This device trusted the server's certificate before, but does not trust the one it presents now. This can happen when the server got a new certificate. It can also mean that someone is intercepting the connection. Accept it only if you know why it changed and the fingerprint matches the server's."
+                        return qsTrId("settings-accounts-netvfs-la-trust_lost_explanation")
+                    }
                     if (dialog.changed) {
                         //% "This can happen when the server was reinstalled. It can also mean that someone is intercepting the connection. Accept the new key only if you know why it changed and the fingerprint matches the one on the server."
                         return qsTrId("settings-accounts-netvfs-la-key_changed_explanation")
@@ -90,7 +96,7 @@ Dialog {
             }
 
             SectionHeader {
-                visible: dialog.changed
+                visible: dialog.hasStored
                 text: dialog.isTls
                       ? //% "Stored certificate"
                         qsTrId("settings-accounts-netvfs-he-stored_certificate")
@@ -99,7 +105,7 @@ Dialog {
             }
 
             Label {
-                visible: dialog.changed
+                visible: dialog.hasStored
                 x: Theme.horizontalPageMargin
                 width: parent.width - 2 * x
                 wrapMode: Text.WrapAnywhere
