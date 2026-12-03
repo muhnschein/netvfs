@@ -142,6 +142,16 @@ fn fatal(s: &Status) -> bool {
     matches!(s.name, ErrorName::ConnectionLost | ErrorName::Canceled | ErrorName::Timeout)
 }
 
+enum Identity {
+    Itself,
+    OtherCase,
+    Distinct,
+}
+
+fn folder_of(path: &[u8]) -> &[u8] {
+    path.strip_suffix(last_component(path)).unwrap_or_default()
+}
+
 fn seconds(ms: i64) -> Option<u32> {
     u32::try_from(ms.checked_div(1000)?).ok()
 }
@@ -683,7 +693,7 @@ impl Remote {
             return false;
         }
         let name = last_component(target);
-        let folder = target.strip_suffix(name).unwrap_or_default();
+        let folder = folder_of(target);
         let Ok(handle) = self.client.opendir(if folder.is_empty() { b"." } else { folder }, cancel).await
         else {
             return false;
@@ -709,27 +719,57 @@ impl Remote {
         listed && !found
     }
 
+    async fn identity_of(
+        &self,
+        source: &[u8],
+        target: &[u8],
+        cancel: &CancelToken,
+    ) -> Result<Identity, Status> {
+        let (source, target) = if folder_of(source) == folder_of(target) {
+            (source.to_vec(), target.to_vec())
+        } else {
+            (self.canonical(source, cancel).await?, self.canonical(target, cancel).await?)
+        };
+        if source == target {
+            Ok(Identity::Itself)
+        } else if self.only_case_differs(&source, &target, cancel).await {
+            Ok(Identity::OtherCase)
+        } else {
+            Ok(Identity::Distinct)
+        }
+    }
+
+    async fn canonical(&self, path: &[u8], cancel: &CancelToken) -> Result<Vec<u8>, Status> {
+        let folder = folder_of(path);
+        let folder = if folder.is_empty() { b"." } else { folder };
+        let real = self
+            .client
+            .path_of(PathOf::Realpath(folder), cancel)
+            .await
+            .map_err(|f| f.status(&display(folder)))?;
+        Ok(join(&real, last_component(path)))
+    }
+
     async fn rename_replacing(
         &self,
         source: &[u8],
         target: &[u8],
         cancel: &CancelToken,
     ) -> Result<(), Status> {
-        let existing = match self.stat_remote(target, false, cancel).await {
+        let mut existing = match self.stat_remote(target, false, cancel).await {
             Ok(entry) => Some(entry),
             Err(s) if s.name == ErrorName::NotFound => None,
             Err(s) => return Err(s),
         };
-        if let Some(entry) = &existing {
-            if source == target {
-                return Ok(());
+        if existing.is_some() {
+            match self.identity_of(source, target, cancel).await? {
+                Identity::Itself => return Ok(()),
+                Identity::OtherCase => existing = None,
+                Identity::Distinct => {}
             }
-            if entry.kind == EntryType::Directory {
-                return Err(Status::new(
-                    ErrorName::AlreadyExists,
-                    format!("{} is a folder", display(target)),
-                ));
-            }
+        }
+        if existing.as_ref().is_some_and(|e| e.kind == EntryType::Directory) {
+            return Err(Status::new(ErrorName::AlreadyExists, format!("{} is a folder", display(target))));
         }
         if !self.ext.posix_rename && existing.is_some() {
             self.client

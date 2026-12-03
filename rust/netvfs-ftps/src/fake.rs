@@ -366,6 +366,7 @@ impl Conn {
                 self.say(&out).await;
             }
             b"EPSV" => {
+                self.rest = 0;
                 let l = TcpListener::bind((Ipv4Addr::LOCALHOST, 0)).await.unwrap();
                 let via = self.state.lock().unwrap().data_via.clone();
                 let local = l.local_addr().unwrap();

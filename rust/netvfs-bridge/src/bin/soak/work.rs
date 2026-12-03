@@ -735,7 +735,7 @@ mod tests {
     async fn holding_threads_stop_when_told() {
         let (reader, writer) = io::pipe().unwrap();
         let (held, fed, stop) = feed_then_hold(5, 200_000, writer);
-        let (got, read, stop_reading) = read_then_hold(150_000, reader);
+        let (got, read, stop_reading) = read_then_hold(200_000, reader);
         tokio::time::timeout(Duration::from_secs(30), fed).await.unwrap().unwrap();
         tokio::time::timeout(Duration::from_secs(30), read).await.unwrap().unwrap();
         drop(stop);

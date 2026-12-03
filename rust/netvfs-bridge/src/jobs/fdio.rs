@@ -290,6 +290,11 @@ mod tests {
     #[test]
     fn fifo_writes_a_pipe_buf_at_a_time() {
         let (mut r, w) = pipe();
+        let reader = thread::spawn(move || {
+            let mut got = Vec::new();
+            io::Read::read_to_end(&mut r, &mut got).unwrap();
+            got
+        });
         let canceled = AtomicBool::new(false);
         let mut device = FdDevice::new(w.as_fd(), fifo(), 5, -1, &canceled);
         let data = vec![7u8; libc::PIPE_BUF * 2 + 1];
@@ -298,8 +303,7 @@ mod tests {
         assert_eq!(device.write_at(0, b""), Some(0));
         assert_eq!(device.transferred(), i64::try_from(data.len() + 2).unwrap());
         drop(w);
-        let mut got = Vec::new();
-        io::Read::read_to_end(&mut r, &mut got).unwrap();
+        let got = reader.join().unwrap();
         assert_eq!(got.len(), data.len() + 2);
         assert_eq!(&got[data.len()..], b"xy");
     }

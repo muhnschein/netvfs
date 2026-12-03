@@ -11,10 +11,14 @@ use std::task::{Context, Poll, Waker};
 fuzz_target!(|data: &[u8]| {
     let parsed = parse(data);
     let mut streamed = Vec::new();
-    let read = pin!(read(data, |r| {
-        streamed.push(r);
-        Ok(())
-    }))
+    let read = pin!(read(
+        data,
+        |r| {
+            streamed.push(r);
+            Ok(())
+        },
+        |_| {}
+    ))
     .poll(&mut Context::from_waker(Waker::noop()));
     let Poll::Ready(read) = read else { panic!("a slice never waits") };
     assert_eq!(parsed.as_ref().ok(), read.map(|()| streamed).as_ref().ok());

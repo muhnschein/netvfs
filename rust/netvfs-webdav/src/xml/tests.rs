@@ -132,6 +132,36 @@ fn failed_responses_and_bad_hrefs_are_left_out() {
     assert_eq!(paths, vec![b"/kept".to_vec(), b"/ok".to_vec()]);
 }
 
+#[tokio::test]
+async fn responses_left_out_are_reported_but_absent_ones() {
+    let body = ms(&[
+        "<d:response><d:href>/gone</d:href><d:status>HTTP/1.1 404 Not Found</d:status></d:response>",
+        "<d:response><d:href>/locked</d:href><d:status>HTTP/1.1 403 Forbidden</d:status></d:response>",
+        "<d:response><d:href>/a</d:href><d:href>/b</d:href><d:status>HTTP/1.1 200 OK</d:status></d:response>",
+        "<d:response><d:href>/a</d:href><d:href>/b</d:href><d:status>HTTP/1.1 404 Not Found</d:status></d:response>",
+        &response("relative", "", "HTTP/1.1 200 OK"),
+        "<d:response><d:href>/bad%zz</d:href><d:status>HTTP/1.1 404 Not Found</d:status></d:response>",
+        &response("/nul%00", "", "HTTP/1.1 200 OK"),
+        "<d:response><d:propstat><d:prop/><d:status>HTTP/1.1 200 OK</d:status></d:propstat></d:response>",
+        &response("/kept", "", "HTTP/1.1 200 OK"),
+    ]
+    .concat());
+    let mut kept = Vec::new();
+    let mut hidden = Vec::new();
+    read(
+        body.as_bytes(),
+        |r| {
+            kept.push(r.path);
+            Ok(())
+        },
+        |path| hidden.push(path.map(<[u8]>::to_vec)),
+    )
+    .await
+    .unwrap();
+    assert_eq!(kept, [b"/kept".to_vec()]);
+    assert_eq!(hidden, [Some(b"/locked".to_vec()), None, None, None, None, None, None]);
+}
+
 #[test]
 fn entities_cdata_and_absolute_hrefs() {
     let r = one(&response(
@@ -326,4 +356,57 @@ fn request_bodies_are_well_formed_propfinds() {
         assert!(names.contains(&"resourcetype".to_owned()));
     }
     assert!(PROPFIND_ENTRY.contains("getlastmodified") && PROPFIND_QUOTA.contains("quota-used-bytes"));
+}
+
+async fn failure_of(body: &str) -> Result<Option<u16>, Status> {
+    first_failure(body.as_bytes()).await
+}
+
+fn member(status: &str) -> String {
+    format!("<d:response><d:href>/x</d:href><d:status>{status}</d:status></d:response>")
+}
+
+#[tokio::test]
+async fn the_first_failed_response_gives_its_code() {
+    let body =
+        ms(&[member("HTTP/1.1 200 OK"), member("HTTP/1.1 423 Locked"), member("HTTP/1.1 403 Forbidden")]
+            .concat());
+    assert_eq!(failure_of(&body).await.unwrap(), Some(423));
+}
+
+#[tokio::test]
+async fn a_failed_response_counts_without_a_valid_href() {
+    let body = ms("<d:response><d:status>HTTP/1.1 409 Conflict</d:status></d:response>");
+    assert_eq!(failure_of(&body).await.unwrap(), Some(409));
+    let body = ms(&member("HTTP/1.1 404 Not Found").replace("/x", "/bad%zz"));
+    assert_eq!(failure_of(&body).await.unwrap(), Some(404));
+}
+
+#[tokio::test]
+async fn a_failed_response_without_a_code_is_500() {
+    assert_eq!(failure_of(&ms(&member("failed"))).await.unwrap(), Some(500));
+    assert_eq!(failure_of(&ms(&member(""))).await.unwrap(), Some(500));
+}
+
+#[tokio::test]
+async fn no_failed_response_is_no_failure() {
+    assert_eq!(failure_of(&ms("")).await.unwrap(), None);
+    assert_eq!(failure_of(&ms(&member("HTTP/1.1 204 No Content"))).await.unwrap(), None);
+    let propstat_only = ms(&response("/a", "", "HTTP/1.1 404 Not Found"));
+    assert_eq!(failure_of(&propstat_only).await.unwrap(), None);
+}
+
+#[tokio::test]
+async fn a_failure_of_an_earlier_response_does_not_leak_into_a_later_one() {
+    let body =
+        ms(&[member("HTTP/1.1 200 OK"), "<d:response><d:href>/y</d:href></d:response>".to_owned()].concat());
+    assert_eq!(failure_of(&body).await.unwrap(), None);
+}
+
+#[tokio::test]
+async fn a_malformed_body_has_no_failure_to_give() {
+    assert_eq!(failure_of("<html/>").await.unwrap_err().name, ErrorName::ProtocolError);
+    let whole = ms(&member("HTTP/1.1 423 Locked"));
+    let cut = std::str::from_utf8(&whole.as_bytes()[..70]).unwrap();
+    assert_eq!(failure_of(cut).await.unwrap_err().name, ErrorName::ProtocolError);
 }
