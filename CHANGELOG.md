@@ -67,6 +67,7 @@
 ### Bridge
 
 - Walking, removing or copying a folder that follows links no longer repeats it over and over when a link leads back through a second link.
+- Copying a folder into one of its own subfolders on the same server is refused at once instead of copying it again and again until the server is full.
 - The bridge no longer wakes the phone 50 times a second while an app in the background stops reading a folder listing.
 - With two accounts on one server, work for one account starts as soon as the other account's transfers end, instead of up to a minute later.
 - Checking many folders for changes stops at once with a clear error when the connection drops, instead of failing each folder one by one, and works again on a fresh connection after a server restart.
@@ -78,6 +79,7 @@
 ### Accounts
 
 - When a WebDAV or FTPS server that the phone used to trust presents a certificate the phone does not trust, updating the sign-in details now warns that the certificate has changed instead of asking as if it were the first connection.
+- `netvfs-cli cp -r` refuses to copy a folder into itself or one of its subfolders.
 - Pressing Ctrl-C at a password prompt no longer leaves the terminal without echo.
 ### Restore and command line
 

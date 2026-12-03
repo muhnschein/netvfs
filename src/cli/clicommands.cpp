@@ -247,6 +247,16 @@ Result targetLocation(const Context &c, Location *target)
     return resolveLocation(target, c.cmd.value(QStringLiteral("to-url")), overrides);
 }
 
+bool isWithin(const QString &folder, const QString &path)
+{
+    if (path == folder)
+        return true;
+    if (folder.isEmpty())
+        return !Paths::isAbsolute(path);
+    const QString prefix = folder.endsWith(QLatin1Char('/')) ? folder : folder + QLatin1Char('/');
+    return path.startsWith(prefix);
+}
+
 Result cmdCp(const Context &c)
 {
     const bool recursive = c.cmd.has(QStringLiteral("recursive"));
@@ -263,6 +273,13 @@ Result cmdCp(const Context &c)
         return resolved;
     const QString &source = c.cmd.positional.at(0);
 
+    if (!crossLocation && recursive) {
+        QString from;
+        if (const Result resolved = resolvePath(target.basePath, source, &from); !resolved.ok())
+            return resolved;
+        if (isWithin(from, destination))
+            return Result(Error::InvalidName, QStringLiteral("A folder cannot be copied into itself"));
+    }
     if (!crossLocation) {
         const Capabilities caps = c.backend->capabilities();
         if (caps.has(Capability::ServerCopy) && (!recursive || caps.has(Capability::ServerCopyRecursive))) {
