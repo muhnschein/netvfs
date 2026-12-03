@@ -255,13 +255,14 @@ impl Core {
         let body: CopyBody<Connector> = Box::new(move |src: &mut Conn, dst: &mut Conn| {
             let effect = effect.map(|e| e.looked(dst));
             let mut progress = JobProgress::new(&flag, report);
-            let result = src.copy_across(
+            let copied = src.copy_across(
                 path.as_bytes(),
                 dst,
                 dest_path.as_bytes(),
                 (opts.recursive, opts.replace),
                 Some(&mut progress),
             );
+            let result = crate::jobs::settle(copied, flag.load(Ordering::Acquire));
             if let Some(effect) = effect {
                 drop(tx.send(Event::Own { effect, error: result.as_ref().err().map(|s| s.name) }));
             }

@@ -250,5 +250,12 @@
     "search": "folder.endsWith(QLatin1Char('/')) ? folder : folder + QLatin1Char('/');",
     "replace": "folder;",
     "test": "build/tests/unit/cli/tst_cli"
+  },
+  {
+    "name": "error text printed raw",
+    "file": "src/cli/cli.cpp",
+    "search": "sanitizeForTerminal(result.toString())",
+    "replace": "result.toString()",
+    "test": "build/tests/unit/cli/tst_cli"
   }
 ]

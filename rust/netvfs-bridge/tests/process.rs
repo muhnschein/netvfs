@@ -12,9 +12,10 @@
 use netvfs_bridge::accounts::watch;
 use netvfs_bridge::consent::{Choice, Consent, Level};
 const FULL: Choice = Choice::Allow(Level::Full);
-use netvfs_bridge::testing::{BridgeRun, WAIT, wait_signal};
+use netvfs_bridge::consent::ConsentStore;
+use netvfs_bridge::testing::{BridgeRun, WAIT, error_name, wait_disconnected, wait_signal};
 use netvfs_bridge::testutil::{TestBus, TestChild};
-use netvfs_bridge_proto::Signal;
+use netvfs_bridge_proto::{ErrorName, Signal};
 use std::io::{Read as _, Write as _};
 use std::path::Path;
 use std::process::Stdio;
@@ -240,5 +241,60 @@ fn account_changes_on_the_session_bus() {
             assert_eq!(ids.len(), usize::try_from(id).unwrap(), "{ids:?}");
             assert!(ids.contains(&format!("account:{id}")), "{ids:?}");
         }
+    });
+}
+
+#[test]
+fn without_a_consent_watch_a_call_reads_a_narrowing_first_and_is_not_served() {
+    if !have_ffi() {
+        return;
+    }
+    let mut run = BridgeRun::new(Path::new(BRIDGE), "proc-test");
+    let config = run.dir.join("config");
+    let (folder, real, moved) = (config.join("netvfs"), config.join("real"), config.join("moved"));
+    std::fs::create_dir_all(&real).unwrap();
+    std::os::unix::fs::symlink("real", &folder).unwrap();
+    run.with_consent(&Consent::all(FULL)).with_fake_accounts(Path::new(HELPER));
+    run.with_files(&[(b"/hello.txt", b"hello")]);
+    let plain = run.dir.write("plain", "");
+    let point = |target: &Path| {
+        let link = config.join("link");
+        std::os::unix::fs::symlink(target, &link).unwrap();
+        std::fs::rename(&link, &folder).unwrap();
+    };
+    let _child = run.spawn();
+    tokio::runtime::Builder::new_current_thread().enable_all().build().unwrap().block_on(async {
+        let c = run.client().await;
+        c.proxy().hello("process").await.unwrap();
+        let mut signals = c.signals();
+        c.proxy().stat("account:1", b"/hello.txt", true, "").await.unwrap();
+
+        point(&plain);
+        std::fs::rename(&real, &moved).unwrap();
+        let end = Instant::now() + WAIT;
+        while !run.log().contains("Consent changes") {
+            assert!(Instant::now() < end, "the consent watch did not end: {}", run.log());
+            tokio::time::sleep(Duration::from_millis(10)).await;
+        }
+        std::fs::rename(&moved, &real).unwrap();
+        point(Path::new("real"));
+        ConsentStore::new(run.consent_file())
+            .set_consent("proc-test", &Consent::all(Choice::Allow(Level::ReadAdd)))
+            .unwrap();
+
+        let made = c.proxy().make_dir("account:1", b"/made", true).await;
+        assert!(made.is_err(), "served at the old level: {}", run.log());
+        assert!(wait_disconnected(&mut signals, WAIT).await, "{}", run.log());
+
+        let again = run.client().await;
+        again.proxy().hello("process").await.unwrap();
+        let stat = again.proxy().stat("account:1", b"/made", true, "").await;
+        assert_eq!(
+            error_name(&stat).as_deref(),
+            Some(ErrorName::NotFound.dbus_name()),
+            "the closed session's call made a folder"
+        );
+        let entry = again.proxy().stat("account:1", b"/hello.txt", true, "").await.unwrap();
+        assert_eq!(entry.size, 5);
     });
 }

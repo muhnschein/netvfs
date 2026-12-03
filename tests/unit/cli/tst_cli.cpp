@@ -733,6 +733,15 @@ private slots:
                  code(Error::AuthFailed));
     }
 
+    void errorTextFromTheServerIsSanitised()
+    {
+        QVERIFY(run({ S("ls"), S("no\x1b]0;x\x07such") }) > 2);
+        QVERIFY(err.startsWith(S("error: ")));
+        QVERIFY(err.contains(S("no?]0;x?such")));
+        QVERIFY(!err.contains(QChar(0x1b)));
+        QVERIFY(!err.contains(QChar(0x07)));
+    }
+
     void promptHidesSecrets()
     {
         QBuffer input;
