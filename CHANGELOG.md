@@ -70,6 +70,10 @@
 - Checking many folders for changes stops at once with a clear error when the connection drops, instead of failing each folder one by one, and works again on a fresh connection after a server restart.
 - Checking a folder with very many files no longer takes memory for the whole folder, and cancelling it stops it at once.
 
+### App access
+
+- Changing the level for new accounts no longer changes the level of accounts you already have.
+- A level change that could not be saved is no longer shown as applied: the page shows the levels in effect and says the change was not saved.
 ### Command line
 
 - Error messages from a server can no longer change the terminal's colours, title or contents: control characters in them are shown as "?".

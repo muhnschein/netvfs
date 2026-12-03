@@ -703,6 +703,78 @@ private slots:
         QVERIFY(!failing.decided());
         QVERIFY(!failing.setNewAccounts(QStringLiteral("read")));
     }
+
+    void anUnsavedChoiceIsUndoneAndReported()
+    {
+        const auto choice = NetVfsUi::AccessModel::roleId(NetVfsUi::AccessModel::Role::Choice);
+        QTemporaryDir blocked;
+        const QString dirAsFile = blocked.filePath(QStringLiteral("file"));
+        writeFile(dirAsFile, "x");
+        NetVfsUi::AccessModel model;
+        model.setStorePath(dirAsFile + QStringLiteral("/bridge.conf"));
+        model.setConsumerId(QStringLiteral("lautta"));
+        QVERIFY(!model.saveFailed());
+
+        QSignalSpy changed(&model, &NetVfsUi::AccessModel::changed);
+        QVERIFY(!model.setChoice(firstAccount, QStringLiteral("read")));
+        QVERIFY(model.saveFailed());
+        QCOMPARE(model.data(model.index(0), choice).toString(), QStringLiteral("denied"));
+        QCOMPARE(changed.count(), 2);
+        QVERIFY(!model.setNewAccounts(QStringLiteral("full")));
+        QVERIFY(model.saveFailed());
+        QCOMPARE(model.newAccounts(), QStringLiteral("ask"));
+        model.reload();
+        QVERIFY(!model.saveFailed());
+
+        QVERIFY(!model.setNewAccounts(QStringLiteral("full")));
+        QVERIFY(QFile::remove(dirAsFile));
+        changed.clear();
+        QVERIFY(model.setChoice(firstAccount, QStringLiteral("read")));
+        QVERIFY(!model.saveFailed());
+        QVERIFY(changed.count() > 0);
+        QCOMPARE(model.data(model.index(0), choice).toString(), QStringLiteral("read"));
+        changed.clear();
+        QVERIFY(model.setChoice(firstAccount, QStringLiteral("add")));
+        QCOMPARE(changed.count(), 0);
+    }
+
+    void changingNewAccountsKeepsInheritingAccountsAtTheirLevel()
+    {
+        const QString path = configDir.filePath(QStringLiteral("pin/bridge.conf"));
+        const auto choice = NetVfsUi::AccessModel::roleId(NetVfsUi::AccessModel::Role::Choice);
+        AppConsent consent;
+        consent.newAccounts = QStringLiteral("read-add");
+        consent.accounts = { { secondAccount, QStringLiteral("add") } };
+        QVERIFY(ConsentStore(path).setConsent(QStringLiteral("lautta"), consent));
+
+        NetVfsUi::AccessModel model;
+        model.setStorePath(path);
+        model.setConsumerId(QStringLiteral("lautta"));
+        QCOMPARE(model.data(model.index(0), choice).toString(), QStringLiteral("read-add"));
+        QVERIFY(model.setNewAccounts(QStringLiteral("read")));
+        QCOMPARE(model.data(model.index(0), choice).toString(), QStringLiteral("read-add"));
+        AppConsent stored = ConsentStore(path).consent(QStringLiteral("lautta"));
+        QCOMPARE(stored.newAccounts, QStringLiteral("read"));
+        QCOMPARE(stored.accounts, (QMap<int, QString> { { firstAccount, QStringLiteral("read-add") },
+                                                        { secondAccount, QStringLiteral("add") } }));
+        QVERIFY(model.setNewAccounts(QStringLiteral("full")));
+        QCOMPARE(ConsentStore(path).consent(QStringLiteral("lautta")).accounts, stored.accounts);
+
+        consent.accounts.clear();
+        QVERIFY(ConsentStore(path).setConsent(QStringLiteral("aaa"), consent));
+        NetVfsUi::AccessModel request;
+        request.setAutoSave(false);
+        request.setRequest(true);
+        request.setStorePath(path);
+        request.setConsumerId(QStringLiteral("aaa"));
+        QCOMPARE(request.count(), 0);
+        QVERIFY(request.setNewAccounts(QStringLiteral("denied")));
+        QVERIFY(request.save());
+        stored = ConsentStore(path).consent(QStringLiteral("aaa"));
+        QCOMPARE(stored.newAccounts, QStringLiteral("denied"));
+        QCOMPARE(stored.accounts, (QMap<int, QString> { { firstAccount, QStringLiteral("read-add") },
+                                                        { secondAccount, QStringLiteral("read-add") } }));
+    }
 };
 
 QTEST_GUILESS_MAIN(TestQmlDescriptors)
