@@ -27,6 +27,17 @@ impl NPath {
     pub fn is_absolute(&self) -> bool {
         self.0.first() == Some(&b'/')
     }
+
+    /// Whether `other` is this path or lies under it.
+    #[must_use]
+    pub fn holds(&self, other: &Self) -> bool {
+        let (folder, path) = (self.0.as_slice(), other.0.as_slice());
+        match folder {
+            [] => !other.is_absolute(),
+            [b'/'] => other.is_absolute(),
+            _ => path.strip_prefix(folder).is_some_and(|rest| rest.is_empty() || rest.first() == Some(&b'/')),
+        }
+    }
 }
 
 impl fmt::Debug for NPath {
@@ -76,6 +87,24 @@ mod tests {
 
     fn err(raw: &[u8]) -> ErrorName {
         normalize(raw).unwrap_err().name
+    }
+
+    fn holds(folder: &[u8], path: &[u8]) -> bool {
+        normalize(folder).unwrap().holds(&normalize(path).unwrap())
+    }
+
+    #[test]
+    fn a_folder_holds_itself_and_what_lies_under_it_only() {
+        assert!(holds(b"/t", b"/t"));
+        assert!(holds(b"/t/", b"/t/a/b"));
+        assert!(!holds(b"/t", b"/t2"));
+        assert!(!holds(b"/t/a", b"/t"));
+        assert!(holds(b"/", b"/x"));
+        assert!(!holds(b"/", b"x"));
+        assert!(holds(b"", b"x/y"));
+        assert!(!holds(b"", b"/x"));
+        assert!(holds(b"docs", b"docs/a"));
+        assert!(!holds(b"docs", b"/docs/a"));
     }
 
     #[test]

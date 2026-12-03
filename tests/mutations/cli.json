@@ -271,5 +271,19 @@
     "search": "    ::raise(signal);",
     "replace": "",
     "test": "build/tests/unit/cli/tst_cli"
+  },
+  {
+    "name": "copy onto the folder itself allowed",
+    "file": "src/cli/clicommands.cpp",
+    "search": "    if (path == folder)\n        return true;\n",
+    "replace": "",
+    "test": "build/tests/unit/cli/tst_cli"
+  },
+  {
+    "name": "sibling with the folder's name prefix refused",
+    "file": "src/cli/clicommands.cpp",
+    "search": "folder.endsWith(QLatin1Char('/')) ? folder : folder + QLatin1Char('/');",
+    "replace": "folder;",
+    "test": "build/tests/unit/cli/tst_cli"
   }
 ]

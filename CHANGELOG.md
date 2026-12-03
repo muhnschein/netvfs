@@ -65,6 +65,7 @@
 
 ### Bridge
 
+- Copying a folder into one of its own subfolders on the same server is refused at once instead of copying it again and again until the server is full.
 - Walking, removing or copying a folder that follows links no longer repeats it over and over when a link leads back through a second link.
 - The bridge no longer wakes the phone 50 times a second while an app in the background stops reading a folder listing.
 - With two accounts on one server, work for one account starts as soon as the other account's transfers end, instead of up to a minute later.
@@ -73,6 +74,7 @@
 
 ### Command line
 
+- `netvfs-cli cp -r` refuses to copy a folder into itself or one of its subfolders.
 - Pressing Ctrl-C at a password prompt no longer leaves the terminal without echo.
 ### App access
 
