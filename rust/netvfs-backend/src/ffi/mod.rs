@@ -9,6 +9,7 @@
 mod alloc;
 mod callback;
 mod conn;
+mod dns;
 mod marshal;
 pub mod raw;
 
@@ -59,6 +60,7 @@ pub static TABLE: NvrTable = NvrTable {
     key_describe: conn::key_describe,
     search: conn::search,
     alive: conn::alive,
+    dns_decode: dns::dns_decode,
 };
 
 /// `nvr_get`: the table.

@@ -34,7 +34,7 @@ Non-goals: share sheet, Gallery, folder sync, photo upload, FUSE or kernel mount
      ┌───────────┬───────────┼───────────┬───────────┐
 sftp plugin  smb plugin  webdav plugin  ftps plugin  local plugin
      └───────────┴─────┬─────┴───────────┘
-  libnetvfs-rs.so (Rust: netvfs-sftp, netvfs-smb, netvfs-webdav, netvfs-ftps)
+  libnetvfs-rs.so (Rust: netvfs-sftp, netvfs-smb, netvfs-webdav, netvfs-ftps; mDNS decoder for libnetvfs)
  accounts db + signond (secrets)      UDisks2 (drives, via bridge)
 ```
 
@@ -176,6 +176,7 @@ SMB 3.1.1 only, NEGOTIATE offers 0x0311 alone, preauth SHA-512; ciphers AES-128-
 - Server mode: no `share` → root lists disk shares via srvsvc over IPC$ (saved `shares` first, `$` shares with `show_admin_shares`); ≤ 4 shares connected, least recently used without open handles dropped. Non-disk share (pipe, print) by path or as `share` option: tree disconnected, NotFound (server mode) or sign-in refused (share mode).
 - Names: `\ : * ? " < > |`, control chars, trailing space or dot → `InvalidName` before any request.
 - Caps: listing ≤ 200,000 directory records (`.` and `..` count), ≤ 4,096 per QUERY_DIRECTORY answer; more → `ProtocolError`.
+- Links (junctions, symbolic links): remove, rename and `lstat` open the link itself (FILE_OPEN_REPARSE_POINT), never what it points to; a link to a folder removed as a file goes as a folder open. Server follows junctions on other opens; symbolic link there (STATUS_STOPPED_ON_SYMLINK, left to client) → `Unsupported`, no client-side following.
 
 ## Budgets
 
@@ -185,7 +186,7 @@ SMB 3.1.1 only, NEGOTIATE offers 0x0311 alone, preauth SHA-512; ciphers AES-128-
 - Backend calls block; one thread at a time per backend; owner keeps event loop running.
 - Bridge per consumer: 64 concurrent requests, 16 handles, 8 jobs, `ListBatch` ≤ 512 entries or 1 MiB, `Read` ≤ 1 MiB; over → `TooManyConnections` + `retryAfterMs`. Message header > 2 MiB or > 2 fds closes connection before body; ≤ 16 received messages waiting. Outgoing in order, only as fast as consumer reads: batches pause at 4 MiB unwritten, reading stops at 64 queued.
 - Pools per location: lanes interactive 1, bulk 2, stream ≤ 1; ≤ 4 per host; idle connection closed after 1 min. Connection the server already closed (backend `isAlive` false: no request, no wait) replaced before next call. Read-only call (`Stat`, `List`, `OpenRead`, `Walk`, `Search`, `Check`, capabilities, links, space, checksums) failing `ConnectionLost` on reused connection before anything reached consumer: run once more on new connection; writes never. Server gone without closing and still down (power cut): call fails on request timeout. `LocationsChanged` ≤ every 250 ms, only on real change. `JobProgress` ≤ 4 Hz. Drives relist 200 ms after first UDisks2 signal of a burst; UDisks2 call ≤ 60 s.
-- Discovery (own mDNS on 224.0.0.251 / ff02::fb, no avahi): PTR for `_sftp-ssh._tcp`, `_ssh._tcp`, `_smb._tcp`; backoff 1, 2, 4 … 60 s; only while a consumer asks; never connects.
+- Discovery (own mDNS on 224.0.0.251 / ff02::fb, no avahi): PTR for `_sftp-ssh._tcp`, `_ssh._tcp`, `_smb._tcp`; backoff 1, 2, 4 … 60 s; only while a consumer asks; never connects. Answers decoded in `libnetvfs-rs.so` (`dns_decode`); without it every answer dropped.
 - Battery: no polling, no timer without work; bridge idle exit; backups when Buteo schedules.
 - Bridge memory: glibc capped at 2 malloc arenas; heap trimmed (`malloc_trim`) each time no connection, job, request or handle is left.
 - Soak (bridge under mixed load over SFTP, SMB, WebDAV, FTPS; `tests/soak/run.sh`, weekly 2 h): after 10 min warm-up RSS grows < 1 MiB/h; fds and threads at each idle point back to warm-up's lowest; idle exit fires after last client.

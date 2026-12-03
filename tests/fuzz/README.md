@@ -11,8 +11,9 @@ libFuzzer harnesses, clang (`-fsanitize=fuzzer,address,undefined`), no qmake. Ne
 | --- | --- |
 | `fuzz_names.cpp` | `Names::encode(Names::decode(x)) == x` for every byte string; UTF-16 input never crashes |
 | `fuzz_url.cpp` | `Url::parse` never crashes; accepted input survives parse, format, parse unchanged |
+| `fuzz_dns_names.cpp` | `Dns::splitName` of `Dns::joinName` gives same labels; `Dns::encode` of any name never crashes, stays ≤ 9000 bytes, empty when name does not split |
 
-Rust code (bridge, SMB codecs, SFTP client, key import): cargo-fuzz targets in `rust/fuzz` (`tools/ci/rust-fuzz.sh`).
+Rust code (bridge, SMB codecs, SFTP client, key import, mDNS decoder): cargo-fuzz targets in `rust/fuzz` (`tools/ci/rust-fuzz.sh`).
 
 ## New harness: one file
 

@@ -23,6 +23,7 @@ public:
     Terminal &operator=(const Terminal &) = delete;
 
     bool open();
+    bool adopt(int fd);
     QIODevice *device() { return &m_file; }
     bool setEcho(bool on) override;
 

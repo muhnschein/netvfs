@@ -90,6 +90,66 @@ pub struct NvrKey {
     pub fingerprint: NvbBytes,
 }
 
+/// `NVR_DNS_QUESTION`: `nvr_dns_record` is a question.
+pub const NVR_DNS_QUESTION: u16 = 0;
+/// `NVR_DNS_ANSWER`.
+pub const NVR_DNS_ANSWER: u16 = 1;
+/// `NVR_DNS_AUTHORITY`.
+pub const NVR_DNS_AUTHORITY: u16 = 2;
+/// `NVR_DNS_ADDITIONAL`.
+pub const NVR_DNS_ADDITIONAL: u16 = 3;
+
+/// `nvr_dns_record`: a question or resource record, borrowed for the sink call.
+#[repr(C)]
+#[derive(Debug, Clone, Copy)]
+pub struct NvrDnsRecord {
+    /// Owner name, presentation form.
+    pub name: NvbBytes,
+    /// PTR and SRV target.
+    pub target: NvbBytes,
+    /// Other types: rdata verbatim.
+    pub data: NvbBytes,
+    /// TXT strings, `n_txt` of them; at least one for TXT.
+    pub txt: *const NvbBytes,
+    /// Number of `txt`.
+    pub n_txt: usize,
+    /// TTL in seconds.
+    pub ttl: u32,
+    /// `NVR_DNS_*`.
+    pub section: u16,
+    /// Type.
+    pub rtype: u16,
+    /// Class, top bit cleared.
+    pub class: u16,
+    /// SRV priority.
+    pub priority: u16,
+    /// SRV weight.
+    pub weight: u16,
+    /// SRV port.
+    pub port: u16,
+    /// A: first 4 bytes; AAAA: all 16.
+    pub address: [u8; 16],
+    /// Class's top bit: cache flush, or unicast response for a question.
+    pub top_bit: u8,
+}
+
+/// `nvr_dns_message`: a decoded packet, borrowed for the sink call.
+#[repr(C)]
+#[derive(Debug, Clone, Copy)]
+pub struct NvrDnsMessage {
+    /// Questions, then answer, authority and additional records, in packet order.
+    pub records: *const NvrDnsRecord,
+    /// Number of `records`.
+    pub n_records: usize,
+    /// Header id.
+    pub id: u16,
+    /// Header flags.
+    pub flags: u16,
+}
+
+/// `nvr_dns_sink_fn`: gets the decoded message once; the views live until it returns.
+pub type NvrDnsSinkFn = unsafe extern "C" fn(*mut c_void, *const NvrDnsMessage);
+
 /// `nvr_table`, in the header's order.
 #[repr(C)]
 #[derive(Debug)]
@@ -208,6 +268,8 @@ pub struct NvrTable {
     ) -> *mut NvbError,
     /// `Backend::isAlive`: 0 once the connection is known gone; no request, no wait.
     pub alive: unsafe extern "C" fn(*mut NvrConn) -> i32,
+    /// `NetVfs::Dns::decode`: one mDNS packet; on success the sink gets it once, on failure `ProtocolError`.
+    pub dns_decode: unsafe extern "C" fn(NvbBytes, Option<NvrDnsSinkFn>, *mut c_void) -> *mut NvbError,
 }
 
 /// `nvr_get_fn`.
@@ -231,12 +293,25 @@ mod layout {
         assert_eq!(size_of::<NvrKey>(), 64);
         assert_eq!((offset_of!(NvrKey, algorithm), offset_of!(NvrKey, public_line)), (16, 32));
         assert_eq!(offset_of!(NvrKey, fingerprint), 48);
+        assert_eq!((size_of::<NvrDnsRecord>(), align_of::<NvrDnsRecord>()), (104, 8));
+        assert_eq!((offset_of!(NvrDnsRecord, target), offset_of!(NvrDnsRecord, data)), (16, 32));
+        assert_eq!((offset_of!(NvrDnsRecord, txt), offset_of!(NvrDnsRecord, n_txt)), (48, 56));
+        assert_eq!((offset_of!(NvrDnsRecord, ttl), offset_of!(NvrDnsRecord, section)), (64, 68));
+        assert_eq!((offset_of!(NvrDnsRecord, rtype), offset_of!(NvrDnsRecord, class)), (70, 72));
+        assert_eq!((offset_of!(NvrDnsRecord, priority), offset_of!(NvrDnsRecord, weight)), (74, 76));
+        assert_eq!((offset_of!(NvrDnsRecord, port), offset_of!(NvrDnsRecord, address)), (78, 80));
+        assert_eq!(offset_of!(NvrDnsRecord, top_bit), 96);
+        assert_eq!(size_of::<NvrDnsMessage>(), 24);
+        assert_eq!((offset_of!(NvrDnsMessage, n_records), offset_of!(NvrDnsMessage, id)), (8, 16));
+        assert_eq!(offset_of!(NvrDnsMessage, flags), 18);
+        assert_eq!((NVR_DNS_QUESTION, NVR_DNS_ANSWER, NVR_DNS_AUTHORITY, NVR_DNS_ADDITIONAL), (0, 1, 2, 3));
     }
 
     #[test]
     fn table() {
-        assert_eq!((size_of::<NvrTable>(), align_of::<NvrTable>()), (320, 8));
+        assert_eq!((size_of::<NvrTable>(), align_of::<NvrTable>()), (328, 8));
         assert_eq!((offset_of!(NvrTable, search), offset_of!(NvrTable, alive)), (304, 312));
+        assert_eq!(offset_of!(NvrTable, dns_decode), 320);
         assert_eq!((offset_of!(NvrTable, reply_set), offset_of!(NvrTable, conn_new)), (8, 16));
         assert_eq!((offset_of!(NvrTable, connect), offset_of!(NvrTable, keep_alive)), (48, 80));
         assert_eq!((offset_of!(NvrTable, stat), offset_of!(NvrTable, space_info)), (88, 184));

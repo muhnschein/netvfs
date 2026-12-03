@@ -186,6 +186,53 @@ private slots:
         QVERIFY(decode(answerWith(99, QByteArray()), &m));
     }
 
+    void putsEachRecordInItsSection()
+    {
+        Pkt p;
+        p.header(7, 0x8400, 1, 1, 2, 1);
+        p.name("q.local").u16(TypeA).u16(0x8001);
+        p.name("a.local").u16(99).u16(ClassIn).u32(1).u16(1).u8(1);
+        p.name("b.local").u16(99).u16(0x8001).u32(2).u16(1).u8(2);
+        p.name("c.local").u16(TypeTxt).u16(ClassIn).u32(3).u16(3).label("x").u8(0);
+        p.name("d.local").u16(99).u16(ClassIn).u32(4).u16(1).u8(4);
+        Message m;
+        QString why;
+        QVERIFY2(decode(p.bytes(), &m, &why), qPrintable(why));
+        QCOMPARE(m.id, quint16(7));
+        QCOMPARE(m.questions.size(), 1);
+        QCOMPARE(m.questions[0].name, QByteArray("q.local"));
+        QCOMPARE(m.questions[0].type, quint16(TypeA));
+        QCOMPARE(m.questions[0].cls, quint16(ClassIn));
+        QVERIFY(m.questions[0].unicastResponse);
+        QCOMPARE(m.answers.size(), 1);
+        QCOMPARE(m.answers[0].name, QByteArray("a.local"));
+        QCOMPARE(m.answers[0].rdata, hexBytes("01"));
+        QCOMPARE(m.authority.size(), 2);
+        QCOMPARE(m.authority[0].name, QByteArray("b.local"));
+        QVERIFY(m.authority[0].cacheFlush);
+        QCOMPARE(m.authority[0].ttl, quint32(2));
+        QCOMPARE(m.authority[1].txt, (QList<QByteArray>{"x", QByteArray()}));
+        QCOMPARE(m.authority[1].address, QHostAddress());
+        QVERIFY(m.authority[1].rdata.isEmpty());
+        QCOMPARE(m.additional.size(), 1);
+        QCOMPARE(m.additional[0].name, QByteArray("d.local"));
+        QCOMPARE(m.additional[0].type, quint16(99));
+    }
+
+    void passesTheDecodersReasonOn()
+    {
+        Pkt p;
+        p.header(0, 0x8400, 0, 1, 0, 0);
+        p.name("x.local").u16(TypeA).u16(ClassIn).u32(10).u16(3).raw(hexBytes("c00002"));
+        Message m;
+        QVERIFY(decode(answerWith(99, hexBytes("01")), &m));
+        QString why;
+        QVERIFY(!decode(p.bytes(), &m, &why));
+        QCOMPARE(why, QStringLiteral("bad A record length"));
+        QVERIFY(m.answers.isEmpty());
+        QVERIFY(!decode(p.bytes(), &m));
+    }
+
     void escapesLabelsWithDotsAndControlBytes()
     {
         Pkt p;

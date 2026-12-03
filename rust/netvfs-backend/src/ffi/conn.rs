@@ -83,7 +83,7 @@ fn panicked(payload: &(dyn Any + Send)) -> Status {
     Status::internal("The Rust backend failed").with_detail(format!("panic: {what}"))
 }
 
-fn status(call: impl FnOnce() -> Result<(), Status>) -> *mut NvbError {
+pub(super) fn status(call: impl FnOnce() -> Result<(), Status>) -> *mut NvbError {
     match catch_unwind(AssertUnwindSafe(call)) {
         Ok(Ok(())) => ptr::null_mut(),
         Ok(Err(status)) => error(&status),
@@ -95,7 +95,7 @@ fn quietly(call: impl FnOnce()) {
     catch_unwind(AssertUnwindSafe(call)).unwrap_or_default();
 }
 
-fn bad(what: &str) -> Status {
+pub(super) fn bad(what: &str) -> Status {
     Status::invalid_args(format!("Missing {what} from the plugin"))
 }
 

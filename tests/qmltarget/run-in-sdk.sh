@@ -7,9 +7,11 @@ root=$(cd "$(dirname "$0")/../.." && pwd)
 work=$(mktemp -d)
 trap 'rm -rf "$work" 2>/dev/null || sudo rm -rf "$work"' EXIT
 
-mkdir -p "$work/src" "$work/accounts" "$work/tests"
+mkdir -p "$work/src/backends" "$work/src/bridge/ffi" "$work/accounts" "$work/tests"
 cp "$root/common.pri" "$root/.qmake.conf" "$work/"
 cp -r "$root/src/core" "$root/src/qml" "$work/src/"
+cp -r "$root/src/backends/rs" "$work/src/backends/"
+cp "$root/src/bridge/ffi/netvfs_bridge_ffi.h" "$work/src/bridge/ffi/"
 cp -r "$root/accounts/ui" "$root/accounts/descriptors" "$work/accounts/"
 cp -r "$root/tests/qmltarget" "$work/tests/"
 chmod -R a+rwX "$work"
