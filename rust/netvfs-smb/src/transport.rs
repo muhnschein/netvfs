@@ -38,25 +38,18 @@ pub async fn resolve(host: &str, port: u16) -> Result<Vec<SocketAddr>> {
     Ok(addrs)
 }
 
-/// A TCP connection to the first of `addrs` that answers within `timeout`
-/// in all.
+/// A TCP connection to the first of `addrs` that answers
+/// ([`netvfs_vfs::net::connect_tcp`]) within `timeout` in all.
 ///
 /// # Errors
 /// [`Error::Timeout`] when the time is up, else [`Error::Unreachable`] with
 /// the last failure.
 pub async fn connect(addrs: &[SocketAddr], timeout: Duration) -> Result<(TcpStream, SocketAddr)> {
     let attempt = async {
-        let mut last = Error::Unreachable("no address".into());
-        for addr in addrs {
-            match TcpStream::connect(addr).await {
-                Ok(stream) => {
-                    stream.set_nodelay(true).map_err(|e| Error::Unreachable(e.to_string()))?;
-                    return Ok((stream, *addr));
-                }
-                Err(e) => last = Error::Unreachable(e.to_string()),
-            }
-        }
-        Err(last)
+        let (stream, addr) =
+            netvfs_vfs::net::connect_tcp(addrs).await.map_err(|e| Error::Unreachable(e.to_string()))?;
+        stream.set_nodelay(true).map_err(|e| Error::Unreachable(e.to_string()))?;
+        Ok((stream, addr))
     };
     tokio::time::timeout(timeout, attempt).await.map_err(|_elapsed| Error::Timeout)?
 }
@@ -118,6 +111,15 @@ mod tests {
         let (client, at) = client.unwrap();
         assert_eq!(at, addr);
         (client, server.unwrap().0)
+    }
+
+    #[tokio::test]
+    async fn a_server_whose_first_address_never_answers_is_reached_on_the_next() {
+        let hole = netvfs_faults::Blackhole::open().await.unwrap();
+        let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let live = listener.local_addr().unwrap();
+        let (tcp, at) = connect(&[hole.addr(), live], Duration::from_secs(20)).await.unwrap();
+        assert_eq!((tcp.peer_addr().unwrap(), at), (live, live));
     }
 
     #[tokio::test]

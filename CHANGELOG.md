@@ -30,6 +30,10 @@
 
 - Reading a file from the middle (resumed downloads, ranged reads) no longer returns the wrong bytes on FTP servers that forget the restart position when a transfer is prepared.
 
+### SFTP, SMB, WebDAV and FTPS
+
+- A server whose first address does not answer, often its IPv6 address, is now reached on its next address instead of failing with a timeout.
+
 ### SFTP, SMB and FTPS
 
 - An upload whose data stops early, such as a copy from another server that breaks off, now fails instead of reporting the shorter file as complete.

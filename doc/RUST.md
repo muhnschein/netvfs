@@ -15,7 +15,7 @@ Rest is C++.
 | `rust/Cargo.toml` | workspace: version, `rust-version`, lints, profiles |
 | `rust/netvfs-accounts/` | helper: `db.rs` libaccounts database, `gvariant.rs`, `qvariant.rs`/`wire.rs` answer, `policy.rs`/`store.rs`/`serve.rs` requests, `dbus.rs` `AccountChanged`, `sandbox.rs` confinement, `bin/probe.rs` tests only |
 | `rust/netvfs-bridge-proto/` | `org.netvfs.Bridge1`: names, method table, signals, served XML, error names, limits, client (from lautta); `fake/` (feature `fake`) lautta's fake bridge and replayer |
-| `rust/netvfs-vfs/` | shared by bridge and backends: backend types, async `Backend`/`ReadHandle`/`WriteHandle`, `CancelToken`, `Status`, `nvb_*` types of both C ABIs (`abi.rs`); no `unsafe` |
+| `rust/netvfs-vfs/` | shared by bridge and backends: backend types, async `Backend`/`ReadHandle`/`WriteHandle`, `CancelToken`, `Status`, `nvb_*` types of both C ABIs (`abi.rs`), `net.rs` TCP connect all backends share (every address of a server, next one 250 ms after the last or at once when it failed, first connection wins: RFC 8305); no `unsafe` |
 | `rust/netvfs-bridge/src/ffi/` | C ABI client: `raw.rs` table, `loader.rs` `dlopen` (`NETVFS_BRIDGE_FFI` for tests), `conn.rs` handles, `callback.rs` trampolines, `marshal.rs`, `discovery.rs` |
 | `rust/netvfs-bridge/src/server/` | socket front: listener, peer check, sessions, inbound limits (2 MiB, 2 fds), dispatch, `args.rs`/`paths.rs` validation, `encode.rs`, `flow.rs` outgoing budget |
 | `rust/netvfs-bridge/src/core/` | task owning state: sessions, consent, quotas, discovery, connection states, drives, method handlers |
@@ -29,7 +29,7 @@ Rest is C++.
 | `rust/netvfs-tls/` | TLS client for TLS-based backends: rustls with ring, TLS 1.3 only, system CAs, SPKI pins (`tls-spki-sha256`) |
 | `rust/netvfs-webdav/` | `http.rs` connection (hyper), `xml.rs` multistatus parser and `SEARCH` body, `paths.rs`, `status.rs`, `io.rs` transfers, `backend.rs`; `fake.rs` test server |
 | `rust/netvfs-ftps/` | `ctrl.rs` control and data connections, `reply.rs`, `mlsx.rs` MLSD/MLST facts, `backend.rs`; `fake.rs` test server |
-| `rust/netvfs-faults/` | tests only, never shipped: `lib.rs` TCP proxy that stalls, resets, half-closes or paces connections at byte counts; `matrix.rs` fault cases over any `Backend` (no mutants: runs only from backend crates' tests), `matrix/verdict.rs` what holds for every outcome |
+| `rust/netvfs-faults/` | tests only, never shipped: `lib.rs` TCP proxy that stalls, resets, half-closes or paces connections at byte counts; `matrix.rs` fault cases over any `Backend` (no mutants: runs only from backend crates' tests), `matrix/verdict.rs` what holds for every outcome; `Blackhole`: loopback address that never answers a connect |
 | `src/bridge/rust/rust.pro`, `src/backends/rs/rs.pro` | qmake targets running cargo |
 | `rust/fuzz/` | cargo-fuzz targets (nightly, outside workspace) |
 | `rust/vendor/ssh-key/`, `rust/vendor/picky-asn1-der/` | patched copies, outside workspace |

@@ -1334,6 +1334,7 @@ name = "netvfs-tls"
 version = "2.0.1"
 dependencies = [
  "data-encoding",
+ "netvfs-faults",
  "netvfs-vfs",
  "ring",
  "rustls",

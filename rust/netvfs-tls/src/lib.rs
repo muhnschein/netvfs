@@ -359,23 +359,16 @@ pub async fn resolve(host: &str, port: u16) -> Result<Vec<SocketAddr>, Status> {
     Ok(addrs)
 }
 
-/// A TCP connection to the first of `addrs` that answers, within `timeout` in all.
+/// A TCP connection to the first of `addrs` that answers ([`netvfs_vfs::net::connect_tcp`]), within `timeout` in all.
 ///
 /// # Errors
 /// `Timeout` when the time is up, else `NetworkUnreachable` with the last failure.
 pub async fn connect_tcp(addrs: &[SocketAddr], timeout: Duration) -> Result<TcpStream, Status> {
     let attempt = async {
-        let mut last = String::from("no address");
-        for addr in addrs {
-            match TcpStream::connect(addr).await {
-                Ok(stream) => {
-                    stream.set_nodelay(true).map_err(|e| unreachable(&e.to_string()))?;
-                    return Ok(stream);
-                }
-                Err(e) => last = e.to_string(),
-            }
-        }
-        Err(unreachable(&last))
+        let (stream, _) =
+            netvfs_vfs::net::connect_tcp(addrs).await.map_err(|e| unreachable(&e.to_string()))?;
+        stream.set_nodelay(true).map_err(|e| unreachable(&e.to_string()))?;
+        Ok(stream)
     };
     tokio::time::timeout(timeout, attempt)
         .await
