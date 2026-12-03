@@ -4,7 +4,7 @@
 use super::{Bus, CALL_TIMEOUT, Connman, DEBOUNCE, MANAGER, MANAGER_INTERFACE, SERVICE};
 use crate::network::NetworkSource;
 use crate::network::classify::{NONE, UNKNOWN};
-use crate::testutil::TestBus;
+use crate::testutil::{TempDir, TestBus};
 use futures_lite::StreamExt;
 use std::cell::RefCell;
 use std::collections::HashMap;
@@ -207,5 +207,19 @@ fn without_connman_the_kind_is_unknown() {
     run(async {
         let connman = Connman::new(nobus, CALL_TIMEOUT, |_| true);
         assert_eq!(connman.kind().await, UNKNOWN, "no bus at all");
+    });
+}
+
+#[test]
+fn a_system_bus_missing_at_first_is_tried_again() {
+    let Some(bus) = TestBus::start() else { return };
+    let dir = TempDir::new();
+    let (address, bus_appears) = bus.link(&dir);
+    run(async {
+        let _fake = FakeConnman::start(&bus, &[WIFI]).await;
+        let connman = Connman::new(Bus::Address(address), CALL_TIMEOUT, |_| true);
+        assert_eq!(connman.kind().await, UNKNOWN);
+        bus_appears();
+        assert_eq!(connman.kind().await, "wifi");
     });
 }

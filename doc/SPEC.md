@@ -83,7 +83,7 @@ Second service per provider `<p>-files`, type `netvfs-files` (not `storage`, so 
 | `auth_mode=interactive` | no | yes |
 | else | yes | yes |
 
-Secrets read only by Buteo plugins (in msyncd) and the bridge. Interactive and guest accounts may have no secret. Settings no longer offers `interactive` (nothing answers its prompts: netvfs#52); accounts made before keep it and fail sign-in.
+Secrets read only by Buteo plugins (in msyncd), the bridge and Settings (account UI: *Test connection* and *Update sign-in details* sign in with the stored secret). Interactive and guest accounts may have no secret. Settings no longer offers `interactive` (nothing answers its prompts: netvfs#52); accounts made before keep it and fail sign-in.
 
 ## Bridge: sandboxed consumers
 
@@ -105,7 +105,7 @@ Trust model: bridge acts on netvfs accounts for a consumer, at the level the use
 - Drives: consumer can't reach UDisks2. Bridge lists SD (`flash_sd` medium) and USB block devices with mountable filesystem or locked LUKS, not `HintSystem`/`HintIgnore`; internal eMMC (`flash_mmc`) never. Mount with `auth.no_user_interaction` (UDisks2 picks `/run/media/<user>`); acts only on a drive `ListDrives` lists now. Locked LUKS: `Unsupported`, Settings unlocks; no passphrase through bridge. Polkit on 5.2 allows mount and unmount-others to anyone; eject and power-off need `auth_admin`: not offered. System bus only on first drive call.
 - Location ids opaque: `account:<n>`.
 - `GetFeatures` names extras (`storage-settings`, `drives`, `network`, `check`, `search`) so consumer shows an action only where it works; unknown names ignored.
-- `Check`: ≤ 1024 folders per call, each with etag and modification time consumer knows. Bridge stats each, lists only changed ones: etag differs when folder has one, else time differs or is < 2 s old (racy). One `CheckBatch` result per folder, by index; changed folder's listing streamed under flow budget, long one spans results of same index, failure part way adds error result after them. Error that drops connection (`ConnectionLost`, `Timeout`, `NetworkUnreachable`, `Canceled`) ends job; other errors fail that folder only. Access level per folder as `List`. For consumers keeping a name index: one D-Bus call per batch, one request per unchanged folder.
+- `Check`: ≤ 1024 folders per call, each with etag and modification time consumer knows. Bridge stats each, lists only changed ones: etag differs when folder has one, else time differs or is < 2 s old (racy). One `CheckBatch` result per folder, by index; changed folder's listing streamed under flow budget, long one spans results of same index, failure part way adds error result after them. Error that drops connection (`ConnectionLost`, `Timeout`, `NetworkUnreachable`, `Canceled`) ends job; other errors fail that folder only. Access level per folder: folder itself as `Stat`, listing as `List`. For consumers keeping a name index: one D-Bus call per batch, one request per unchanged folder.
 - `Search`: location with capability `Search` only; server matches names below a folder, bridge streams `WalkBatch` with paths below it, ≤ 2000 results. Paths leaving the folder dropped in backend and bridge.
 - `GetNetwork`/`NetworkChanged`: kind of Connman's first connected service that is no VPN (`wifi`, `ethernet`, `mobile`, `other`, `none`; `unknown` without Connman). Sandboxed consumer can't ask Connman (needs `Connman` permission). System bus only on first call; asks Connman again only on a `State` change of a service or the manager (signal strength changes every few seconds: ignored), debounced 500 ms, told only on change. No consent needed: names no network, no location.
 
@@ -137,7 +137,7 @@ Any process can start it, so it trusts nothing of caller:
 - KEX `mlkem768x25519-sha256`, `curve25519-sha256`; ciphers `chacha20-poly1305`, `aes256-gcm`, `aes128-gcm`; host keys Ed25519, ECDSA P-256/384/521, `rsa-sha2-512/256`. No `ssh-rsa` SHA-1, DSA, CBC, finite-field DH, certificates, compression. `sftp` subsystem only; no shell, exec, server-opened channels. One SSH connection per backend.
 - Trust on first use: no pin → `ServerIdentityUnknown`, UI shows algorithm and full `SHA256:` fingerprint (as `ssh-keygen -lf`), explicit accept. Mismatch → disconnect before any auth request, `ServerIdentityChanged`. Pinned key narrows host-key list to its type; server without that type retried once unrestricted so caller sees current key. Never silent re-pin, never by background plugin: only update flow.
 - Auth: `none` first to learn methods. Without prompter: stored password answers one non-echo keyboard-interactive prompt only; partial success (2FA) = `AuthFailed` naming multi-factor. Denied → message names accepted methods.
-- Keys: generate Ed25519; import Ed25519, ECDSA (OpenSSH, PKCS#8 incl. encrypted, SEC1). KDF cost capped before trying passphrase: bcrypt ≤ 1024 rounds, PBKDF2 ≤ 1,000,000, scrypt ≤ 64 MiB, parallelism 4. Cost unreadable or KDF unknown: refused.
+- Keys: generate Ed25519; import Ed25519, ECDSA (OpenSSH, PKCS#8 incl. encrypted, SEC1). KDF cost capped before trying passphrase: bcrypt ≤ 1024 rounds, PBKDF2 ≤ 1,000,000, scrypt ≤ 64 MiB, parallelism 4. Cost unreadable or KDF unknown: refused. PKCS#8 encryption other than PBES2 with AES and PBKDF2 (HMAC-SHA-2) or scrypt (PBES1, PKCS#12, 3DES, HMAC-SHA-1): refused naming re-encryption, never called wrong passphrase.
 
 ### WebDAV
 
@@ -154,7 +154,7 @@ Any process can start it, so it trusts nothing of caller:
 
 - Explicit TLS only: `AUTH TLS` on the plain greeting, then TLS 1.3 (netvfs-tls). `ftp://` refused before any packet; no implicit TLS (990), no TLS 1.2, no plain data. `PBSZ 0` + `PROT P` required, else `SecurityPolicy`. Trust as WebDAV; no `USER` before identity check.
 - Data: `EPSV` only, to control connection's peer address; each data connection a TLS client of its own, resuming control session (servers require it). `TYPE I`. Listings `MLSD`/`MLST` only (FEAT without `MLST` → `Unsupported`); no `LIST` parsing, no `PASV`. `OPTS UTF8 ON` when offered.
-- Reads `REST` + `RETR`; writes `STOR` whole, no resume, no handles. Download stopped early (range read, cancel) ends with `ABOR` and TLS close, upload with TLS close only (part sent stays; proftpd answers `ABOR` during `STOR` with garbage); never a dropped data connection: proftpd then ends session. No TLS ticket left (TLS 1.3 uses each once; proftpd issues none on upload connections) → fresh session first. Other canceled call: next command first reads replies still owed. Timeout, 421 or half-sent command ends connection (`ConnectionLost`).
+- Reads `REST` + `RETR`; writes `STOR` whole, no resume, no handles. Download stopped early (range read, cancel) ends with `ABOR` and TLS close, upload with TLS close only (part sent stays; proftpd answers `ABOR` during `STOR` with garbage); never a dropped data connection: proftpd then ends session. No TLS ticket left (TLS 1.3 uses each once; proftpd issues none on upload connections) → fresh session first. Other canceled call: next command first reads replies still owed. Timeout, 421, half-sent command or half-read reply ends connection (`ConnectionLost`).
 - Caps: reply line ≤ 8 KiB, reply ≤ 64 KiB, listing ≤ 32 MiB, ≤ 200,000 entries.
 - Backups: `backups_path` relative to login folder, or absolute.
 
@@ -202,7 +202,7 @@ SMB 3.1.1 only, NEGOTIATE offers 0x0311 alone, preauth SHA-512; ciphers AES-128-
 | `msyncd` loads plugins after `%post` restart | document reboot |
 | `backupFileDeviceId()` on replacement device; restore finds old device's backups | "restore from another device's folder" picker later |
 | Backup page schedules and runs profile unattended | none; reference path |
-| signond ACL lets bridge read `createSignInCredentials("netvfs", …)` identities | ACL with msyncd's and bridge's tokens only, never `*` |
+| signond ACL lets bridge and Settings read `createSignInCredentials("netvfs", …)` identities | ACL with msyncd's, bridge's and Settings' tokens only, never `*` |
 | Settings D-Bus entry points for account page and creation flow | adjust `handoff.conf` |
 
 Acceptance: account per auth mode (wrong input: specific message, no account); backup, list, restore byte-identical; scheduled with screen off; server unreachable: connection error, nothing left locally; upload cut: no file without `.partial`, stale part removed after 24 h; changed host key or password: fails before auth, not signed in, update flow fixes; account delete: profiles and identity gone, server files untouched; device restore: account present, flagged, usable after update.
