@@ -228,6 +228,8 @@ pub struct Counters {
     pub trims: usize,
     /// Whether consent file changes are watched; without, each call reads it first.
     pub consent_watched: bool,
+    /// Whether the maintenance of connections is due: only while some are open or closing.
+    pub maintenance_armed: bool,
 }
 
 #[derive(Debug)]
@@ -422,6 +424,7 @@ pub(crate) struct Core {
     sessions: BTreeMap<SessionId, Session>,
     idle_deadline: Option<Instant>,
     consent_watched: Rc<Cell<bool>>,
+    maintenance_deadline: Option<Instant>,
     quiet: bool,
     trims: usize,
 }
@@ -541,6 +544,7 @@ impl Core {
             state_signal,
             sessions: BTreeMap::new(),
             idle_deadline: None,
+            maintenance_deadline: None,
             quiet: true,
             trims: 0,
             consent_watched,
@@ -549,22 +553,20 @@ impl Core {
     }
 
     async fn run(&mut self, rx: &mut mpsc::UnboundedReceiver<Event>) {
-        let start = Instant::now();
-        let mut maintenance = tokio::time::interval_at(
-            start.checked_add(MAINTENANCE_INTERVAL).unwrap_or(start),
-            MAINTENANCE_INTERVAL,
-        );
         loop {
             self.update_idle();
             self.update_quiet();
+            self.update_maintenance();
             let (idle, nearby, states) = (self.idle_deadline, self.nearby.due(), self.states.due());
+            let maintenance = self.maintenance_deadline;
             let flow = tokio::select! {
                 event = rx.recv() => match event {
                     Some(event) => self.handle(event),
                     None => Flow::Stop,
                 },
                 () = sleep_until(idle) => self.idle_timeout(),
-                _ = maintenance.tick() => {
+                () = sleep_until(maintenance) => {
+                    self.maintenance_deadline = None;
                     self.book.maintain(Instant::now().into_std(), self.config.connection_idle);
                     Flow::Continue
                 }
@@ -631,6 +633,7 @@ impl Core {
             discovering: self.nearby.is_running(),
             trims: self.trims,
             consent_watched: self.consent_watched.get(),
+            maintenance_armed: self.maintenance_deadline.is_some(),
         }
     }
 
@@ -649,6 +652,14 @@ impl Core {
             self.trims = self.trims.saturating_add(1);
         }
         self.quiet = quiet;
+    }
+
+    fn update_maintenance(&mut self) {
+        if !self.book.needs_maintenance() {
+            self.maintenance_deadline = None;
+        } else if self.maintenance_deadline.is_none() {
+            self.maintenance_deadline = Instant::now().checked_add(MAINTENANCE_INTERVAL);
+        }
     }
 
     fn update_idle(&mut self) {
