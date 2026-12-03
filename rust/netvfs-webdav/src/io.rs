@@ -8,7 +8,8 @@ use bytes::Bytes;
 use http::header::{CONTENT_RANGE, IF_NONE_MATCH, RANGE};
 use http::{HeaderMap, HeaderValue, Method, StatusCode};
 use netvfs_vfs::{
-    CancelToken, Disposition, EntryType, ErrorName, Progress, ReadHandle, Sink, Source, Status, WriteOptions,
+    CancelToken, Disposition, EntryType, ErrorName, ExactSource, Progress, ReadHandle, Sink, Source, Status,
+    WriteOptions,
 };
 use std::pin::pin;
 use std::sync::Arc;
@@ -169,7 +170,8 @@ pub async fn upload(
         return Err(Status::unsupported("WebDAV cannot append to a file"));
     }
     let decoded = dav.base.resolve(path, false)?;
-    let size = source.size().or(options.expected_size);
+    let size = options.expected_size.or_else(|| source.size());
+    let mut source = ExactSource::new(source, options);
     let (tx, rx) = mpsc::channel::<Bytes>(2);
     let mut req = Req::new(Method::PUT, decoded).body(Body::Stream(rx, size));
     if options.disposition == Disposition::CreateNew {

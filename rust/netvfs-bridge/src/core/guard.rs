@@ -20,7 +20,23 @@ impl Admitted {
             loc: loc.as_str().to_owned(),
             path: path.as_bytes().to_vec(),
             after,
+            existed: false,
         })
+    }
+}
+
+impl Effect {
+    pub(super) fn looked(self, conn: &mut crate::ffi::Conn) -> Self {
+        let existed = self.after == After::Created
+            && !matches!(conn.stat(&self.path, false), Err(status) if status.name == ErrorName::NotFound);
+        Self { existed, ..self }
+    }
+
+    pub(super) fn own(&self, before: Own, error: Option<ErrorName>) -> Own {
+        match error {
+            Some(_) if self.existed => Own::No,
+            _ => access::after(before, self.after, error),
+        }
     }
 }
 
@@ -207,5 +223,26 @@ impl Core {
             if dir { c.remove_dir(path.as_bytes()) } else { c.remove_file(path.as_bytes()) }
         };
         self.run_empty_then(sid, reply, (loc, lane), body, effect);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::jobs::settle;
+
+    #[test]
+    fn a_refused_create_that_was_canceled_leaves_the_existing_item_alone() {
+        let refused = Err(Status::new(ErrorName::AlreadyExists, "exists"));
+        let ended = settle(refused, true).unwrap_err().name;
+        let effect =
+            |existed| Effect { loc: "l".into(), path: b"/a".to_vec(), after: After::Created, existed };
+        let own = effect(true).own(Own::No, Some(ended));
+        for op in [Op::Rewrite, Op::Read, Op::Remove, Op::Rename] {
+            assert_ne!(access::check(Level::Add, op, own), Verdict::Allow, "{op:?} on another's item");
+        }
+        assert_eq!(effect(true).own(Own::No, None), Own::Written);
+        assert_eq!(effect(true).own(Own::Writing, Some(ended)), Own::No);
+        assert_eq!(effect(false).own(Own::No, Some(ended)), Own::Writing);
     }
 }

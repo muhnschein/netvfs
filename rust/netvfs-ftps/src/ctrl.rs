@@ -165,11 +165,11 @@ impl Session {
         Ok(r)
     }
 
-    /// A data connection for `line` (`MLSD`, `RETR`, `STOR`): `EPSV`, TCP, `line`, its preliminary reply, TLS.
+    /// A data connection for `line` (`MLSD`, `RETR`, `STOR`): `EPSV`, TCP, `REST` if `restart`, `line`, its preliminary reply, TLS.
     ///
     /// # Errors
-    /// `Unsupported` without `EPSV`; network and TLS errors; the `EPSV` or `line` reply's error of `what`.
-    pub async fn data(&mut self, line: &[u8], what: &str) -> Result<Data, Status> {
+    /// `Unsupported` without `EPSV`; network and TLS errors; the `EPSV` or `line` reply's error of `what`, the `REST` reply's error of "Reading from an offset".
+    pub async fn data(&mut self, line: &[u8], restart: Option<u64>, what: &str) -> Result<Data, Status> {
         let epsv = self.cmd(b"EPSV").await?;
         match epsv.code {
             229 => {}
@@ -182,6 +182,9 @@ impl Session {
         let port = epsv_port(&epsv)?;
         let tcp =
             netvfs_tls::connect_tcp(&[SocketAddr::new(self.peer, port)], self.target.connect_timeout).await?;
+        if let Some(offset) = restart {
+            self.expect(format!("REST {offset}").as_bytes(), &[350], "Reading from an offset").await?;
+        }
         let started = self.cmd(line).await?;
         if started.class() != 1 {
             return Err(reply::error(&started, what));

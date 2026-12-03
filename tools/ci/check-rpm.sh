@@ -129,6 +129,32 @@ for file in $(find "$work/main" -type f); do
     fi
 done
 
+stale=$(mktemp -d "$HOME/stale.XXXXXX")
+cat >"$stale/stale.spec" <<'EOF'
+Name:    netvfs
+Version: 0
+Release: 0
+Summary: stale
+License: LGPL-2.1-or-later
+%description
+stale
+%package devel
+Summary: stale
+Requires: netvfs = %{version}-%{release}
+%description devel
+stale
+%files
+%files devel
+EOF
+rpmbuild --quiet --define "_topdir $stale" --target aarch64 -bb "$stale/stale.spec" >/dev/null
+sb2 -t "$TARGET" -m sdk-install -R zypper --non-interactive in --allow-unsigned-rpm "$stale"/RPMS/*/*.rpm
+phone_rpms=$(for r in $rpms; do [ "$(rpm -qp --qf '%{NAME}' "$r")" = netvfs-devel ] || echo "$r"; done)
+if ! sb2 -t "$TARGET" -m sdk-install -R zypper --non-interactive in --allow-unsigned-rpm $phone_rpms; then
+    fail "update fails over netvfs-devel from an older release"
+elif sb2 -t "$TARGET" rpm -q netvfs-devel >/dev/null; then
+    fail "update keeps netvfs-devel from an older release"
+fi
+
 sb2 -t "$TARGET" -m sdk-install -R zypper --non-interactive in --allow-unsigned-rpm $rpms
 names=$(for r in $rpms; do rpm -qp --qf '%{NAME} ' "$r"; done)
 for file in $(sb2 -t "$TARGET" rpm -ql $names); do
@@ -142,5 +168,5 @@ for file in $(sb2 -t "$TARGET" rpm -ql $names); do
         fail "$file carries a library search path from the build"
     fi
 done
-rm -rf "$work"
+rm -rf "$work" "$stale"
 exit $status
