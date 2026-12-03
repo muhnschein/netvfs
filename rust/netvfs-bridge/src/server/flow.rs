@@ -14,20 +14,37 @@ use std::fmt;
 use std::os::unix::net::UnixStream;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Condvar, Mutex, MutexGuard, PoisonError};
-use std::time::Duration;
 use tokio::sync::{mpsc, watch};
 use zbus::Message;
 
-const POLL: Duration = Duration::from_millis(20);
 /// Messages waiting for the writer above which the session reads no calls.
 pub const MAX_QUEUED: usize = 64;
+
+static WAITING: Mutex<u64> = Mutex::new(0);
+static WOKEN: Condvar = Condvar::new();
+
+fn lock_waiting() -> MutexGuard<'static, u64> {
+    WAITING.lock().unwrap_or_else(PoisonError::into_inner)
+}
+
+/// Wakes every producer waiting in [`FlowBudget::acquire`] to look at its budget and cancel flag again; call after setting a cancel flag.
+pub fn wake_waiters() {
+    let mut wakes = lock_waiting();
+    *wakes = wakes.wrapping_add(1);
+    drop(wakes);
+    WOKEN.notify_all();
+}
+
+#[cfg(test)]
+fn wakes() -> u64 {
+    *lock_waiting()
+}
 
 /// Bytes of streamed signals that are enqueued but not yet written to the socket (one per session).
 #[derive(Debug)]
 pub struct FlowBudget {
     limit: usize,
     state: Mutex<FlowState>,
-    changed: Condvar,
 }
 
 #[derive(Debug, Default)]
@@ -40,17 +57,18 @@ impl FlowBudget {
     /// A budget that lets producers in while at most `limit` bytes are in flight.
     #[must_use]
     pub fn new(limit: usize) -> Self {
-        Self { limit, state: Mutex::new(FlowState::default()), changed: Condvar::new() }
+        Self { limit, state: Mutex::new(FlowState::default()) }
     }
 
     fn lock(&self) -> MutexGuard<'_, FlowState> {
         self.state.lock().unwrap_or_else(PoisonError::into_inner)
     }
 
-    /// Waits until at most the limit is in flight, then adds `bytes`.
+    /// Waits until at most the limit is in flight, then adds `bytes`; false once closed or `cancel` is set (seen when woken: [`wake_waiters`]).
     pub fn acquire(&self, bytes: usize, cancel: &AtomicBool) -> bool {
-        let mut state = self.lock();
+        let mut waiting = lock_waiting();
         loop {
+            let mut state = self.lock();
             if state.closed || cancel.load(Ordering::Acquire) {
                 return false;
             }
@@ -58,7 +76,8 @@ impl FlowBudget {
                 state.in_flight = state.in_flight.saturating_add(bytes);
                 return true;
             }
-            state = self.changed.wait_timeout(state, POLL).unwrap_or_else(PoisonError::into_inner).0;
+            drop(state);
+            waiting = WOKEN.wait(waiting).unwrap_or_else(PoisonError::into_inner);
         }
     }
 
@@ -70,13 +89,13 @@ impl FlowBudget {
         let mut state = self.lock();
         state.in_flight = state.in_flight.saturating_sub(bytes);
         drop(state);
-        self.changed.notify_all();
+        wake_waiters();
     }
 
     /// The session is gone.
     pub fn close(&self) {
         self.lock().closed = true;
-        self.changed.notify_all();
+        wake_waiters();
     }
 
     /// Bytes in flight.

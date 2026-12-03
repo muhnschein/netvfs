@@ -758,6 +758,7 @@ impl Core {
     fn kick_all(&mut self) {
         self.book.kick();
         self.copy_jobs.kick();
+        server::flow::wake_waiters();
     }
 
     fn broadcast(&self, signal: &OutSignal) {

@@ -170,6 +170,7 @@ fn a_full_budget_waits_and_a_closed_one_stops() {
     let stopper = std::thread::spawn(move || {
         std::thread::sleep(std::time::Duration::from_millis(50));
         flag.store(true, Ordering::Release);
+        crate::server::flow::wake_waiters();
     });
     let mut b = Batcher::new(1, sized, |_, _| true, &budget, &cancel);
     assert!(!b.add(1));
