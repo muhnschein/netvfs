@@ -559,13 +559,25 @@ impl AsyncRead for BodyReader<'_> {
         cx: &mut Context<'_>,
         buf: &mut ReadBuf<'_>,
     ) -> Poll<std::io::Result<()>> {
-        let this = self.get_mut();
-        let data = ready!(Pin::new(&mut *this).poll_fill_buf(cx))?;
-        let n = data.len().min(buf.remaining());
-        buf.put_slice(data.get(..n).unwrap_or_default());
-        Pin::new(this).consume(n);
-        Poll::Ready(Ok(()))
+        read_buffered(self, cx, buf)
     }
+}
+
+/// `poll_read` of a reader that `poll_fill_buf` already fills.
+///
+/// # Errors
+/// As `poll_fill_buf` fails.
+pub fn read_buffered<R: AsyncBufRead + Unpin>(
+    reader: Pin<&mut R>,
+    cx: &mut Context<'_>,
+    buf: &mut ReadBuf<'_>,
+) -> Poll<std::io::Result<()>> {
+    let this = reader.get_mut();
+    let data = ready!(Pin::new(&mut *this).poll_fill_buf(cx))?;
+    let n = data.len().min(buf.remaining());
+    buf.put_slice(data.get(..n).unwrap_or_default());
+    Pin::new(this).consume(n);
+    Poll::Ready(Ok(()))
 }
 
 #[cfg(test)]

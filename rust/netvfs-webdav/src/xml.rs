@@ -466,12 +466,7 @@ impl<R: AsyncBufRead + Unpin> AsyncRead for PerEvent<R> {
         cx: &mut Context<'_>,
         buf: &mut ReadBuf<'_>,
     ) -> Poll<std::io::Result<()>> {
-        let this = self.get_mut();
-        let data = ready!(Pin::new(&mut *this).poll_fill_buf(cx))?;
-        let n = data.len().min(buf.remaining());
-        buf.put_slice(data.get(..n).unwrap_or_default());
-        Pin::new(this).consume(n);
-        Poll::Ready(Ok(()))
+        crate::http::read_buffered(self, cx, buf)
     }
 }
 
