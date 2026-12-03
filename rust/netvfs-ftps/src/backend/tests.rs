@@ -231,6 +231,24 @@ async fn sign_in_failures() {
 }
 
 #[tokio::test]
+async fn a_refused_protection_buffer_size_is_a_security_policy_not_a_wrong_password() {
+    let fake = Fake::start(Cert::Trusted).await;
+    let mut f = Ftps::with_anchors(anchors());
+    let c = CancelToken::new();
+    for refusal in ["530 PBSZ not allowed", "502 Not implemented", "534 Policy"] {
+        fake.with(|s| s.refuse = Some(("PBSZ", b"0".to_vec(), refusal)));
+        f.connect(&params(&fake, &[]), &c).await.unwrap();
+        let e = f.authenticate(&creds(USER, PASSWORD), None, &c).await.unwrap_err();
+        assert_eq!(
+            (e.name, e.message.as_str(), e.detail.as_str()),
+            (ErrorName::SecurityPolicy, "The server does not protect file transfers", refusal),
+            "{refusal}"
+        );
+    }
+    assert!(!fake.verbs().contains(&"PROT".to_owned()));
+}
+
+#[tokio::test]
 async fn a_server_without_tls_is_refused() {
     let fake = Fake::start(Cert::Trusted).await;
     fake.with(|s| s.auth_code = 500);

@@ -144,6 +144,7 @@ Any process can start it, so it trusts nothing of caller:
 - HTTPS only: TLS 1.3 (rustls, ring), ALPN `http/1.1`, HTTP/1.1. `dav://`, `http://` refused before any packet. No TLS 1.2, no plain HTTP, no HTTP/2.
 - Trust: certificate chain valid for host under system CAs → no pin, no prompt. Else identity `tls-spki-sha256` (SHA-256 of leaf's SubjectPublicKeyInfo): no pin → `ServerIdentityUnknown`, explicit accept; pinned key then required on every connection, chain and name not checked. Mismatch → `ServerIdentityChanged` before any request. Re-pin only by update flow.
 - Auth: Basic only, over TLS only; 401 → `AuthFailed`. No redirects followed (3xx → `ProtocolError`). Account folder (`base_path`) checked at sign-in: must be a collection; quota there → space info.
+- Keep-alive: read (`GET`, `HEAD`, `OPTIONS`, `PROPFIND`, `SEARCH`) dropped unanswered on reused connection sent once more on new one. Write never sent twice (server may have done it): goes on new connection when old one idle ≥ 1 s; dropped → `ConnectionLost`.
 - Multistatus parsed as it arrives, never held whole; listing hands entries on in batches as they are parsed. Caps: body ≤ 128 MiB (200,000 responses of some 600 bytes), ≤ 200,000 responses, text ≤ 32 KiB, depth ≤ 32, href ≤ 8 KiB; error body ≤ 64 KiB.
 - Backups: `backups_path` below account folder (`base_path`).
 - ownCloud family: sign-in PROPFIND also asks `oc:fileid` (`http://owncloud.org/ns`); answered → capability `DeepETags`: folder etag changes with anything below it (their sync relies on it). Not true for changes made behind the server's back on external storage until the server rescans.
@@ -172,6 +173,7 @@ SMB 3.1.1 only, NEGOTIATE offers 0x0311 alone, preauth SHA-512; ciphers AES-128-
 - Remaining risk: unencrypted signed connection can't verify interim STATUS_PENDING (MS-SMB2 3.2.5.1.3): ≤ 8 per request, credits capped 8192. Every server contacted gets an NTLMv2 response → offline guessing; password should be strong and unique (creation dialog says so). NTLM-disabled servers unusable. No multichannel, DFS (`Unsupported` "DFS referral"), Kerberos, compression, oplocks, leases, AES-CCM, GMAC.
 - Server mode: no `share` → root lists disk shares via srvsvc over IPC$ (saved `shares` first, `$` shares with `show_admin_shares`); ≤ 4 shares connected, least recently used without open handles dropped. Non-disk share (pipe, print) by path or as `share` option: tree disconnected, NotFound (server mode) or sign-in refused (share mode).
 - Names: `\ : * ? " < > |`, control chars, trailing space or dot → `InvalidName` before any request.
+- Caps: listing ≤ 200,000 directory records (`.` and `..` count), ≤ 4,096 per QUERY_DIRECTORY answer; more → `ProtocolError`.
 
 ## Budgets
 
