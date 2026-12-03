@@ -430,11 +430,12 @@ async fn sign_in(session: &mut Session, user: &str, secret: &[u8]) -> Result<(),
         332 => return Err(Status::unsupported("The server asks for an account (ACCT)")),
         _ => return Err(reply::error(&r, "Signing in")),
     }
-    session.expect(b"PBSZ 0", &[200], "Protecting data").await?;
-    let prot = session.cmd(b"PROT P").await?;
-    if prot.code != 200 {
-        return Err(Status::new(ErrorName::SecurityPolicy, "The server does not protect file transfers")
-            .with_detail(prot.text()));
+    for line in [&b"PBSZ 0"[..], b"PROT P"] {
+        let r = session.cmd(line).await?;
+        if r.code != 200 {
+            return Err(Status::new(ErrorName::SecurityPolicy, "The server does not protect file transfers")
+                .with_detail(r.text()));
+        }
     }
     session.expect(b"TYPE I", &[200], "Binary mode").await?;
     let feat = session.cmd(b"FEAT").await?;
