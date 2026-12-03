@@ -243,5 +243,12 @@
     "search": "    *answer = QByteArray(line.constData(), line.size());",
     "replace": "    *answer = line;",
     "test": "build/tests/unit/cli/tst_cli"
+  },
+  {
+    "name": "error text printed raw",
+    "file": "src/cli/cli.cpp",
+    "search": "sanitizeForTerminal(result.toString())",
+    "replace": "result.toString()",
+    "test": "build/tests/unit/cli/tst_cli"
   }
 ]
