@@ -42,10 +42,6 @@ pub enum Body {
 }
 
 impl Body {
-    const fn replayable(&self) -> bool {
-        !matches!(self, Self::Stream(..))
-    }
-
     fn take(&mut self) -> Self {
         match self {
             Self::Empty => Self::Empty,
@@ -161,6 +157,11 @@ pub struct Req {
 }
 
 impl Req {
+    fn replayable(&self) -> bool {
+        !matches!(self.body, Body::Stream(..))
+            && matches!(self.method.as_str(), "GET" | "HEAD" | "OPTIONS" | "PROPFIND" | "SEARCH")
+    }
+
     /// `method` on `path`, no body.
     #[must_use]
     pub const fn new(method: Method, path: Vec<u8>) -> Self {
@@ -193,7 +194,7 @@ pub struct Target {
     pub connect_timeout: Duration,
     /// Bound of each wait for the server: answer head, each body chunk.
     pub request_timeout: Duration,
-    /// A connection idle this long is reopened before a body that cannot be sent twice.
+    /// A connection idle this long is reopened before a request that cannot be sent twice.
     pub stale_after: Duration,
 }
 
@@ -334,12 +335,12 @@ impl Http {
         }
     }
 
-    fn usable(&self, fresh_for_stream: bool) -> bool {
+    fn usable(&self, once_only: bool) -> bool {
         self.conn.as_ref().is_some_and(|c| {
             !c.busy
                 && !c.last
                 && !c.sender.is_closed()
-                && (!fresh_for_stream || c.idle_since.elapsed() < self.target.stale_after)
+                && (!once_only || c.idle_since.elapsed() < self.target.stale_after)
         })
     }
 
@@ -362,8 +363,8 @@ impl Http {
     /// Sends `req` and returns the answer head; the body is the caller's to read, then [`done`](Self::done).
     /// The request timeout bounds each wait: for the connection and the first body chunk, between body chunks
     /// handed over, for the answer head after the body.
-    /// A request that fails on a reused connection before any answer is sent once more on a new one when its
-    /// body allows.
+    /// A read (`GET`, `HEAD`, `OPTIONS`, `PROPFIND`, `SEARCH`) without a streamed body that fails on a reused
+    /// connection before any answer is sent once more on a new one; a write never is.
     ///
     /// # Errors
     /// `Timeout`, `ConnectionLost`, and what [`open`](Self::open) gives.
@@ -371,7 +372,7 @@ impl Http {
         if self.ended {
             return Err(lost("the connection was closed"));
         }
-        let replayable = req.body.replayable();
+        let replayable = req.replayable();
         let mut fresh = !self.usable(!replayable);
         if fresh {
             self.open().await?;

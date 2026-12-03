@@ -49,18 +49,24 @@ fn stream_put(path: &[u8]) -> Req {
 }
 
 #[tokio::test]
-async fn only_a_stream_needs_a_recently_used_connection() {
+async fn only_reads_go_on_a_connection_idle_past_stale_after() {
     let fake = Fake::start(Cert::Trusted).await;
     let mut http = http_to(fake.addr, LONG, Duration::ZERO);
     round_trip(&mut http, options()).await;
-    round_trip(&mut http, options()).await;
-    assert_eq!(connections(&fake), 1, "a replayable body goes on an idle connection");
+    for method in ["GET", "HEAD", "OPTIONS", "PROPFIND", "SEARCH"] {
+        round_trip(&mut http, Req::new(Method::from_bytes(method.as_bytes()).unwrap(), b"/".to_vec())).await;
+        assert_eq!(connections(&fake), 1, "{method} goes on an idle connection");
+    }
+    for (n, method) in ["PUT", "DELETE", "MKCOL", "MOVE", "COPY", "PROPPATCH"].into_iter().enumerate() {
+        round_trip(&mut http, Req::new(Method::from_bytes(method.as_bytes()).unwrap(), b"/x".to_vec())).await;
+        assert_eq!(connections(&fake), n + 2, "{method} does not");
+    }
     assert_eq!(round_trip(&mut http, stream_put(b"/a")).await, StatusCode::CREATED);
-    assert_eq!(connections(&fake), 2, "a stream does not");
+    assert_eq!(connections(&fake), 8, "nor a stream");
     let mut http = http_to(fake.addr, LONG, Duration::from_hours(1));
     round_trip(&mut http, options()).await;
     assert_eq!(round_trip(&mut http, stream_put(b"/b")).await, StatusCode::CREATED);
-    assert_eq!(connections(&fake), 3, "nor one idle longer than stale_after");
+    assert_eq!(connections(&fake), 9, "a stream goes on a connection idle shorter than stale_after");
 }
 
 #[tokio::test]
