@@ -6,6 +6,7 @@
 #include <QtCore/QFile>
 #include <QtCore/QFileInfo>
 #include <QtCore/QRegExp>
+#include <QtCore/QUuid>
 
 #include <memory>
 
@@ -60,6 +61,17 @@ QString partName(const QString &path)
 }
 
 namespace {
+
+bool ownsTemporaryName(const TransferPolicy &policy)
+{
+    return policy.useTempName && policy.tempName.isEmpty() && !policy.resume;
+}
+
+QString uniquePartName(const QString &target)
+{
+    const QByteArray tag = QUuid::createUuid().toRfc4122().left(4).toHex();
+    return target + QLatin1Char('.') + QString::fromLatin1(tag) + QStringLiteral(".partial");
+}
 
 QString temporaryPath(const QString &target, const TransferPolicy &policy)
 {
@@ -168,8 +180,9 @@ Result writeFresh(Backend *backend, CountingReader *reader, const QString &path,
                   const TransferPolicy &policy, Progress *progress)
 {
     UploadOptions options;
-    options.write.disposition = !policy.useTempName && policy.commitMode == RenameMode::NoReplace
-        ? WriteOptions::Disposition::CreateNew : WriteOptions::Disposition::Truncate;
+    const bool createNew = ownsTemporaryName(policy)
+        || (!policy.useTempName && policy.commitMode == RenameMode::NoReplace);
+    options.write.disposition = createNew ? WriteOptions::Disposition::CreateNew : WriteOptions::Disposition::Truncate;
     options.write.createMode = policy.createMode;
     options.write.expectedSize = size;
     options.write.modified = policy.modified;
@@ -217,7 +230,7 @@ Result upload(Backend *backend, QIODevice *source, qint64 size, const QString &f
     if (!r.ok())
         return r;
 
-    const QString part = temporaryPath(target, policy);
+    QString part = temporaryPath(target, policy);
     if (policy.resume) {
         r = prepareResume(backend, source, part, policy);
         if (!r.ok())
@@ -228,8 +241,13 @@ Result upload(Backend *backend, QIODevice *source, qint64 size, const QString &f
     reader.open(QIODevice::ReadOnly);
     r = policy.resume ? writeResumed(backend, &reader, part, size, policy, progress)
                       : writeFresh(backend, &reader, part, size, policy, progress);
+    if (r.error() == Error::AlreadyExists && ownsTemporaryName(policy) && reader.count() == 0) {
+        part = uniquePartName(target);
+        r = writeFresh(backend, &reader, part, size, policy, progress);
+    }
     if (!r.ok()) {
-        cleanupPartial(backend, part, policy, r);
+        if (!(r.error() == Error::AlreadyExists && ownsTemporaryName(policy)))
+            cleanupPartial(backend, part, policy, r);
         return r;
     }
     const qint64 sent = base + reader.count();
