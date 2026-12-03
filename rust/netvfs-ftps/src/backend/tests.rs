@@ -486,6 +486,45 @@ async fn download_whole_and_ranges() {
     assert_eq!(e.name, ErrorName::IsADirectory);
 }
 
+#[tokio::test]
+async fn the_restart_offset_comes_right_before_retr() {
+    let fake = Fake::start(Cert::Trusted).await;
+    fake.put("/f", Node::File(b"0123456789".to_vec()));
+    let mut f = signed_in(&fake).await;
+    let mut out = Out::default();
+    f.download(b"/f", 5, None, &mut out, &mut Moves::quiet(), &CancelToken::new()).await.unwrap();
+    let seen: Vec<String> =
+        fake.with(|s| s.seen.iter().map(|l| String::from_utf8_lossy(l).into_owned()).collect());
+    let retr = seen.iter().rposition(|l| l.starts_with("RETR")).unwrap();
+    assert_eq!(seen[retr - 1], "REST 5", "{:?}", &seen[retr - 2..=retr]);
+    assert_eq!(out.0, b"56789");
+}
+
+#[tokio::test]
+async fn a_whole_file_read_sends_no_restart() {
+    let fake = Fake::start(Cert::Trusted).await;
+    fake.put("/f", Node::File(b"0123456789".to_vec()));
+    let mut f = signed_in(&fake).await;
+    let mut out = Out::default();
+    f.download(b"/f", 0, None, &mut out, &mut Moves::quiet(), &CancelToken::new()).await.unwrap();
+    assert_eq!(out.0, b"0123456789");
+    assert!(fake.with(|s| s.seen.iter().all(|l| !l.starts_with(b"REST"))));
+}
+
+#[tokio::test]
+async fn a_refused_restart_fails_the_read_before_retr() {
+    let fake = Fake::start(Cert::Trusted).await;
+    fake.put("/f", Node::File(b"0123456789".to_vec()));
+    fake.with(|s| s.refuse = Some(("REST", b"5".to_vec(), "502 No restarts")));
+    let mut f = signed_in(&fake).await;
+    let mut out = Out::default();
+    let e = f.download(b"/f", 5, None, &mut out, &mut Moves::quiet(), &CancelToken::new()).await.unwrap_err();
+    assert_eq!(e.name, ErrorName::Unsupported);
+    assert_eq!(e.message, "Reading from an offset: the server does not support this");
+    assert!(out.0.is_empty());
+    assert!(fake.with(|s| s.seen.iter().all(|l| !l.starts_with(b"RETR"))));
+}
+
 struct Drop(CancelToken);
 
 impl Progress for Drop {

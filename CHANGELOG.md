@@ -21,6 +21,10 @@
 
 - An encrypted SSH key file with unusually long or short lines no longer slips past the limit on how long opening a key may take; such a file could keep the phone busy for hours.
 
+### FTPS
+
+- Reading a file from the middle (resumed downloads, ranged reads) no longer returns the wrong bytes on FTP servers that forget the restart position when a transfer is prepared.
+
 ## 2.0.1 - 2026-12-01
 
 Fixes for Nextcloud, NextcloudPi, nginx and large WebDAV folders, and a leaner bridge. Thanks to cedrix, Gepardi55 and kan_ibal for their reports.
