@@ -517,7 +517,7 @@ mod tests {
         let mut source = ExactSource::new(&mut inner, options);
         let mut buf = [0u8; 16];
         let mut got = Vec::new();
-        loop {
+        for _ in 0..=chunks.len() {
             match source.read(&mut buf) {
                 Ok(0) => return [got, vec![Ok(0)]].concat(),
                 Ok(n) => got.push(Ok(n)),
@@ -528,6 +528,7 @@ mod tests {
                 }
             }
         }
+        got
     }
 
     fn changed(sent: u64, expected: u64) -> Result<usize, String> {
