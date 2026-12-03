@@ -176,6 +176,17 @@ async fn transport_failures_before_ssh() {
 }
 
 #[tokio::test]
+async fn a_server_whose_first_address_never_answers_is_reached_on_the_next() {
+    let hole = netvfs_faults::Blackhole::open().await.unwrap();
+    let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let live = listener.local_addr().unwrap();
+    let reached = tokio::time::timeout(Duration::from_secs(20), tcp_to(&[hole.addr(), live], &target(live)))
+        .await
+        .expect("connected within the connect timeout");
+    assert_eq!(reached.unwrap().peer_addr().unwrap(), live);
+}
+
+#[tokio::test]
 async fn a_stalled_handshake_times_out_and_leaves_nothing_running() {
     let server = Server::start(Script::password()).await;
     let proxy = Proxy::start(server.addr).await;

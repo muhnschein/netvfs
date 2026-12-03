@@ -9,6 +9,7 @@
 ### SFTP
 
 - Importing an encrypted PEM key that uses an older kind of encryption the app cannot open now says so and how to fix it, instead of claiming the passphrase is wrong.
+- A folder listing stops with "The folder has too many entries" after 200,000 entries, as with WebDAV and FTPS, instead of running on for as long as a faulty server keeps sending.
 - A connection that drops while signing in is now reported as a lost connection instead of "SFTP is not enabled for this user".
 - Renaming a file with Replace onto itself under another name, such as a change of upper or lower case or a path through a linked folder, no longer deletes it.
 - Copying a file over another one on the server no longer leaves a mix of both when the copy fails or is canceled: the old file stays as it was.
@@ -41,6 +42,10 @@
 - Reading a file from the middle (resumed downloads, ranged reads) no longer returns the wrong bytes on FTP servers that forget the restart position when a transfer is prepared.
 - A server that will not set up protected transfers (PBSZ) is now reported as not protecting file transfers, instead of the account asking for a new password.
 - Cancelling a request while the server has not answered yet no longer breaks the connection, so the next request goes on without signing in again.
+
+### SFTP, SMB, WebDAV and FTPS
+
+- A server whose first address does not answer, often its IPv6 address, is now reached on its next address instead of failing with a timeout.
 
 ### SFTP, SMB and FTPS
 
