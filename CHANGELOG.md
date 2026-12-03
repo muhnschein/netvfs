@@ -14,6 +14,7 @@
 - Uploads that take longer than a minute no longer fail with "The server did not answer in time".
 - Removing a folder that looks empty no longer deletes files in it that the server names in a way the app cannot read, such as a bare "%" in the name. The folder is left alone instead, and moving a file onto such a folder no longer replaces it.
 - Copying, moving or removing a folder no longer reports success when the server could not handle some of the files in it.
+- When the connection drops right after the server carried out a rename, move, copy, removal or new folder, the app reports the lost connection instead of sending the request again and failing with "not found" or "already exists".
 
 ### SMB
 
