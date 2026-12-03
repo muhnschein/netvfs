@@ -30,6 +30,7 @@ class AccessModel : public QAbstractListModel
     Q_PROPERTY(QString asked READ asked NOTIFY changed)
     Q_PROPERTY(bool decided READ decided NOTIFY changed)
     Q_PROPERTY(QString newAccounts READ newAccounts NOTIFY changed)
+    Q_PROPERTY(bool saveFailed READ saveFailed NOTIFY changed)
 
 public:
     enum class Role { AccountId = Qt::UserRole + 1, Name, Choice };
@@ -50,6 +51,7 @@ public:
     QString asked() const { return m_consumer.access; }
     bool decided() const { return m_decided; }
     QString newAccounts() const { return m_consent.newAccounts; }
+    bool saveFailed() const { return m_saveFailed; }
 
     int rowCount(const QModelIndex &parent = QModelIndex()) const override;
     QVariant data(const QModelIndex &index, int role) const override;
@@ -68,13 +70,18 @@ Q_SIGNALS:
     void changed();
 
 private:
+    bool autoSaveOrReload();
+
     QString m_storePath;
     bool m_autoSave = true;
     bool m_request = false;
     bool m_decided = false;
+    bool m_saveFailed = false;
     NetVfs::ConsumerInfo m_consumer;
     NetVfs::AppConsent m_consent;
     QVector<FilesAccount> m_rows;
+    QVector<int> m_inheriting;
+    QVector<int> m_pinned;
 };
 
 }

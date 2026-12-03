@@ -6,6 +6,7 @@
 #include <Accounts/Manager>
 
 #include <algorithm>
+#include <utility>
 
 using namespace NetVfs;
 
@@ -114,15 +115,20 @@ void AccessModel::reload()
     m_consent = store.consent(id);
     m_decided = m_consent.isDecided();
     m_rows.clear();
+    m_inheriting.clear();
+    m_pinned.clear();
     for (const FilesAccount &account : filesAccounts()) {
         const bool open = m_consent.choice(account.id).isEmpty();
         if (open)
             m_consent.accounts.insert(account.id, QStringLiteral("denied"));
+        else if (!m_consent.accounts.contains(account.id))
+            m_inheriting.append(account.id);
         if (open || !m_request || !m_decided)
             m_rows.append(account);
     }
     if (!m_decided)
         m_consent.newAccounts = QStringLiteral("ask");
+    m_saveFailed = false;
     endResetModel();
     emit changed();
 }
@@ -137,16 +143,37 @@ bool AccessModel::setChoice(int accountId, const QString &choice)
     m_consent.accounts.insert(accountId, choice);
     const QModelIndex changed = index(int(row - m_rows.cbegin()));
     emit dataChanged(changed, changed, { roleId(Role::Choice) });
-    return !m_autoSave || save();
+    return autoSaveOrReload();
 }
 
 bool AccessModel::setNewAccounts(const QString &choice)
 {
     if (choice != QLatin1String("ask") && choice != QLatin1String("denied") && !isAccessLevel(choice))
         return false;
+    for (const int id : std::as_const(m_inheriting))
+        m_consent.accounts.insert(id, m_consent.newAccounts);
+    m_pinned += m_inheriting;
+    m_inheriting.clear();
     m_consent.newAccounts = choice;
     emit changed();
-    return !m_autoSave || save();
+    return autoSaveOrReload();
+}
+
+bool AccessModel::autoSaveOrReload()
+{
+    if (!m_autoSave)
+        return true;
+    if (save()) {
+        if (m_saveFailed) {
+            m_saveFailed = false;
+            emit changed();
+        }
+        return true;
+    }
+    reload();
+    m_saveFailed = true;
+    emit changed();
+    return false;
 }
 
 bool AccessModel::save()
@@ -155,6 +182,8 @@ bool AccessModel::save()
     AppConsent stored = store.consent(m_consumer.id);
     for (const FilesAccount &account : m_rows)
         stored.accounts.insert(account.id, m_consent.accounts.value(account.id));
+    for (const int id : std::as_const(m_pinned))
+        stored.accounts.insert(id, m_consent.accounts.value(id));
     stored.newAccounts = m_consent.newAccounts;
     if (!store.setConsent(m_consumer.id, stored) || store.consent(m_consumer.id) != stored)
         return false;
