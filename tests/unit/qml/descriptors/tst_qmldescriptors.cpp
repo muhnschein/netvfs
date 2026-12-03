@@ -592,7 +592,7 @@ private slots:
     {
         const QString path = configDir.filePath(QStringLiteral("access/bridge.conf"));
         using Role = NetVfsUi::AccessModel::Role;
-        const auto role = [](Role r) { return NetVfsUi::AccessModel::roleId(r); };
+        const auto role = [](Role r) { return NetVfsUi::roleId(r); };
         NetVfsUi::AccessModel model;
         QVERIFY(model.autoSave());
         QSignalSpy changed(&model, &NetVfsUi::AccessModel::changed);
@@ -609,7 +609,7 @@ private slots:
         QCOMPARE(roles.value(role(Role::AccountId)), QByteArray("accountId"));
         QCOMPARE(roles.value(role(Role::Name)), QByteArray("name"));
         QCOMPARE(roles.value(role(Role::Choice)), QByteArray("choice"));
-        QCOMPARE(model.count(), 2);
+        QCOMPARE(model.rowCount(), 2);
         QCOMPARE(model.rowCount(model.index(0)), 0);
         QCOMPARE(model.data(model.index(0), role(Role::AccountId)).toInt(), firstAccount);
         QCOMPARE(model.data(model.index(0), role(Role::Name)).toString(), QStringLiteral("alice@a.example"));
@@ -641,7 +641,7 @@ private slots:
         QCOMPARE(model.newAccounts(), QStringLiteral("read"));
         model.reload();
         QVERIFY(model.decided());
-        QCOMPARE(model.count(), 2);
+        QCOMPARE(model.rowCount(), 2);
         QCOMPARE(model.data(model.index(1), role(Role::Choice)).toString(), QStringLiteral("add"));
 
         NetVfsUi::AccessModel request;
@@ -651,11 +651,11 @@ private slots:
         QVERIFY(request.request());
         request.setConsumerId(QStringLiteral("lautta"));
         QVERIFY(request.decided());
-        QCOMPARE(request.count(), 0);
+        QCOMPARE(request.rowCount(), 0);
         QVERIFY(ConsentStore(path).setConsent(QStringLiteral("aaa"), AppConsent()));
         request.setConsumerId(QStringLiteral("aaa"));
         QVERIFY(!request.decided());
-        QCOMPARE(request.count(), 2);
+        QCOMPARE(request.rowCount(), 2);
         QCOMPARE(request.asked(), QStringLiteral("read"));
         QVERIFY(request.setChoice(firstAccount, QStringLiteral("full")));
         QVERIFY(request.setNewAccounts(QStringLiteral("denied")));
@@ -672,7 +672,7 @@ private slots:
         QVERIFY(ConsentStore(path).setConsent(QStringLiteral("aaa"), stored));
         request.reload();
         QVERIFY(request.decided());
-        QCOMPARE(request.count(), 1);
+        QCOMPARE(request.rowCount(), 1);
         QCOMPARE(request.data(request.index(0), role(Role::AccountId)).toInt(), secondAccount);
         QCOMPARE(request.data(request.index(0), role(Role::Choice)).toString(), QStringLiteral("denied"));
         QVERIFY(!request.setChoice(firstAccount, QStringLiteral("read")));
@@ -706,7 +706,7 @@ private slots:
 
     void anUnsavedChoiceIsUndoneAndReported()
     {
-        const auto choice = NetVfsUi::AccessModel::roleId(NetVfsUi::AccessModel::Role::Choice);
+        const auto choice = NetVfsUi::roleId(NetVfsUi::AccessModel::Role::Choice);
         QTemporaryDir blocked;
         const QString dirAsFile = blocked.filePath(QStringLiteral("file"));
         writeFile(dirAsFile, "x");
@@ -741,7 +741,7 @@ private slots:
     void changingNewAccountsKeepsInheritingAccountsAtTheirLevel()
     {
         const QString path = configDir.filePath(QStringLiteral("pin/bridge.conf"));
-        const auto choice = NetVfsUi::AccessModel::roleId(NetVfsUi::AccessModel::Role::Choice);
+        const auto choice = NetVfsUi::roleId(NetVfsUi::AccessModel::Role::Choice);
         AppConsent consent;
         consent.newAccounts = QStringLiteral("read-add");
         consent.accounts = { { secondAccount, QStringLiteral("add") } };
@@ -767,7 +767,7 @@ private slots:
         request.setRequest(true);
         request.setStorePath(path);
         request.setConsumerId(QStringLiteral("aaa"));
-        QCOMPARE(request.count(), 0);
+        QCOMPARE(request.rowCount(), 0);
         QVERIFY(request.setNewAccounts(QStringLiteral("denied")));
         QVERIFY(request.save());
         stored = ConsentStore(path).consent(QStringLiteral("aaa"));

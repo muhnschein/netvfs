@@ -25,7 +25,7 @@ class AccessModel : public QAbstractListModel
     Q_PROPERTY(QString storePath READ storePath WRITE setStorePath NOTIFY storePathChanged)
     Q_PROPERTY(bool autoSave READ autoSave WRITE setAutoSave NOTIFY autoSaveChanged)
     Q_PROPERTY(bool request READ request WRITE setRequest NOTIFY requestChanged)
-    Q_PROPERTY(int count READ count NOTIFY changed)
+    Q_PROPERTY(int count READ rowCount NOTIFY changed)
     Q_PROPERTY(QString displayName READ displayName NOTIFY changed)
     Q_PROPERTY(QString asked READ asked NOTIFY changed)
     Q_PROPERTY(bool decided READ decided NOTIFY changed)
@@ -34,7 +34,6 @@ class AccessModel : public QAbstractListModel
 
 public:
     enum class Role { AccountId = Qt::UserRole + 1, Name, Choice };
-    static constexpr int roleId(Role role) { return static_cast<int>(role); }
 
     explicit AccessModel(QObject *parent = nullptr);
 
@@ -46,7 +45,6 @@ public:
     void setAutoSave(bool autoSave);
     bool request() const { return m_request; }
     void setRequest(bool request);
-    int count() const { return int(m_rows.size()); }
     QString displayName() const { return m_consumer.displayName; }
     QString asked() const { return m_consumer.access; }
     bool decided() const { return m_decided; }
@@ -83,6 +81,11 @@ private:
     QVector<int> m_inheriting;
     QVector<int> m_pinned;
 };
+
+constexpr int roleId(AccessModel::Role role)
+{
+    return static_cast<int>(role);
+}
 
 }
 #endif

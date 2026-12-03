@@ -73,12 +73,12 @@ void AccessModel::setRequest(bool request)
 
 int AccessModel::rowCount(const QModelIndex &parent) const
 {
-    return parent.isValid() ? 0 : count();
+    return parent.isValid() ? 0 : int(m_rows.size());
 }
 
 QVariant AccessModel::data(const QModelIndex &index, int role) const
 {
-    if (!index.isValid() || index.row() < 0 || index.row() >= count())
+    if (!index.isValid() || index.row() < 0 || index.row() >= int(m_rows.size()))
         return QVariant();
     const FilesAccount &account = m_rows.at(index.row());
     switch (role) {
