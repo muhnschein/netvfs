@@ -215,5 +215,33 @@
     "search": "            if (!m_state->failedLocked() && m_state->readerClosed)\n",
     "replace": "            if (false)\n",
     "test": "timeout 120 build/tests/unit/pipe/tst_boundedpipe"
+  },
+  {
+    "name": "link components taken as folders",
+    "file": "src/core/ops.cpp",
+    "search": "        if (entry.type != EntryType::Symlink) {\n            current = candidate;",
+    "replace": "        if (true) {\n            current = candidate;",
+    "test": "build/tests/unit/ops/tst_ops"
+  },
+  {
+    "name": "link chain without hop limit",
+    "file": "src/core/ops.cpp",
+    "search": "        if (--*hops < 0 || !m_backend->readLink(candidate",
+    "replace": "        if (!m_backend->readLink(candidate",
+    "test": "build/tests/unit/ops/tst_ops"
+  },
+  {
+    "name": "unresolvable link component followed anyway",
+    "file": "src/core/ops.cpp",
+    "search": "        if (!m_backend->lstat(candidate, &entry).ok())\n            return false;",
+    "replace": "        m_backend->lstat(candidate, &entry);",
+    "test": "build/tests/unit/ops/tst_ops"
+  },
+  {
+    "name": "dot-dot ignored in link text",
+    "file": "src/core/ops.cpp",
+    "search": "            current = resolveTarget(current, part);\n            continue;",
+    "replace": "            continue;",
+    "test": "build/tests/unit/ops/tst_ops"
   }
 ]
