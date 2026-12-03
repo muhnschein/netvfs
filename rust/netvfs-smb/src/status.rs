@@ -136,7 +136,7 @@ impl fmt::Debug for NtStatus {
 /// Detail for DFS statuses.
 pub const DFS_DETAIL: &str = "DFS referral";
 
-const TABLE: [(NtStatus, ErrorName, &str); 22] = [
+const TABLE: [(NtStatus, ErrorName, &str); 25] = [
     (NtStatus::LOGON_FAILURE, ErrorName::AuthFailed, "the server rejected the user name or password"),
     (NtStatus::WRONG_PASSWORD, ErrorName::AuthFailed, "the server rejected the password"),
     (NtStatus::NO_SUCH_USER, ErrorName::AuthFailed, "the server does not know this user"),
@@ -159,6 +159,9 @@ const TABLE: [(NtStatus, ErrorName, &str); 22] = [
     (NtStatus::NOT_A_DIRECTORY, ErrorName::NotADirectory, "this is not a folder"),
     (NtStatus::DIRECTORY_NOT_EMPTY, ErrorName::DirectoryNotEmpty, "the folder is not empty"),
     (NtStatus::SHARING_VIOLATION, ErrorName::Locked, "the file is in use"),
+    (NtStatus::NETWORK_NAME_DELETED, ErrorName::ConnectionLost, "the server disconnected the share"),
+    (NtStatus::USER_SESSION_DELETED, ErrorName::ConnectionLost, "the server ended the session"),
+    (NtStatus::NETWORK_SESSION_EXPIRED, ErrorName::ConnectionLost, "the session has expired"),
 ];
 
 /// `context: message`, or the message alone without a context.
@@ -228,6 +231,9 @@ mod tests {
             (NtStatus::FILE_IS_A_DIRECTORY, ErrorName::IsADirectory),
             (NtStatus::NOT_A_DIRECTORY, ErrorName::NotADirectory),
             (NtStatus::DIRECTORY_NOT_EMPTY, ErrorName::DirectoryNotEmpty),
+            (NtStatus::NETWORK_NAME_DELETED, ErrorName::ConnectionLost),
+            (NtStatus::USER_SESSION_DELETED, ErrorName::ConnectionLost),
+            (NtStatus::NETWORK_SESSION_EXPIRED, ErrorName::ConnectionLost),
             (NtStatus::SHARING_VIOLATION, ErrorName::Locked),
             (NtStatus::PATH_NOT_COVERED, ErrorName::Unsupported),
             (NtStatus::DFS_UNAVAILABLE, ErrorName::Unsupported),

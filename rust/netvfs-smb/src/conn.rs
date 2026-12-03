@@ -13,7 +13,7 @@
 //!
 //! A request is built, signed or sealed and queued in one step under the state lock, so a call dropped at any await (runtime drops a call one GRACE after cancel) never leaves half a request. A dropped [`Ticket`] sends SMB2 CANCEL, its response is discarded; a CREATE abandoned that way is closed then.
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::future::{Future, poll_fn};
 use std::pin::{Pin, pin};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
@@ -194,6 +194,7 @@ struct State {
     pending: HashMap<u64, Pending>,
     tx: Option<mpsc::UnboundedSender<Vec<u8>>>,
     broken: Option<Error>,
+    gone_trees: HashSet<u32>,
     timeout: Duration,
     reader: Option<AbortHandle>,
     writer: Option<JoinHandle<()>>,
@@ -492,6 +493,7 @@ impl Conn {
                 pending: HashMap::new(),
                 tx: Some(tx),
                 broken: None,
+                gone_trees: HashSet::new(),
                 timeout,
                 reader: None,
                 writer: None,
@@ -581,6 +583,12 @@ impl Conn {
     /// Why it does not.
     pub fn usable(&self) -> Result<()> {
         self.0.lock().usable()
+    }
+
+    /// Whether the server answered a request on tree `tree_id` with STATUS_NETWORK_NAME_DELETED.
+    #[must_use]
+    pub fn tree_gone(&self, tree_id: u32) -> bool {
+        self.0.lock().gone_trees.contains(&tree_id)
     }
 
     /// Sends `elements` as one chain to `target` once credits allow, and
@@ -922,7 +930,7 @@ fn response(shared: &Shared, element: &[u8], encrypted: bool, keys: Option<&Keys
     if mid == NOTIFICATION_MID {
         return Ok(());
     }
-    let (protect, session_id) = {
+    let (protect, session_id, tree_id) = {
         let st = shared.lock();
         let entry = st.pending.get(&mid).ok_or_else(|| {
             protocol(format!("a {} response to no outstanding request", command_name(header.command)))
@@ -934,15 +942,30 @@ fn response(shared: &Shared, element: &[u8], encrypted: bool, keys: Option<&Keys
                 command_name(entry.command)
             )));
         }
-        (entry.protect, st.session_id)
+        (entry.protect, st.session_id, entry.tree_id)
     };
     check(&header, element, encrypted, protect, session_id, keys)?;
     let delivery = shared.lock().accept(&header, element)?;
     shared.credits.notify_waiters();
+    note_lost_state(shared, header.status, tree_id);
     if let Some(tx) = delivery {
         drop(tx.send(Ok(Response { header, msg: element.to_vec() })));
     }
     Ok(())
+}
+
+fn note_lost_state(shared: &Shared, status: NtStatus, tree_id: u32) {
+    let mut st = shared.lock();
+    if status == NtStatus::NETWORK_NAME_DELETED {
+        st.gone_trees.insert(tree_id);
+    }
+    let session_gone =
+        status == NtStatus::USER_SESSION_DELETED || status == NtStatus::NETWORK_SESSION_EXPIRED;
+    if session_gone {
+        st.fail(Error::Lost(format!("the server ended the session ({status})")));
+        drop(st);
+        shared.credits.notify_waiters();
+    }
 }
 
 fn check(
