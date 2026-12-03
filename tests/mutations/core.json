@@ -306,5 +306,12 @@
     "search": "    return path + QStringLiteral(\".partial\");",
     "replace": "    return path + QStringLiteral(\".part\");",
     "test": "build/tests/unit/transfer/tst_transfer"
+  },
+  {
+    "name": "download removes old file before rename",
+    "file": "src/core/transfer.cpp",
+    "search": "    if (r.ok() && ::rename(",
+    "replace": "    if (r.ok())\n        QFile::remove(localPath);\n    if (r.ok() && ::rename(",
+    "test": "build/tests/unit/transfer/tst_transfer"
   }
 ]
