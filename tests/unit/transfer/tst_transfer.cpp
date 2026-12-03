@@ -10,6 +10,9 @@
 
 #include <algorithm>
 
+#include <cerrno>
+#include <cstring>
+
 #include <sys/inotify.h>
 #include <unistd.h>
 
@@ -316,6 +319,15 @@ private slots:
         QCOMPARE(Transfer::downloadFile(backend.data(), QStringLiteral("dir/b.tar"),
                                         dir.filePath(QStringLiteral("no/such/dir/r.tar"))).error(),
                  Error::PermissionDenied);
+
+        const QString folder = dir.filePath(QStringLiteral("taken"));
+        QVERIFY(QDir().mkpath(folder + QStringLiteral("/inside")));
+        const Result renameFailed = Transfer::downloadFile(backend.data(), QStringLiteral("dir/b.tar"), folder);
+        QCOMPARE(renameFailed.error(), Error::PermissionDenied);
+        QVERIFY2(renameFailed.message().endsWith(QString::fromLocal8Bit(std::strerror(EISDIR))),
+                 qPrintable(renameFailed.message()));
+        QVERIFY(QFileInfo(folder + QStringLiteral("/inside")).isDir());
+        QVERIFY(!QFile::exists(folder + QStringLiteral(".partial")));
 
         server->failOps.insert(QStringLiteral("download"), Result(Error::Timeout));
         QCOMPARE(Transfer::downloadFile(backend.data(), QStringLiteral("dir/b.tar"), local).error(), Error::Timeout);
