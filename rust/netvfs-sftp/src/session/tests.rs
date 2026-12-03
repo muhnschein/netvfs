@@ -317,6 +317,9 @@ async fn refused_subsystems_and_sessions() {
     let session = signed_in(&server).await;
     assert_eq!(session.open_sftp(five, &c).await.unwrap_err(), sftp_not_enabled());
     assert_eq!(sftp_not_enabled(), Status::unsupported("SFTP is not enabled for this user"));
+    let server = Server::start(Script { subsystem: Subsystem::CloseUnanswered, ..open_script() }).await;
+    let session = signed_in(&server).await;
+    assert_eq!(session.open_sftp(five, &c).await.unwrap_err(), sftp_not_enabled());
     for (reason, name, message) in [
         (
             russh::ChannelOpenFailure::ConnectFailed,
