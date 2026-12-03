@@ -236,5 +236,26 @@
     "search": "triplet(mode, 6, (mode & ModeSetUid) != 0, QLatin1Char('s'))",
     "replace": "triplet(mode, 6, false, QLatin1Char('s'))",
     "test": "build/tests/unit/cli/tst_cli"
+  },
+  {
+    "name": "echo not restored on signal",
+    "file": "src/cli/cliprompt.cpp",
+    "search": "    if (hiddenFd >= 0)\n        ::tcsetattr(hiddenFd, TCSAFLUSH, &shownSettings);",
+    "replace": "",
+    "test": "build/tests/unit/cli/tst_cli"
+  },
+  {
+    "name": "signal handlers not installed",
+    "file": "src/cli/cliprompt.cpp",
+    "search": "    restoreEchoOnSignals(fd, settings);",
+    "replace": "",
+    "test": "build/tests/unit/cli/tst_cli"
+  },
+  {
+    "name": "signal swallowed after echo restore",
+    "file": "src/cli/cliprompt.cpp",
+    "search": "    ::raise(signal);",
+    "replace": "",
+    "test": "build/tests/unit/cli/tst_cli"
   }
 ]

@@ -4,11 +4,54 @@
 #include "cliformat.h"
 #include "secure.h"
 
+#include <csignal>
+#include <iterator>
+
 #include <fcntl.h>
 #include <termios.h>
 #include <unistd.h>
 
 namespace NetVfs::Cli {
+
+namespace {
+constexpr int EndingSignals[] = { SIGINT, SIGTERM, SIGHUP, SIGQUIT };
+volatile sig_atomic_t hiddenFd = -1;
+termios shownSettings;
+struct sigaction previousActions[std::size(EndingSignals)];
+
+void restoreEchoAndEnd(int signal)
+{
+    if (hiddenFd >= 0)
+        ::tcsetattr(hiddenFd, TCSAFLUSH, &shownSettings);
+    for (size_t i = 0; i < std::size(EndingSignals); ++i) {
+        if (EndingSignals[i] == signal)
+            ::sigaction(signal, &previousActions[i], nullptr);
+    }
+    ::raise(signal);
+}
+
+void restoreEchoOnSignals(int fd, const termios &shown)
+{
+    if (hiddenFd >= 0)
+        return;
+    shownSettings = shown;
+    hiddenFd = fd;
+    struct sigaction action = {};
+    action.sa_handler = restoreEchoAndEnd;
+    ::sigemptyset(&action.sa_mask);
+    for (size_t i = 0; i < std::size(EndingSignals); ++i)
+        ::sigaction(EndingSignals[i], &action, &previousActions[i]);
+}
+
+void releaseSignals()
+{
+    if (hiddenFd < 0)
+        return;
+    for (size_t i = 0; i < std::size(EndingSignals); ++i)
+        ::sigaction(EndingSignals[i], &previousActions[i], nullptr);
+    hiddenFd = -1;
+}
+}
 
 bool Terminal::open()
 {
@@ -28,11 +71,18 @@ bool Terminal::setEcho(bool on)
     const int fd = m_file.handle();
     if (fd < 0 || ::tcgetattr(fd, &settings) != 0)
         return false;
-    if (on)
+    if (on) {
         settings.c_lflag |= ECHO;
-    else
-        settings.c_lflag &= ~static_cast<tcflag_t>(ECHO);
-    return ::tcsetattr(fd, TCSAFLUSH, &settings) == 0;
+        const bool set = ::tcsetattr(fd, TCSAFLUSH, &settings) == 0;
+        releaseSignals();
+        return set;
+    }
+    restoreEchoOnSignals(fd, settings);
+    settings.c_lflag &= ~static_cast<tcflag_t>(ECHO);
+    if (::tcsetattr(fd, TCSAFLUSH, &settings) == 0)
+        return true;
+    releaseSignals();
+    return false;
 }
 
 TerminalPrompter::TerminalPrompter(QIODevice *input, QTextStream *prompts, EchoControl *echo)

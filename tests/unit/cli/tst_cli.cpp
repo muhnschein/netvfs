@@ -16,7 +16,13 @@
 #include <QtCore/QTextStream>
 #include <QtTest/QtTest>
 
+#include <csignal>
+
+#include <fcntl.h>
+#include <sys/wait.h>
+#include <termios.h>
 #include <time.h>
+#include <unistd.h>
 
 using namespace NetVfs;
 using NetVfs::Test::FakeServer;
@@ -716,6 +722,34 @@ private slots:
         QCOMPARE(runArgs({ S("--provider"), S("fake"), S("--host"), S("h"), S("--user"), S("user"), S("--prompt"),
                            S("ls"), QString() }, &wrong),
                  code(Error::AuthFailed));
+    }
+
+    void ctrlCAtAHiddenPromptLeavesEchoOn()
+    {
+        const int master = ::posix_openpt(O_RDWR | O_NOCTTY);
+        QVERIFY(master >= 0);
+        QVERIFY(::grantpt(master) == 0 && ::unlockpt(master) == 0);
+        const QByteArray slave = ::ptsname(master);
+        const pid_t child = ::fork();
+        QVERIFY(child >= 0);
+        if (child == 0) {
+            ::signal(SIGINT, SIG_DFL);
+            ::setsid();
+            const int fd = ::open(slave.constData(), O_RDWR);
+            Cli::Terminal terminal;
+            if (fd < 0 || !terminal.open() || !terminal.setEcho(false))
+                ::_exit(2);
+            ::raise(SIGINT);
+            ::_exit(3);
+        }
+        int status = 0;
+        QCOMPARE(::waitpid(child, &status, 0), child);
+        QVERIFY(WIFSIGNALED(status));
+        QCOMPARE(WTERMSIG(status), SIGINT);
+        termios settings;
+        QCOMPARE(::tcgetattr(master, &settings), 0);
+        ::close(master);
+        QVERIFY(settings.c_lflag & ECHO);
     }
 
     void promptHidesSecrets()
