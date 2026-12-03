@@ -928,7 +928,10 @@ impl Remote {
             }
             return Err(Status::new(ErrorName::IsADirectory, format!("{} is a folder", display(&source))));
         }
-        match self.stat_remote(&target, false, cancel).await {
+        if mode == RenameMode::Replace && source == target {
+            return Ok(());
+        }
+        let existing = match self.stat_remote(&target, false, cancel).await {
             Ok(existing) if existing.kind == EntryType::Directory => {
                 return Err(Status::new(
                     ErrorName::AlreadyExists,
@@ -938,25 +941,32 @@ impl Remote {
             Ok(_) if mode == RenameMode::NoReplace => {
                 return Err(Status::new(ErrorName::AlreadyExists, format!("{} exists", display(&target))));
             }
-            Ok(existing) if existing.kind != EntryType::File => {
-                self.client
-                    .simple(Simple::Remove(&target), cancel)
-                    .await
-                    .map_err(|f| f.status(&display(&target)))?;
-            }
-            Ok(_) => {}
-            Err(s) if s.name == ErrorName::NotFound => {}
+            Ok(existing) => Some(existing),
+            Err(s) if s.name == ErrorName::NotFound => None,
             Err(s) => return Err(s),
+        };
+        let size = entry.size.unwrap_or(0);
+        if mode == RenameMode::NoReplace {
+            return self.copy_data(&source, &target, entry.mode, size, cancel).await;
         }
-        self.copy_data(&source, &target, &entry, mode, cancel).await
+        let kept_mode = existing.filter(|e| e.kind == EntryType::File).and_then(|e| e.mode).or(entry.mode);
+        let temporary = [&target[..], b".partial"].concat();
+        self.copy_data(&source, &temporary, kept_mode, size, cancel).await?;
+        let Err(status) = self.rename_replacing(&temporary, &target, cancel).await else {
+            return Ok(());
+        };
+        if !fatal(&status) {
+            drop(self.client.simple(Simple::Remove(&temporary), cancel).await);
+        }
+        Err(status)
     }
 
     async fn copy_data(
         &self,
         source: &[u8],
         target: &[u8],
-        entry: &Entry,
-        mode: RenameMode,
+        mode: Option<u32>,
+        size: u64,
         cancel: &CancelToken,
     ) -> Result<(), Status> {
         let c = &self.client;
@@ -964,10 +974,9 @@ impl Remote {
             .open(source, FXF_READ, &Attrs::default(), cancel)
             .await
             .map_err(|f| f.status(&display(source)))?;
-        let create = if mode == RenameMode::NoReplace { FXF_CREAT | FXF_EXCL } else { FXF_CREAT };
         let attrs =
-            Attrs { permissions: Some(entry.mode.unwrap_or(DEFAULT_FILE_MODE) & 0o777), ..Attrs::default() };
-        let write = match c.open(target, FXF_WRITE | create, &attrs, cancel).await {
+            Attrs { permissions: Some(mode.unwrap_or(DEFAULT_FILE_MODE) & 0o777), ..Attrs::default() };
+        let write = match c.open(target, FXF_WRITE | FXF_CREAT | FXF_EXCL, &attrs, cancel).await {
             Ok(handle) => handle,
             Err(f) => {
                 c.close_detached(&read);
@@ -980,7 +989,7 @@ impl Remote {
             Err(f) => Err(f),
         };
         if result.is_ok() {
-            let size = Attrs { size: Some(entry.size.unwrap_or(0)), ..Attrs::default() };
+            let size = Attrs { size: Some(size), ..Attrs::default() };
             result = c.simple(Simple::Setstat(target, size), cancel).await;
         }
         c.close_detached(&read);
@@ -993,7 +1002,7 @@ impl Remote {
             return Ok(());
         };
         let status = f.status(&display(target));
-        if mode == RenameMode::NoReplace && !fatal(&status) {
+        if status.name == ErrorName::Canceled || !fatal(&status) {
             drop(c.simple(Simple::Remove(target), cancel).await);
         }
         Err(status)
