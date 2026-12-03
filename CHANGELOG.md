@@ -37,6 +37,7 @@
 
 - Reading a file from the middle (resumed downloads, ranged reads) no longer returns the wrong bytes on FTP servers that forget the restart position when a transfer is prepared.
 - A server that will not set up protected transfers (PBSZ) is now reported as not protecting file transfers, instead of the account asking for a new password.
+- Cancelling a request while the server has not answered yet no longer breaks the connection, so the next request goes on without signing in again.
 
 ### SFTP, SMB and FTPS
 
