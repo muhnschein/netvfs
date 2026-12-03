@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- A copy between two servers that you cancel now ends as canceled, not with an error such as a lost connection.
 - Updating no longer fails with "installed netvfs-devel-2.0.0-1 requires 'netvfs = 2.0.0-1'" on phones that got netvfs-devel from an earlier release: the update removes that package. Thanks to doctorflynt, PatsJolla and cedrix for their reports.
 
 ### SFTP
@@ -25,6 +26,7 @@
 
 ### Security
 
+- Narrowing or revoking an app's access in Settings now takes effect even when the bridge can no longer watch its settings file, for example after an app used up the system's file watches: the bridge then reads the file before each call. Calls the app sent just before a narrowing are no longer carried out.
 - An encrypted SSH key file with unusually long or short lines no longer slips past the limit on how long opening a key may take; such a file could keep the phone busy for hours.
 - An app allowed only to add files can no longer take over someone else's file by cancelling an upload or copy onto its name.
 - A program on the phone can no longer make every network location vanish from apps by recording oversized server keys on accounts.
@@ -38,11 +40,19 @@
 
 - An upload whose data stops early, such as a copy from another server that breaks off, now fails instead of reporting the shorter file as complete.
 
+### WebDAV and FTPS
+
+- Servers with an older kind of self-signed certificate (X.509 version 1, found on some older NAS boxes) can now be accepted and pinned, instead of every connection failing with "The TLS handshake failed".
+
 ### Bridge
 
 - With two accounts on one server, work for one account starts as soon as the other account's transfers end, instead of up to a minute later.
 - Checking many folders for changes stops at once with a clear error when the connection drops, instead of failing each folder one by one, and works again on a fresh connection after a server restart.
 - Checking a folder with very many files no longer takes memory for the whole folder, and cancelling it stops it at once.
+
+### Command line
+
+- Error messages from a server can no longer change the terminal's colours, title or contents: control characters in them are shown as "?".
 
 ## 2.0.1 - 2026-12-01
 
