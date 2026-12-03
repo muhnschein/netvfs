@@ -172,10 +172,17 @@ fn serve_files(store: &Store, id: &str) -> Served {
     Served::answer(s.into_bytes())
 }
 
+/// Longest pin `attention` records: an SSH key of the largest size OpenSSH makes (RSA 16384 bits) as
+/// `<algorithm> <base64 blob>` fits with room to spare.
+pub const MAX_PIN_BYTES: usize = 4096;
+
 fn serve_attention(store: &mut Store, id: &str, state: &str, pin: Option<&str>) -> Served {
     let attention = Attention::from_qstring(Some(state));
     if attention == Attention::None {
         return Served::failure(&Outcome::failure(Error::Unsupported, "Unknown attention state"));
+    }
+    if pin.is_some_and(|p| p.len() > MAX_PIN_BYTES) {
+        return Served::failure(&Outcome::failure(Error::Unsupported, "The pin is too long"));
     }
     let config = match load_listed(store, id) {
         Ok(config) => config,
@@ -347,6 +354,27 @@ mod tests {
         fn privileged_ids(&self) -> Option<(u32, u32)> {
             None
         }
+    }
+
+    #[test]
+    fn attention_refuses_a_pin_longer_than_any_key() {
+        let path = listed_accounts("pin");
+        let writable = || Store::new(Database::open(&path, true).unwrap());
+        let attention = |pin: String| Command::Attention {
+            id: "1".into(),
+            state: "server-identity-changed".into(),
+            pin: Some(pin),
+        };
+        let longest = format!("ssh-rsa {}", "A".repeat(MAX_PIN_BYTES - "ssh-rsa ".len()));
+        let served = serve_with(&attention(longest.clone()), writable());
+        assert_eq!(served.answer, Stream::answer(&Outcome::success()).into_bytes());
+        let stored = serve_with(&Command::List, read_only(&path)).answer;
+        let longest_utf16: Vec<u8> = longest.encode_utf16().flat_map(u16::to_be_bytes).collect();
+        assert!(stored.windows(longest_utf16.len()).any(|w| w == longest_utf16.as_slice()));
+        let refused = Outcome::failure(Error::Unsupported, "The pin is too long");
+        assert_eq!(serve_with(&attention(format!("{longest}A")), writable()), Served::failure(&refused));
+        assert_eq!(serve_with(&Command::List, read_only(&path)).answer, stored, "nothing stored");
+        std::fs::remove_dir_all(path.parent().unwrap()).ok();
     }
 
     #[test]
