@@ -2,6 +2,7 @@
 #include "cli.h"
 
 #include "backendloader.h"
+#include "cliformat.h"
 #include "cliprompt.h"
 #include "clicontext.h"
 #include "identity.h"
@@ -168,7 +169,7 @@ bool parse(const QStringList &arguments, Options *options, QString *error)
 
 int fail(QTextStream &err, const Result &result)
 {
-    err << "error: " << result.toString() << '\n';
+    err << "error: " << sanitizeForTerminal(result.toString()) << '\n';
     if (result.error() == Error::ServerIdentityUnknown) {
         err << "hint: run `netvfs-cli ... identify`, check the fingerprint, then pass the pin with --host-key\n";
     }
