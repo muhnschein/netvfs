@@ -184,15 +184,32 @@ fn http_date_ms(text: &str) -> Option<i64> {
     i64::try_from(since.as_millis()).ok()
 }
 
+#[derive(Debug, Default, Clone, Copy, PartialEq, Eq)]
+enum Outcome {
+    #[default]
+    Ok,
+    Absent,
+    Failed,
+}
+
+fn outcome(line: &str) -> Outcome {
+    match status_code(line) {
+        Some(200..=299) => Outcome::Ok,
+        Some(404) => Outcome::Absent,
+        _ => Outcome::Failed,
+    }
+}
+
 #[derive(Debug, Default)]
 struct Parser {
     stack: Vec<El>,
     text: String,
     out: Vec<Response>,
+    hidden: Vec<Option<Vec<u8>>>,
     responses: usize,
     href: Option<Vec<u8>>,
     href_count: usize,
-    response_ok: bool,
+    response: Outcome,
     response_code: Option<u16>,
     failure: Option<u16>,
     props: Props,
@@ -224,7 +241,7 @@ impl Parser {
                 self.responses = self.responses.saturating_add(1);
                 self.href = None;
                 self.href_count = 0;
-                self.response_ok = true;
+                self.response = Outcome::Ok;
                 self.props = Props::default();
             }
             (Some(El::Response), El::Propstat) => {
@@ -253,7 +270,7 @@ impl Parser {
                 self.href = href_path(text.as_bytes());
             }
             (Some(El::Response), El::Status) => {
-                self.response_ok = ok_status(&text);
+                self.response = outcome(&text);
                 self.response_code = status_code(&text);
             }
             (Some(El::Propstat), El::Status) => self.propstat_ok = ok_status(&text),
@@ -265,11 +282,16 @@ impl Parser {
                 merge(&mut self.props, p);
             }
             (Some(El::Multistatus), El::Response) => {
-                if !self.response_ok && self.failure.is_none() {
+                if self.response != Outcome::Ok && self.failure.is_none() {
                     self.failure = Some(self.response_code.unwrap_or(UNREADABLE_STATUS));
                 }
-                if let (true, 1, Some(path)) = (self.response_ok, self.href_count, self.href.take()) {
-                    self.out.push(Response { path, props: std::mem::take(&mut self.props) });
+                let path = self.href.take().filter(|_| self.href_count == 1);
+                match path {
+                    Some(path) if self.response == Outcome::Ok => {
+                        self.out.push(Response { path, props: std::mem::take(&mut self.props) });
+                    }
+                    Some(_) if self.response == Outcome::Absent => {}
+                    path => self.hidden.push(path),
                 }
             }
             _ => {}
@@ -380,7 +402,9 @@ pub fn parse(body: &[u8]) -> Result<Vec<Response>, Status> {
     }
 }
 
-/// The responses of [`parse`], each handed to `on` as soon as it is read from `body`; neither is held whole.
+/// The responses of [`parse`], each handed to `on` as soon as it is read from `body`; neither is held whole. Each
+/// response left out but for one with a 404 status goes to `hidden`, with its decoded path when it has exactly one
+/// valid `href`.
 ///
 /// # Errors
 /// As [`parse`]; the first error of `on`; a failing `body` is `ProtocolError` too, for the caller to replace with
@@ -388,8 +412,9 @@ pub fn parse(body: &[u8]) -> Result<Vec<Response>, Status> {
 pub async fn read(
     body: impl AsyncBufRead + Unpin,
     on: impl FnMut(Response) -> Result<(), Status>,
+    hidden: impl FnMut(Option<&[u8]>),
 ) -> Result<(), Status> {
-    drive(body, on).await.map(drop)
+    drive(body, on, hidden).await.map(drop)
 }
 
 /// The status code of the first response of the multistatus `body` whose status is not 2xx, `500` when its status
@@ -398,12 +423,13 @@ pub async fn read(
 /// # Errors
 /// As [`parse`]; a failing `body` is `ProtocolError` too, for the caller to replace with the cause.
 pub async fn first_failure(body: impl AsyncBufRead + Unpin) -> Result<Option<u16>, Status> {
-    drive(body, |_| Ok(())).await
+    drive(body, |_| Ok(()), |_| {}).await
 }
 
 async fn drive(
     body: impl AsyncBufRead + Unpin,
     mut on: impl FnMut(Response) -> Result<(), Status>,
+    mut hidden: impl FnMut(Option<&[u8]>),
 ) -> Result<Option<u16>, Status> {
     let mut reader = NsReader::from_reader(body);
     reader.config_mut().expand_empty_elements = true;
@@ -416,6 +442,9 @@ async fn drive(
         let eof = p.event(&ns, event)?;
         for r in p.out.drain(..) {
             on(r)?;
+        }
+        for h in p.hidden.drain(..) {
+            hidden(h.as_deref());
         }
         if eof {
             let failure = p.failure;

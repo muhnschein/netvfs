@@ -690,6 +690,132 @@ async fn hostile_listings_yield_only_children() {
     assert_eq!(names(&all.0), ["ok", "x"]);
 }
 
+fn listed(href: &str, kind: &str) -> String {
+    format!(
+        "<d:response><d:href>{href}</d:href><d:propstat><d:prop><d:resourcetype>{kind}</d:resourcetype></d:prop><d:status>HTTP/1.1 200 OK</d:status></d:propstat></d:response>"
+    )
+}
+
+fn can_propfind(fake: &Fake, responses: &[String]) {
+    let body = format!(r#"<d:multistatus xmlns:d="DAV:">{}</d:multistatus>"#, responses.concat());
+    fake.with(|s| {
+        s.canned.push((
+            Method::from_bytes(b"PROPFIND").unwrap(),
+            StatusCode::MULTI_STATUS,
+            vec![],
+            body.into(),
+        ));
+    });
+}
+
+#[tokio::test]
+async fn a_folder_whose_child_has_an_unreadable_href_is_not_removed() {
+    let fake = server(Cert::Trusted).await;
+    fake.put("/d", Node::Dir);
+    fake.put("/d/100%.txt", file(b"keep"));
+    let mut w = signed_in(&fake, "/").await;
+    can_propfind(&fake, &[listed("/d/", "<d:collection/>"), listed("/d/100%.txt", "")]);
+    let removed = w.remove_dir(b"/d", &CancelToken::new()).await;
+    assert_eq!(fake.get("/d/100%.txt"), Some(file(b"keep")));
+    assert_eq!(removed.map_err(|e| e.name), Err(ErrorName::DirectoryNotEmpty));
+}
+
+fn hidden_children() -> [(&'static str, String); 5] {
+    [
+        ("bad escape", listed("/d/100%.txt", "")),
+        ("no href", "<d:response><d:status>HTTP/1.1 200 OK</d:status></d:response>".to_owned()),
+        (
+            "two hrefs",
+            "<d:response><d:href>/d/a</d:href><d:href>/d/b</d:href><d:status>HTTP/1.1 200 OK</d:status></d:response>"
+                .to_owned(),
+        ),
+        (
+            "failed status",
+            "<d:response><d:href>/d/locked</d:href><d:status>HTTP/1.1 403 Forbidden</d:status></d:response>"
+                .to_owned(),
+        ),
+        ("over-long href", listed(&format!("/d/{}", "a".repeat(crate::paths::MAX_HREF)), "")),
+    ]
+}
+
+#[tokio::test]
+async fn a_folder_with_any_child_left_out_of_its_listing_is_not_removed() {
+    let fake = server(Cert::Trusted).await;
+    fake.put("/d", Node::Dir);
+    fake.put("/d/x", file(b"keep"));
+    let mut w = signed_in(&fake, "/").await;
+    for (why, child) in hidden_children() {
+        can_propfind(&fake, &[listed("/d/", "<d:collection/>"), child]);
+        let removed = w.remove_dir(b"/d", &CancelToken::new()).await;
+        assert_eq!(removed.map_err(|e| e.name), Err(ErrorName::DirectoryNotEmpty), "{why}");
+    }
+    assert_eq!(fake.get("/d/x"), Some(file(b"keep")));
+    assert!(fake.seen().iter().all(|s| s.method != Method::DELETE));
+}
+
+#[tokio::test]
+async fn a_folder_whose_listing_hides_only_itself_absent_or_other_entries_is_removed() {
+    let fake = server(Cert::Trusted).await;
+    fake.put("/d", Node::Dir);
+    let mut w = signed_in(&fake, "/").await;
+    let failed = |href: &str, status: &str| {
+        format!("<d:response><d:href>{href}</d:href><d:status>HTTP/1.1 {status}</d:status></d:response>")
+    };
+    can_propfind(
+        &fake,
+        &[
+            listed("/d/", "<d:collection/>"),
+            failed("/d", "403 Forbidden"),
+            failed("/d/gone", "404 Not Found"),
+            failed("/other/x", "403 Forbidden"),
+        ],
+    );
+    w.remove_dir(b"/d", &CancelToken::new()).await.unwrap();
+    assert_eq!(fake.get("/d"), None);
+}
+
+#[tokio::test]
+async fn listings_still_show_the_children_they_can_read() {
+    let fake = server(Cert::Trusted).await;
+    let mut w = signed_in(&fake, "/").await;
+    for (why, child) in hidden_children() {
+        can_propfind(&fake, &[listed("/d/", "<d:collection/>"), child, listed("/d/ok", "")]);
+        let mut all = Collect::default();
+        w.list(b"/d", ListOptions::default(), &mut all, &CancelToken::new()).await.unwrap();
+        assert_eq!(names(&all.0), ["ok"], "{why}");
+    }
+}
+
+#[tokio::test]
+async fn a_folder_the_server_names_unreadably_is_not_replaced() {
+    let fake = server(Cert::Trusted).await;
+    fake.put("/a", file(b"new"));
+    fake.put("/100%", Node::Dir);
+    fake.put("/100%/x", file(b"keep"));
+    let mut w = signed_in(&fake, "/").await;
+    can_propfind(&fake, &[listed("/a", "")]);
+    can_propfind(&fake, &[listed("/100%/", "<d:collection/>")]);
+    let moved = w.rename(b"/a", b"/100%", RenameMode::Replace, &CancelToken::new()).await;
+    assert_eq!(moved.map_err(|e| e.name), Err(ErrorName::ProtocolError));
+    assert_eq!((fake.get("/a"), fake.get("/100%/x")), (Some(file(b"new")), Some(file(b"keep"))));
+}
+
+#[tokio::test]
+async fn stat_is_not_found_only_when_nothing_could_be_the_entry() {
+    let fake = server(Cert::Trusted).await;
+    let mut w = signed_in(&fake, "/").await;
+    let c = CancelToken::new();
+    let failed = |href: &str, status: &str| {
+        format!("<d:response><d:href>{href}</d:href><d:status>HTTP/1.1 {status}</d:status></d:response>")
+    };
+    can_propfind(&fake, &[failed("/f", "404 Not Found"), failed("/other", "403 Forbidden")]);
+    assert_eq!(w.stat(b"/f", false, &c).await.unwrap_err().name, ErrorName::NotFound);
+    can_propfind(&fake, &[failed("/f", "403 Forbidden")]);
+    assert_eq!(w.stat(b"/f", false, &c).await.unwrap_err().name, ErrorName::ProtocolError);
+    can_propfind(&fake, &[listed("/f%", "")]);
+    assert_eq!(w.stat(b"/f", false, &c).await.unwrap_err().name, ErrorName::ProtocolError);
+}
+
 #[tokio::test]
 async fn make_dir_exclusive_or_not() {
     let fake = server(Cert::Trusted).await;
@@ -1276,16 +1402,33 @@ async fn an_upload_from_a_stream_of_known_size_sends_its_length() {
 }
 
 #[tokio::test]
-async fn an_upload_trusts_its_source_over_the_expected_size() {
+async fn an_upload_sends_the_expected_size_over_its_sources_size() {
     let fake = server(Cert::Trusted).await;
     let mut w = signed_in(&fake, "").await;
-    let options = WriteOptions { expected_size: Some(9), ..WriteOptions::default() };
-    w.upload(b"/f", &options, &mut Data(b"new".to_vec(), 0, true), &mut Moves::quiet(), &CancelToken::new())
-        .await
-        .unwrap();
+    let options = WriteOptions { expected_size: Some(3), ..WriteOptions::default() };
+    let mut source = Data(b"..new".to_vec(), 2, true);
+    w.upload(b"/f", &options, &mut source, &mut Moves::quiet(), &CancelToken::new()).await.unwrap();
     assert_eq!(fake.get("/f"), Some(file(b"new")));
     let put = fake.seen().into_iter().find(|s| s.method == Method::PUT).unwrap();
     assert_eq!(put.headers.get("content-length").unwrap(), "3");
+}
+
+#[tokio::test]
+async fn an_upload_whose_source_ends_before_or_runs_past_the_expected_size_fails() {
+    let fake = server(Cert::Trusted).await;
+    let mut w = signed_in(&fake, "").await;
+    let c = CancelToken::new();
+    for (size, data, known, read) in [(9, b"new".as_slice(), true, "3 of 9"), (4, b"abcdef", false, "6 of 4")]
+    {
+        let options = WriteOptions { expected_size: Some(size), ..WriteOptions::default() };
+        let e = w
+            .upload(b"/f", &options, &mut Data(data.to_vec(), 0, known), &mut Moves::quiet(), &c)
+            .await
+            .unwrap_err();
+        let message = format!("Local file changed during upload ({read} bytes read)");
+        assert_eq!((e.name, e.message), (ErrorName::Internal, message));
+        assert_eq!(fake.get("/f"), None);
+    }
 }
 
 #[tokio::test]
@@ -1298,7 +1441,7 @@ async fn an_upload_from_a_stream_shorter_than_expected_fails() {
         .upload(b"/f", &options, &mut Data(b"new".to_vec(), 0, false), &mut Moves::quiet(), &c)
         .await
         .unwrap_err();
-    assert_eq!(e.name, ErrorName::ConnectionLost);
+    assert_eq!(e.name, ErrorName::Internal);
     assert_eq!(fake.get("/f"), None);
     w.upload(b"/f", &WriteOptions::default(), &mut Data(b"again".to_vec(), 0, true), &mut Moves::quiet(), &c)
         .await
