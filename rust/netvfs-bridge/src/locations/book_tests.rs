@@ -8,7 +8,7 @@ use super::{
 use crate::ffi::{Params, Value};
 use crate::locations::mock::{Mock, MockHandle, Seen, blocking, recv, reporting, task};
 use crate::locations::spec::Attention;
-use crate::locations::state::ConnectionState;
+use crate::locations::state::{ConnectionState, StateSignal};
 use std::sync::mpsc;
 
 fn book() -> (Arc<Mock>, LocationBook<Mock>) {
@@ -193,6 +193,28 @@ fn work_runs_on_the_locations_connections() {
         std::thread::sleep(Duration::from_millis(2));
     }
     assert!(changed, "the stopped connection was freed");
+}
+
+#[test]
+fn waiting_work_retries_once_a_connection_turns_idle() {
+    let mock = Mock::new();
+    let (idle_tx, idle) = mpsc::channel();
+    let signal = StateSignal::new(move || {
+        let _sent = idle_tx.send(());
+    });
+    let mut book = LocationBook::new(PoolSet::new(Arc::clone(&mock), 1).with_idle_signal(signal));
+    book.set_accounts(vec![account(1, "a"), account(2, "a")]);
+    assert!(book.ensure_pool("account:1", true, available).is_ok());
+    assert!(book.ensure_pool("account:2", true, available).is_ok());
+    let (tx, rx) = mpsc::channel();
+    let (go, wait) = mpsc::channel();
+    book.submit("account:1", Lane::Bulk, task(), blocking(&tx, wait, Ok(())));
+    assert_eq!(recv(&rx), Seen::Conn(1));
+    book.submit("account:2", Lane::Bulk, task(), reporting(&tx, Ok(())));
+    go.send(()).unwrap();
+    idle.recv_timeout(Duration::from_secs(10)).expect("the connection of account:1 turned idle");
+    book.retry_waiting();
+    assert_eq!(recv(&rx), Seen::Conn(2));
 }
 
 #[test]

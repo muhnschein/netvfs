@@ -73,9 +73,12 @@ impl Core {
         let tx = self.tx.clone();
         let flag = Arc::clone(&cancel);
         let work: Work<Connector> = Box::new(move |turn: Turn<'_, Connector>| {
-            let outcome = match turn.ready {
-                Ok(conn) => body(conn, &flag),
-                Err(status) => JobOutcome::failed(status),
+            let (outcome, effect) = match turn.ready {
+                Ok(conn) => {
+                    let effect = effect.map(|e| e.looked(conn));
+                    (body(conn, &flag), effect)
+                }
+                Err(status) => (JobOutcome::failed(status), None),
             };
             let outcome = outcome.settle(flag.load(Ordering::Acquire));
             let result = outcome.result.clone();
@@ -243,20 +246,26 @@ impl Core {
         let Some((job, cancel)) = self.start_job(sid, reply) else { return };
         let report = self.reporter(sid, job);
         let flag = Arc::clone(&cancel);
+        let tx = self.tx.clone();
         let body: CopyBody<Connector> = Box::new(move |src: &mut Conn, dst: &mut Conn| {
+            let effect = effect.map(|e| e.looked(dst));
             let mut progress = JobProgress::new(&flag, report);
-            src.copy_across(
+            let result = src.copy_across(
                 path.as_bytes(),
                 dst,
                 dest_path.as_bytes(),
                 (opts.recursive, opts.replace),
                 Some(&mut progress),
-            )
+            );
+            if let Some(effect) = effect {
+                drop(tx.send(Event::Own { effect, error: result.as_ref().err().map(|s| s.name) }));
+            }
+            result
         });
         let task = TaskContext::new(sid, cancel);
         match self.copy_jobs.start(self.book.pools_mut(), source, destination, task, body) {
             Ok(id) => {
-                self.copy_owners.insert(id, (sid, job, effect));
+                self.copy_owners.insert(id, (sid, job));
             }
             Err(status) => {
                 self.quota.release_job();

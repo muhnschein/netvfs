@@ -10,9 +10,9 @@ use crate::mlsx::{self, Line, MAX_ENTRIES, MAX_LISTING};
 use crate::reply;
 use netvfs_tls::{Anchors, Client as Tls};
 use netvfs_vfs::{
-    Backend, CancelToken, Capabilities, Credentials, Disposition, Entry, EntryType, ErrorName, ListOptions,
-    ListSink, NoHandle, Params, Progress, Prompter, RenameMode, ServerIdentity, Sink, Source, Status,
-    WriteOptions, Zeroizing,
+    Backend, CancelToken, Capabilities, Credentials, Disposition, Entry, EntryType, ErrorName, ExactSource,
+    ListOptions, ListSink, NoHandle, Params, Progress, Prompter, RenameMode, ServerIdentity, Sink, Source,
+    Status, WriteOptions, Zeroizing,
 };
 use std::time::Duration;
 
@@ -156,7 +156,7 @@ impl Ftp {
     pub async fn entries(&mut self, dir: &[u8]) -> Result<Vec<Entry>, Status> {
         let line = command(b"MLSD", dir)?;
         self.ensure_ticket().await?;
-        let data = match self.session.data(&line, "Listing the folder").await {
+        let data = match self.session.data(&line, None, "Listing the folder").await {
             Ok(d) => d,
             Err(e) if matches!(e.name, ErrorName::PermissionDenied | ErrorName::ProtocolError) => {
                 return Err(match self.find(dir).await {
@@ -261,11 +261,13 @@ impl Ftp {
             Disposition::CreateNew | Disposition::Truncate => {}
         }
         let size = source.size();
+        let mut source = ExactSource::new(source, options);
         cancel.guard(self.ensure_ticket()).await?;
-        let mut data = match cancel.guard(self.session.data(&command(b"STOR", path)?, "Uploading")).await {
-            Ok(d) => d,
-            Err(e) => return Err(self.explain(path, e).await),
-        };
+        let mut data =
+            match cancel.guard(self.session.data(&command(b"STOR", path)?, None, "Uploading")).await {
+                Ok(d) => d,
+                Err(e) => return Err(self.explain(path, e).await),
+            };
         let mut sent = 0u64;
         let mut buf = vec![0u8; CHUNK];
         let stopped = loop {
@@ -309,11 +311,9 @@ impl Ftp {
             return Ok(());
         }
         cancel.guard(self.ensure_ticket()).await?;
-        if offset > 0 {
-            let rest = format!("REST {offset}");
-            cancel.guard(self.session.expect(rest.as_bytes(), &[350], "Reading from an offset")).await?;
-        }
-        let mut data: Data = cancel.guard(self.session.data(&command(b"RETR", path)?, "Downloading")).await?;
+        let restart = (offset > 0).then_some(offset);
+        let mut data: Data =
+            cancel.guard(self.session.data(&command(b"RETR", path)?, restart, "Downloading")).await?;
         let total =
             entry.size.map(|s| s.saturating_sub(offset)).map(|left| length.map_or(left, |l| l.min(left)));
         let mut left = length;

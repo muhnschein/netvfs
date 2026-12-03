@@ -99,6 +99,7 @@ mod tests {
     #![allow(clippy::assertions_on_result_states)]
     use super::*;
     use crate::locations::mock::{Mock, MockConn, Seen, recv, reporting, spec, task};
+    use crate::locations::state::StateSignal;
     use crate::locations::worker::{Worker, retrying};
     use netvfs_bridge_proto::{ErrorName, Lane};
     use std::sync::atomic::{AtomicUsize, Ordering};
@@ -121,7 +122,14 @@ mod tests {
     }
 
     fn reused(mock: &Arc<Mock>) -> Worker<Mock> {
-        let w = Worker::start(Arc::clone(mock), spec("account:1", "h"), Lane::Bulk, Arc::default()).unwrap();
+        let w = Worker::start(
+            Arc::clone(mock),
+            spec("account:1", "h"),
+            Lane::Bulk,
+            Arc::default(),
+            StateSignal::default(),
+        )
+        .unwrap();
         let (tx, rx) = mpsc::channel();
         w.post(task(), reporting(&tx, Ok(())));
         assert_eq!(recv(&rx), Seen::Conn(1));

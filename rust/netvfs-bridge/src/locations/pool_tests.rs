@@ -22,6 +22,23 @@ fn signalled(per_host: usize) -> (Arc<Mock>, PoolSet<Mock>, StateSignal) {
     (mock, set.with_signal(signal.clone()), signal)
 }
 
+fn with_idle(per_host: usize) -> (Arc<Mock>, PoolSet<Mock>, mpsc::Receiver<()>) {
+    let (mock, set) = set(per_host);
+    let (tx, rx) = mpsc::channel();
+    let idle = StateSignal::new(move || {
+        let _sent = tx.send(());
+    });
+    (mock, set.with_idle_signal(idle), rx)
+}
+
+fn labelled(tx: &mpsc::Sender<&'static str>, label: &'static str) -> Work<Mock> {
+    let tx = tx.clone();
+    Box::new(move |_: Turn<'_, Mock>| {
+        let _sent = tx.send(label);
+        Ok(())
+    })
+}
+
 fn state(set: &PoolSet<Mock>, id: &str) -> ConnectionState {
     set.get(id).unwrap().state()
 }
@@ -229,6 +246,61 @@ fn kick_cancels_running_work_and_keeps_live_pending_work() {
     wait_until(|| pool_idle(&set, "a"));
     drop(go);
     assert_eq!(set.get("b").unwrap().pending_count(), 1);
+}
+
+#[test]
+fn work_waiting_for_the_host_runs_once_another_location_is_idle() {
+    let (_mock, mut set, idle) = with_idle(1);
+    set.add(spec("a", "h"));
+    set.add(spec("b", "h"));
+    let (tx, rx) = mpsc::channel();
+    let (go, wait) = mpsc::channel::<()>();
+    set.submit("a", Lane::Bulk, task(), blocking(&tx, wait, Ok(())));
+    assert_eq!(recv(&rx), Seen::Conn(1));
+    set.submit("b", Lane::Bulk, task(), reporting(&tx, Ok(())));
+    assert_eq!(set.get("b").unwrap().pending_count(), 1);
+    go.send(()).unwrap();
+    idle.recv_timeout(Duration::from_secs(10)).expect("a's connection turned idle");
+    set.retry_waiting();
+    assert_eq!(recv(&rx), Seen::Conn(2));
+    assert_eq!(set.get("b").unwrap().pending_count(), 0);
+    assert_eq!(set.get("a").unwrap().connection_count(), 0);
+    assert_eq!(set.hosts().in_use("fake://h:0"), 1);
+    idle.recv_timeout(Duration::from_secs(10)).expect("b's connection turned idle");
+}
+
+#[test]
+fn waiting_work_never_closes_a_busy_connection() {
+    let (mock, mut set, _idle) = with_idle(1);
+    set.add(spec("a", "h"));
+    set.add(spec("b", "h"));
+    let (tx, _rx) = mpsc::channel();
+    let (go, seen) = busy(&mut set, "a", Lane::Bulk);
+    assert_eq!(seen, Seen::Conn(1));
+    set.submit("b", Lane::Bulk, task(), reporting(&tx, Ok(())));
+    set.retry_waiting();
+    assert_eq!(set.get("b").unwrap().pending_count(), 1);
+    assert_eq!(set.get("a").unwrap().connection_count(), 1);
+    assert_eq!((mock.count("create"), mock.count("cancel")), (1, 0));
+    go.send(()).unwrap();
+}
+
+#[test]
+fn waiting_work_runs_before_newer_work_of_its_location() {
+    let (_mock, mut set, idle) = with_idle(1);
+    set.add(spec("a", "h"));
+    set.add(spec("b", "h"));
+    let (go, seen) = busy(&mut set, "a", Lane::Bulk);
+    assert_eq!(seen, Seen::Conn(1));
+    let (tx, rx) = mpsc::channel();
+    set.submit("b", Lane::Bulk, task(), labelled(&tx, "waiting"));
+    go.send(()).unwrap();
+    idle.recv_timeout(Duration::from_secs(10)).expect("a's connection turned idle");
+    set.submit("b", Lane::Bulk, task(), labelled(&tx, "newer"));
+    let first = rx.recv_timeout(Duration::from_secs(10)).expect("work of b ran");
+    let second = rx.recv_timeout(Duration::from_secs(10)).expect("work of b ran");
+    assert_eq!([first, second], ["waiting", "newer"]);
+    assert_eq!(set.get("b").unwrap().pending_count(), 0);
 }
 
 #[test]
