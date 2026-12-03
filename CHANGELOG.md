@@ -8,6 +8,10 @@
 
 - Renaming a file with Replace onto itself under another name, such as a change of upper or lower case or a path through a linked folder, no longer deletes it.
 
+### WebDAV and Nextcloud
+
+- Uploads that take longer than a minute no longer fail with "The server did not answer in time".
+
 ## 2.0.1 - 2026-12-01
 
 Fixes for Nextcloud, NextcloudPi, nginx and large WebDAV folders, and a leaner bridge. Thanks to cedrix, Gepardi55 and kan_ibal for their reports.
