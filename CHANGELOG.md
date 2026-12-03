@@ -50,6 +50,10 @@
 - Cancelling a request while the server has not answered yet no longer breaks the connection, so the next request goes on without signing in again.
 - Servers reached at an IPv6 link-local address (fe80::…%wlan0) now list folders and transfer files, not only sign in.
 
+### SFTP, SMB, WebDAV and FTPS
+
+- A server whose first address does not answer, often its IPv6 address, is now reached on its next address instead of failing with a timeout.
+
 ### SFTP, SMB and FTPS
 
 - An upload whose data stops early, such as a copy from another server that breaks off, now fails instead of reporting the shorter file as complete.

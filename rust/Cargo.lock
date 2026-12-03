@@ -1335,6 +1335,7 @@ version = "2.0.1"
 dependencies = [
  "data-encoding",
  "der",
+ "netvfs-faults",
  "netvfs-vfs",
  "ring",
  "rustls",

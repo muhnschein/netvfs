@@ -13,6 +13,7 @@ use russh::keys::{PublicKey, PublicKeyOrCertificate};
 use russh::{Channel, ChannelMsg, ChannelReadHalf, ChannelWriteHalf, Disconnect};
 use std::future::{Future, ready};
 use std::io;
+use std::net::SocketAddr;
 use std::pin::Pin;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
@@ -494,20 +495,23 @@ async fn tcp(target: &Target) -> Result<TcpStream, Status> {
     let unreachable = |what: String, e: &io::Error| {
         Status::new(ErrorName::NetworkUnreachable, what).with_detail(e.to_string())
     };
-    let addresses = tokio::net::lookup_host((target.host.as_str(), target.port))
+    let addresses: Vec<SocketAddr> = tokio::net::lookup_host((target.host.as_str(), target.port))
         .await
-        .map_err(|e| unreachable(format!("Cannot find the server {}", target.host), &e))?;
-    let mut last = io::Error::new(io::ErrorKind::NotFound, "the name has no address");
-    for address in addresses {
-        match TcpStream::connect(address).await {
-            Ok(stream) => {
-                drop(stream.set_nodelay(true));
-                return Ok(stream);
-            }
-            Err(e) => last = e,
-        }
-    }
-    Err(unreachable(format!("Cannot connect to {} port {}", target.host, target.port), &last))
+        .map_err(|e| unreachable(format!("Cannot find the server {}", target.host), &e))?
+        .collect();
+    tcp_to(&addresses, target).await
+}
+
+async fn tcp_to(addresses: &[SocketAddr], target: &Target) -> Result<TcpStream, Status> {
+    let (stream, _) = netvfs_vfs::net::connect_tcp(addresses).await.map_err(|e| {
+        Status::new(
+            ErrorName::NetworkUnreachable,
+            format!("Cannot connect to {} port {}", target.host, target.port),
+        )
+        .with_detail(e.to_string())
+    })?;
+    drop(stream.set_nodelay(true));
+    Ok(stream)
 }
 
 impl Session {
