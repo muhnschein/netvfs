@@ -6,25 +6,26 @@
 namespace NetVfs {
 
 namespace {
-void wipeBytes(void *data, size_t count)
+template <typename Unit>
+void wipeUnits(Unit *data, size_t count)
 {
-    volatile auto *p = static_cast<std::byte *>(data);
+    volatile Unit *p = data;
     while (count--)
-        *p++ = std::byte{0};
+        *p++ = Unit {};
 }
 }
 
 void secureWipe(QByteArray &data)
 {
     if (data.data_ptr()->alloc != 0)
-        wipeBytes(data.data_ptr()->data(), static_cast<size_t>(data.size()));
+        wipeUnits(data.data_ptr()->data(), static_cast<size_t>(data.size()));
     data.clear();
 }
 
 void secureWipe(QString &data)
 {
     if (data.data_ptr()->alloc != 0)
-        wipeBytes(data.data_ptr()->data(), static_cast<size_t>(data.size()) * sizeof(QChar));
+        wipeUnits(data.data_ptr()->data(), static_cast<size_t>(data.size()));
     data.clear();
 }
 
