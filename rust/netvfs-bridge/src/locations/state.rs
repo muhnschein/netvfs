@@ -64,7 +64,7 @@ struct Signal {
     wake: Box<dyn Fn() + Send + Sync>,
 }
 
-/// Tells the core that a connection state may have changed.
+/// Tells the core, once until it takes the signal, that a connection state may have changed or a connection turned idle.
 #[derive(Clone)]
 pub struct StateSignal(Arc<Signal>);
 

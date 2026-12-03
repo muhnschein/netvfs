@@ -91,6 +91,11 @@ impl<B: Backend> LocationBook<B> {
         self.pools.kick();
     }
 
+    /// [`PoolSet::retry_waiting`].
+    pub fn retry_waiting(&mut self) {
+        self.pools.retry_waiting();
+    }
+
     /// Closes connections idle for `idle` (and frees finished ones).
     pub fn maintain(&mut self, now: Instant, idle: Duration) -> bool {
         self.pools.maintain(now, idle)

@@ -48,6 +48,12 @@ const TESTS: &[(&str, Test)] = &[
     ("read_level", read_level),
     ("read_add_level", read_add_level),
     ("add_level", add_level),
+    (
+        "failed_creates_leave_existing_items_to_their_owner",
+        failed_creates_leave_existing_items_to_their_owner,
+    ),
+    ("creates_that_never_ran_change_no_ownership", creates_that_never_ran_change_no_ownership),
+    ("creates_at_full_level_look_nothing_up", creates_at_full_level_look_nothing_up),
     ("list_streams_batches", list_streams_batches),
     (
         "a_folder_of_100000_entries_arrives_whole_in_list_batches",
@@ -97,6 +103,7 @@ const TESTS: &[(&str, Test)] = &[
     ("ffi_nearby_lives_on_the_qt_thread", ffi_nearby_lives_on_the_qt_thread),
     ("cancel_copy_across", cancel_copy_across),
     ("cancel_pending_job", cancel_pending_job),
+    ("pending_job_runs_once_another_account_is_idle", pending_job_runs_once_another_account_is_idle),
     ("idle_exit_after_a_tap", idle_exit_after_a_tap),
     ("debug_output", debug_output),
 ];
@@ -306,10 +313,21 @@ fn narrowing_closes_widening_keeps(h: &Harness) {
 }
 
 async fn put(c: &Connection, signals: &mut SignalStream, path: &[u8], content: &[u8], opts: &Opts) -> String {
+    put_at(c, signals, ACCOUNT_LOC, path, content, opts).await
+}
+
+async fn put_at(
+    c: &Connection,
+    signals: &mut SignalStream,
+    loc: &str,
+    path: &[u8],
+    content: &[u8],
+    opts: &Opts,
+) -> String {
     let dir = TempDir::new();
     let local = temp_file(&dir, "put", content);
     let fd = File::open(&local).unwrap();
-    match c.proxy().upload(ACCOUNT_LOC, path, Fd::from(fd.as_fd()), opts).await {
+    match c.proxy().upload(loc, path, Fd::from(fd.as_fd()), opts).await {
         Ok(job) => finished(signals, job).await.0,
         Err(e) => error_name(&Err::<(), _>(e))
             .unwrap_or_default()
@@ -424,6 +442,150 @@ fn read_add_level(h: &Harness) {
             );
         }
         assert!(!std::fs::read_to_string(f.dir.join("added")).unwrap().contains("2e6375742e70617274"));
+    });
+}
+
+async fn add_second_account(f: &Fixture, c: &Connection, signals: &mut SignalStream) {
+    f.accounts.state().accounts.push(FakeAccounts::fake_account(2));
+    f.accounts_changed();
+    while c.proxy().list_locations().await.unwrap().len() < 2 {
+        let changed = wait_signal(signals, WAIT, |s| matches!(s, Signal::LocationsChanged)).await;
+        assert!(changed.is_some(), "account 2 never came");
+    }
+}
+
+fn added_as(f: &Fixture, loc: &str, path: &[u8]) -> Option<String> {
+    let hex = path.iter().fold(String::new(), |mut hex, b| {
+        std::fmt::Write::write_fmt(&mut hex, format_args!("{b:02x}")).unwrap();
+        hex
+    });
+    let text = std::fs::read_to_string(f.dir.join("added")).unwrap_or_default();
+    text.lines().find_map(|line| match line.split(' ').collect::<Vec<_>>()[..] {
+        [_, state, l, p] if l == loc && p == hex => Some(state.to_owned()),
+        _ => None,
+    })
+}
+
+async fn left_alone(
+    f: &Fixture,
+    c: &Connection,
+    signals: &mut SignalStream,
+    (loc, path): (&str, &[u8]),
+    level: Level,
+    content: &[u8],
+) {
+    let what = String::from_utf8_lossy(path).into_owned();
+    let refused = (name(ErrorName::PermissionDenied), level.as_str().to_owned());
+    assert_eq!(added_as(f, loc, path), None, "{what} added");
+    let truncate = OptsBuilder::new().str("disposition", "truncate").build();
+    assert_eq!(
+        put_at(c, signals, loc, path, b"taken", &truncate).await,
+        "PermissionDenied",
+        "{what} rewritten"
+    );
+    assert_eq!(refusal(c.proxy().remove_file(loc, path).await), refused, "{what} removed");
+    let moved = [path, b".moved"].concat();
+    assert_eq!(refusal(c.proxy().rename(loc, path, &moved, false).await), refused, "{what} renamed");
+    if !level.reads() {
+        assert_eq!(refusal(c.proxy().open_read(loc, path, "").await), refused, "{what} read");
+    }
+    assert_eq!(f.harness.fake.file_data(path).as_deref(), Some(content), "{what}");
+}
+
+fn failed_creates_leave_existing_items_to_their_owner(h: &Harness) {
+    let f = Fixture::new(h, at(Level::Add));
+    let fake = h.fake;
+    for file in [&b"/in/a.txt"[..], b"/in/b.txt", b"/in/c.txt"] {
+        fake.add_file(file, b"theirs");
+    }
+    fake.add_symlink(b"/in/l", b"/in/none");
+    block_on(async {
+        let c = f.hello_client().await;
+        let mut signals = c.signals();
+        let p = c.proxy();
+        add_second_account(&f, &c, &mut signals).await;
+        for error in [ErrorName::Canceled, ErrorName::Timeout, ErrorName::ConnectionLost] {
+            fake.fail_op("upload", error);
+            assert_eq!(put(&c, &mut signals, b"/in/a.txt", b"x", &no_opts()).await, error.as_str());
+            left_alone(&f, &c, &mut signals, (ACCOUNT_LOC, b"/in/a.txt"), Level::Add, b"theirs").await;
+        }
+        fake.fail_op("upload", ErrorName::Canceled);
+        assert_eq!(put(&c, &mut signals, b"/in/l", b"x", &no_opts()).await, "Canceled");
+        assert_eq!(added_as(&f, ACCOUNT_LOC, b"/in/l"), None, "a link that points nowhere is there");
+        assert_eq!(put(&c, &mut signals, b"/in/.s.part", b"s", &no_opts()).await, "");
+        fake.fail_op("copy", ErrorName::Canceled);
+        let copied = p.server_copy(ACCOUNT_LOC, b"/in/.s.part", b"/in/b.txt", &no_opts()).await;
+        assert_eq!(error_name(&copied), name(ErrorName::Canceled));
+        left_alone(&f, &c, &mut signals, (ACCOUNT_LOC, b"/in/b.txt"), Level::Add, b"theirs").await;
+        fake.fail_op("copy", ErrorName::ConnectionLost);
+        let copied = p.server_copy(ACCOUNT_LOC, b"/in/.s.part", b"/in/.b.part", &no_opts()).await;
+        assert_eq!(error_name(&copied), name(ErrorName::ConnectionLost));
+        assert_eq!(added_as(&f, ACCOUNT_LOC, b"/in/.b.part").as_deref(), Some("P"));
+        fake.fail_op("upload", ErrorName::ConnectionLost);
+        let job = p
+            .copy_across(ACCOUNT_LOC, b"/in/.s.part", "account:2", b"/in/.c.part", &no_opts())
+            .await
+            .unwrap();
+        assert_eq!(finished(&mut signals, job).await.0, "ConnectionLost");
+        assert_eq!(added_as(&f, "account:2", b"/in/.c.part").as_deref(), Some("P"));
+        fake.fail_op("upload", ErrorName::ConnectionLost);
+        let job =
+            p.copy_across(ACCOUNT_LOC, b"/in/.s.part", "account:2", b"/in/c.txt", &no_opts()).await.unwrap();
+        assert_eq!(finished(&mut signals, job).await.0, "ConnectionLost");
+        left_alone(&f, &c, &mut signals, ("account:2", b"/in/c.txt"), Level::Add, b"theirs").await;
+    });
+}
+
+fn creates_that_never_ran_change_no_ownership(h: &Harness) {
+    let f = Fixture::new(h, at(Level::ReadAdd));
+    let fake = h.fake;
+    for file in [&b"/docs/a.txt"[..], b"/docs/b.txt", b"/docs/c.txt", b"/docs/q.txt"] {
+        fake.add_file(file, b"theirs");
+    }
+    block_on(async {
+        let c = f.hello_client().await;
+        let mut signals = c.signals();
+        let p = c.proxy();
+        add_second_account(&f, &c, &mut signals).await;
+        fake.fail_op("connect", ErrorName::ConnectionLost);
+        assert_eq!(put(&c, &mut signals, b"/docs/a.txt", b"x", &no_opts()).await, "ConnectionLost");
+        fake.fail_op("connect", ErrorName::ConnectionLost);
+        let copied = p.server_copy(ACCOUNT_LOC, b"/docs/a.txt", b"/docs/b.txt", &no_opts()).await;
+        assert_eq!(error_name(&copied), name(ErrorName::ConnectionLost));
+        fake.fail_op("connect", ErrorName::ConnectionLost);
+        let job = p
+            .copy_across(ACCOUNT_LOC, b"/docs/a.txt", "account:2", b"/docs/c.txt", &no_opts())
+            .await
+            .unwrap();
+        assert_eq!(finished(&mut signals, job).await.0, "ConnectionLost");
+        left_alone(&f, &c, &mut signals, (ACCOUNT_LOC, b"/docs/a.txt"), Level::ReadAdd, b"theirs").await;
+        left_alone(&f, &c, &mut signals, (ACCOUNT_LOC, b"/docs/b.txt"), Level::ReadAdd, b"theirs").await;
+        left_alone(&f, &c, &mut signals, ("account:2", b"/docs/c.txt"), Level::ReadAdd, b"theirs").await;
+
+        let (_first, first) = slow_download(&f, &c).await;
+        let (_second, second) = slow_download(&f, &c).await;
+        let dir = TempDir::new();
+        let local = File::open(temp_file(&dir, "q", b"x")).unwrap();
+        let queued =
+            p.upload(ACCOUNT_LOC, b"/docs/q.txt", Fd::from(local.as_fd()), &no_opts()).await.unwrap();
+        p.cancel(queued).await.unwrap();
+        drop((first, second));
+        assert_eq!(finished(&mut signals, queued).await.0, "Canceled");
+        left_alone(&f, &c, &mut signals, (ACCOUNT_LOC, b"/docs/q.txt"), Level::ReadAdd, b"theirs").await;
+    });
+}
+
+fn creates_at_full_level_look_nothing_up(h: &Harness) {
+    let f = Fixture::new(h, Consent::all(FULL));
+    let fake = h.fake;
+    fake.add_file(b"/a.txt", b"a");
+    block_on(async {
+        let c = f.hello_client().await;
+        let mut signals = c.signals();
+        assert_eq!(put(&c, &mut signals, b"/new.txt", b"x", &no_opts()).await, "");
+        c.proxy().server_copy(ACCOUNT_LOC, b"/a.txt", b"/copy.txt", &no_opts()).await.unwrap();
+        assert_eq!(fake.file_data(b"/copy.txt").as_deref(), Some(&b"a"[..]));
+        assert_eq!((fake.log_count("lstat"), fake.log_count("stat")), (0, 0));
     });
 }
 
@@ -1837,6 +1999,50 @@ fn cancel_pending_job(h: &Harness) {
         assert_eq!(finished(&mut signals, pending).await.0, "Canceled");
         assert_eq!(probe.wait_until(WAIT, |n| n.jobs == 4).await.unwrap().jobs, 4);
         drop(pipes);
+    });
+}
+
+fn pending_job_runs_once_another_account_is_idle(h: &Harness) {
+    let f = Fixture::new(h, Consent::all(FULL));
+    let mut accounts = f.accounts.state();
+    accounts.accounts.push(FakeAccounts::fake_account(2));
+    accounts.accounts.push(FakeAccounts::fake_account(3));
+    drop(accounts);
+    f.accounts_changed();
+    h.fake.add_file(b"/big", &vec![b'x'; 4 << 20]);
+    block_on(async {
+        let c = f.hello_client().await;
+        let mut signals = c.signals();
+        let probe = f.probe();
+        let started = Instant::now();
+        while c.proxy().list_locations().await.unwrap().len() < 3 {
+            assert!(started.elapsed() < WAIT, "accounts 2 and 3 never came");
+            tokio::time::sleep(Duration::from_millis(20)).await;
+        }
+        let mut pipes = Vec::new();
+        let mut download = async |loc: &str| {
+            let (reader, writer) = std::io::pipe().unwrap();
+            let job = c.proxy().download(loc, b"/big", Fd::from(writer.as_fd()), &no_opts()).await.unwrap();
+            pipes.push(reader);
+            job
+        };
+        for loc in [ACCOUNT_LOC, ACCOUNT_LOC, "account:2", "account:2"] {
+            download(loc).await;
+        }
+        assert_eq!(POOL_PER_HOST, 4);
+        let pending = download("account:3").await;
+        assert_eq!(probe.wait_until(WAIT, |n| n.jobs == 5).await.unwrap().jobs, 5);
+        assert!(wait_for(WAIT, || h.fake.live_backends() == 4).await);
+        let readers: Vec<_> = pipes
+            .into_iter()
+            .map(|mut pipe| {
+                std::thread::spawn(move || std::io::copy(&mut pipe, &mut std::io::sink()).unwrap())
+            })
+            .collect();
+        assert_eq!(finished(&mut signals, pending).await.0, "");
+        for reader in readers {
+            assert_eq!(reader.join().unwrap(), 4 << 20);
+        }
     });
 }
 

@@ -2,6 +2,7 @@
 //! Connection pools per location: lanes as the consumer hints them (interactive 1, bulk 2, stream 1 connection) and at most 4 connections per host across all locations of the consumer. Core actor only: no locks.
 //!
 //! [`PoolSet`] holds all pools with the host counts together: picking a connection may close an idle one of another pool on the same host, and a freed slot lets waiting work of every pool on that host retry.
+//! A connection whose queue runs empty raises the set's idle signal; the core then calls [`PoolSet::retry_waiting`], so waiting work closes that connection if it holds the slot. Waiting work of a pool goes before newer work of the same pool.
 //!
 //! A stopped connection keeps its host slot until its thread has finished (the worker's `finished` flag), except one closed to make room, whose slot counts as free at once.
 //! Nothing waits for a thread: stopped workers are dropped once finished (reaped on [`PoolSet::submit`] and [`PoolSet::maintain`]).
@@ -264,6 +265,7 @@ pub struct PoolSet<B: Backend> {
     pools: Vec<Pool<B>>,
     orphans: Vec<Retired<B>>,
     signal: StateSignal,
+    idle: StateSignal,
 }
 
 impl<B: Backend> fmt::Debug for PoolSet<B> {
@@ -286,6 +288,7 @@ impl<B: Backend> PoolSet<B> {
             pools: Vec::new(),
             orphans: Vec::new(),
             signal: StateSignal::default(),
+            idle: StateSignal::default(),
         }
     }
 
@@ -293,6 +296,13 @@ impl<B: Backend> PoolSet<B> {
     #[must_use]
     pub fn with_signal(mut self, signal: StateSignal) -> Self {
         self.signal = signal;
+        self
+    }
+
+    /// The same, with a connection whose queue runs empty raising `idle`.
+    #[must_use]
+    pub fn with_idle_signal(mut self, idle: StateSignal) -> Self {
+        self.idle = idle;
         self
     }
 
@@ -360,6 +370,18 @@ impl<B: Backend> PoolSet<B> {
     fn submit_at(&mut self, index: usize, lane: Lane, task: TaskContext, work: Work<B>) {
         self.reap_pool(index);
         self.reap_orphans();
+        self.retry_pending(index);
+        self.place(index, lane, task, work);
+    }
+
+    fn retry_pending(&mut self, index: usize) {
+        let Some(pool) = self.pools.get_mut(index) else { return };
+        for p in std::mem::take(&mut pool.pending) {
+            self.place(index, p.lane, p.task, p.work);
+        }
+    }
+
+    fn place(&mut self, index: usize, lane: Lane, task: TaskContext, work: Work<B>) {
         match self.pick(index, lane) {
             Ok(Some(w)) => {
                 if let Some(worker) = self.pools.get(index).and_then(|p| p.workers.get(w)) {
@@ -391,7 +413,8 @@ impl<B: Backend> PoolSet<B> {
         {
             let Some(pool) = self.pools.get_mut(index) else { return Ok(None) };
             let tracker = Arc::clone(&pool.tracker);
-            match Worker::start(Arc::clone(&self.backend), Arc::clone(&pool.spec), lane, tracker) {
+            let idle = self.idle.clone();
+            match Worker::start(Arc::clone(&self.backend), Arc::clone(&pool.spec), lane, tracker, idle) {
                 Ok(worker) => {
                     pool.workers.push(worker);
                     return Ok(Some(pool.workers.len().saturating_sub(1)));
@@ -420,13 +443,17 @@ impl<B: Backend> PoolSet<B> {
 
     fn notify_released(&mut self, host: &str) {
         for index in 0..self.pools.len() {
-            let Some(pool) = self.pools.get_mut(index) else { continue };
-            if pool.host != host {
-                continue;
+            if self.pools.get(index).is_some_and(|p| p.host == host) {
+                self.retry_pending(index);
             }
-            for p in std::mem::take(&mut pool.pending) {
-                self.submit_at(index, p.lane, p.task, p.work);
-            }
+        }
+    }
+
+    /// Gives waiting work another try after a connection's queue ran empty: it may close an idle connection of another location on its host.
+    pub fn retry_waiting(&mut self) {
+        let _raised = self.idle.take();
+        for index in 0..self.pools.len() {
+            self.retry_pending(index);
         }
     }
 

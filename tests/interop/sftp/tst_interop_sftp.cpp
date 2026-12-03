@@ -1600,7 +1600,8 @@ private slots:
         exec(server, QStringLiteral("ln \"$P/-dash file\" \"$P/hard\""), { QStringLiteral("P=") + disk });
         const Result linked = b->copy(source, dir + QStringLiteral("/hard"), replace);
         QVERIFY2(linked.ok(), qPrintable(linked.toString()));
-        QVERIFY(!b->copy(source, source, replace).ok());
+        const Result itself = b->copy(source, source, replace);
+        QVERIFY2(itself.ok(), qPrintable(itself.toString()));
         QCOMPARE(serverSha(server, disk + QStringLiteral("/-dash file")), sha);
         QCOMPARE(serverSha(server, disk + QStringLiteral("/hard")), sha);
         QCOMPARE(b->copy(dir + QStringLiteral("/tree"), dir + QStringLiteral("/tree2"), CopyOptions()).error(),

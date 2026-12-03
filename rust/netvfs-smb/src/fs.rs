@@ -224,7 +224,9 @@ pub async fn remove_dir(conn: &Conn, target: Target, path: &[u16], cancel: &Canc
     }
     match stat(conn, target, path, cancel).await {
         Ok(_) => Err(local(ErrorName::DirectoryNotEmpty, "remove folder: the folder is not empty")),
-        Err(Error::Status(NtStatus::OBJECT_NAME_NOT_FOUND | NtStatus::OBJECT_PATH_NOT_FOUND)) => Ok(()),
+        Err(Error::Status(
+            NtStatus::OBJECT_NAME_NOT_FOUND | NtStatus::OBJECT_PATH_NOT_FOUND | NtStatus::DELETE_PENDING,
+        )) => Ok(()),
         Err(e) => Err(e),
     }
 }

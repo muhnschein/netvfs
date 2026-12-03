@@ -33,6 +33,7 @@ Requires:   sailfish-components-accounts-qt5
 Requires:   sailfish-components-pickers-qt5
 Requires:   ca-certificates
 Recommends: %{name}-backup = %{version}-%{release}
+Obsoletes:  %{name}-devel < %{version}-%{release}
 
 %description
 Remote file access over SFTP, SMB, WebDAV and FTPS for Sailfish OS: account
