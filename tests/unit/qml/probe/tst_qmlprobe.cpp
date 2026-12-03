@@ -323,6 +323,16 @@ private slots:
         QVERIFY(!probe.errorDetail().isEmpty());
     }
 
+    void verifyLeavesTheCallersSecretIntact()
+    {
+        const QString secret = QString::fromLatin1("secret");
+        NetVfsProbe probe;
+        QSignalSpy verified(&probe, &NetVfsProbe::verified);
+        probe.verify(params(), credentials(secret), QStringLiteral("b"));
+        QTRY_COMPARE(verified.count(), 1);
+        QCOMPARE(secret, QStringLiteral("secret"));
+    }
+
     void verifyUsesGivenUserName()
     {
         QVariantMap creds = credentials(QStringLiteral("secret"));

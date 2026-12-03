@@ -243,5 +243,12 @@
     "search": "sanitizeForTerminal(result.toString())",
     "replace": "result.toString()",
     "test": "build/tests/unit/cli/tst_cli"
+  },
+  {
+    "name": "prompt answer shares the wiped line",
+    "file": "src/cli/cliprompt.cpp",
+    "search": "    *answer = QByteArray(line.constData(), line.size());",
+    "replace": "    *answer = line;",
+    "test": "build/tests/unit/cli/tst_cli"
   }
 ]

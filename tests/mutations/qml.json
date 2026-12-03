@@ -243,5 +243,12 @@
     "search": "    m_saveFailed = false;\n    endResetModel();",
     "replace": "    endResetModel();",
     "test": "dbus-run-session -- build/tests/unit/qml/descriptors/tst_qmldescriptors"
+  },
+  {
+    "name": "probe wipes the caller's secret",
+    "file": "src/qml/netvfsprobe.cpp",
+    "search": "    QByteArray bytes = map.value(QStringLiteral(\"secret\")).toString().toUtf8();",
+    "replace": "    QString secret = map.value(QStringLiteral(\"secret\")).toString();\n    QByteArray bytes = secret.toUtf8();\n    secureWipe(secret);",
+    "test": "dbus-run-session -- build/tests/unit/qml/probe/tst_qmlprobe"
   }
 ]
