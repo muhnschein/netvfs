@@ -4,7 +4,7 @@ use super::{Core, Effect, Event, quota};
 use crate::Status;
 use crate::ffi::Conn;
 use crate::jobs::JobOutcome;
-use crate::jobs::check::{check, check_batches};
+use crate::jobs::check::{Reach, check, check_batches};
 use crate::jobs::fd::{FdAccess, check_transfer_fd};
 use crate::jobs::progress::JobProgress;
 use crate::jobs::remove::remove_tree;
@@ -212,7 +212,7 @@ impl Core {
         reply: ReplyTo,
         (loc, lane): (&LocId, Lane),
         items: Vec<CheckItem>,
-        folders_only: Vec<bool>,
+        reach: Vec<Reach>,
     ) {
         if let Err(status) = self.pool_for(loc.as_str()) {
             reply.fail(&status);
@@ -224,7 +224,7 @@ impl Core {
         let now_ms = super::own::now_ms();
         self.run_read_job(sid, (loc, lane), started, move |conn, cancel, sent| {
             let outbox: &Outbox = &outbox;
-            let what = (items.as_slice(), folders_only.as_slice(), now_ms);
+            let what = (items.as_slice(), reach.as_slice(), now_ms);
             check(conn, what, outbox.flow(), cancel, noting(sent, check_batches(outbox, job)))
         });
     }

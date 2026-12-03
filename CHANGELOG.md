@@ -3,6 +3,7 @@
 ## Unreleased
 
 - A copy between two servers that you cancel now ends as canceled, not with an error such as a lost connection.
+- Drives and the network kind no longer stay unavailable until the bridge restarts when the first look at them came too early after boot.
 - Updating no longer fails with "installed netvfs-devel-2.0.0-1 requires 'netvfs = 2.0.0-1'" on phones that got netvfs-devel from an earlier release: the update removes that package. Thanks to doctorflynt, PatsJolla and cedrix for their reports.
 
 ### SFTP
@@ -32,6 +33,7 @@
 - An encrypted SSH key file with unusually long or short lines no longer slips past the limit on how long opening a key may take; such a file could keep the phone busy for hours.
 - An app allowed only to add files can no longer take over someone else's file by cancelling an upload or copy onto its name.
 - A program on the phone can no longer make every network location vanish from apps by recording oversized server keys on accounts.
+- An app allowed only to add files can no longer read a file's size, dates and owner by asking whether it changed.
 
 ### FTPS
 
@@ -58,6 +60,9 @@
 ### Command line
 
 - Error messages from a server can no longer change the terminal's colours, title or contents: control characters in them are shown as "?".
+### Accounts
+
+- When a WebDAV or FTPS server that the phone used to trust presents a certificate the phone does not trust, updating the sign-in details now warns that the certificate has changed instead of asking as if it were the first connection.
 - `netvfs-cli cp -r` refuses to copy a folder into itself or one of its subfolders.
 
 ## 2.0.1 - 2026-12-01

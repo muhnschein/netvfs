@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: LGPL-2.1-or-later
+#![allow(clippy::arithmetic_side_effects, reason = "tests")]
 use super::*;
 
 fn ms(xml: &str) -> String {
@@ -409,4 +410,69 @@ async fn a_malformed_body_has_no_failure_to_give() {
     let whole = ms(&member("HTTP/1.1 423 Locked"));
     let cut = std::str::from_utf8(&whole.as_bytes()[..70]).unwrap();
     assert_eq!(failure_of(cut).await.unwrap_err().name, ErrorName::ProtocolError);
+}
+
+async fn taken_by(body: &str) -> (Result<(), Status>, usize) {
+    let mut rest = body.as_bytes();
+    let result = read(&mut rest, |_| Ok(()), |_| {}).await;
+    (result, body.len() - rest.len())
+}
+
+#[tokio::test]
+async fn text_at_its_cap_with_every_line_end_crlf_is_read() {
+    let crlf = "\r\n".repeat(MAX_TEXT);
+    let body =
+        ms(&response("/x", &format!("<d:getcontenttype>{crlf}</d:getcontenttype>"), "HTTP/1.1 200 OK"));
+    let (result, taken) = taken_by(&body).await;
+    result.unwrap();
+    assert_eq!(taken, body.len());
+}
+
+#[tokio::test]
+async fn an_oversized_text_tag_comment_or_doctype_is_refused_before_it_is_read_whole() {
+    let huge = "a".repeat(4 * 1024 * 1024);
+    for (what, body) in [
+        (
+            "text",
+            ms(&response("/x", &format!("<d:getcontenttype>{huge}</d:getcontenttype>"), "HTTP/1.1 200 OK")),
+        ),
+        ("tag", ms(&format!(r#"<d:response x="{huge}"/>"#))),
+        ("comment", ms(&format!("<!--{huge}-->"))),
+        ("doctype", format!("<!DOCTYPE {huge}>{}", ms(""))),
+    ] {
+        let (result, taken) = taken_by(&body).await;
+        let e = result.unwrap_err();
+        assert_eq!(e.name, ErrorName::ProtocolError, "{what}");
+        assert!(e.detail.contains("markup too long"), "{what}: {}", e.detail);
+        assert!(taken < 128 * 1024, "{what}: {taken} bytes taken");
+    }
+}
+
+#[tokio::test]
+async fn a_plain_read_of_one_event_stops_at_its_cap() {
+    use tokio::io::AsyncReadExt;
+    let body = vec![b'a'; 2 * MAX_EVENT];
+    let mut bounded = PerEvent { body: body.as_slice(), taken: 0 };
+    let mut out = Vec::new();
+    let e = bounded.read_to_end(&mut out).await.unwrap_err();
+    assert_eq!((out.len(), e.to_string().as_str()), (MAX_EVENT, "markup too long"));
+}
+
+#[tokio::test]
+async fn parse_and_read_agree_on_the_markup_cap() {
+    for shape in [
+        |n: usize| ms(&format!("<!--{}-->", "a".repeat(n - 7))),
+        |n: usize| ms(&format!("<d:response x=\"{}\"/>", "a".repeat(n - 18))),
+        |n: usize| ms(&format!("<?p {}?>", "a".repeat(n - 5))),
+    ] {
+        let mut seen = Vec::new();
+        for len in MAX_EVENT - 8..MAX_EVENT + 8 {
+            let body = shape(len);
+            let parsed = parse(body.as_bytes()).map(drop);
+            let (read, _) = taken_by(&body).await;
+            assert_eq!(parsed.is_ok(), read.is_ok(), "{len}: {parsed:?} {read:?}");
+            seen.push(read.is_ok());
+        }
+        assert!(seen.contains(&true) && seen.contains(&false), "{seen:?}");
+    }
 }
