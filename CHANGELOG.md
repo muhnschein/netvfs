@@ -3,10 +3,13 @@
 ## Unreleased
 
 - A copy between two servers that you cancel now ends as canceled, not with an error such as a lost connection.
+- Drives and the network kind no longer stay unavailable until the bridge restarts when the first look at them came too early after boot.
 - Updating no longer fails with "installed netvfs-devel-2.0.0-1 requires 'netvfs = 2.0.0-1'" on phones that got netvfs-devel from an earlier release: the update removes that package. Thanks to doctorflynt, PatsJolla and cedrix for their reports.
 
 ### SFTP
 
+- Importing an encrypted PEM key that uses an older kind of encryption the app cannot open now says so and how to fix it, instead of claiming the passphrase is wrong.
+- A folder listing stops with "The folder has too many entries" after 200,000 entries, as with WebDAV and FTPS, instead of running on for as long as a faulty server keeps sending.
 - Renaming a file with Replace onto itself under another name, such as a change of upper or lower case or a path through a linked folder, no longer deletes it.
 - Copying a file over another one on the server no longer leaves a mix of both when the copy fails or is canceled: the old file stays as it was.
 
@@ -16,6 +19,7 @@
 - Removing a folder that looks empty no longer deletes files in it that the server names in a way the app cannot read, such as a bare "%" in the name. The folder is left alone instead, and moving a file onto such a folder no longer replaces it.
 - Copying, moving or removing a folder no longer reports success when the server could not handle some of the files in it.
 - When the connection drops right after the server carried out a rename, move, copy, removal or new folder, the app reports the lost connection instead of sending the request again and failing with "not found" or "already exists".
+- Playing media and showing previews from the server no longer opens a new connection for every part of the file read.
 
 ### SMB
 
@@ -23,6 +27,7 @@
 - After the server drops a share or ends the session (for example a Samba "close-share" or an expired session), the connection is replaced at once instead of every call failing for about a minute.
 - Removing a folder that another computer still has open is no longer reported as failed.
 - A folder listing stops with an error after 200,000 entries, as on WebDAV and FTPS, so a faulty server can no longer keep a listing running and growing forever.
+- Files that Windows stores in a special way, such as deduplicated files or OneDrive placeholders, now show as files or folders when opened or checked directly, as they do in the folder listing, instead of as links.
 - On Windows servers, removing or renaming a junction or symbolic link now removes or renames the link itself. Before, removing a junction could delete the files in the folder it points to, and renaming one moved that folder; symbolic links could not be removed or renamed at all. Opening a symbolic link now says that following it is not supported instead of failing with an unknown error.
 
 ### Security
@@ -31,11 +36,17 @@
 - An encrypted SSH key file with unusually long or short lines no longer slips past the limit on how long opening a key may take; such a file could keep the phone busy for hours.
 - An app allowed only to add files can no longer take over someone else's file by cancelling an upload or copy onto its name.
 - A program on the phone can no longer make every network location vanish from apps by recording oversized server keys on accounts.
+- An app allowed only to add files can no longer read a file's size, dates and owner by asking whether it changed.
 
 ### FTPS
 
 - Reading a file from the middle (resumed downloads, ranged reads) no longer returns the wrong bytes on FTP servers that forget the restart position when a transfer is prepared.
 - A server that will not set up protected transfers (PBSZ) is now reported as not protecting file transfers, instead of the account asking for a new password.
+- Cancelling a request while the server has not answered yet no longer breaks the connection, so the next request goes on without signing in again.
+
+### SFTP, SMB, WebDAV and FTPS
+
+- A server whose first address does not answer, often its IPv6 address, is now reached on its next address instead of failing with a timeout.
 
 ### SFTP, SMB and FTPS
 
@@ -47,9 +58,17 @@
 
 ### Bridge
 
+- Walking, removing or copying a folder that follows links no longer repeats it over and over when a link leads back through a second link.
 - With two accounts on one server, work for one account starts as soon as the other account's transfers end, instead of up to a minute later.
 - Checking many folders for changes stops at once with a clear error when the connection drops, instead of failing each folder one by one, and works again on a fresh connection after a server restart.
 - Checking a folder with very many files no longer takes memory for the whole folder, and cancelling it stops it at once.
+
+### Command line
+
+- Error messages from a server can no longer change the terminal's colours, title or contents: control characters in them are shown as "?".
+### Accounts
+
+- When a WebDAV or FTPS server that the phone used to trust presents a certificate the phone does not trust, updating the sign-in details now warns that the certificate has changed instead of asking as if it were the first connection.
 
 ## 2.0.1 - 2026-12-01
 

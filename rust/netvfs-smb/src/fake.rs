@@ -254,6 +254,13 @@ impl LinkedShare {
         Ok(object)
     }
 
+    const fn tag(&self) -> u32 {
+        match self.kind {
+            LinkKind::Junction => 0xA000_0003,
+            _ => 0xA000_000C,
+        }
+    }
+
     fn place(&mut self, object: Object) -> &mut Option<Vec<u16>> {
         match object {
             Object::Link => &mut self.link,
@@ -291,6 +298,13 @@ impl LinkedShare {
                             class => panic!("SET_INFO class {class}"),
                         }
                         vec![2, 0]
+                    }),
+                    Command::QueryInfo => opened.map(|o| {
+                        assert_eq!((b[2], b[3], o), (1, 35, Object::Link), "QUERY_INFO of a link's tag only");
+                        let mut body = vec![9, 0, 72, 0, 8, 0, 0, 0];
+                        body.extend_from_slice(&self.attributes(o).to_le_bytes());
+                        body.extend_from_slice(&self.tag().to_le_bytes());
+                        body
                     }),
                     Command::Close => opened.map(|o| {
                         if delete {

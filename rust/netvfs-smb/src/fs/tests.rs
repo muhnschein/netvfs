@@ -168,6 +168,96 @@ fn entries_of_reparse_tags() {
     assert_eq!((stat.kind, stat.target_kind), (EntryType::Symlink, EntryType::Unknown));
 }
 
+fn tag_body(attributes: u32, tag: u32) -> Vec<u8> {
+    let mut w = Writer::new();
+    w.u16(9).u16(72).u32(8).u32(attributes).u32(tag);
+    w.into_vec()
+}
+
+async fn stat_of_reparse_point(
+    conn: &Conn,
+    peer: &mut Peer,
+    attributes: u32,
+    second_answers: Vec<(NtStatus, Vec<u8>)>,
+) -> (Result<Info>, Vec<Req>) {
+    let c = CancelToken::new();
+    let (done, mut stat_done) = tokio::sync::oneshot::channel();
+    let ran = async {
+        let r = stat(conn, TREE, units!("e"), &c).await;
+        done.send(()).unwrap();
+        r
+    };
+    let (r, second) = tokio::join!(ran, async {
+        let reqs = peer.recv().await;
+        answer(
+            peer,
+            &reqs,
+            vec![(NtStatus::SUCCESS, created_body(attributes, 7, FID)), (NtStatus::SUCCESS, close_body())],
+        )
+        .await;
+        tokio::select! {
+            reqs = peer.recv() => {
+                answer(peer, &reqs, second_answers).await;
+                reqs
+            }
+            _ = &mut stat_done => Vec::new(),
+        }
+    });
+    (r, second)
+}
+
+#[tokio::test]
+async fn stat_kinds_a_reparse_point_by_its_tag_as_the_listing_does() {
+    let (conn, mut peer) = started().await;
+    let (link, dir) = (attributes::REPARSE_POINT, attributes::REPARSE_POINT | attributes::DIRECTORY);
+    for (attributes, tag, want) in [
+        (link, 0x8000_0013, (EntryType::File, EntryType::Unknown)),
+        (dir, 0x9000_601A, (EntryType::Directory, EntryType::Unknown)),
+        (dir, reparse::MOUNT_POINT, (EntryType::Symlink, EntryType::Directory)),
+        (link, 0xA000_000C, (EntryType::Symlink, EntryType::Unknown)),
+    ] {
+        let answers = vec![
+            (NtStatus::SUCCESS, created_body(attributes, 7, FID)),
+            (NtStatus::SUCCESS, tag_body(attributes, tag)),
+            (NtStatus::SUCCESS, close_body()),
+        ];
+        let (r, second) = stat_of_reparse_point(&conn, &mut peer, attributes, answers).await;
+        let e = r.unwrap().entry(b"e".to_vec());
+        assert_eq!((e.kind, e.target_kind), want, "{tag:#x}");
+        let cmds: Vec<Command> = second.iter().map(Req::command).collect();
+        assert_eq!(cmds, [Command::Create, Command::QueryInfo, Command::Close], "{tag:#x}");
+        assert_eq!(related_flags(&second), [false, true, true]);
+        assert_eq!(create_of(&second[0]), (0x0010_0080, 1, 0, units!("e").to_vec()));
+        let q = second[1].body();
+        assert_eq!((q[2], q[3], u32::from_le_bytes(q[4..8].try_into().unwrap())), (1, 35, 8));
+        assert_eq!(&q[24..40], &RELATED_FILE_ID);
+    }
+}
+
+#[tokio::test]
+async fn stat_of_a_reparse_point_whose_tag_the_server_withholds_is_a_link() {
+    let (conn, mut peer) = started().await;
+    let answers = vec![
+        (NtStatus::SUCCESS, created_body(attributes::REPARSE_POINT, 7, FID)),
+        (NtStatus::INVALID_PARAMETER, vec![]),
+        (NtStatus::SUCCESS, close_body()),
+    ];
+    let (r, second) = stat_of_reparse_point(&conn, &mut peer, attributes::REPARSE_POINT, answers).await;
+    assert_eq!(second.len(), 3);
+    let e = r.unwrap().entry(b"e".to_vec());
+    assert_eq!((e.kind, e.target_kind, e.size), (EntryType::Symlink, EntryType::Unknown, Some(7)));
+}
+
+#[tokio::test]
+async fn stat_of_a_reparse_point_removed_before_its_tag_is_read_is_not_found() {
+    let (conn, mut peer) = started().await;
+    let gone = NtStatus::OBJECT_NAME_NOT_FOUND;
+    let answers = vec![(gone, vec![]), (gone, vec![]), (gone, vec![])];
+    let (r, second) = stat_of_reparse_point(&conn, &mut peer, attributes::REPARSE_POINT, answers).await;
+    assert_eq!(second.len(), 3);
+    assert_eq!(r, Err(Error::Status(gone)));
+}
+
 #[tokio::test]
 async fn make_dir_and_an_existing_name() {
     let (conn, mut peer) = started().await;

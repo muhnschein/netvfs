@@ -387,6 +387,36 @@ pub struct Proxy {
     thread: Option<JoinHandle<()>>,
 }
 
+/// An address that never answers a connection attempt: a loopback listener whose backlog one connection fills and
+/// that never accepts, so Linux drops further SYNs.
+#[derive(Debug)]
+pub struct Blackhole {
+    _listener: TcpListener,
+    _filler: TcpStream,
+    addr: SocketAddr,
+}
+
+impl Blackhole {
+    /// Opens one.
+    ///
+    /// # Errors
+    /// The socket calls' failures.
+    pub async fn open() -> io::Result<Self> {
+        let socket = tokio::net::TcpSocket::new_v4()?;
+        socket.bind(SocketAddr::from((Ipv4Addr::LOCALHOST, 0)))?;
+        let listener = socket.listen(0)?;
+        let addr = listener.local_addr()?;
+        let filler = TcpStream::connect(addr).await?;
+        Ok(Self { _listener: listener, _filler: filler, addr })
+    }
+
+    /// Its address.
+    #[must_use]
+    pub const fn addr(&self) -> SocketAddr {
+        self.addr
+    }
+}
+
 impl Proxy {
     /// Listens on a free port of 127.0.0.1 and relays every connection to `upstream`.
     ///

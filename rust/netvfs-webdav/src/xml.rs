@@ -1,13 +1,16 @@
 // SPDX-License-Identifier: LGPL-2.1-or-later
 //! PROPFIND bodies and the multistatus answer (RFC 4918 13, RFC 4331 quotas). The answer is hostile: no DTD,
-//! no entities beyond XML's five and character references, caps on responses, text and nesting.
+//! no entities beyond XML's five and character references, caps on responses, text, nesting and each piece of
+//! markup.
 
 use crate::paths::href_path;
 use netvfs_vfs::{ErrorName, Status};
 use quick_xml::events::Event;
 use quick_xml::name::{Namespace, ResolveResult};
 use quick_xml::reader::NsReader;
-use tokio::io::AsyncBufRead;
+use std::pin::Pin;
+use std::task::{Context, Poll, ready};
+use tokio::io::{AsyncBufRead, AsyncRead, ReadBuf};
 
 /// Responses in one multistatus at most.
 pub const MAX_RESPONSES: usize = 200_000;
@@ -15,6 +18,9 @@ pub const MAX_RESPONSES: usize = 200_000;
 pub const MAX_TEXT: usize = 32 * 1024;
 /// Deepest nesting.
 pub const MAX_DEPTH: usize = 32;
+/// Most bytes one tag, text run, comment or declaration takes in the body: text at [`MAX_TEXT`] with every line
+/// end `\r\n`, plus room.
+pub const MAX_EVENT: usize = 2 * MAX_TEXT + 4096;
 
 /// PROPFIND body asking for what an entry needs.
 pub const PROPFIND_ENTRY: &str = concat!(
@@ -395,8 +401,13 @@ pub fn parse(body: &[u8]) -> Result<Vec<Response>, Status> {
     reader.config_mut().expand_empty_elements = true;
     let mut p = Parser::default();
     loop {
+        let start = reader.buffer_position();
         let (ns, event) = reader.read_resolved_event().map_err(|e| bad(e.to_string()))?;
-        if p.event(&ns, event)? {
+        let eof = p.event(&ns, event)?;
+        if reader.buffer_position().saturating_sub(start) > MAX_EVENT as u64 {
+            return Err(bad("markup too long"));
+        }
+        if eof {
             return p.finish();
         }
     }
@@ -426,17 +437,51 @@ pub async fn first_failure(body: impl AsyncBufRead + Unpin) -> Result<Option<u16
     drive(body, |_| Ok(()), |_| {}).await
 }
 
+struct PerEvent<R> {
+    body: R,
+    taken: usize,
+}
+
+impl<R: AsyncBufRead + Unpin> AsyncBufRead for PerEvent<R> {
+    fn poll_fill_buf(self: Pin<&mut Self>, cx: &mut Context<'_>) -> Poll<std::io::Result<&[u8]>> {
+        let this = self.get_mut();
+        let room = MAX_EVENT.saturating_sub(this.taken);
+        if room == 0 {
+            return Poll::Ready(Err(std::io::Error::other("markup too long")));
+        }
+        let data = ready!(Pin::new(&mut this.body).poll_fill_buf(cx))?;
+        Poll::Ready(Ok(data.get(..room.min(data.len())).unwrap_or_default()))
+    }
+
+    fn consume(self: Pin<&mut Self>, amt: usize) {
+        let this = self.get_mut();
+        this.taken = this.taken.saturating_add(amt);
+        Pin::new(&mut this.body).consume(amt);
+    }
+}
+
+impl<R: AsyncBufRead + Unpin> AsyncRead for PerEvent<R> {
+    fn poll_read(
+        self: Pin<&mut Self>,
+        cx: &mut Context<'_>,
+        buf: &mut ReadBuf<'_>,
+    ) -> Poll<std::io::Result<()>> {
+        crate::http::read_buffered(self, cx, buf)
+    }
+}
+
 async fn drive(
     body: impl AsyncBufRead + Unpin,
     mut on: impl FnMut(Response) -> Result<(), Status>,
     mut hidden: impl FnMut(Option<&[u8]>),
 ) -> Result<Option<u16>, Status> {
-    let mut reader = NsReader::from_reader(body);
+    let mut reader = NsReader::from_reader(PerEvent { body, taken: 0 });
     reader.config_mut().expand_empty_elements = true;
     let mut p = Parser::default();
     let mut buf = Vec::new();
     loop {
         buf.clear();
+        reader.get_mut().taken = 0;
         let (ns, event) =
             reader.read_resolved_event_into_async(&mut buf).await.map_err(|e| bad(e.to_string()))?;
         let eof = p.event(&ns, event)?;
