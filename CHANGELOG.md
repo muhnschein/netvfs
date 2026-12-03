@@ -29,6 +29,7 @@
 ### FTPS
 
 - Reading a file from the middle (resumed downloads, ranged reads) no longer returns the wrong bytes on FTP servers that forget the restart position when a transfer is prepared.
+- Servers reached at an IPv6 link-local address (fe80::…%wlan0) now list folders and transfer files, not only sign in.
 
 ### SFTP, SMB and FTPS
 
