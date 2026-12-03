@@ -47,6 +47,7 @@
 
 ### Bridge
 
+- The bridge no longer wakes the phone 50 times a second while an app in the background stops reading a folder listing.
 - With two accounts on one server, work for one account starts as soon as the other account's transfers end, instead of up to a minute later.
 - Checking many folders for changes stops at once with a clear error when the connection drops, instead of failing each folder one by one, and works again on a fresh connection after a server restart.
 - Checking a folder with very many files no longer takes memory for the whole folder, and cancelling it stops it at once.

@@ -358,6 +358,7 @@ impl<B: Backend> Worker<B> {
         }
         drop(state);
         self.shared.wake.notify_all();
+        crate::server::flow::wake_waiters();
     }
 
     /// Whether the thread has ended (its connection is closed).

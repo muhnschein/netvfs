@@ -2,14 +2,14 @@
 #![allow(clippy::assertions_on_result_states, clippy::arithmetic_side_effects)]
 
 use super::{
-    Arc, AtomicBool, Duration, FlowBudget, Link, MAX_QUEUED, Ordering, OutSignal, SessionId, UnixStream,
-    mpsc, outbox, run_writer,
+    Arc, AtomicBool, FlowBudget, Link, MAX_QUEUED, Ordering, OutSignal, SessionId, UnixStream, mpsc, outbox,
+    run_writer, wake_waiters, wakes,
 };
 use crate::test_support::{pair, raw_pair, wire_entry};
 use futures_lite::StreamExt as _;
 use std::io::Read as _;
 use std::thread;
-use std::time::Instant;
+use std::time::{Duration, Instant};
 
 const SID: SessionId = SessionId(3);
 
@@ -95,11 +95,9 @@ fn budget_cancel_and_close_unblock() {
     assert!(budget.acquire(1, &cancel));
     let mut waiting = acquire_on_thread(&budget, 1, &cancel);
     assert!(still_waiting(&mut waiting));
-    let canceled = Instant::now();
     cancel.store(true, Ordering::Release);
-    let (got, at) = result(&mut waiting);
-    assert!(!got);
-    assert!(at.duration_since(canceled) < Duration::from_millis(500));
+    wake_waiters();
+    assert!(!result(&mut waiting).0);
     assert_eq!(budget.in_flight(), 1);
     assert!(!budget.acquire(0, &cancel));
 
@@ -110,6 +108,23 @@ fn budget_cancel_and_close_unblock() {
     assert!(!result(&mut waiting).0);
     assert!(budget.is_closed());
     assert!(!budget.acquire(0, &other));
+    assert_eq!(budget.in_flight(), 1);
+}
+
+#[test]
+fn a_canceled_wait_sleeps_until_woken_without_polling() {
+    let budget = Arc::new(FlowBudget::new(0));
+    let cancel = Arc::new(AtomicBool::new(false));
+    assert!(budget.acquire(1, &cancel));
+    let mut waiting = acquire_on_thread(&budget, 1, &cancel);
+    assert!(still_waiting(&mut waiting));
+    let wakes_before = wakes();
+    cancel.store(true, Ordering::Release);
+    thread::sleep(Duration::from_millis(60));
+    let early = waiting.try_recv().ok();
+    assert!(early.is_none() || wakes() != wakes_before, "the flag alone wakes nothing: nothing polls it");
+    wake_waiters();
+    assert!(!early.unwrap_or_else(|| result(&mut waiting)).0);
     assert_eq!(budget.in_flight(), 1);
 }
 
