@@ -430,6 +430,15 @@ async fn a_connection_lost_while_sftp_starts_is_not_sftp_missing() {
 }
 
 #[tokio::test]
+async fn a_server_that_does_not_speak_sftp_is_not_sftp_missing() {
+    let server = Server::start(Script { subsystem: Subsystem::Raw, ..Script::password() }).await;
+    let mut sftp = Sftp::new();
+    sftp.connect(&params(server.addr), &c()).await.unwrap();
+    let e = sftp.authenticate(&password(b"secret"), None, &c()).await.unwrap_err();
+    assert_eq!(e.name, ErrorName::ProtocolError, "{e:?}");
+}
+
+#[tokio::test]
 async fn the_user_name() {
     let server = Server::start(Script::password()).await;
     let mut sftp = Sftp::new();
