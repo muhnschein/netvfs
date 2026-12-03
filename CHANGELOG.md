@@ -36,6 +36,7 @@
 
 ### Bridge
 
+- Walking, removing or copying a folder that follows links no longer repeats it over and over when a link leads back through a second link.
 - With two accounts on one server, work for one account starts as soon as the other account's transfers end, instead of up to a minute later.
 - Checking many folders for changes stops at once with a clear error when the connection drops, instead of failing each folder one by one, and works again on a fresh connection after a server restart.
 - Checking a folder with very many files no longer takes memory for the whole folder, and cancelling it stops it at once.
