@@ -151,7 +151,7 @@ async fn a_body_left_unread_drops_the_connection() {
 
 async fn trickled(parts: Vec<&'static [u8]>, gap: Duration, request_timeout: Duration) -> Http {
     let (client, mut server) = tokio::io::duplex(64 * 1024);
-    let (sender, conn) = http1::handshake::<_, Body>(TokioIo::new(client)).await.unwrap();
+    let (sender, conn) = http1::handshake::<_, Outgoing>(TokioIo::new(client)).await.unwrap();
     tokio::spawn(async move { drop(conn.await) });
     tokio::spawn(async move {
         let mut head = Vec::new();
@@ -298,12 +298,103 @@ async fn a_request_that_times_out_closes_its_connection() {
 #[tokio::test]
 async fn closed_and_canceled_count_as_dropped_unanswered() {
     let (client, _server) = tokio::io::duplex(64);
-    let (mut sender, conn) = http1::handshake::<_, Body>(TokioIo::new(client)).await.unwrap();
+    let (mut sender, conn) = http1::handshake::<_, Outgoing>(TokioIo::new(client)).await.unwrap();
     drop(conn);
     let e = std::future::poll_fn(|cx| sender.poll_ready(cx)).await.unwrap_err();
     assert!(e.is_closed() && !e.is_canceled() && !e.is_incomplete_message(), "{e:?}");
     assert!(dropped_unanswered(&e));
-    let e = sender.send_request(Request::new(Body::Empty)).await.unwrap_err();
+    let e = sender
+        .send_request(Request::new(Outgoing { body: Body::Empty, handed: HandedOver::now() }))
+        .await
+        .unwrap_err();
     assert!(e.is_canceled() && !e.is_closed() && !e.is_incomplete_message(), "{e:?}");
     assert!(dropped_unanswered(&e));
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Upload {
+    Answered,
+    Unanswered,
+    Unread,
+}
+
+async fn upload_to(server: Upload, body_len: usize, request_timeout: Duration) -> Http {
+    let (client, mut io) = tokio::io::duplex(1024);
+    let (sender, conn) = http1::handshake::<_, Outgoing>(TokioIo::new(client)).await.unwrap();
+    tokio::spawn(async move { drop(conn.await) });
+    tokio::spawn(async move {
+        let mut seen = Vec::new();
+        let mut buf = vec![0u8; 4096];
+        let head_end = loop {
+            if let Some(at) = seen.windows(4).position(|w| w == b"\r\n\r\n") {
+                break at + 4;
+            }
+            let got = io.read(&mut buf).await.unwrap();
+            assert!(got > 0, "the client closed before its request");
+            seen.extend_from_slice(&buf[..got]);
+        };
+        if server == Upload::Unread {
+            std::future::pending::<()>().await;
+        }
+        while seen.len() < head_end + body_len {
+            let got = io.read(&mut buf).await.unwrap();
+            assert!(got > 0, "the client closed before its body ended");
+            seen.extend_from_slice(&buf[..got]);
+        }
+        if server == Upload::Answered {
+            io.write_all(b"HTTP/1.1 201 Created\r\ncontent-length: 0\r\n\r\n").await.unwrap();
+        }
+        while io.read(&mut buf).await.is_ok_and(|got| got > 0) {}
+    });
+    let mut http = http_to(SocketAddr::from((Ipv4Addr::LOCALHOST, 9)), request_timeout, STALE_AFTER);
+    http.conn = Some(Conn { sender, busy: false, last: false, idle_since: Instant::now() });
+    http
+}
+
+fn paced(gaps: &[Duration], chunk: &'static [u8]) -> (Req, usize) {
+    let (tx, rx) = mpsc::channel(1);
+    let gaps = gaps.to_vec();
+    let len = gaps.len() * chunk.len();
+    tokio::spawn(async move {
+        for gap in gaps {
+            tokio::time::sleep(gap).await;
+            if tx.send(Bytes::from_static(chunk)).await.is_err() {
+                return;
+            }
+        }
+    });
+    (Req::new(Method::PUT, b"/up".to_vec()).body(Body::Stream(rx, Some(len as u64))), len)
+}
+
+const GAP: Duration = Duration::from_secs(40);
+
+#[tokio::test(start_paused = true)]
+async fn an_upload_whose_every_chunk_is_taken_in_time_finishes_however_long_it_takes() {
+    let (put, len) = paced(&[GAP; 4], b"data");
+    let mut http = upload_to(Upload::Answered, len, Duration::from_mins(1)).await;
+    assert_eq!(round_trip(&mut http, put).await, StatusCode::CREATED);
+}
+
+#[tokio::test(start_paused = true)]
+async fn an_upload_with_one_gap_over_the_request_timeout_times_out_and_drops_the_connection() {
+    let (put, len) = paced(&[GAP, GAP, Duration::from_secs(90), GAP], b"data");
+    let mut http = upload_to(Upload::Answered, len, Duration::from_mins(1)).await;
+    assert_eq!(http.send(put).await.unwrap_err().name, ErrorName::Timeout);
+    assert!(http.conn.is_none());
+}
+
+#[tokio::test(start_paused = true)]
+async fn an_upload_the_server_never_answers_times_out() {
+    let (put, len) = paced(&[GAP; 4], b"data");
+    let mut http = upload_to(Upload::Unanswered, len, Duration::from_mins(1)).await;
+    assert_eq!(http.send(put).await.unwrap_err().name, ErrorName::Timeout);
+}
+
+static BLOCK: [u8; 64 * 1024] = [0; 64 * 1024];
+
+#[tokio::test(start_paused = true)]
+async fn an_upload_the_server_stops_reading_times_out() {
+    let (put, len) = paced(&[Duration::ZERO; 64], &BLOCK);
+    let mut http = upload_to(Upload::Unread, len, Duration::from_mins(1)).await;
+    assert_eq!(http.send(put).await.unwrap_err().name, ErrorName::Timeout);
 }

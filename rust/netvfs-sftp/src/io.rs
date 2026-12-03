@@ -9,8 +9,8 @@ use crate::paths::display;
 use crate::proto::{Attrs, FX_EOF, FXF_CREAT, FXF_EXCL, FXF_READ, FXF_TRUNC, FXF_WRITE, Reply};
 use crate::remote::{DEFAULT_FILE_MODE, Extensions, MODE_BITS, WINDOW, entry_from, set_times, write_failure};
 use netvfs_vfs::{
-    CancelToken, Disposition, EntryType, ErrorName, Progress, ReadHandle, Sink, Source, Status, WriteHandle,
-    WriteOptions,
+    CancelToken, Disposition, EntryType, ErrorName, ExactSource, Progress, ReadHandle, Sink, Source, Status,
+    WriteHandle, WriteOptions,
 };
 use std::collections::VecDeque;
 
@@ -170,7 +170,8 @@ impl Upload<'_> {
         let handle = open_for_write(self.client, remote, options, cancel).await?;
         let base = if options.disposition == Disposition::Resume { options.resume_offset } else { 0 };
         let total = source.size().and_then(|s| s.checked_add(base));
-        let result = self.write_all(&handle, remote, base, total, source, progress, cancel).await;
+        let mut source = ExactSource::new(source, options);
+        let result = self.write_all(&handle, remote, base, total, &mut source, progress, cancel).await;
         if let Err(e) = result {
             self.client.close_detached(&handle);
             return Err(e);

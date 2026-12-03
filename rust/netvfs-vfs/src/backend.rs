@@ -3,8 +3,8 @@
 use crate::cancel::CancelToken;
 use crate::status::Status;
 use crate::types::{
-    Attributes, Capabilities, Credentials, Entry, ListOptions, Params, PromptRequest, RenameMode,
-    ServerIdentity, SpaceInfo, WriteOptions,
+    Attributes, Capabilities, Credentials, Disposition, Entry, ListOptions, Params, PromptRequest,
+    RenameMode, ServerIdentity, SpaceInfo, WriteOptions,
 };
 use std::future::{Future, Ready};
 use zeroize::Zeroizing;
@@ -41,6 +41,47 @@ pub trait Source {
     fn read(&mut self, buf: &mut [u8]) -> Result<usize, Status>;
     /// The bytes from here to the end, when known.
     fn size(&self) -> Option<u64>;
+}
+
+/// An upload's [`Source`] that fails, `Internal`, once it is known to end
+/// before or after the [`WriteOptions::expected_size`] of the upload.
+#[derive(Debug)]
+pub struct ExactSource<'a, S: Source + ?Sized> {
+    source: &'a mut S,
+    sent: u64,
+    expected: Option<u64>,
+}
+
+impl<'a, S: Source + ?Sized> ExactSource<'a, S> {
+    /// `source` for an upload with `options`.
+    #[must_use]
+    pub const fn new(source: &'a mut S, options: &WriteOptions) -> Self {
+        let sent = match options.disposition {
+            Disposition::Resume => options.resume_offset,
+            Disposition::CreateNew | Disposition::Truncate => 0,
+        };
+        Self { source, sent, expected: options.expected_size }
+    }
+}
+
+impl<S: Source + ?Sized> Source for ExactSource<'_, S> {
+    fn read(&mut self, buf: &mut [u8]) -> Result<usize, Status> {
+        let n = self.source.read(buf)?;
+        let sent = self.sent.saturating_add(u64::try_from(n).unwrap_or(u64::MAX));
+        if let Some(expected) = self.expected
+            && (sent > expected || (n == 0 && sent < expected))
+        {
+            return Err(Status::internal(format!(
+                "Local file changed during upload ({sent} of {expected} bytes read)"
+            )));
+        }
+        self.sent = sent;
+        Ok(n)
+    }
+
+    fn size(&self) -> Option<u64> {
+        self.source.size()
+    }
 }
 
 /// The local side of a download: writes in order.
@@ -456,6 +497,71 @@ mod tests {
         unsupported_named(b.search(b"d", "x", 10, &mut Nothing, &c).await, "search");
         unsupported_named(b.open_read(b"f", &c).await, "openRead");
         unsupported_named(b.open_write(b"f", &WriteOptions::default(), &c).await, "openWrite");
+    }
+
+    struct Chunks(Vec<usize>);
+
+    impl Source for Chunks {
+        fn read(&mut self, buf: &mut [u8]) -> Result<usize, Status> {
+            let n = if self.0.is_empty() { 0 } else { self.0.remove(0) };
+            buf[..n].fill(7);
+            Ok(n)
+        }
+        fn size(&self) -> Option<u64> {
+            Some(99)
+        }
+    }
+
+    fn reads(chunks: &[usize], options: &WriteOptions) -> Vec<Result<usize, String>> {
+        let mut inner = Chunks(chunks.to_vec());
+        let mut source = ExactSource::new(&mut inner, options);
+        let mut buf = [0u8; 16];
+        let mut got = Vec::new();
+        for _ in 0..=chunks.len() {
+            match source.read(&mut buf) {
+                Ok(0) => return [got, vec![Ok(0)]].concat(),
+                Ok(n) => got.push(Ok(n)),
+                Err(e) => {
+                    assert_eq!(e.name, ErrorName::Internal);
+                    got.push(Err(e.message));
+                    return got;
+                }
+            }
+        }
+        got
+    }
+
+    fn changed(sent: u64, expected: u64) -> Result<usize, String> {
+        Err(format!("Local file changed during upload ({sent} of {expected} bytes read)"))
+    }
+
+    fn expecting(disposition: Disposition, resume_offset: u64, size: u64) -> WriteOptions {
+        WriteOptions { disposition, resume_offset, expected_size: Some(size), ..WriteOptions::default() }
+    }
+
+    #[test]
+    fn an_exact_source_passes_reads_that_reach_the_expected_size() {
+        assert_eq!(reads(&[4], &WriteOptions::default()), [Ok(4), Ok(0)]);
+        assert_eq!(reads(&[2, 2], &expecting(Disposition::CreateNew, 0, 4)), [Ok(2), Ok(2), Ok(0)]);
+        assert_eq!(reads(&[], &expecting(Disposition::Truncate, 0, 0)), [Ok(0)]);
+        assert_eq!(reads(&[3], &expecting(Disposition::Truncate, 5, 3)), [Ok(3), Ok(0)]);
+        assert_eq!(reads(&[3], &expecting(Disposition::CreateNew, 5, 3)), [Ok(3), Ok(0)]);
+        assert_eq!(reads(&[3], &expecting(Disposition::Resume, 5, 8)), [Ok(3), Ok(0)]);
+    }
+
+    #[test]
+    fn an_exact_source_fails_when_its_source_ends_early_or_runs_long() {
+        assert_eq!(reads(&[4], &expecting(Disposition::CreateNew, 0, 10)), [Ok(4), changed(4, 10)]);
+        assert_eq!(reads(&[], &expecting(Disposition::Truncate, 0, 1)), [changed(0, 1)]);
+        assert_eq!(reads(&[2, 2], &expecting(Disposition::Truncate, 0, 3)), [Ok(2), changed(4, 3)]);
+        assert_eq!(reads(&[3], &expecting(Disposition::Resume, 5, 9)), [Ok(3), changed(8, 9)]);
+        assert_eq!(reads(&[], &expecting(Disposition::Resume, 5, 3)), [changed(5, 3)]);
+    }
+
+    #[test]
+    fn an_exact_source_has_its_sources_size() {
+        let mut inner = Chunks(Vec::new());
+        assert_eq!(ExactSource::new(&mut inner, &expecting(Disposition::Truncate, 0, 3)).size(), Some(99));
     }
 
     #[tokio::test]

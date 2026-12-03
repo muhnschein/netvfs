@@ -837,6 +837,117 @@ async fn rename_replacing_without_posix_rename_removes_first() {
 }
 
 #[tokio::test]
+async fn rename_replacing_that_changes_only_case_on_a_server_that_ignores_case_removes_nothing() {
+    let fake = Fake::new();
+    fake.file("/home/u/a", b"A");
+    fake.rule(Rule::new(FXP_LSTAT, Action::Reply(FXP_ATTRS, file_attrs())).on("/home/u/A").once());
+    fake.rule(Rule::new(FXP_LSTAT, Action::Reply(FXP_ATTRS, file_attrs())).on("/home/u/a").once());
+    fake.rule(Rule::new(FXP_REMOVE, Action::Status(FX_OK, "")).on("/home/u/a").once());
+    let mut remote = fake.remote().await;
+    remote.rename(b"a", b"A", RenameMode::Replace, &cancel()).await.unwrap();
+    assert_eq!(fake.requests(FXP_REMOVE).len(), 0, "{:?}", fake.kinds());
+    assert_eq!((fake.data("/home/u/a"), fake.data("/home/u/A")), (None, Some(b"A".to_vec())));
+    assert_eq!(fake.open_handles(), 0);
+}
+
+#[tokio::test]
+async fn rename_replacing_without_posix_rename_that_changes_only_case_on_a_server_that_ignores_case_removes_nothing()
+ {
+    let fake = Fake::new().with_extensions(&[]);
+    fake.file("/home/u/a", b"A");
+    fake.rule(Rule::new(FXP_LSTAT, Action::Reply(FXP_ATTRS, file_attrs())).on("/home/u/A").once());
+    let mut remote = fake.remote().await;
+    remote.rename(b"a", b"A", RenameMode::Replace, &cancel()).await.unwrap();
+    assert_eq!(fake.requests(FXP_REMOVE), []);
+    assert_eq!(fake.requests(FXP_RENAME)[0].strings, [b"/home/u/a".to_vec(), b"/home/u/A".to_vec()]);
+    assert_eq!((fake.data("/home/u/a"), fake.data("/home/u/A")), (None, Some(b"A".to_vec())));
+    assert_eq!(fake.open_handles(), 0);
+}
+
+fn linked_folder() -> Fake {
+    let fake = Fake::new();
+    fake.dir("/home/u/d");
+    fake.file("/home/u/d/f", b"F");
+    fake.link("/home/u/l", "d");
+    fake
+}
+
+#[tokio::test]
+async fn rename_replacing_onto_the_same_file_through_a_linked_folder_changes_nothing() {
+    for extensions in [&crate::fake::ALL_EXTENSIONS[..], &[]] {
+        let fake = linked_folder().with_extensions(extensions);
+        let mut remote = fake.remote().await;
+        fake.take_log();
+        remote.rename(b"d/f", b"l/f", RenameMode::Replace, &cancel()).await.unwrap();
+        assert_eq!(fake.kinds(), ["LSTAT", "REALPATH", "REALPATH"], "{extensions:?}");
+        assert_eq!(fake.data("/home/u/d/f"), Some(b"F".to_vec()), "{extensions:?}");
+    }
+}
+
+#[tokio::test]
+async fn rename_replacing_through_a_linked_folder_that_changes_only_case_on_a_server_that_ignores_case() {
+    for extensions in [&crate::fake::ALL_EXTENSIONS[..], &[]] {
+        let fake = linked_folder().with_extensions(extensions);
+        fake.rule(Rule::new(FXP_LSTAT, Action::Reply(FXP_ATTRS, file_attrs())).on("/home/u/l/F").once());
+        let mut remote = fake.remote().await;
+        remote.rename(b"d/f", b"l/F", RenameMode::Replace, &cancel()).await.unwrap();
+        assert_eq!(fake.requests(FXP_REMOVE), [], "{extensions:?}");
+        assert_eq!((fake.data("/home/u/d/f"), fake.data("/home/u/d/F")), (None, Some(b"F".to_vec())));
+        assert_eq!(fake.open_handles(), 0, "{extensions:?}");
+    }
+}
+
+#[tokio::test]
+async fn rename_replacing_onto_another_file_of_the_same_name_or_case_replaces_it() {
+    for extensions in [&crate::fake::ALL_EXTENSIONS[..], &[]] {
+        let fake = linked_folder().with_extensions(extensions);
+        fake.dir("/home/u/e");
+        fake.file("/home/u/e/f", b"E");
+        fake.file("/home/u/a", b"a");
+        fake.file("/home/u/A", b"A");
+        let mut remote = fake.remote().await;
+        let c = cancel();
+        remote.rename(b"l/f", b"e/f", RenameMode::Replace, &c).await.unwrap();
+        assert_eq!((fake.data("/home/u/d/f"), fake.data("/home/u/e/f")), (None, Some(b"F".to_vec())));
+        assert_eq!(fake.requests(FXP_REALPATH).len(), 3, "{extensions:?}");
+        remote.rename(b"a", b"A", RenameMode::Replace, &c).await.unwrap();
+        assert_eq!((fake.data("/home/u/a"), fake.data("/home/u/A")), (None, Some(b"a".to_vec())));
+        assert_eq!(fake.open_handles(), 0, "{extensions:?}");
+    }
+}
+
+#[tokio::test]
+async fn rename_replacing_into_another_folder_stops_when_the_server_cannot_resolve_it() {
+    let fake = linked_folder();
+    fake.rule(
+        Rule::new(FXP_REALPATH, Action::Status(FX_PERMISSION_DENIED, "denied")).on("/home/u/l/").once(),
+    );
+    let mut remote = fake.remote().await;
+    assert_eq!(
+        err(remote.rename(b"d/f", b"l/f", RenameMode::Replace, &cancel()).await),
+        named(ErrorName::PermissionDenied, "/home/u/l/: permission denied")
+    );
+    assert_eq!(fake.data("/home/u/d/f"), Some(b"F".to_vec()));
+    assert_eq!(fake.requests(FXP_REMOVE), []);
+}
+
+#[tokio::test]
+async fn rename_replacing_without_a_start_folder_resolves_the_current_folder() {
+    let fake = Fake::new();
+    fake.rule(Rule::new(FXP_REALPATH, Action::Status(FX_FAILURE, "no")).once());
+    fake.file("/home/u/f", b"F");
+    fake.link("/home/u/l", ".");
+    let mut remote = fake.remote().await;
+    assert_eq!(remote.home(), b"");
+    fake.take_log();
+    remote.rename(b"f", b"l/f", RenameMode::Replace, &cancel()).await.unwrap();
+    let asked: Vec<_> = fake.requests(FXP_REALPATH).into_iter().map(|l| l.strings).collect();
+    assert_eq!(asked, [[b".".to_vec()], [b"l/".to_vec()]]);
+    assert_eq!(fake.requests(FXP_REMOVE), []);
+    assert_eq!(fake.data("/home/u/f"), Some(b"F".to_vec()));
+}
+
+#[tokio::test]
 async fn set_attributes() {
     let fake = Fake::new();
     fake.file("/home/u/f", b"");
@@ -1066,7 +1177,10 @@ async fn copy_with_copy_data() {
         b"/home/u/src".to_vec(),
         Node::File { data: b"0123456789".to_vec(), mode: 0o4751, mtime: 1, atime: 1 },
     );
-    fake.file("/home/u/longer", b"abcdefghijklmnopqrstuvwxyz");
+    fake.state().nodes.insert(
+        b"/home/u/longer".to_vec(),
+        Node::File { data: b"abcdefghijklmnopqrstuvwxyz".to_vec(), mode: 0o600, mtime: 1, atime: 1 },
+    );
     let mut remote = fake.remote().await;
     let c = cancel();
     remote.copy(b"src", b"new", false, RenameMode::NoReplace, &c).await.unwrap();
@@ -1086,24 +1200,59 @@ async fn copy_with_copy_data() {
     );
     remote.copy(b"src", b"longer", false, RenameMode::Replace, &c).await.unwrap();
     assert_eq!(fake.data("/home/u/longer"), Some(b"0123456789".to_vec()));
-    assert_eq!(fake.requests(FXP_OPEN)[3].pflags, Some(FXF_WRITE | FXF_CREAT));
-    assert!(fake.requests(FXP_OPEN).iter().all(|o| o.pflags.unwrap() & FXF_TRUNC == 0));
-    remote.copy(b"src", b"/home/u/src", false, RenameMode::Replace, &c).await.unwrap();
-    assert_eq!(fake.data("/home/u/src"), Some(b"0123456789".to_vec()));
+    let opens = fake.requests(FXP_OPEN);
+    assert_eq!(opens[3].strings, [b"/home/u/longer.partial".to_vec()]);
+    assert_eq!(opens[3].pflags, Some(FXF_WRITE | FXF_CREAT | FXF_EXCL));
+    assert_eq!(opens[3].attrs, Some(Attrs { permissions: Some(0o600), ..Attrs::default() }));
+    assert!(opens.iter().all(|o| o.pflags.unwrap() & FXF_TRUNC == 0));
+    assert_eq!(fake.requests(FXP_SETSTAT)[1].strings, [b"/home/u/longer.partial".to_vec()]);
+    let posix: Vec<_> =
+        fake.requests(FXP_EXTENDED).into_iter().filter(|l| l.ext == "posix-rename@openssh.com").collect();
+    assert_eq!(posix[0].strings, [b"/home/u/longer.partial".to_vec(), b"/home/u/longer".to_vec()]);
+    assert_eq!(fake.node("/home/u/longer.partial"), None);
+    remote.copy(b"src", b"fresh", false, RenameMode::Replace, &c).await.unwrap();
+    assert_eq!(fake.data("/home/u/fresh"), Some(b"0123456789".to_vec()));
+    assert_eq!(
+        fake.requests(FXP_OPEN)[5].attrs,
+        Some(Attrs { permissions: Some(0o751), ..Attrs::default() })
+    );
     no_open_handles(&fake).await;
+}
+
+#[tokio::test]
+async fn copy_onto_itself() {
+    let fake = Fake::new();
+    fake.file("/home/u/src", b"S");
+    fake.link("/home/u/l", "src");
+    let mut remote = fake.remote().await;
+    let c = cancel();
+    remote.copy(b"src", b"/home/u/src", false, RenameMode::Replace, &c).await.unwrap();
+    remote.copy(b"l", b"l", false, RenameMode::Replace, &c).await.unwrap();
+    assert_eq!(fake.data("/home/u/src"), Some(b"S".to_vec()));
+    assert_eq!(fake.node("/home/u/l"), Some(Node::Link { target: b"src".to_vec() }));
+    assert!(fake.requests(FXP_OPEN).is_empty());
+    assert_eq!(
+        err(remote.copy(b"src", b"src", false, RenameMode::NoReplace, &c).await),
+        named(ErrorName::AlreadyExists, "/home/u/src exists")
+    );
+    assert!(fake.requests(FXP_OPEN).is_empty());
 }
 
 #[tokio::test]
 async fn copy_replaces_a_link_instead_of_writing_through_it() {
     let fake = Fake::new();
-    fake.file("/home/u/src", b"S");
+    fake.state()
+        .nodes
+        .insert(b"/home/u/src".to_vec(), Node::File { data: b"S".to_vec(), mode: 0o640, mtime: 1, atime: 1 });
     fake.file("/home/u/other", b"O");
     fake.link("/home/u/l", "other");
     let mut remote = fake.remote().await;
     remote.copy(b"src", b"l", false, RenameMode::Replace, &cancel()).await.unwrap();
-    assert_eq!(fake.data("/home/u/l"), Some(b"S".to_vec()));
+    assert_eq!(
+        fake.node("/home/u/l"),
+        Some(Node::File { data: b"S".to_vec(), mode: 0o640, mtime: 5000, atime: 5000 })
+    );
     assert_eq!(fake.data("/home/u/other"), Some(b"O".to_vec()));
-    assert_eq!(fake.requests(FXP_REMOVE)[0].strings, [b"/home/u/l".to_vec()]);
 }
 
 #[tokio::test]
@@ -1131,7 +1280,7 @@ async fn copy_refusals() {
     );
     assert_eq!(
         err(remote.copy(b"f", b"no/x", false, RenameMode::Replace, &c).await),
-        named(ErrorName::NotFound, "/home/u/no/x: not found")
+        named(ErrorName::NotFound, "/home/u/no/x.partial: not found")
     );
     fake.rule(Rule::new(FXP_LSTAT, Action::Status(FX_PERMISSION_DENIED, "no")).on("/home/u/y").once());
     assert_eq!(
@@ -1181,4 +1330,112 @@ async fn a_failed_copy_leaves_no_half_copy_behind() {
     );
     assert_eq!(fake.data("/home/u/racy"), Some(b"R".to_vec()));
     no_open_handles(&fake).await;
+}
+
+#[tokio::test]
+async fn a_failed_replacing_copy_leaves_the_old_file_or_the_new_one() {
+    let fake = Fake::new();
+    fake.file("/home/u/src", b"new");
+    fake.file("/home/u/dst", b"old and longer");
+    fake.rule(Rule::new(FXP_SETSTAT, Action::Status(FX_FAILURE, "disk")).once());
+    let mut remote = fake.remote().await;
+    assert!(remote.copy(b"src", b"dst", false, RenameMode::Replace, &cancel()).await.is_err());
+    let left = String::from_utf8(fake.data("/home/u/dst").unwrap()).unwrap();
+    assert!(left == "old and longer" || left == "new", "{left:?}");
+}
+
+async fn until_gone(fake: &Fake, path: &str) {
+    for _ in 0..2500 {
+        if fake.node(path).is_none() {
+            return;
+        }
+        tokio::time::sleep(std::time::Duration::from_millis(2)).await;
+    }
+    panic!("{path} stays");
+}
+
+#[tokio::test]
+async fn a_replacing_copy_that_fails_at_any_step_keeps_the_old_file_and_no_temporary() {
+    for rule in [
+        Rule::ext("copy-data", Action::Status(FX_FAILURE, "disk")),
+        Rule::new(FXP_SETSTAT, Action::Status(FX_FAILURE, "disk")),
+        Rule::ext("posix-rename@openssh.com", Action::Status(FX_FAILURE, "disk")),
+    ] {
+        let fake = Fake::new();
+        fake.file("/home/u/src", b"new");
+        fake.file("/home/u/dst", b"old and longer");
+        fake.rule(rule.clone().once());
+        let mut remote = fake.remote().await;
+        let failure = err(remote.copy(b"src", b"dst", false, RenameMode::Replace, &cancel()).await);
+        assert_eq!(failure.1, "/home/u/dst.partial: disk", "{rule:?}");
+        assert_eq!(fake.data("/home/u/dst"), Some(b"old and longer".to_vec()), "{rule:?}");
+        assert_eq!(fake.node("/home/u/dst.partial"), None, "{rule:?}");
+        no_open_handles(&fake).await;
+    }
+}
+
+#[tokio::test]
+async fn a_replacing_copy_without_posix_rename_removes_the_old_file_then_renames() {
+    let fake = Fake::new().with_extensions(&[("copy-data", "1")]);
+    fake.file("/home/u/src", b"new");
+    fake.file("/home/u/dst", b"old and longer");
+    let mut remote = fake.remote().await;
+    remote.copy(b"src", b"dst", false, RenameMode::Replace, &cancel()).await.unwrap();
+    assert_eq!(fake.data("/home/u/dst"), Some(b"new".to_vec()));
+    assert_eq!(fake.node("/home/u/dst.partial"), None);
+    assert_eq!(fake.requests(FXP_REMOVE)[0].strings, [b"/home/u/dst".to_vec()]);
+    assert_eq!(
+        fake.requests(FXP_RENAME)[0].strings,
+        [b"/home/u/dst.partial".to_vec(), b"/home/u/dst".to_vec()]
+    );
+}
+
+#[tokio::test]
+async fn a_replacing_copy_never_writes_over_a_file_with_the_temporary_name() {
+    let fake = Fake::new();
+    fake.file("/home/u/src", b"new");
+    fake.file("/home/u/dst", b"old");
+    fake.file("/home/u/dst.partial", b"someone else's");
+    let mut remote = fake.remote().await;
+    assert_eq!(
+        err(remote.copy(b"src", b"dst", false, RenameMode::Replace, &cancel()).await),
+        named(ErrorName::AlreadyExists, "/home/u/dst.partial exists")
+    );
+    assert_eq!(fake.data("/home/u/dst"), Some(b"old".to_vec()));
+    assert_eq!(fake.data("/home/u/dst.partial"), Some(b"someone else's".to_vec()));
+    no_open_handles(&fake).await;
+}
+
+#[tokio::test]
+async fn a_canceled_copy_removes_what_it_wrote() {
+    for (mode, written) in
+        [(RenameMode::NoReplace, "/home/u/dst"), (RenameMode::Replace, "/home/u/dst.partial")]
+    {
+        let fake = Fake::new();
+        fake.file("/home/u/src", b"new");
+        if mode == RenameMode::Replace {
+            fake.file("/home/u/dst", b"old");
+        }
+        fake.rule(Rule::ext("copy-data", Action::Ignore).once());
+        let mut remote = fake.remote().await;
+        let c = cancel();
+        let trip = c.clone();
+        let watcher = fake.clone();
+        let stop = tokio::spawn(async move {
+            for _ in 0..2500 {
+                if watcher.requests(FXP_EXTENDED).iter().any(|l| l.ext == "copy-data") {
+                    trip.cancel();
+                    return;
+                }
+                tokio::time::sleep(std::time::Duration::from_millis(2)).await;
+            }
+            panic!("no copy-data");
+        });
+        assert_eq!(err(remote.copy(b"src", b"dst", false, mode, &c).await).0, ErrorName::Canceled);
+        stop.await.unwrap();
+        until_gone(&fake, written).await;
+        if mode == RenameMode::Replace {
+            assert_eq!(fake.data("/home/u/dst"), Some(b"old".to_vec()));
+        }
+    }
 }

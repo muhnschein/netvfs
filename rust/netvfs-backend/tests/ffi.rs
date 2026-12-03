@@ -1046,6 +1046,15 @@ fn uploads_and_downloads() {
     res(unsafe { (t().upload)(c.0, b(b"opts"), &raw const resume, &raw const io_more, ptr::null()) })
         .unwrap();
     assert_eq!(c.get(b"opts").unwrap(), b"options+more");
+    let mut l = Local { data: b"short".to_vec(), sequential: true, ..Local::default() };
+    let io_short = io(&mut l);
+    let o = NvbUploadOpts { expected_size: 9, ..truncate() };
+    let e = res(unsafe { (t().upload)(c.0, b(b"short"), &raw const o, &raw const io_short, ptr::null()) })
+        .unwrap_err();
+    assert_eq!(
+        (e.name.as_str(), e.message.as_str()),
+        ("Internal", "Local file changed during upload (5 of 9 bytes read)")
+    );
 
     let mut l = Local { data: b"abc".to_vec(), fail: true, ..Local::default() };
     let failing = io(&mut l);

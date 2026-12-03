@@ -3,9 +3,9 @@
 mod tree;
 
 use netvfs_vfs::{
-    Attributes, Backend, CancelToken, Capabilities, Capability, Credentials, Entry, ErrorName, IdentityKind,
-    ListOptions, ListSink, Params, Progress, Prompt, PromptRequest, Prompter, ReadHandle, RenameMode,
-    ServerIdentity, Sink, Source, SpaceInfo, Status, WriteHandle, WriteOptions,
+    Attributes, Backend, CancelToken, Capabilities, Capability, Credentials, Entry, ErrorName, ExactSource,
+    IdentityKind, ListOptions, ListSink, Params, Progress, Prompt, PromptRequest, Prompter, ReadHandle,
+    RenameMode, ServerIdentity, Sink, Source, SpaceInfo, Status, WriteHandle, WriteOptions,
 };
 use sha2::{Digest, Sha256};
 use std::collections::BTreeMap;
@@ -383,6 +383,7 @@ impl Backend for Mem {
         let session = self.enter("upload", cancel).await?;
         let (id, mut at) = session.tree().open_write(path, options)?;
         let total = options.expected_size.or_else(|| source.size());
+        let mut source = ExactSource::new(source, options);
         let mut buf = vec![0u8; CHUNK];
         let mut done = 0u64;
         loop {
