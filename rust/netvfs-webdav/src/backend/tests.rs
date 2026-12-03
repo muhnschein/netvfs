@@ -1595,6 +1595,28 @@ async fn a_request_the_server_drops_on_a_reused_connection_is_sent_again() {
 }
 
 #[tokio::test]
+async fn a_write_the_server_did_before_dropping_the_connection_is_not_sent_again() {
+    let fake = server(Cert::Trusted).await;
+    fake.put("/a", file(b"a"));
+    fake.put("/f", file(b"f"));
+    let mut w = signed_in(&fake, "").await;
+    let c = CancelToken::new();
+    fake.with(|s| s.drop_answer_to = Some(Method::from_bytes(b"MOVE").unwrap()));
+    let e = w.rename(b"/a", b"/b", RenameMode::NoReplace, &c).await.unwrap_err();
+    assert_eq!(e.name, ErrorName::ConnectionLost);
+    assert_eq!((fake.get("/a"), fake.get("/b")), (None, Some(file(b"a"))));
+    w.stat(b"/", false, &c).await.unwrap();
+    fake.with(|s| s.drop_answer_to = Some(Method::from_bytes(b"MKCOL").unwrap()));
+    assert_eq!(w.make_dir(b"/d", true, &c).await.unwrap_err().name, ErrorName::ConnectionLost);
+    assert_eq!(fake.get("/d"), Some(Node::Dir));
+    fake.with(|s| s.drop_answer_to = Some(Method::DELETE));
+    assert_eq!(w.remove_file(b"/f", &c).await.unwrap_err().name, ErrorName::ConnectionLost);
+    assert_eq!(fake.get("/f"), None);
+    let sent: Vec<String> = fake.methods().into_iter().filter(|m| m != "PROPFIND").collect();
+    assert_eq!(sent, ["MOVE", "MKCOL", "DELETE"]);
+}
+
+#[tokio::test]
 async fn alive_while_signed_in() {
     let fake = server(Cert::Trusted).await;
     let mut w = Webdav::with_anchors(anchors());

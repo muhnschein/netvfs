@@ -44,6 +44,7 @@ use netvfs_bridge_proto::{ErrorName, Lane, WireNearby};
 use own::OwnItems;
 use quota::Quota;
 use states::{StateReport, States};
+use std::cell::Cell;
 use std::collections::{BTreeMap, HashMap};
 use std::fmt;
 use std::future::Future;
@@ -225,6 +226,8 @@ pub struct Counters {
     pub discovering: bool,
     /// Heap trims: times the core went quiet, with no connection, job, request or handle left.
     pub trims: usize,
+    /// Whether consent file changes are watched; without, each call reads it first.
+    pub consent_watched: bool,
     /// Whether the maintenance of connections is due: only while some are open or closing.
     pub maintenance_armed: bool,
 }
@@ -420,6 +423,7 @@ pub(crate) struct Core {
     state_signal: StateSignal,
     sessions: BTreeMap<SessionId, Session>,
     idle_deadline: Option<Instant>,
+    consent_watched: Rc<Cell<bool>>,
     maintenance_deadline: Option<Instant>,
     quiet: bool,
     trims: usize,
@@ -458,8 +462,8 @@ pub(crate) async fn run(config: Config, deps: Deps) -> ExitCode {
     });
     crate::log::debug(format_args!("Listening on {:?}", deps.listen));
     let services = (deps.services)(CoreLink(tx.clone())).await;
-    watch_consent_file(&config, &tx);
-    let mut core = Core::new(config, deps.ffi, tx, services);
+    let consent_watched = watch_consent_file(&config, &tx);
+    let mut core = Core::new(config, deps.ffi, tx, services, consent_watched);
     let accounts = core.accounts.list().await;
     core.set_accounts(&accounts);
     core.run(&mut rx).await;
@@ -468,28 +472,38 @@ pub(crate) async fn run(config: Config, deps: Deps) -> ExitCode {
     ExitCode::SUCCESS
 }
 
-fn watch_consent_file(config: &Config, tx: &mpsc::UnboundedSender<Event>) {
+fn watch_consent_file(config: &Config, tx: &mpsc::UnboundedSender<Event>) -> Rc<Cell<bool>> {
+    let watched = Rc::new(Cell::new(false));
     match ConsentWatcher::new(&config.consent_file) {
         Ok(mut watcher) => {
-            let tx = tx.clone();
+            let (tx, flag) = (tx.clone(), Rc::clone(&watched));
+            flag.set(true);
             tokio::task::spawn_local(async move {
                 loop {
                     if let Err(e) = watcher.changed().await {
-                        crate::log::warning(format_args!("Consent changes are not seen any more: {e}"));
+                        crate::log::warning(format_args!("Consent changes are read before each call: {e}"));
                         break;
                     }
                     if tx.send(Event::ConsentFile).is_err() {
                         break;
                     }
                 }
+                flag.set(false);
             });
         }
-        Err(e) => crate::log::warning(format_args!("Consent changes are seen only after a restart: {e}")),
+        Err(e) => crate::log::warning(format_args!("Consent changes are read before each call: {e}")),
     }
+    watched
 }
 
 impl Core {
-    fn new(config: Config, ffi: Ffi, tx: mpsc::UnboundedSender<Event>, services: Services) -> Self {
+    fn new(
+        config: Config,
+        ffi: Ffi,
+        tx: mpsc::UnboundedSender<Event>,
+        services: Services,
+        consent_watched: Rc<Cell<bool>>,
+    ) -> Self {
         let worker_tx = tx.clone();
         let events = WorkerEvents::new(move |event| {
             drop(worker_tx.send(Event::Worker(event)));
@@ -533,6 +547,7 @@ impl Core {
             maintenance_deadline: None,
             quiet: true,
             trims: 0,
+            consent_watched,
             config,
         }
     }
@@ -617,6 +632,7 @@ impl Core {
             pools: self.book.pools().iter().count(),
             discovering: self.nearby.is_running(),
             trims: self.trims,
+            consent_watched: self.consent_watched.get(),
             maintenance_armed: self.maintenance_deadline.is_some(),
         }
     }
@@ -682,7 +698,10 @@ impl Core {
     }
 
     fn on_call(&mut self, sid: SessionId, reply: ReplyTo, call: Call) {
-        if !self.sessions.contains_key(&sid) {
+        if !self.consent_watched.get() {
+            self.reload_consent();
+        }
+        if self.sessions.get(&sid).is_none_or(|s| s.canceled) {
             return;
         }
         if call.needs_consent() && !self.consent.is_decided() {
