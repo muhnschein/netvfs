@@ -30,6 +30,8 @@ const NOT_A_KEY: &str = "The file is not a private key in OpenSSH or PEM format"
 const UNUSABLE: &str = "The file is not a key this app can use (Ed25519 or ECDSA in OpenSSH or PEM format)";
 const PROTECTED: &str = "The key is protected by a passphrase";
 const NOT_CORRECT: &str = "The passphrase is not correct";
+const ENCRYPTION: &str =
+    "The key's encryption is not supported; re-encrypt it with ssh-keygen -p, or generate a new key";
 
 struct Golden {
     file: String,
@@ -363,23 +365,45 @@ fn encrypted_pkcs8_keys_whose_protection_cannot_be_read_are_refused_before_the_p
     });
     let mut openssh_inside = format!("{PKCS8_ENCRYPTED_BEGIN}\n").into_bytes();
     openssh_inside.extend(fixture("ed25519-openssh-enc"));
-    for file in [
-        armoured("AAAA"),
-        armoured("MIIB!!!!"),
-        armoured(""),
-        armoured(&BASE64.encode(&unknown_kdf)),
-        pbes1,
-        openssh_inside,
+    let pkcs12 =
+        pkcs8_encrypted_der(&String::from_utf8(fixture("ecdsa256-pkcs8-pkcs12-3des")).unwrap()).unwrap();
+    let pkcs12_then_more = [&pkcs12[..], &[0]].concat();
+    let header = 2 + usize::from(pkcs12[1] & 0x7f);
+    let algorithm = &pkcs12[header..header + 2 + usize::from(pkcs12[header + 1])];
+    let algorithm_alone = [&[0x30, u8::try_from(algorithm.len()).unwrap()][..], algorithm].concat();
+    let fields_then_more = [&pkcs12[header..], &[0x02, 0x01, 0x00]].concat();
+    let fields_then_more =
+        [&[0x30, 0x81, u8::try_from(fields_then_more.len()).unwrap()][..], &fields_then_more].concat();
+    for (file, expected) in [
+        (armoured(&BASE64.encode(&pkcs12_then_more)), UNUSABLE),
+        (armoured(&BASE64.encode(&algorithm_alone)), UNUSABLE),
+        (armoured(&BASE64.encode(&fields_then_more)), UNUSABLE),
+        (armoured("AAAA"), UNUSABLE),
+        (armoured("MIIB!!!!"), UNUSABLE),
+        (armoured(""), UNUSABLE),
+        (armoured(&BASE64.encode(&unknown_kdf)), ENCRYPTION),
+        (pbes1, ENCRYPTION),
+        (fixture("ecdsa256-pkcs8-des3"), ENCRYPTION),
+        (fixture("ecdsa256-pkcs8-pkcs12-3des"), ENCRYPTION),
+        (openssh_inside, UNUSABLE),
     ] {
         for passphrase in [PASSPHRASE, b"", WRONG] {
             assert_eq!(
                 refusal(import(&file, passphrase)),
-                unsupported(UNUSABLE),
+                unsupported(expected),
                 "{}",
                 String::from_utf8_lossy(&file)
             );
         }
     }
+}
+
+#[test]
+fn keys_whose_encryption_cannot_be_opened_name_the_fix_instead_of_a_wrong_passphrase() {
+    let file = fixture("ecdsa256-pkcs8-sha1prf");
+    assert_eq!(refusal(import(&file, PASSPHRASE)), unsupported(ENCRYPTION));
+    assert_eq!(refusal(import(&file, WRONG)), unsupported(ENCRYPTION));
+    assert_eq!(refusal(import(&file, b"")), auth(PROTECTED));
 }
 
 #[test]
