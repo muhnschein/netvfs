@@ -855,6 +855,48 @@ async fn a_closing_server_ends_the_connection() {
 }
 
 #[tokio::test]
+async fn a_call_canceled_before_its_reply_arrives_leaves_the_session_signed_in() {
+    use netvfs_faults::{Action, Fault, Proxy, Side};
+    let fake = Fake::start(Cert::Trusted).await;
+    fake.put("/f", file(b"f"));
+    fake.put("/g", file(b"gg"));
+    let proxy = Proxy::start(fake.addr).unwrap();
+    let mut f = Ftps::with_anchors(anchors());
+    let c = CancelToken::new();
+    f.connect(&Params { port: i32::from(proxy.port()), ..params(&fake, &[]) }, &c).await.unwrap();
+    f.authenticate(&creds(USER, PASSWORD), None, &c).await.unwrap();
+    fake.with(|s| s.seen.clear());
+    proxy.arm(Fault { side: Side::ToClient, after: 0, action: Action::Stall, every: true });
+    let token = CancelToken::new();
+    let (canceled, ()) = tokio::join!(f.stat(b"/f", false, &token), async {
+        proxy.until(|t| t.tripped > 0).await;
+        token.cancel();
+    });
+    assert_eq!(canceled.unwrap_err().name, ErrorName::Canceled);
+    proxy.clear();
+    assert_eq!(f.stat(b"/g", false, &c).await.unwrap().size, Some(2));
+    assert_eq!(f.stat(b"/f", false, &c).await.unwrap().size, Some(1));
+    assert_eq!(fake.verbs(), ["MLST", "MLST", "MLST"]);
+    assert_eq!(fake.with(|s| s.connections), 1);
+}
+
+#[tokio::test]
+async fn a_reply_that_times_out_ends_the_connection() {
+    use netvfs_faults::{Action, Fault, Proxy, Side};
+    let fake = Fake::start(Cert::Trusted).await;
+    let proxy = Proxy::start(fake.addr).unwrap();
+    let mut f = Ftps::with_anchors(anchors());
+    let c = CancelToken::new();
+    f.connect(&Params { port: i32::from(proxy.port()), ..params(&fake, &[]) }, &c).await.unwrap();
+    f.authenticate(&creds(USER, PASSWORD), None, &c).await.unwrap();
+    proxy.arm(Fault { side: Side::ToClient, after: 0, action: Action::Stall, every: true });
+    assert_eq!(f.stat(b"/", false, &c).await.unwrap_err().name, ErrorName::Timeout);
+    proxy.clear();
+    let e = f.stat(b"/", false, &c).await.unwrap_err();
+    assert_eq!((e.name, e.detail.as_str()), (ErrorName::ConnectionLost, "an earlier command did not finish"));
+}
+
+#[tokio::test]
 async fn a_fresh_session_brings_tickets_when_uploads_used_them_up() {
     let fake = Fake::start(Cert::Trusted).await;
     fake.put("/d", Node::Dir);
