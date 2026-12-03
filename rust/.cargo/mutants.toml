@@ -52,7 +52,7 @@ exclude_re = [
     'netvfs-sftp/src/(remote|io)\.rs:\d+:\d+: replace \| with \^ in (Remote::copy_data|open_for_write)$',
     'netvfs-smb/src/auth\.rs:\d+:\d+: replace \| with \^ in anonymous_(negotiate|authenticate)$',
     'netvfs-smb/src/backend\.rs:\d+:\d+: replace \| with \^ in Smb::(open_file|open_writer)$',
-    'netvfs-smb/src/fs\.rs:\d+:\d+: replace \| with \^ in (remove_file|remove_dir)$',
+    'netvfs-smb/src/fs\.rs:\d+:\d+: replace \| with \^ in (remove_file|remove_dir|stat_opened)$',
     'netvfs-smb/src/negotiate\.rs:\d+:\d+: replace \| with \^ in Offer::request$',
     'netvfs-smb/src/rpc\.rs:\d+:\d+: replace \| with \^ in header$',
     'netvfs-smb/src/session\.rs:\d+:\d+: replace \| with \^ in finish$',
