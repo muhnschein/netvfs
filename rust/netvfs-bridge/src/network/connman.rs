@@ -63,7 +63,7 @@ impl Connman {
     }
 
     async fn connection(&self) -> Option<&Connection> {
-        self.0.conn.get_or_try_init(|| async { connect(&self.0.bus).await.ok_or(()) }).await.ok()
+        self.0.bus.connection(&self.0.conn, "network kind").await
     }
 
     async fn current(&self) -> String {
@@ -127,20 +127,6 @@ async fn ask_again(inner: &Weak<Inner>) -> bool {
         Some(inner) => Connman(inner).asked_again().await,
         None => false,
     }
-}
-
-async fn connect(bus: &Bus) -> Option<Connection> {
-    let builder = match bus {
-        Bus::System => zbus::connection::Builder::system(),
-        Bus::Address(address) => zbus::connection::Builder::address(address.as_str()),
-    };
-    let connected = match builder {
-        Ok(builder) => builder.build().await,
-        Err(e) => Err(e),
-    };
-    connected
-        .inspect_err(|e| crate::log::warning(format_args!("No system bus, so no network kind: {e}")))
-        .ok()
 }
 
 async fn services(conn: &Connection) -> Option<Services> {
