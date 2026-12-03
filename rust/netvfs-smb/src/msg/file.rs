@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: LGPL-2.1-or-later
-//! File commands: CREATE, CLOSE, FLUSH, READ, WRITE, IOCTL, QUERY_DIRECTORY (FileIdBothDirectoryInformation, MS-FSCC 2.4.17), QUERY_INFO (FileFsFullSizeInformation, MS-FSCC 2.5.4), SET_INFO (FileBasicInformation, FileRenameInformation, FileDispositionInformation).
+//! File commands: CREATE, CLOSE, FLUSH, READ, WRITE, IOCTL, QUERY_DIRECTORY (FileIdBothDirectoryInformation, MS-FSCC 2.4.17), QUERY_INFO (FileFsFullSizeInformation, MS-FSCC 2.5.4; FileAttributeTagInformation, MS-FSCC 2.4.6), SET_INFO (FileBasicInformation, FileRenameInformation, FileDispositionInformation).
 
 use super::body_reader;
 use crate::error::{Result, protocol};
@@ -449,9 +449,39 @@ pub fn parse_id_both_directory(buf: &[u8]) -> Result<Vec<DirEntry>> {
 /// # Errors
 /// An output length above 32 bits.
 pub fn query_fs_info_request(file_id: &FileId, class: u8, out_len: usize) -> Result<Vec<u8>> {
+    query_info_request(file_id, 2, class, out_len)
+}
+
+/// QUERY_INFO request body for a file information class.
+///
+/// # Errors
+/// An output length above 32 bits.
+pub fn query_file_info_request(file_id: &FileId, class: u8, out_len: usize) -> Result<Vec<u8>> {
+    query_info_request(file_id, 1, class, out_len)
+}
+
+fn query_info_request(file_id: &FileId, info_type: u8, class: u8, out_len: usize) -> Result<Vec<u8>> {
     let mut w = Writer::new();
-    w.u16(41).u8(2).u8(class).u32(to_u32(out_len)?).u16(0).u16(0).u32(0).u32(0).u32(0).bytes(file_id);
+    w.u16(41).u8(info_type).u8(class).u32(to_u32(out_len)?).u16(0).u16(0).u32(0).u32(0).u32(0).bytes(file_id);
     Ok(w.into_vec())
+}
+
+/// FileAttributeTagInformation.
+pub const ATTRIBUTE_TAG_INFORMATION: u8 = 35;
+/// Size of FileAttributeTagInformation.
+pub const ATTRIBUTE_TAG_LEN: usize = 8;
+
+/// The ReparseTag of a FileAttributeTagInformation (MS-FSCC 2.4.6) QUERY_INFO response.
+///
+/// # Errors
+/// A malformed body or buffer.
+pub fn attribute_tag_response(msg: &[u8]) -> Result<u32> {
+    let mut r = body_reader(msg, 9, "QUERY_INFO response")?;
+    let offset = usize::from(r.u16()?);
+    let len = from_u32(r.u32()?)?;
+    let mut b = Reader::new(slice_at(msg, offset, len)?);
+    b.skip(4)?;
+    b.u32()
 }
 
 /// FileFsFullSizeInformation.
@@ -824,6 +854,22 @@ mod tests {
         long.extend_from_slice(&[0; 8]);
         assert_eq!(fs_full_size_response(&long).unwrap().total_units, 1000);
         fs_full_size_response(&msg[..msg.len() - 1]).unwrap_err();
+    }
+
+    #[test]
+    fn attribute_tag() {
+        let q = query_file_info_request(&[5; 16], ATTRIBUTE_TAG_INFORMATION, ATTRIBUTE_TAG_LEN).unwrap();
+        assert_eq!(&q[..8], &[41, 0, 1, 35, 8, 0, 0, 0]);
+        assert_eq!(&q[24..], &[5; 16]);
+        let mut body = vec![9, 0, 72, 0, 8, 0, 0, 0];
+        body.extend_from_slice(&0x400u32.to_le_bytes());
+        body.extend_from_slice(&0x8000_0013u32.to_le_bytes());
+        let msg = resp(Command::QueryInfo, &body);
+        assert_eq!(attribute_tag_response(&msg).unwrap(), 0x8000_0013);
+        let mut short = msg.clone();
+        short[68] = 7;
+        attribute_tag_response(&short).unwrap_err();
+        attribute_tag_response(&msg[..msg.len() - 1]).unwrap_err();
     }
 
     #[test]

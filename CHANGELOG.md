@@ -25,6 +25,7 @@
 - After the server drops a share or ends the session (for example a Samba "close-share" or an expired session), the connection is replaced at once instead of every call failing for about a minute.
 - Removing a folder that another computer still has open is no longer reported as failed.
 - A folder listing stops with an error after 200,000 entries, as on WebDAV and FTPS, so a faulty server can no longer keep a listing running and growing forever.
+- Files that Windows stores in a special way, such as deduplicated files or OneDrive placeholders, now show as files or folders when opened or checked directly, as they do in the folder listing, instead of as links.
 - On Windows servers, removing or renaming a junction or symbolic link now removes or renames the link itself. Before, removing a junction could delete the files in the folder it points to, and renaming one moved that folder; symbolic links could not be removed or renamed at all. Opening a symbolic link now says that following it is not supported instead of failing with an unknown error.
 
 ### Security
