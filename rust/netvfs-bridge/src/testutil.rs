@@ -202,6 +202,16 @@ impl TestBus {
         &self.address
     }
 
+    /// A path that becomes this bus once it links to the bus socket.
+    pub fn link(&self, dir: &TempDir) -> (String, impl FnOnce()) {
+        let socket =
+            self.address.strip_prefix("unix:path=").and_then(|a| a.split(',').next()).expect("socket path");
+        let (socket, link) = (PathBuf::from(socket), dir.path().join("bus"));
+        (format!("unix:path={}", link.display()), move || {
+            std::os::unix::fs::symlink(socket, link).expect("bus link");
+        })
+    }
+
     /// A new connection to the bus.
     pub async fn connect(&self) -> zbus::Connection {
         zbus::connection::Builder::address(self.address())
