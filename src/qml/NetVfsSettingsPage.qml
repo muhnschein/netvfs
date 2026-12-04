@@ -277,7 +277,7 @@ Page {
             width: parent.width
 
             PageHeader {
-                title: page.agent ? page.agent.accountsHeaderText : ""
+                title: page._storedName !== "" ? page._storedName : (page.agent ? page.agent.accountsHeaderText : "")
             }
 
             Column {

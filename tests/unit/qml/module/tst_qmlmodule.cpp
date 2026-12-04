@@ -209,6 +209,19 @@ private slots:
         QVERIFY(body.contains(QStringLiteral("placeholderText: label")));
     }
 
+    void settingsHeaderNamesTheAccount()
+    {
+        const QString code = codeOf(SourceDir + QStringLiteral("/src/qml/NetVfsSettingsPage.qml"));
+        static const QRegularExpression header(QStringLiteral("PageHeader\\s*\\{\\s*title:([^\\n]*)"));
+        const QRegularExpressionMatch match = header.match(code);
+        QVERIFY(match.hasMatch());
+        const QString title = match.captured(1);
+        QVERIFY2(title.contains(QStringLiteral("_storedName")), qPrintable(title));
+        QVERIFY2(title.contains(QStringLiteral("accountsHeaderText")), qPrintable(title));
+        QVERIFY(code.contains(QStringLiteral("_storedName = account.displayName")));
+        QVERIFY(code.contains(QStringLiteral("_storedName = name")));
+    }
+
     void qmllintAccepts_data()
     {
         QTest::addColumn<QString>("file");
