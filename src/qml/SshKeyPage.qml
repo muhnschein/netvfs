@@ -172,8 +172,10 @@ Dialog {
                     id: installPasswordField
 
                     width: parent.width
-                    //% "Password for this one sign-in (not stored)"
+                    //% "Server password"
                     label: qsTrId("settings-accounts-netvfs-la-install_password")
+                    //% "Used once to install the key, not stored"
+                    description: qsTrId("settings-accounts-netvfs-la-install_password_description")
                     placeholderText: label
                     enabled: dialog._installState !== SshKeyTool.Installing
                 }
