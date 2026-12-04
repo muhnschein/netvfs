@@ -154,7 +154,7 @@ Page {
 
     function _updateCredentials() {
         save(false)
-        credentialsUpdater.replaceWithCredentialsUpdatePage(agent.accountId)
+        credentialsUpdater.pushCredentialsUpdatePage(agent.accountId)
     }
 
     function _testService() {

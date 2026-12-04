@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Cancel or Back in Update sign-in details now returns to the account's settings page instead of the Accounts list.
 - A copy between two servers that you cancel now ends as canceled, not with an error such as a lost connection.
 - Drives and the network kind no longer stay unavailable until the bridge restarts when the first look at them came too early after boot.
 - The background service no longer wakes the phone every 5 seconds while an app stays connected without any open server connection.

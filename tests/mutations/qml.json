@@ -264,5 +264,12 @@
     "search": "    m_saveFailed = false;\n    endResetModel();",
     "replace": "    endResetModel();",
     "test": "dbus-run-session -- build/tests/unit/qml/descriptors/tst_qmldescriptors"
+  },
+  {
+    "name": "update sign-in details replaces the settings page, so Cancel lands on the Accounts list",
+    "file": "src/qml/NetVfsSettingsPage.qml",
+    "search": "credentialsUpdater.pushCredentialsUpdatePage(agent.accountId)",
+    "replace": "credentialsUpdater.replaceWithCredentialsUpdatePage(agent.accountId)",
+    "test": "build/tests/unit/qml/module/tst_qmlmodule"
   }
 ]

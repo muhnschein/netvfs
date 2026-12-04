@@ -189,6 +189,13 @@ private slots:
                 .contains(QStringLiteral("NetVfsConsentPage {\n    openRequest: true\n}")));
     }
 
+    void credentialsUpdateIsPushedAboveSettings()
+    {
+        const QString code = codeOf(SourceDir + QStringLiteral("/src/qml/NetVfsSettingsPage.qml"));
+        QCOMPARE(code.count(QStringLiteral("CredentialsUpdatePage(")), 1);
+        QVERIFY(code.contains(QStringLiteral("credentialsUpdater.pushCredentialsUpdatePage(agent.accountId)")));
+    }
+
     void qmllintAccepts_data()
     {
         QTest::addColumn<QString>("file");
