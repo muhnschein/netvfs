@@ -6,6 +6,7 @@ Item {
 
     property Flickable flickable
     property bool following
+    readonly property bool scrolling: animation.running
 
     function follow() {
         following = true
@@ -17,11 +18,21 @@ Item {
         animation.stop()
     }
 
+    function _end() {
+        return flickable.originY + Math.max(0, flickable.contentHeight - flickable.height)
+    }
+
     function _scroll() {
-        var end = flickable.originY + Math.max(0, flickable.contentHeight - flickable.height)
+        var end = _end()
         if (following && flickable.contentY < end) {
             animation.to = end
             animation.restart()
+        }
+    }
+
+    function _stopped() {
+        if (following && flickable.contentY >= _end() - 1) {
+            following = false
         }
     }
 
@@ -38,5 +49,6 @@ Item {
         property: "contentY"
         duration: 160
         easing.type: Easing.InOutQuad
+        onStopped: root._stopped()
     }
 }

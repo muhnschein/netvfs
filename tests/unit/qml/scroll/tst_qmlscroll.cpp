@@ -18,6 +18,8 @@ const QByteArray SettingsLikePage = QByteArrayLiteral(
         "    id: view\n"
         "    property string testState\n"
         "    property int resultLines\n"
+        "    property int growth\n"
+        "    property alias revealScrolling: reveal.scrolling\n"
         "    width: 480\n"
         "    height: 200\n"
         "    contentHeight: column.height + 24\n"
@@ -33,6 +35,7 @@ const QByteArray SettingsLikePage = QByteArrayLiteral(
         "    Column {\n"
         "        id: column\n"
         "        width: parent.width\n"
+        "        Item { width: 1; height: view.growth }\n"
         "        Item { width: 1; height: 400 }\n"
         "        Item { width: 1; height: 36; visible: view.testState === \"running\" }\n"
         "        Item { width: 1; height: view.resultLines * 36; visible: view.testState === \"done\" }\n"
@@ -54,8 +57,20 @@ private slots:
         QQuickWindow::setSceneGraphBackend(QSGRendererInterface::Software);
     }
 
-    void followsResultThatGrowsAfterTheScrollStarted()
+    void revealsResultThenLeavesLaterGrowthAlone_data()
     {
+        QTest::addColumn<int>("resultLines");
+        QTest::addColumn<qreal>("finalHeight");
+        QTest::addColumn<qreal>("end");
+        QTest::newRow("result grows after the scroll started") << 2 << 496.0 << 296.0;
+        QTest::newRow("result as tall as the busy row") << 1 << 460.0 << 260.0;
+    }
+
+    void revealsResultThenLeavesLaterGrowthAlone()
+    {
+        QFETCH(int, resultLines);
+        QFETCH(qreal, finalHeight);
+        QFETCH(qreal, end);
         QTemporaryDir dir;
         QVERIFY(dir.isValid());
         QVERIFY(QFile::copy(SourceDir + QStringLiteral("/src/qml/ScrollToEnd.qml"),
@@ -79,9 +94,15 @@ private slots:
         QVERIFY(QMetaObject::invokeMethod(view, "startTest"));
         QTRY_COMPARE(view->property("contentHeight").toReal(), 460.0);
 
-        QVERIFY(QMetaObject::invokeMethod(view, "finishTest", Q_ARG(QVariant, 2)));
-        QTRY_COMPARE(view->property("contentHeight").toReal(), 496.0);
-        QTRY_COMPARE(view->property("contentY").toReal(), 296.0);
+        QVERIFY(QMetaObject::invokeMethod(view, "finishTest", Q_ARG(QVariant, resultLines)));
+        QTRY_COMPARE(view->property("contentHeight").toReal(), finalHeight);
+        QTRY_COMPARE(view->property("contentY").toReal(), end);
+        QTRY_VERIFY(!view->property("revealScrolling").toBool());
+
+        view->setProperty("growth", 60);
+        QTRY_COMPARE(view->property("contentHeight").toReal(), finalHeight + 60);
+        QVERIFY(!view->property("revealScrolling").toBool());
+        QCOMPARE(view->property("contentY").toReal(), end);
     }
 };
 

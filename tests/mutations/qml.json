@@ -278,5 +278,12 @@
     "search": "        onContentHeightChanged: root._scroll()\n",
     "replace": "",
     "test": "build/tests/unit/qml/scroll/tst_qmlscroll"
+  },
+  {
+    "name": "test result reveal keeps following after it reached the end",
+    "file": "src/qml/ScrollToEnd.qml",
+    "search": "        if (following && flickable.contentY >= _end() - 1) {\n            following = false\n",
+    "replace": "        if (following && flickable.contentY >= _end() - 1) {\n",
+    "test": "build/tests/unit/qml/scroll/tst_qmlscroll"
   }
 ]
