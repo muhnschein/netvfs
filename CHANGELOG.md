@@ -51,6 +51,7 @@
 - A server that will not set up protected transfers (PBSZ) is now reported as not protecting file transfers, instead of the account asking for a new password.
 - Cancelling a request while the server has not answered yet no longer breaks the connection, so the next request goes on without signing in again.
 - Servers reached at an IPv6 link-local address (fe80::…%wlan0) now list folders and transfer files, not only sign in.
+- A listing or transfer no longer fails with a lost connection when the server is briefly out of free data ports, as can happen with two transfers at once: the app asks for a port again.
 
 ### SFTP, SMB, WebDAV and FTPS
 
