@@ -31,7 +31,8 @@ public:
 
     virtual Result generate(SshKeyMaterial *out) = 0;
     // Accepts Ed25519 and ECDSA in OpenSSH, PKCS#8 or SEC1 format. AuthFailed when encrypted and
-    // `passphrase` missing or wrong; Unsupported for other types and formats.
+    // `passphrase` missing or wrong; Unsupported for other types and formats and, with detail
+    // KeyTooCostlyDetail, for keys that would take too long to open.
     virtual Result importKey(const QByteArray &fileContents, const QByteArray &passphrase,
                              SshKeyMaterial *out) = 0;
     virtual Result describe(const QByteArray &privateKey, SshKeyMaterial *out) = 0;
@@ -42,6 +43,9 @@ NETVFS_EXPORT extern const char KeySecretPrefix[];
 NETVFS_EXPORT QByteArray encodeKeySecret(const QByteArray &privateKey);
 NETVFS_EXPORT bool isKeySecret(const QByteArray &secret);
 NETVFS_EXPORT bool decodeKeySecret(const QByteArray &secret, QByteArray *privateKey);
+
+// Result::detail() of importKey refusing a key that would take too long to open.
+NETVFS_EXPORT extern const char KeyTooCostlyDetail[];
 
 // On an authenticated backend: creates ".ssh" (0700), appends `publicLine` to
 // ".ssh/authorized_keys" (0600) unless present. File replaced via .partial and rename.

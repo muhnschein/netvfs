@@ -8,6 +8,7 @@
 namespace NetVfs {
 
 const char KeySecretPrefix[] = "netvfs-key-v1:";
+const char KeyTooCostlyDetail[] = "too costly";
 
 namespace {
 const char SshDir[] = ".ssh";

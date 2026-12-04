@@ -16,6 +16,7 @@ enum class Activity {
 
 QString userErrorText(NetVfs::Error error, Activity activity = Activity::Connect);
 QString backendMissingText();
+QString keyTooCostlyText();
 
 }
 #endif

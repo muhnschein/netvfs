@@ -320,5 +320,19 @@
     "search": "credentialsUpdater.pushCredentialsUpdatePage(agent.accountId)",
     "replace": "credentialsUpdater.replaceWithCredentialsUpdatePage(agent.accountId)",
     "test": "build/tests/unit/qml/module/tst_qmlmodule"
+  },
+  {
+    "name": "too costly key headed as an unsupported key type",
+    "file": "src/qml/sshkeytool.cpp",
+    "search": "    if (result.detail() == QLatin1String(KeyTooCostlyDetail)) {",
+    "replace": "    if (result.detail() == QLatin1String(\"\")) {",
+    "test": "build/tests/unit/qml/keytool/tst_qmlkeytool"
+  },
+  {
+    "name": "too costly key repeats its headline as the detail line",
+    "file": "src/qml/sshkeytool.cpp",
+    "search": "        setFailed(keyTooCostlyText(), QString());",
+    "replace": "        setFailed(keyTooCostlyText(), result.message());",
+    "test": "build/tests/unit/qml/keytool/tst_qmlkeytool"
   }
 ]
