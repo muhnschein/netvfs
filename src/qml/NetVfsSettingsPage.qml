@@ -218,8 +218,13 @@ Page {
 
     function _contentHeightChanged() {
         if (_revealTestResult) {
-            _revealTestResult = false
             flickable.scrollToBottom()
+        }
+    }
+
+    onStatusChanged: {
+        if (status !== PageStatus.Active) {
+            _revealTestResult = false
         }
     }
 
