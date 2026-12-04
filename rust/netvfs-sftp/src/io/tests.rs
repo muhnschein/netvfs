@@ -485,16 +485,17 @@ async fn download_keeps_sixteen_reads_in_flight() {
 async fn download_finds_the_end_once_the_rest_has_come() {
     let (fake, remote) = setup().await;
     fake.file("/home/u/f", b"01234567");
-    fake.rule(Rule::new(FXP_READ, Action::Delay(Duration::from_millis(200))).once());
-    let watcher = fake.clone();
-    let seen = tokio::spawn(async move {
-        eventually(|| watcher.requests(FXP_READ).len() >= 2).await;
-        tokio::time::sleep(Duration::from_millis(50)).await;
-        watcher.requests(FXP_READ).len()
-    });
-    let (data, _) = download(&remote, b"/home/u/f", 0, None).await.unwrap();
-    assert_eq!(data, b"01234567");
-    assert_eq!(seen.await.unwrap(), 2);
+    fake.rule(Rule::new(FXP_READ, Action::Hold).once());
+    let sent_while_held = async {
+        eventually(|| !fake.requests(FXP_READ).is_empty()).await;
+        remote.client().stat(b"/home/u/f", true, &cancel()).await.unwrap();
+        let sent = reads(&fake);
+        fake.release();
+        sent
+    };
+    let (downloaded, sent) = tokio::join!(download(&remote, b"/home/u/f", 0, None), sent_while_held);
+    assert_eq!(downloaded.unwrap().0, b"01234567");
+    assert_eq!(sent, [(0, 4), (4, 4)]);
     assert_eq!(reads(&fake), [(0, 4), (4, 4), (8, 4)]);
 }
 
