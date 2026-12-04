@@ -162,6 +162,7 @@ Page {
     }
 
     function _startTest() {
+        testReveal.cancel()
         _testState = "running"
         _testText = ""
         _testDetail = ""
@@ -210,6 +211,13 @@ Page {
         _testText = text
         _testDetail = detail
         _testOffersUpdate = offerUpdate
+        testReveal.follow()
+    }
+
+    onStatusChanged: {
+        if (status !== PageStatus.Active) {
+            testReveal.cancel()
+        }
     }
 
     onPageContainerChanged: {
@@ -244,6 +252,12 @@ Page {
         id: credentialsUpdater
     }
 
+    ScrollToEnd {
+        id: testReveal
+
+        flickable: settingsFlickable
+    }
+
     Component {
         id: consentComponent
 
@@ -251,6 +265,8 @@ Page {
     }
 
     SilicaFlickable {
+        id: settingsFlickable
+
         anchors.fill: parent
         contentHeight: column.height + Theme.paddingLarge
 

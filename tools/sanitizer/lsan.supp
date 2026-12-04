@@ -10,3 +10,9 @@ leak:libaccounts-glib.so
 # Only allocations made inside QThread's constructor match; a QThread object
 # leaked by netvfs code is allocated by that code and still reported.
 leak:QThread::QThread
+# Qt 5.15 offscreen platform plugin: the QScreen it adds at startup is never
+# removed at exit, so it and the connections QQuickWindow makes to it leak
+# in every GUI test under QT_QPA_PLATFORM=offscreen (a bare QGuiApplication
+# shows it). Only allocations made from inside the plugin match; objects
+# hanging off that screen are reported as indirect and go with it.
+leak:libqoffscreen.so

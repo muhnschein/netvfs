@@ -266,6 +266,27 @@
     "test": "dbus-run-session -- build/tests/unit/qml/descriptors/tst_qmldescriptors"
   },
   {
+    "name": "test result reveal keeps its first target while it runs, like Silica scrollToBottom",
+    "file": "src/qml/ScrollToEnd.qml",
+    "search": "            animation.restart()",
+    "replace": "            animation.start()",
+    "test": "build/tests/unit/qml/scroll/tst_qmlscroll"
+  },
+  {
+    "name": "test result reveal ignores content laid out after the test ends",
+    "file": "src/qml/ScrollToEnd.qml",
+    "search": "        onContentHeightChanged: root._scroll()\n",
+    "replace": "",
+    "test": "build/tests/unit/qml/scroll/tst_qmlscroll"
+  },
+  {
+    "name": "test result reveal keeps following after it reached the end",
+    "file": "src/qml/ScrollToEnd.qml",
+    "search": "        if (following && flickable.contentY >= _end() - 1) {\n            following = false\n",
+    "replace": "        if (following && flickable.contentY >= _end() - 1) {\n",
+    "test": "build/tests/unit/qml/scroll/tst_qmlscroll"
+  },
+  {
     "name": "install password label too long for the phone",
     "file": "src/qml/SshKeyPage.qml",
     "search": "//% \"Server password\"",
