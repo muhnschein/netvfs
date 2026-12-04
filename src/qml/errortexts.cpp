@@ -147,4 +147,10 @@ QString backendMissingText()
     return qtTrId("settings-accounts-netvfs-la-error_backend_missing");
 }
 
+QString keyTooCostlyText()
+{
+    //% "Opening this key would take too long on this device. Protect it with fewer rounds, or generate a new key."
+    return qtTrId("settings-accounts-netvfs-la-error_key_too_costly");
+}
+
 }

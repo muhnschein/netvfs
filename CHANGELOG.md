@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- On the SSH key page, the password field for installing the key now has a short label that fits the screen, and "used once, not stored" is shown under it.
+- The settings page of an account now shows the account's name in its header instead of "Accounts".
+- Cancel or Back in Update sign-in details now returns to the account's settings page instead of the Accounts list.
 - A copy between two servers that you cancel now ends as canceled, not with an error such as a lost connection.
 - Drives and the network kind no longer stay unavailable until the bridge restarts when the first look at them came too early after boot.
 - The background service no longer wakes the phone every 5 seconds while an app stays connected without any open server connection.
@@ -10,6 +13,7 @@
 ### SFTP
 
 - Importing an encrypted PEM key that uses an older kind of encryption the app cannot open now says so and how to fix it, instead of claiming the passphrase is wrong.
+- Importing a key that would take too long to open now says so, instead of claiming the key type is not supported.
 - Jumping around in a file, such as scrubbing through a video, no longer drops the connection on a slow network.
 - A folder listing stops with "The folder has too many entries" after 200,000 entries, as with WebDAV and FTPS, instead of running on for as long as a faulty server keeps sending.
 - Uploading a file dated before 1970 or after 2106 now fails with a clear error before anything is written, instead of storing the file dated 1 January 1970.
@@ -51,6 +55,7 @@
 - A server that will not set up protected transfers (PBSZ) is now reported as not protecting file transfers, instead of the account asking for a new password.
 - Cancelling a request while the server has not answered yet no longer breaks the connection, so the next request goes on without signing in again.
 - Servers reached at an IPv6 link-local address (fe80::…%wlan0) now list folders and transfer files, not only sign in.
+- A listing or transfer no longer fails with a lost connection when the server is briefly out of free data ports, as can happen with two transfers at once: the app asks for a port again.
 
 ### SFTP, SMB, WebDAV and FTPS
 

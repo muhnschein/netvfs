@@ -40,6 +40,8 @@ pub const MAX_PBKDF2_ITERATIONS: u32 = 1_000_000;
 pub const MAX_SCRYPT_MEMORY: u64 = 64 * 1024 * 1024;
 /// Most scrypt parallelism p (openssl: 1); each multiplies the time.
 pub const MAX_SCRYPT_PARALLELISM: u16 = 4;
+/// Detail of the `Unsupported` refusal of a key over these caps.
+pub const TOO_COSTLY_DETAIL: &str = "too costly";
 
 /// `SshKeyMaterial`: the private key unencrypted in OpenSSH format, its
 /// algorithm, the public line and the fingerprint.
@@ -108,6 +110,7 @@ fn too_costly() -> Status {
     Status::unsupported(
         "Opening this key would take too long; protect it with fewer rounds, or generate a new key",
     )
+    .with_detail(TOO_COSTLY_DETAIL)
 }
 
 fn check_bcrypt_cost(kdf: &Kdf) -> Result<(), Status> {

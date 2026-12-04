@@ -189,6 +189,46 @@ private slots:
                 .contains(QStringLiteral("NetVfsConsentPage {\n    openRequest: true\n}")));
     }
 
+    void installPasswordLabelFits()
+    {
+        const QString source = readFile(SourceDir + QStringLiteral("/src/qml/SshKeyPage.qml"));
+        static const QRegularExpression field(
+                    QStringLiteral("PasswordField\\s*\\{\\s*id: installPasswordField(.*?)\\n {16}\\}"),
+                    QRegularExpression::DotMatchesEverythingOption);
+        const QRegularExpressionMatch match = field.match(source);
+        QVERIFY(match.hasMatch());
+        const QString body = match.captured(1);
+        static const QRegularExpression labelText(QStringLiteral("//% \"([^\"]*)\"\\n\\s*label:"));
+        static const QRegularExpression descriptionText(QStringLiteral("//% \"([^\"]*)\"\\n\\s*description:"));
+        const QRegularExpressionMatch label = labelText.match(body);
+        const QRegularExpressionMatch description = descriptionText.match(body);
+        QVERIFY(label.hasMatch());
+        QVERIFY(description.hasMatch());
+        QVERIFY2(label.captured(1).size() <= 20, qPrintable(label.captured(1)));
+        QVERIFY2(description.captured(1).contains(QStringLiteral("not stored")), qPrintable(description.captured(1)));
+        QVERIFY(body.contains(QStringLiteral("placeholderText: label")));
+    }
+
+    void settingsHeaderNamesTheAccount()
+    {
+        const QString code = codeOf(SourceDir + QStringLiteral("/src/qml/NetVfsSettingsPage.qml"));
+        static const QRegularExpression header(QStringLiteral("PageHeader\\s*\\{\\s*title:([^\\n]*)"));
+        const QRegularExpressionMatch match = header.match(code);
+        QVERIFY(match.hasMatch());
+        const QString title = match.captured(1);
+        QVERIFY2(title.contains(QStringLiteral("_storedName")), qPrintable(title));
+        QVERIFY2(title.contains(QStringLiteral("accountsHeaderText")), qPrintable(title));
+        QVERIFY(code.contains(QStringLiteral("_storedName = account.displayName")));
+        QVERIFY(code.contains(QStringLiteral("_storedName = name")));
+    }
+
+    void credentialsUpdateIsPushedAboveSettings()
+    {
+        const QString code = codeOf(SourceDir + QStringLiteral("/src/qml/NetVfsSettingsPage.qml"));
+        QCOMPARE(code.count(QStringLiteral("CredentialsUpdatePage(")), 1);
+        QVERIFY(code.contains(QStringLiteral("credentialsUpdater.pushCredentialsUpdatePage(agent.accountId)")));
+    }
+
     void qmllintAccepts_data()
     {
         QTest::addColumn<QString>("file");

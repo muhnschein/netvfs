@@ -264,5 +264,75 @@
     "search": "    m_saveFailed = false;\n    endResetModel();",
     "replace": "    endResetModel();",
     "test": "dbus-run-session -- build/tests/unit/qml/descriptors/tst_qmldescriptors"
+  },
+  {
+    "name": "install password label too long for the phone",
+    "file": "src/qml/SshKeyPage.qml",
+    "search": "//% \"Server password\"",
+    "replace": "//% \"Password for this one sign-in\"",
+    "test": "build/tests/unit/qml/module/tst_qmlmodule"
+  },
+  {
+    "name": "install password field has no not-stored description",
+    "file": "src/qml/SshKeyPage.qml",
+    "search": "                    //% \"Used once to install the key, not stored\"\n                    description: qsTrId(\"settings-accounts-netvfs-la-install_password_description\")\n",
+    "replace": "",
+    "test": "build/tests/unit/qml/module/tst_qmlmodule"
+  },
+  {
+    "name": "install password description does not say not stored",
+    "file": "src/qml/SshKeyPage.qml",
+    "search": "//% \"Used once to install the key, not stored\"",
+    "replace": "//% \"Used to install the key\"",
+    "test": "build/tests/unit/qml/module/tst_qmlmodule"
+  },
+  {
+    "name": "install password placeholder differs from the label",
+    "file": "src/qml/SshKeyPage.qml",
+    "search": "                    placeholderText: label\n",
+    "replace": "                    placeholderText: \"\"\n",
+    "test": "build/tests/unit/qml/module/tst_qmlmodule"
+  },
+  {
+    "name": "settings header shows Accounts instead of the account name",
+    "file": "src/qml/NetVfsSettingsPage.qml",
+    "search": "title: page._storedName !== \"\" ? page._storedName : (page.agent ? page.agent.accountsHeaderText : \"\")",
+    "replace": "title: page.agent ? page.agent.accountsHeaderText : \"\"",
+    "test": "build/tests/unit/qml/module/tst_qmlmodule"
+  },
+  {
+    "name": "settings header has no fallback when the name is empty",
+    "file": "src/qml/NetVfsSettingsPage.qml",
+    "search": "title: page._storedName !== \"\" ? page._storedName : (page.agent ? page.agent.accountsHeaderText : \"\")",
+    "replace": "title: page._storedName",
+    "test": "build/tests/unit/qml/module/tst_qmlmodule"
+  },
+  {
+    "name": "settings header keeps the old name after a rename",
+    "file": "src/qml/NetVfsSettingsPage.qml",
+    "search": "            _storedName = name\n",
+    "replace": "",
+    "test": "build/tests/unit/qml/module/tst_qmlmodule"
+  },
+  {
+    "name": "update sign-in details replaces the settings page, so Cancel lands on the Accounts list",
+    "file": "src/qml/NetVfsSettingsPage.qml",
+    "search": "credentialsUpdater.pushCredentialsUpdatePage(agent.accountId)",
+    "replace": "credentialsUpdater.replaceWithCredentialsUpdatePage(agent.accountId)",
+    "test": "build/tests/unit/qml/module/tst_qmlmodule"
+  },
+  {
+    "name": "too costly key headed as an unsupported key type",
+    "file": "src/qml/sshkeytool.cpp",
+    "search": "    if (result.detail() == QLatin1String(KeyTooCostlyDetail)) {",
+    "replace": "    if (result.detail() == QLatin1String(\"\")) {",
+    "test": "build/tests/unit/qml/keytool/tst_qmlkeytool"
+  },
+  {
+    "name": "too costly key repeats its headline as the detail line",
+    "file": "src/qml/sshkeytool.cpp",
+    "search": "        setFailed(keyTooCostlyText(), QString());",
+    "replace": "        setFailed(keyTooCostlyText(), result.message());",
+    "test": "build/tests/unit/qml/keytool/tst_qmlkeytool"
   }
 ]

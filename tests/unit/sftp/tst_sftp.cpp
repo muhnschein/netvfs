@@ -366,6 +366,7 @@ private slots:
             const Result r = m_tools->importKey(contents, given, &key);
             QCOMPARE(r.error(), Error::Unsupported);
             QCOMPARE(r.message(), QString::fromLatin1(TooCostly));
+            QCOMPARE(r.detail(), QString::fromLatin1(KeyTooCostlyDetail));
             QVERIFY(key.privateKey.isEmpty());
         }
     }
