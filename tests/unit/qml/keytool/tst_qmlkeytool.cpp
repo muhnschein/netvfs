@@ -38,6 +38,9 @@ public:
     {
         if (contents.contains("DSA"))
             return Result(Error::Unsupported, QStringLiteral("DSA keys are not supported"));
+        if (contents.contains("COSTLY"))
+            return Result(Error::Unsupported, QStringLiteral("Opening this key would take too long"),
+                          QString::fromLatin1(KeyTooCostlyDetail));
         if (contents.contains("ENCRYPTED") && passphrase != "open sesame")
             return Result(Error::AuthFailed);
         if (!contents.contains("PRIVATE KEY"))
@@ -202,6 +205,9 @@ private slots:
         QTest::newRow("dsa") << "id_dsa" << QByteArray("DSA PRIVATE KEY")
                              << "This key type is not supported. Use an Ed25519 or ECDSA key without a certificate, "
                                 "or generate a new key." << "DSA keys are not supported";
+        QTest::newRow("too costly") << "id_ed25519" << QByteArray("COSTLY OPENSSH PRIVATE KEY")
+                                    << "Opening this key would take too long on this device. Protect it with fewer "
+                                       "rounds, or generate a new key." << "Opening this key would take too long";
         QTest::newRow("not a key") << "notes.txt" << QByteArray("hello")
                                    << "The file could not be read as a private key." << "not a key";
         QTest::newRow("too large") << "huge" << QByteArray(70 * 1024, 'x')

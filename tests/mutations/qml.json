@@ -133,6 +133,13 @@
     "test": "build/tests/unit/qml/keytool/tst_qmlkeytool"
   },
   {
+    "name": "too costly key headed as an unsupported key type",
+    "file": "src/qml/sshkeytool.cpp",
+    "search": "    const QString text = result.detail() == QLatin1String(KeyTooCostlyDetail)",
+    "replace": "    const QString text = result.detail() == QLatin1String(\"\")",
+    "test": "build/tests/unit/qml/keytool/tst_qmlkeytool"
+  },
+  {
     "name": "service type is not storage (3.2)",
     "file": "accounts/templates/service.xml.in",
     "search": "<type>storage</type>",
