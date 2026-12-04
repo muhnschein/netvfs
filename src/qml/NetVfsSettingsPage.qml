@@ -25,7 +25,6 @@ Page {
     property string _testText
     property string _testDetail
     property bool _testOffersUpdate
-    property bool _revealTestResult
 
     readonly property string _backupService: NetVfsHelpers.backupServiceName(provider)
     readonly property string _filesService: NetVfsHelpers.filesServiceName(provider)
@@ -163,7 +162,7 @@ Page {
     }
 
     function _startTest() {
-        _revealTestResult = false
+        testReveal.cancel()
         _testState = "running"
         _testText = ""
         _testDetail = ""
@@ -212,19 +211,12 @@ Page {
         _testText = text
         _testDetail = detail
         _testOffersUpdate = offerUpdate
-        _revealTestResult = true
-        flickable.scrollToBottom()
-    }
-
-    function _contentHeightChanged() {
-        if (_revealTestResult) {
-            flickable.scrollToBottom()
-        }
+        testReveal.follow()
     }
 
     onStatusChanged: {
         if (status !== PageStatus.Active) {
-            _revealTestResult = false
+            testReveal.cancel()
         }
     }
 
@@ -260,6 +252,12 @@ Page {
         id: credentialsUpdater
     }
 
+    ScrollToEnd {
+        id: testReveal
+
+        flickable: settingsFlickable
+    }
+
     Component {
         id: consentComponent
 
@@ -267,12 +265,10 @@ Page {
     }
 
     SilicaFlickable {
-        id: flickable
+        id: settingsFlickable
 
         anchors.fill: parent
         contentHeight: column.height + Theme.paddingLarge
-        onContentHeightChanged: page._contentHeightChanged()
-        onMovementStarted: page._revealTestResult = false
 
         StandardAccountSettingsPullDownMenu {
             allowSync: false

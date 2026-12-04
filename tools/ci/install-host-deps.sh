@@ -11,7 +11,7 @@ else
 fi
 install \
     build-essential pkg-config git python3 \
-    qtbase5-dev qtbase5-dev-tools qtdeclarative5-dev qttools5-dev-tools \
+    qtbase5-dev qtbase5-dev-tools qtdeclarative5-dev qml-module-qtquick2 qttools5-dev-tools \
     libqt5sql5-sqlite libqt5xmlpatterns5-dev \
     libaccounts-qt5-dev libsignon-qt5-dev signond signon-plugin-password \
     zlib1g-dev libsqlite3-dev \
