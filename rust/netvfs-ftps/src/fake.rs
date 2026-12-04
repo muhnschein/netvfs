@@ -46,6 +46,7 @@ pub struct State {
     pub connections: usize,
     pub forbidden: Option<Vec<u8>>,
     pub refuse: Option<(&'static str, Vec<u8>, &'static str)>,
+    pub refuse_times: Option<usize>,
     pub greeting_wait: bool,
     pub listing: Option<Vec<u8>>,
     pub retr_end: Option<&'static str>,
@@ -71,6 +72,7 @@ impl Default for State {
             connections: 0,
             forbidden: None,
             refuse: None,
+            refuse_times: None,
             greeting_wait: false,
             listing: None,
             retr_end: None,
@@ -312,16 +314,23 @@ impl Conn {
         if !self.signed_in && !matches!(verb, b"USER" | b"PASS" | b"QUIT" | b"FEAT") {
             return Some("530 Please sign in".into());
         }
-        let s = self.state.lock().unwrap();
+        let mut s = self.state.lock().unwrap();
         if s.forbidden.as_deref() == Some(path)
             && !matches!(verb, b"USER" | b"PASS" | b"EPSV" | b"REST" | b"TYPE" | b"PBSZ" | b"PROT")
         {
             return Some("550 Permission denied".into());
         }
-        s.refuse
+        let reply = s
+            .refuse
             .as_ref()
             .filter(|(v, p, _)| v.as_bytes() == verb && p == path)
-            .map(|(_, _, r)| (*r).to_owned())
+            .map(|(_, _, r)| (*r).to_owned())?;
+        match s.refuse_times {
+            Some(0) => return None,
+            Some(n) => s.refuse_times = Some(n - 1),
+            None => {}
+        }
+        Some(reply)
     }
 
     async fn sign_in(&mut self, verb: &[u8], arg: &[u8]) {

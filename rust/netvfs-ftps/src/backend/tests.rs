@@ -753,6 +753,51 @@ async fn refusals_other_than_missing_entries_are_errors() {
 }
 
 #[tokio::test]
+async fn a_passive_port_refused_with_425_is_asked_for_again_on_the_same_connection() {
+    let fake = Fake::start(Cert::Trusted).await;
+    fake.put("/d", Node::Dir);
+    fake.put("/d/a", file(b"abc"));
+    let mut f = signed_in(&fake).await;
+    let c = CancelToken::new();
+    let refuse = |times| {
+        fake.with(|s| {
+            s.refuse = Some(("EPSV", b"/".to_vec(), "425 EPSV: Address already in use"));
+            s.refuse_times = times;
+            s.seen.clear();
+        });
+    };
+    for refusals in [1, 2] {
+        refuse(Some(refusals));
+        let mut sink = Collect::default();
+        f.list(b"/d", ListOptions::default(), &mut sink, &c).await.unwrap();
+        assert_eq!(names(&sink.0), ["a"], "{refusals}");
+        let mut epsv = vec!["EPSV"; refusals + 1];
+        epsv.push("MLSD");
+        assert_eq!(fake.verbs(), epsv, "{refusals}");
+    }
+    refuse(Some(1));
+    let mut out = Out::default();
+    f.download(b"/d/a", 0, None, &mut out, &mut Moves::quiet(), &c).await.unwrap();
+    assert_eq!(out.0, b"abc");
+    refuse(Some(1));
+    let mut source = Data(b"xyz".to_vec(), 0, 0);
+    f.upload(b"/d/b", &opts(Disposition::Truncate), &mut source, &mut Moves::quiet(), &c).await.unwrap();
+    assert_eq!(fake.get("/d/b"), Some(file(b"xyz")));
+    refuse(None);
+    let e = f.list(b"/d", ListOptions::default(), &mut Collect::default(), &c).await.unwrap_err();
+    assert_eq!(
+        (e.name, e.message.as_str(), e.detail.as_str()),
+        (
+            ErrorName::ConnectionLost,
+            "Listing the folder: the server closed the connection",
+            "425 EPSV: Address already in use"
+        )
+    );
+    assert_eq!(fake.verbs(), ["EPSV", "EPSV", "EPSV"]);
+    assert_eq!(fake.with(|s| s.connections), 1);
+}
+
+#[tokio::test]
 async fn the_parent_is_the_path_up_to_its_last_slash() {
     let fake = Fake::start(Cert::Trusted).await;
     fake.put("/x/c", Node::Dir);
