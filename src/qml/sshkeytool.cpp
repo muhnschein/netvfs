@@ -124,7 +124,7 @@ void SshKeyTool::finishKeyJob(const Result &result, const SshKeyMaterial &materi
         return;
     }
     if (result.detail() == QLatin1String(KeyTooCostlyDetail)) {
-        setFailed(keyTooCostlyText(), result.message());
+        setFailed(keyTooCostlyText(), QString());
         return;
     }
     setFailed(userErrorText(result.error(), job == KeyJob::Generate ? Activity::Connect : Activity::KeyFile),

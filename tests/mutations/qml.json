@@ -271,5 +271,12 @@
     "search": "    m_saveFailed = false;\n    endResetModel();",
     "replace": "    endResetModel();",
     "test": "dbus-run-session -- build/tests/unit/qml/descriptors/tst_qmldescriptors"
+  },
+  {
+    "name": "too costly key repeats its headline as the detail line",
+    "file": "src/qml/sshkeytool.cpp",
+    "search": "        setFailed(keyTooCostlyText(), QString());",
+    "replace": "        setFailed(keyTooCostlyText(), result.message());",
+    "test": "build/tests/unit/qml/keytool/tst_qmlkeytool"
   }
 ]

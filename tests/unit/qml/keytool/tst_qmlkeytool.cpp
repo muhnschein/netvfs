@@ -207,7 +207,7 @@ private slots:
                                 "or generate a new key." << "DSA keys are not supported";
         QTest::newRow("too costly") << "id_ed25519" << QByteArray("COSTLY OPENSSH PRIVATE KEY")
                                     << "Opening this key would take too long on this device. Protect it with fewer "
-                                       "rounds, or generate a new key." << "Opening this key would take too long";
+                                       "rounds, or generate a new key." << "";
         QTest::newRow("not a key") << "notes.txt" << QByteArray("hello")
                                    << "The file could not be read as a private key." << "not a key";
         QTest::newRow("too large") << "huge" << QByteArray(70 * 1024, 'x')
