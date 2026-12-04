@@ -59,13 +59,14 @@ Vendored copies: patched via `[patch.crates-io]` in `rust/Cargo.toml` and `rust/
 
 ## Cross build
 
-No SDK target ships rustc 1.95: RPM job builds Rust with host cargo against SDK's compiler and sysroot; spec only installs binaries (so no OBS/Chum rebuild). Host needs `libc6-i386`, `qemu-user-static`.
+No SDK target ships rustc 1.95: RPM job builds Rust with host cargo against SDK's compiler and sysroot; spec only installs binaries (so no OBS/Chum rebuild). Host needs `libc6-i386`. Target runs: `qemu-aarch64` 11.0.3, pinned by sha256. QEMU before 10.0.3 deadlocks some children of multi-threaded guests before `execve` (fork skips `fd_trans` lock): keep ≥ 10.0.3.
 
 | Step | Script |
 |---|---|
 | Lift `/opt/cross`, host libs and target sysroot from pinned 5.2.0.15 SDK image; binutils names, linker wrapper, unversioned `libsqlite3.so` | `tools/ci/lift-sdk.sh <image> <target> <dir>` |
 | `cargo build --release` for `aarch64-unknown-linux-gnu`: PIE, full RELRO, `-z now`, NX stack, cargo home mapped to `/cargo` (reproducible); `libnetvfs-rs.so` with `--profile rs-release` (no PIE) | `tools/ci/cross-build.sh <dir> rust/prebuilt` |
-| Workspace tests for target under `qemu-aarch64-static` (confinement tests native only) | `tools/ci/cross-build.sh <dir> <out> test` |
+| Pinned `qemu-aarch64` (Ubuntu `qemu-user` .deb from Launchpad librarian, sha256 checked) into `<dir>` | `tools/ci/fetch-qemu.sh <dir>` |
+| Workspace tests for target under `<dir>/qemu-aarch64` (confinement tests native only) | `tools/ci/cross-build.sh <dir> <out> test` |
 | Cross-built helper answers `list`/`files` byte for byte as host build; bridge starts, loads its C ABI | `tools/ci/cross-smoke.sh` |
 | NEEDED libs, GLIBC floor, PIE, RELRO, BIND_NOW, NX of packaged binaries; `libnetvfs-bridge-ffi.so` exports only `nvb_ffi_get`; `libnetvfs-rs.so` exports only `nvr_get`, links only libc, libgcc_s, libm, libpthread, libdl, ld.so | `tools/ci/check-linked-libs.sh`, `check-ffi-lib.sh`, `check-rs-lib.sh` (from `check-rpm.sh`, `make check-packaging`) |
 
