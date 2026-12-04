@@ -450,13 +450,15 @@ jobs:
         with:
           submodules: recursive
           persist-credentials: false
-      - name: Cross-build tools (i386 C library for the SDK compiler, qemu)
+      - name: Cross-build tools (i386 C library for the SDK compiler)
         run: |
           ./tools/ci/apt-install.sh --no-install-recommends \
-              libc6-i386 qemu-user-static pkg-config libsqlite3-dev
+              libc6-i386 pkg-config libsqlite3-dev
           cd rust && rustup toolchain install
       - name: Lift the SDK compiler and target sysroot
         run: ./tools/ci/lift-sdk.sh "$SDK_IMAGE" "$TARGET" build-sdk-cross
+      - name: Pinned qemu-aarch64 for the target runs
+        run: ./tools/ci/fetch-qemu.sh build-sdk-cross
       - name: Cross-build the Rust binaries (host cargo, SDK gcc and sysroot)
         run: ./tools/ci/cross-build.sh build-sdk-cross rust/prebuilt
       - name: Rust tests on the target's glibc and SQLite (qemu)

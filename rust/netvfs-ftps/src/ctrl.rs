@@ -25,6 +25,8 @@ pub struct Target {
     pub request_timeout: Duration,
 }
 
+const EPSV_TRIES: usize = 3;
+
 /// A protected data connection.
 pub type Data = TlsStream<TcpStream>;
 
@@ -172,12 +174,18 @@ impl Session {
         Ok(r)
     }
 
-    /// A data connection for `line` (`MLSD`, `RETR`, `STOR`): `EPSV`, TCP, `REST` if `restart`, `line`, its preliminary reply, TLS.
+    /// A data connection for `line` (`MLSD`, `RETR`, `STOR`): `EPSV` (sent again on 425, 3 tries at most), TCP, `REST` if `restart`, `line`, its preliminary reply, TLS.
     ///
     /// # Errors
     /// `Unsupported` without `EPSV`; network and TLS errors; the `EPSV` or `line` reply's error of `what`, the `REST` reply's error of "Reading from an offset".
     pub async fn data(&mut self, line: &[u8], restart: Option<u64>, what: &str) -> Result<Data, Status> {
-        let epsv = self.cmd(b"EPSV").await?;
+        let mut epsv = self.cmd(b"EPSV").await?;
+        for _ in 1..EPSV_TRIES {
+            if epsv.code != 425 {
+                break;
+            }
+            epsv = self.cmd(b"EPSV").await?;
+        }
         match epsv.code {
             229 => {}
             500 | 502 => {

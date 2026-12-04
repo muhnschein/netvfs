@@ -18,6 +18,6 @@ install \
     dbus dbus-x11 libdbus-1-dev openssh-client smbclient \
     bear gcovr \
     clang libclang-rt-dev \
-    libc6-i386 qemu-user-static
+    libc6-i386
 cd "$here/../../rust"
 rustup toolchain install || rustup show active-toolchain

@@ -154,7 +154,7 @@ Page {
 
     function _updateCredentials() {
         save(false)
-        credentialsUpdater.replaceWithCredentialsUpdatePage(agent.accountId)
+        credentialsUpdater.pushCredentialsUpdatePage(agent.accountId)
     }
 
     function _testService() {
@@ -293,7 +293,7 @@ Page {
             width: parent.width
 
             PageHeader {
-                title: page.agent ? page.agent.accountsHeaderText : ""
+                title: page._storedName !== "" ? page._storedName : (page.agent ? page.agent.accountsHeaderText : "")
             }
 
             Column {

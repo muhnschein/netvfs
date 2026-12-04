@@ -4,6 +4,7 @@ set -eu
 sdk=$(cd "$1" && pwd)
 target_helper=$2
 target_bridge=${3:-}
+qemu=$sdk/qemu-aarch64
 root=$(cd "$(dirname "$0")/../.." && pwd)
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
@@ -42,7 +43,7 @@ PY
 
 for request in "list" "files 1" "files 2" "files 3"; do
     ACCOUNTS=$work/accounts "$host_helper" $request > "$work/host.out" 2> /dev/null || true
-    ACCOUNTS=$work/accounts qemu-aarch64-static -L "$sdk/sysroot" "$target_helper" $request \
+    ACCOUNTS=$work/accounts "$qemu" -L "$sdk/sysroot" "$target_helper" $request \
         > "$work/target.out" 2> /dev/null || true
     if ! cmp -s "$work/host.out" "$work/target.out"; then
         echo "cross-smoke: '$request' differs between the host and the target build"
@@ -56,7 +57,7 @@ done
 
 [ -n "$target_bridge" ] || exit 0
 code=0
-qemu-aarch64-static -L "$sdk/sysroot" "$target_bridge" > /dev/null 2>&1 || code=$?
+"$qemu" -L "$sdk/sysroot" "$target_bridge" > /dev/null 2>&1 || code=$?
 if [ "$code" -ne 2 ]; then
     echo "cross-smoke: netvfs-bridge without arguments exited $code, not 2"
     exit 1
@@ -66,7 +67,7 @@ printf '[Consumer]\nId=smoke\nDisplayName=Smoke\nExecutable=/usr/bin/smoke\nData
     > "$work/consumers/smoke.conf"
 code=0
 NETVFS_CONSUMERS_DIR=$work/consumers NETVFS_BRIDGE_FFI=$work/missing.so \
-    qemu-aarch64-static -L "$sdk/sysroot" "$target_bridge" --listen "unix:path=$work/bridge.sock" smoke \
+    "$qemu" -L "$sdk/sysroot" "$target_bridge" --listen "unix:path=$work/bridge.sock" smoke \
     > /dev/null 2> "$work/bridge.err" || code=$?
 if [ "$code" -ne 1 ] || ! grep -q 'Cannot load the backends' "$work/bridge.err"; then
     echo "cross-smoke: netvfs-bridge did not get as far as loading its C ABI (exit $code)"

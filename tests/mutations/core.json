@@ -140,6 +140,13 @@
     "test": "build/tests/unit/core/tst_core"
   },
   {
+    "name": "too costly key detail differs from the SFTP backend's",
+    "file": "src/core/sshkeys.cpp",
+    "search": "const char KeyTooCostlyDetail[] = \"too costly\";",
+    "replace": "const char KeyTooCostlyDetail[] = \"too slow\";",
+    "test": "build/tests/unit/sftp/tst_sftp costlyKeys"
+  },
+  {
     "name": "signond outage flags the account",
     "file": "src/core/secretsource.cpp",
     "search": "        return Result(Error::Internal, QStringLiteral(\"The credentials service is not available\"));",

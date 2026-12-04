@@ -253,6 +253,16 @@ fn rewrapped(file: &[u8], width: usize, newline: &str) -> Vec<u8> {
 }
 
 #[test]
+fn only_refusals_of_keys_too_costly_to_open_carry_the_too_costly_detail() {
+    for file in ["ed25519-openssh-rounds1025", "ecdsa256-pkcs8-iter1000001", "ecdsa256-pkcs8-scrypt-p5"] {
+        assert_eq!(import(&fixture(file), b"").unwrap_err().detail, "too costly", "{file}");
+    }
+    for file in ["rsa-openssh", "ecdsa256-pkcs8-des3", "ecdsa256-pem-legacyenc", "putty.ppk"] {
+        assert_eq!(import(&fixture(file), b"").unwrap_err().detail, "", "{file}");
+    }
+}
+
+#[test]
 fn keys_too_costly_to_open_are_refused_before_the_passphrase() {
     for file in ["ed25519-openssh-rounds1025", "ecdsa256-pkcs8-iter1000001", "ecdsa256-pkcs8-scrypt-p5"] {
         for passphrase in [PASSPHRASE, b"", WRONG] {
