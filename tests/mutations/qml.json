@@ -264,5 +264,26 @@
     "search": "    m_saveFailed = false;\n    endResetModel();",
     "replace": "    endResetModel();",
     "test": "dbus-run-session -- build/tests/unit/qml/descriptors/tst_qmldescriptors"
+  },
+  {
+    "name": "settings header shows Accounts instead of the account name",
+    "file": "src/qml/NetVfsSettingsPage.qml",
+    "search": "title: page._storedName !== \"\" ? page._storedName : (page.agent ? page.agent.accountsHeaderText : \"\")",
+    "replace": "title: page.agent ? page.agent.accountsHeaderText : \"\"",
+    "test": "build/tests/unit/qml/module/tst_qmlmodule"
+  },
+  {
+    "name": "settings header has no fallback when the name is empty",
+    "file": "src/qml/NetVfsSettingsPage.qml",
+    "search": "title: page._storedName !== \"\" ? page._storedName : (page.agent ? page.agent.accountsHeaderText : \"\")",
+    "replace": "title: page._storedName",
+    "test": "build/tests/unit/qml/module/tst_qmlmodule"
+  },
+  {
+    "name": "settings header keeps the old name after a rename",
+    "file": "src/qml/NetVfsSettingsPage.qml",
+    "search": "            _storedName = name\n",
+    "replace": "",
+    "test": "build/tests/unit/qml/module/tst_qmlmodule"
   }
 ]
