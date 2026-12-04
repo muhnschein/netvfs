@@ -313,5 +313,12 @@
     "search": "            _storedName = name\n",
     "replace": "",
     "test": "build/tests/unit/qml/module/tst_qmlmodule"
+  },
+  {
+    "name": "update sign-in details replaces the settings page, so Cancel lands on the Accounts list",
+    "file": "src/qml/NetVfsSettingsPage.qml",
+    "search": "credentialsUpdater.pushCredentialsUpdatePage(agent.accountId)",
+    "replace": "credentialsUpdater.replaceWithCredentialsUpdatePage(agent.accountId)",
+    "test": "build/tests/unit/qml/module/tst_qmlmodule"
   }
 ]

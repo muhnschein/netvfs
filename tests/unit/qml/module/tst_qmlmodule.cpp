@@ -222,6 +222,13 @@ private slots:
         QVERIFY(code.contains(QStringLiteral("_storedName = name")));
     }
 
+    void credentialsUpdateIsPushedAboveSettings()
+    {
+        const QString code = codeOf(SourceDir + QStringLiteral("/src/qml/NetVfsSettingsPage.qml"));
+        QCOMPARE(code.count(QStringLiteral("CredentialsUpdatePage(")), 1);
+        QVERIFY(code.contains(QStringLiteral("credentialsUpdater.pushCredentialsUpdatePage(agent.accountId)")));
+    }
+
     void qmllintAccepts_data()
     {
         QTest::addColumn<QString>("file");

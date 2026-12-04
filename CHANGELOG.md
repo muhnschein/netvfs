@@ -4,6 +4,7 @@
 
 - On the SSH key page, the password field for installing the key now has a short label that fits the screen, and "used once, not stored" is shown under it.
 - The settings page of an account now shows the account's name in its header instead of "Accounts".
+- Cancel or Back in Update sign-in details now returns to the account's settings page instead of the Accounts list.
 - A copy between two servers that you cancel now ends as canceled, not with an error such as a lost connection.
 - Drives and the network kind no longer stay unavailable until the bridge restarts when the first look at them came too early after boot.
 - The background service no longer wakes the phone every 5 seconds while an app stays connected without any open server connection.
