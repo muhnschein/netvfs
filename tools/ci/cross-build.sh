@@ -7,9 +7,10 @@ out=$(cd "$2" && pwd)
 mode=${3:-build}
 root=$(cd "$(dirname "$0")/../.." && pwd)
 triple=aarch64-unknown-linux-gnu
+qemu=$sdk/qemu-aarch64
 
 export CARGO_TARGET_AARCH64_UNKNOWN_LINUX_GNU_LINKER="$sdk/bin/aarch64-meego-linux-gnu-gcc"
-export CARGO_TARGET_AARCH64_UNKNOWN_LINUX_GNU_RUNNER="qemu-aarch64-static -L $sdk/sysroot"
+export CARGO_TARGET_AARCH64_UNKNOWN_LINUX_GNU_RUNNER="$qemu -L $sdk/sysroot"
 export SQLITE3_LIB_DIR="$sdk/linklib"
 export SQLITE3_STATIC=0
 hardening="-C relro-level=full -C link-arg=-Wl,-z,now -C link-arg=-Wl,-z,noexecstack -C link-arg=-Wl,--as-needed"
@@ -20,6 +21,7 @@ remap="--remap-path-prefix=${CARGO_HOME:-$HOME/.cargo}=/cargo"
 cd "$root/rust"
 rustup target add "$triple" > /dev/null
 if [ "$mode" = test ]; then
+    "$qemu" --version | head -n 1
     flow=server::session::tests::flow_control_bounded
     cargo test --locked --workspace --target "$triple" -- --skip sandbox \
         --skip accounts::helper::tests::failures_list_nothing \
@@ -32,7 +34,7 @@ if [ "$mode" = soak ]; then
         cargo build --release --locked -p netvfs-bridge --features test-bins --target "$triple" --bin netvfs-soak
     cp -f "$CARGO_TARGET_DIR/$triple/release/netvfs-soak" "$out/netvfs-soak"
     status=0
-    qemu-aarch64-static -L "$sdk/sysroot" "$out/netvfs-soak" 2>/dev/null || status=$?
+    "$qemu" -L "$sdk/sysroot" "$out/netvfs-soak" 2>/dev/null || status=$?
     [ "$status" -eq 2 ]
     ls -l "$out"
     exit 0
