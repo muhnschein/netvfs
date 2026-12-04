@@ -273,8 +273,7 @@ private slots:
             QStringLiteral("ServerIdentityDialog"), QStringLiteral("SshKeyPage"),
             QStringLiteral("NetVfsConsentPage"), QStringLiteral("NetVfsConsentModel"), QStringLiteral("ListItem"),
             QStringLiteral("Image"), QStringLiteral("NetVfsAccessPage"), QStringLiteral("NetVfsAccessRequestDialog"),
-            QStringLiteral("NetVfsAccessModel"), QStringLiteral("AccessColumn"), QStringLiteral("AccessComboBox"),
-            QStringLiteral("NumberAnimation")
+            QStringLiteral("NetVfsAccessModel"), QStringLiteral("AccessColumn"), QStringLiteral("AccessComboBox")
         };
         const QSet<QString> agentMembers {
             QStringLiteral("initialPage"), QStringLiteral("delayDeletion"), QStringLiteral("accountManager"),

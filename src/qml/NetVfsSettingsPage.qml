@@ -213,21 +213,13 @@ Page {
         _testDetail = detail
         _testOffersUpdate = offerUpdate
         _revealTestResult = true
-        _scrollToEnd()
-    }
-
-    function _scrollToEnd() {
-        var end = flickable.originY + Math.max(0, flickable.contentHeight - flickable.height)
-        if (flickable.contentY < end) {
-            scrollAnimation.to = end
-            scrollAnimation.restart()
-        }
+        flickable.scrollToBottom()
     }
 
     function _contentHeightChanged() {
         if (_revealTestResult) {
             _revealTestResult = false
-            _scrollToEnd()
+            flickable.scrollToBottom()
         }
     }
 
@@ -269,25 +261,13 @@ Page {
         NetVfsConsentPage {}
     }
 
-    NumberAnimation {
-        id: scrollAnimation
-
-        target: flickable
-        property: "contentY"
-        duration: 200
-        easing.type: Easing.InOutQuad
-    }
-
     SilicaFlickable {
         id: flickable
 
         anchors.fill: parent
         contentHeight: column.height + Theme.paddingLarge
         onContentHeightChanged: page._contentHeightChanged()
-        onMovementStarted: {
-            page._revealTestResult = false
-            scrollAnimation.stop()
-        }
+        onMovementStarted: page._revealTestResult = false
 
         StandardAccountSettingsPullDownMenu {
             allowSync: false
