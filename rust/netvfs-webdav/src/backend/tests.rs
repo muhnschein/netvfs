@@ -219,7 +219,15 @@ async fn owncloud_and_nextcloud_folders_have_etags_that_cover_what_is_below() {
     let c = CancelToken::new();
     assert_eq!(
         w.capabilities().names(),
-        ["DeepETags", "ETags", "NativeNoReplace", "ReadHandles", "ServerCopy", "ServerCopyRecursive"]
+        [
+            "DeepETags",
+            "ETags",
+            "NativeNoReplace",
+            "ReadHandles",
+            "ServerCopy",
+            "ServerCopyRecursive",
+            "SetModifiedOnUpload"
+        ]
     );
     let etag = |e: Entry| e.etag;
     let (root, a, b) = (
@@ -1384,6 +1392,42 @@ async fn uploads() {
     assert_eq!(e.name, ErrorName::Unsupported);
     w.upload(b"/empty", &new, &mut Data(Vec::new(), 0, true), &mut Moves::quiet(), &c).await.unwrap();
     assert_eq!(fake.get("/empty"), Some(file(b"")));
+}
+
+#[tokio::test]
+async fn an_upload_to_owncloud_or_nextcloud_sends_its_modification_time() {
+    let fake = cloud(None).await;
+    let mut w = signed_in(&fake, CLOUD).await;
+    let c = CancelToken::new();
+    let dated = WriteOptions { mtime_ms: Some(1_700_000_000_500), ..WriteOptions::default() };
+    w.upload(b"f", &dated, &mut Data(b"x".to_vec(), 0, true), &mut Moves::quiet(), &c).await.unwrap();
+    w.upload(b"g", &WriteOptions::default(), &mut Data(b"y".to_vec(), 0, true), &mut Moves::quiet(), &c)
+        .await
+        .unwrap();
+    let early = WriteOptions { mtime_ms: Some(86_400_000), ..WriteOptions::default() };
+    w.upload(b"h", &early, &mut Data(b"z".to_vec(), 0, true), &mut Moves::quiet(), &c).await.unwrap();
+    let sent: Vec<Option<HeaderValue>> = fake
+        .seen()
+        .into_iter()
+        .filter(|s| s.method == Method::PUT)
+        .map(|s| s.headers.get("x-oc-mtime").cloned())
+        .collect();
+    assert_eq!(sent, [Some(HeaderValue::from_static("1700000000")), None, None]);
+    assert_eq!(fake.get(&format!("{CLOUD}/f")), Some(file(b"x")));
+}
+
+#[tokio::test]
+async fn an_upload_to_a_plain_webdav_server_sends_no_modification_time() {
+    let fake = server(Cert::Trusted).await;
+    let mut w = signed_in(&fake, "").await;
+    assert!(!w.capabilities().has(Capability::SetModifiedOnUpload));
+    let dated = WriteOptions { mtime_ms: Some(1_700_000_000_000), ..WriteOptions::default() };
+    w.upload(b"/f", &dated, &mut Data(b"x".to_vec(), 0, true), &mut Moves::quiet(), &CancelToken::new())
+        .await
+        .unwrap();
+    let put = fake.seen().into_iter().find(|s| s.method == Method::PUT).unwrap();
+    assert!(put.headers.get("x-oc-mtime").is_none());
+    assert_eq!(fake.get("/f"), Some(file(b"x")));
 }
 
 #[tokio::test]

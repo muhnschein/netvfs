@@ -53,6 +53,30 @@ pub fn time_ms(value: &[u8]) -> Option<i64> {
     Some(((days * 24 + h) * 60 + mi) * 60_000 + s * 1000 + ms)
 }
 
+/// Milliseconds since the epoch to `YYYYMMDDHHMMSS`, UTC, whole seconds; `None` before 1970 or after 9999.
+#[must_use]
+#[allow(clippy::arithmetic_side_effects, reason = "non-negative input: days and years stay far below i64")]
+pub fn time_value(ms: i64) -> Option<String> {
+    if ms < 0 {
+        return None;
+    }
+    let seconds = ms / 1000;
+    let (days, rest) = (seconds / 86_400, seconds % 86_400);
+    let z = days + 719_468;
+    let era = z / 146_097;
+    let doe = z - era * 146_097;
+    let yoe = (doe - doe / 1460 + doe / 36_524 - doe / 146_096) / 365;
+    let doy = doe - (365 * yoe + yoe / 4 - yoe / 100);
+    let mp = (5 * doy + 2) / 153;
+    let d = doy - (153 * mp + 2) / 5 + 1;
+    let mo = if mp < 10 { mp + 3 } else { mp - 9 };
+    let y = yoe + era * 400 + i64::from(mo <= 2);
+    if y > 9999 {
+        return None;
+    }
+    Some(format!("{y:04}{mo:02}{d:02}{:02}{:02}{:02}", rest / 3600, rest / 60 % 60, rest % 60))
+}
+
 fn number(value: &[u8]) -> Option<u64> {
     if !value.iter().all(u8::is_ascii_digit) {
         return None;
@@ -124,6 +148,26 @@ mod tests {
         match parse(line) {
             Line::Child(e) => e,
             other => panic!("{other:?}"),
+        }
+    }
+
+    #[test]
+    fn time_values_are_utc_whole_seconds_and_parse_back() {
+        assert_eq!(time_value(0).as_deref(), Some("19700101000000"));
+        assert_eq!(time_value(999).as_deref(), Some("19700101000000"));
+        assert_eq!(time_value(951_868_799_500).as_deref(), Some("20000229235959"));
+        assert_eq!(time_value(951_868_800_000).as_deref(), Some("20000301000000"));
+        assert_eq!(time_value(1_793_145_600_000).as_deref(), Some("20261028000000"));
+        assert_eq!(time_value(253_402_300_799_999).as_deref(), Some("99991231235959"));
+        assert_eq!(time_value(253_402_300_800_000), None);
+        assert_eq!(time_value(-1), None);
+        assert_eq!(time_value(i64::MAX), None);
+        let day = 86_400_000;
+        let around = |year_start_ms: i64| (-800..800).map(move |d| year_start_ms + d * day + 3_723_000);
+        let days = (0..800).map(|d| d * day + 59_000);
+        for ms in days.chain(around(4_102_444_800_000)).chain(around(13_569_465_600_000)) {
+            let value = time_value(ms).unwrap();
+            assert_eq!(time_ms(value.as_bytes()), Some(ms), "{value}");
         }
     }
 

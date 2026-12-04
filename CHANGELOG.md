@@ -68,6 +68,7 @@
 
 ### WebDAV and FTPS
 
+- Files uploaded to Nextcloud, ownCloud or an FTPS server that offers it (such as ProFTPD) now keep their original modified date instead of getting the time of the upload. Other WebDAV servers have no way to set it.
 - Servers with an older kind of self-signed certificate (X.509 version 1, found on some older NAS boxes) can now be accepted and pinned, instead of every connection failing with "The TLS handshake failed".
 
 ### Bridge

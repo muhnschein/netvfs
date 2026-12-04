@@ -628,6 +628,76 @@ async fn uploads() {
     assert_eq!(f.stat(b"/new", false, &c).await.unwrap().size, Some(CHUNK as u64 + 5));
 }
 
+fn dated(ms: i64) -> WriteOptions {
+    WriteOptions { disposition: Disposition::Truncate, mtime_ms: Some(ms), ..WriteOptions::default() }
+}
+
+fn seen_lines(fake: &Fake) -> Vec<String> {
+    fake.with(|s| s.seen.iter().map(|l| String::from_utf8_lossy(l).into_owned()).collect())
+}
+
+#[tokio::test]
+async fn an_upload_to_a_server_with_mfmt_sets_the_modification_time_after_the_data() {
+    let fake = Fake::start(Cert::Trusted).await;
+    fake.with(|s| s.features.push("MFMT"));
+    let mut f = signed_in(&fake).await;
+    assert_eq!(f.capabilities().names(), ["SetModifiedOnUpload"]);
+    let c = CancelToken::new();
+    f.upload(b"/f", &dated(1_700_000_000_500), &mut Data(b"x".to_vec(), 0, 0), &mut Moves::quiet(), &c)
+        .await
+        .unwrap();
+    assert_eq!(fake.get("/f"), Some(file(b"x")));
+    let seen = seen_lines(&fake);
+    let stor = seen.iter().position(|l| l == "STOR /f").unwrap();
+    assert_eq!(seen[stor + 1..], ["MFMT 20231114221320 /f".to_owned()]);
+    fake.with(|s| s.seen.clear());
+    f.upload(b"/g", &opts(Disposition::Truncate), &mut Data(b"y".to_vec(), 0, 0), &mut Moves::quiet(), &c)
+        .await
+        .unwrap();
+    f.upload(b"/h", &dated(-1000), &mut Data(b"z".to_vec(), 0, 0), &mut Moves::quiet(), &c).await.unwrap();
+    assert!(!fake.verbs().contains(&"MFMT".to_owned()), "{:?}", fake.verbs());
+}
+
+#[tokio::test]
+async fn a_server_without_mfmt_hears_no_modification_time() {
+    let fake = Fake::start(Cert::Trusted).await;
+    let mut f = signed_in(&fake).await;
+    assert_eq!(f.capabilities(), Capabilities::default());
+    f.upload(
+        b"/f",
+        &dated(1_700_000_000_000),
+        &mut Data(b"x".to_vec(), 0, 0),
+        &mut Moves::quiet(),
+        &CancelToken::new(),
+    )
+    .await
+    .unwrap();
+    assert_eq!(fake.get("/f"), Some(file(b"x")));
+    assert!(!fake.verbs().contains(&"MFMT".to_owned()), "{:?}", fake.verbs());
+}
+
+#[tokio::test]
+async fn a_refused_modification_time_fails_the_upload() {
+    let fake = Fake::start(Cert::Trusted).await;
+    fake.with(|s| {
+        s.features.push("MFMT");
+        s.refuse = Some(("MFMT", b"20231114221320 /f".to_vec(), "550 Not allowed"));
+    });
+    let mut f = signed_in(&fake).await;
+    let e = f
+        .upload(
+            b"/f",
+            &dated(1_700_000_000_000),
+            &mut Data(b"x".to_vec(), 0, 0),
+            &mut Moves::quiet(),
+            &CancelToken::new(),
+        )
+        .await
+        .unwrap_err();
+    assert_eq!(e.name, ErrorName::PermissionDenied);
+    assert_eq!(fake.get("/f"), Some(file(b"x")));
+}
+
 #[tokio::test]
 async fn keep_alive_disconnect_and_cancel() {
     let fake = Fake::start(Cert::Trusted).await;

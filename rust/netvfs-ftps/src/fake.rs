@@ -305,6 +305,7 @@ impl Conn {
                 self.say("221 Bye").await;
                 return false;
             }
+            b"MFMT" => self.mfmt(&arg).await,
             _ => self.setting(&verb, &arg).await,
         }
         true
@@ -402,6 +403,22 @@ impl Conn {
             }
             _ => self.say("502 Not implemented").await,
         }
+    }
+
+    async fn mfmt(&mut self, arg: &[u8]) {
+        let reply = {
+            let s = self.state.lock().unwrap();
+            let (time, path) = arg.split_at(arg.iter().position(|b| *b == b' ').unwrap_or(arg.len()));
+            let path = norm(path.get(1..).unwrap_or_default());
+            if !s.features.contains(&"MFMT") {
+                "502 Not implemented".to_owned()
+            } else if matches!(s.tree.get(&path), Some(Node::File(_))) {
+                format!("213 Modify={}; {}", String::from_utf8_lossy(time), String::from_utf8_lossy(&path))
+            } else {
+                "550 No such file".to_owned()
+            }
+        };
+        self.say(&reply).await;
     }
 
     async fn tree(&mut self, verb: &[u8], path: &[u8]) {

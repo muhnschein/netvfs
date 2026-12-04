@@ -10,9 +10,9 @@ use crate::mlsx::{self, Line, MAX_ENTRIES, MAX_LISTING};
 use crate::reply;
 use netvfs_tls::{Anchors, Client as Tls};
 use netvfs_vfs::{
-    Backend, CancelToken, Capabilities, Credentials, Disposition, Entry, EntryType, ErrorName, ExactSource,
-    ListOptions, ListSink, NoHandle, Params, Progress, Prompter, RenameMode, ServerIdentity, Sink, Source,
-    Status, WriteOptions, Zeroizing,
+    Backend, CancelToken, Capabilities, Capability, Credentials, Disposition, Entry, EntryType, ErrorName,
+    ExactSource, ListOptions, ListSink, NoHandle, Params, Progress, Prompter, RenameMode, ServerIdentity,
+    Sink, Source, Status, WriteOptions, Zeroizing,
 };
 use std::time::Duration;
 
@@ -85,6 +85,7 @@ fn not_found() -> Status {
 pub struct Ftp {
     session: Session,
     login: Login,
+    mfmt: bool,
 }
 
 #[derive(Debug)]
@@ -100,7 +101,7 @@ impl Ftp {
             return Ok(());
         }
         let mut fresh = Session::open(self.session.tls().clone(), self.login.target.clone()).await?;
-        sign_in(&mut fresh, &self.login.user, &self.login.secret).await?;
+        self.mfmt = sign_in(&mut fresh, &self.login.user, &self.login.secret).await?;
         std::mem::replace(&mut self.session, fresh).quit().await;
         Ok(())
     }
@@ -291,7 +292,20 @@ impl Ftp {
             return Err(e);
         }
         self.session.close_data(data).await?;
-        self.session.finish("Uploading").await.map(drop)
+        self.session.finish("Uploading").await?;
+        match options.mtime_ms.and_then(mlsx::time_value) {
+            Some(time) if self.mfmt => {
+                let mut line = b"MFMT ".to_vec();
+                line.extend_from_slice(time.as_bytes());
+                line.push(b' ');
+                line.extend_from_slice(arg(path)?);
+                cancel
+                    .guard(self.session.expect(&line, &[213], "Setting the modification time"))
+                    .await
+                    .map(drop)
+            }
+            _ => Ok(()),
+        }
     }
 
     async fn download(
@@ -407,7 +421,7 @@ impl Ftps {
     }
 }
 
-async fn sign_in(session: &mut Session, user: &str, secret: &[u8]) -> Result<(), Status> {
+async fn sign_in(session: &mut Session, user: &str, secret: &[u8]) -> Result<bool, Status> {
     if user.is_empty() {
         return Err(Status::new(ErrorName::AuthFailed, "FTP needs a user name"));
     }
@@ -453,7 +467,7 @@ async fn sign_in(session: &mut Session, user: &str, secret: &[u8]) -> Result<(),
     if features.iter().any(|f| f == b"UTF8") {
         session.cmd(b"OPTS UTF8 ON").await?;
     }
-    Ok(())
+    Ok(features.iter().any(|f| f == b"MFMT"))
 }
 
 impl Backend for Ftps {
@@ -499,18 +513,23 @@ impl Backend for Ftps {
         } else {
             credentials.user.clone()
         };
-        cancel.guard(sign_in(&mut connected.session, &user, &credentials.secret)).await?;
+        let mfmt = cancel.guard(sign_in(&mut connected.session, &user, &credentials.secret)).await?;
         let login = Login {
             target: connected.settings.target.clone(),
             user,
             secret: Zeroizing::new(credentials.secret.to_vec()),
         };
-        self.state = State::Ready(Box::new(Ftp { session: connected.session, login }));
+        self.state = State::Ready(Box::new(Ftp { session: connected.session, login, mfmt }));
         Ok(())
     }
 
     fn capabilities(&self) -> Capabilities {
-        Capabilities::default()
+        match &self.state {
+            State::Ready(ftp) if ftp.mfmt => {
+                Capabilities { flags: [Capability::SetModifiedOnUpload].into(), ..Capabilities::default() }
+            }
+            _ => Capabilities::default(),
+        }
     }
 
     async fn disconnect(&mut self) {

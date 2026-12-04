@@ -153,6 +153,27 @@ async fn names(w: &mut Webdav, root: &str, text: &str) -> Vec<String> {
 }
 
 #[tokio::test]
+async fn an_upload_keeps_the_modification_time_it_names() {
+    let Some(s) = server() else { return };
+    let mut w = s.signed_in(HOME).await;
+    assert!(w.capabilities().has(Capability::SetModifiedOnUpload), "{:?}", w.capabilities().names());
+    let path = unique("dated");
+    let options = WriteOptions {
+        disposition: Disposition::CreateNew,
+        expected_size: Some(1),
+        mtime_ms: Some(1_500_000_000_000),
+        ..WriteOptions::default()
+    };
+    w.upload(path.as_bytes(), &options, &mut OneByte(false), &mut Quiet, &c()).await.unwrap();
+    assert_eq!(w.stat(path.as_bytes(), false, &c()).await.unwrap().mtime_ms, Some(1_500_000_000_000));
+    let replace =
+        WriteOptions { disposition: Disposition::Truncate, mtime_ms: Some(1_600_000_000_000), ..options };
+    w.upload(path.as_bytes(), &replace, &mut OneByte(false), &mut Quiet, &c()).await.unwrap();
+    assert_eq!(w.stat(path.as_bytes(), false, &c()).await.unwrap().mtime_ms, Some(1_600_000_000_000));
+    w.remove_file(path.as_bytes(), &c()).await.unwrap();
+}
+
+#[tokio::test]
 async fn sign_in_reports_deep_etags_and_search() {
     let Some(s) = server() else { return };
     let mut w = s.signed_in(HOME).await;

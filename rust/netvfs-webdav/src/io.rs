@@ -6,7 +6,7 @@ use crate::http::{Body, Http, Req};
 use crate::status::{Op, error};
 use bytes::Bytes;
 use http::header::{CONTENT_RANGE, IF_NONE_MATCH, RANGE};
-use http::{HeaderMap, HeaderValue, Method, StatusCode};
+use http::{HeaderMap, HeaderName, HeaderValue, Method, StatusCode};
 use http_body::Body as _;
 use netvfs_vfs::{
     CancelToken, Disposition, EntryType, ErrorName, ExactSource, Progress, ReadHandle, Sink, Source, Status,
@@ -160,6 +160,14 @@ pub async fn download(
     .map(drop)
 }
 
+const X_OC_MTIME: HeaderName = HeaderName::from_static("x-oc-mtime");
+const OC_MTIME_FLOOR_SECONDS: i64 = 24 * 60 * 60;
+
+fn oc_mtime(ms: i64) -> Option<HeaderValue> {
+    let seconds = ms.div_euclid(1000);
+    (seconds > OC_MTIME_FLOOR_SECONDS).then(|| HeaderValue::from(seconds))
+}
+
 /// `Backend::upload`: one PUT, the body streamed from `source`.
 ///
 /// # Errors
@@ -181,6 +189,9 @@ pub async fn upload(
     let mut req = Req::new(Method::PUT, decoded).body(Body::Stream(rx, size));
     if options.disposition == Disposition::CreateNew {
         req = req.header(IF_NONE_MATCH, HeaderValue::from_static("*"));
+    }
+    if let Some(mtime) = options.mtime_ms.and_then(oc_mtime).filter(|_| dav.owncloud) {
+        req = req.header(X_OC_MTIME, mtime);
     }
     let mut http = dav.http.lock().await;
     let feed = async move {
@@ -297,6 +308,16 @@ mod tests {
         assert_eq!(range(u64::MAX, Some(1)).unwrap(), format!("bytes={0}-{0}", u64::MAX).as_str());
         range(u64::MAX, Some(2)).unwrap_err();
         range(0, Some(0)).unwrap_err();
+    }
+
+    #[test]
+    fn oc_mtimes_are_whole_seconds_after_the_first_day() {
+        assert_eq!(oc_mtime(1_700_000_000_999).unwrap(), "1700000000");
+        assert_eq!(oc_mtime(86_401_000).unwrap(), "86401");
+        assert_eq!(oc_mtime(86_400_999), None);
+        assert_eq!(oc_mtime(0), None);
+        assert_eq!(oc_mtime(-1), None);
+        assert_eq!(oc_mtime(i64::MAX).unwrap(), (i64::MAX / 1000).to_string().as_str());
     }
 
     #[test]
