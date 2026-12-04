@@ -135,8 +135,8 @@
   {
     "name": "too costly key headed as an unsupported key type",
     "file": "src/qml/sshkeytool.cpp",
-    "search": "    const QString text = result.detail() == QLatin1String(KeyTooCostlyDetail)",
-    "replace": "    const QString text = result.detail() == QLatin1String(\"\")",
+    "search": "    if (result.detail() == QLatin1String(KeyTooCostlyDetail)) {",
+    "replace": "    if (result.detail() == QLatin1String(\"\")) {",
     "test": "build/tests/unit/qml/keytool/tst_qmlkeytool"
   },
   {

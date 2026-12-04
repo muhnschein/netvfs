@@ -123,10 +123,12 @@ void SshKeyTool::finishKeyJob(const Result &result, const SshKeyMaterial &materi
         emit stateChanged();
         return;
     }
-    const QString text = result.detail() == QLatin1String(KeyTooCostlyDetail)
-        ? keyTooCostlyText()
-        : userErrorText(result.error(), job == KeyJob::Generate ? Activity::Connect : Activity::KeyFile);
-    setFailed(text, result.message());
+    if (result.detail() == QLatin1String(KeyTooCostlyDetail)) {
+        setFailed(keyTooCostlyText(), result.message());
+        return;
+    }
+    setFailed(userErrorText(result.error(), job == KeyJob::Generate ? Activity::Connect : Activity::KeyFile),
+              result.message());
 }
 
 void SshKeyTool::setFailed(const QString &text, const QString &detail)
