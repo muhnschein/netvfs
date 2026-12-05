@@ -62,6 +62,14 @@ pub struct State {
     pub owncloud: bool,
     pub dasl: Option<&'static str>,
     pub searches: Vec<String>,
+    pub onto_folder: OntoFolder,
+}
+
+#[derive(Debug, Default, Clone, Copy, PartialEq, Eq)]
+pub enum OntoFolder {
+    #[default]
+    Target,
+    Inside,
 }
 
 #[derive(Debug, Clone)]
@@ -408,7 +416,14 @@ fn transfer(s: &mut State, k: &[u8], remove: bool, headers: &HeaderMap) -> Answe
     let Some(dest) = headers.get("destination").and_then(|d| href_path(d.as_bytes())) else {
         return answer(StatusCode::BAD_REQUEST, "");
     };
-    let dk = key(&dest);
+    let mut dk = key(&dest);
+    if s.onto_folder == OntoFolder::Inside
+        && s.tree.get(&dk) == Some(&Node::Dir)
+        && s.tree.get(k) != Some(&Node::Dir)
+    {
+        let name = k.rsplit(|b| *b == b'/').next().unwrap_or_default();
+        dk = [dk.as_slice(), b"/", name].concat();
+    }
     let overwrite = headers.get("overwrite").is_none_or(|o| o == "T");
     if !s.tree.contains_key(k) {
         return answer(StatusCode::NOT_FOUND, "");
