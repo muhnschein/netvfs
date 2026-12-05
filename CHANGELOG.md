@@ -14,6 +14,7 @@
 
 ### SFTP
 
+- New files no longer end up writable by every account on servers that do not narrow file permissions themselves, such as ProFTPD's SFTP server. netvfs now lets the server choose the permissions when the app does not ask for specific ones.
 - Importing an encrypted PEM key that uses an older kind of encryption the app cannot open now says so and how to fix it, instead of claiming the passphrase is wrong.
 - Importing a key that would take too long to open now says so, instead of claiming the key type is not supported.
 - Jumping around in a file, such as scrubbing through a video, no longer drops the connection on a slow network.

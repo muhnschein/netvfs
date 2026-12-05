@@ -28,8 +28,6 @@ const MAX_NAMES_WITH_DOTS: usize = MAX_ENTRIES.saturating_add(2);
 const MAX_CACHED_NAMES: usize = 4096;
 /// Mode of a new folder without `dir_mode`.
 pub const DEFAULT_DIR_MODE: u32 = 0o777;
-/// Mode of a new file without a create mode.
-pub const DEFAULT_FILE_MODE: u32 = 0o666;
 /// The permission bits.
 pub const MODE_BITS: u32 = 0o7777;
 
@@ -1006,8 +1004,7 @@ impl Remote {
             .open(source, FXF_READ, &Attrs::default(), cancel)
             .await
             .map_err(|f| f.status(&display(source)))?;
-        let attrs =
-            Attrs { permissions: Some(mode.unwrap_or(DEFAULT_FILE_MODE) & 0o777), ..Attrs::default() };
+        let attrs = Attrs { permissions: mode.map(|m| m & 0o777), ..Attrs::default() };
         let write = match c.open(target, FXF_WRITE | FXF_CREAT | FXF_EXCL, &attrs, cancel).await {
             Ok(handle) => handle,
             Err(f) => {
