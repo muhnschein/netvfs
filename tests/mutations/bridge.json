@@ -287,6 +287,13 @@
     "test": "build/tests/bridge/generator/tst_generator"
   },
   {
+    "name": "XB-4 socket unit keeps start limit",
+    "file": "src/bridge/generator/netvfs-bridge-generator.c",
+    "search": "             \"StartLimitIntervalSec=0\\n\"\n",
+    "replace": "",
+    "test": "build/tests/bridge/generator/tst_generator"
+  },
+  {
     "name": "XB-4 socket mode",
     "file": "src/bridge/generator/netvfs-bridge-generator.c",
     "search": "\"SocketMode=0600\\n\"",

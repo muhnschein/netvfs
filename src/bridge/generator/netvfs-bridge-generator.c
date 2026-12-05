@@ -226,6 +226,7 @@ static int emit(const char *dir, const struct consumer *c, const char *source)
              "[Unit]\n"
              "Description=netvfs bridge rendezvous for %s\n"
              "ConditionPathIsDirectory=%%h/%s\n"
+             "StartLimitIntervalSec=0\n"
              "\n"
              "[Socket]\n"
              "ListenStream=%%h/%s/netvfs/bridge.sock\n"
