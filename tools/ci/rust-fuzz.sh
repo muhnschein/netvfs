@@ -49,4 +49,5 @@ for target in $(echo "$targets" | pick "$part"); do
     fi
     mkdir -p "$fuzz/corpus/$target" "$fuzz/seeds/$target"
     cargo +nightly fuzz run "$target" "$fuzz/corpus/$target" "$fuzz/seeds/$target" -- -max_total_time="$seconds"
+    cargo +nightly fuzz cmin "$target" "$fuzz/corpus/$target"
 done

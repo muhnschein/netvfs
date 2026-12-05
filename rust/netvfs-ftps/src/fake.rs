@@ -50,6 +50,7 @@ pub struct State {
     pub greeting_wait: bool,
     pub listing: Option<Vec<u8>>,
     pub retr_end: Option<&'static str>,
+    pub list_end: Option<&'static str>,
     pub abort_extra: Option<&'static str>,
     pub extra_lines: Vec<Vec<u8>>,
     pub hang_up_after: Option<&'static str>,
@@ -76,6 +77,7 @@ impl Default for State {
             greeting_wait: false,
             listing: None,
             retr_end: None,
+            list_end: None,
             abort_extra: None,
             extra_lines: Vec::new(),
             hang_up_after: None,
@@ -532,7 +534,10 @@ impl Conn {
         if sent.and(data.read_to_end(&mut left).await).is_err() {
             return false;
         }
-        let end = self.state.lock().unwrap().retr_end.filter(|_| verb == b"RETR");
+        let end = {
+            let s = self.state.lock().unwrap();
+            if verb == b"RETR" { s.retr_end } else { s.list_end }
+        };
         self.say(end.unwrap_or("226 Done")).await;
         true
     }

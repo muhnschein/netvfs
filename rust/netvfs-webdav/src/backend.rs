@@ -449,8 +449,11 @@ impl Dav {
         if same(&src, &dst) {
             return Ok(());
         }
-        if mode == RenameMode::Replace {
+        if mode == RenameMode::Replace || !folder {
             match self.stat(to).await {
+                Ok(_) if mode == RenameMode::NoReplace => {
+                    return Err(Status::new(ErrorName::AlreadyExists, "The name is taken"));
+                }
                 Ok(target) if folder || target.kind == EntryType::Directory => {
                     return Err(Status::new(ErrorName::AlreadyExists, "A folder cannot be replaced"));
                 }
