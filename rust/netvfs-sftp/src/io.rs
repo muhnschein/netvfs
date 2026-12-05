@@ -8,9 +8,7 @@ use crate::client::{Client, Field, Pending, ok};
 use crate::errors::{Failure, invalid_range};
 use crate::paths::display;
 use crate::proto::{Attrs, FX_EOF, FXF_CREAT, FXF_EXCL, FXF_READ, FXF_TRUNC, FXF_WRITE, Reply};
-use crate::remote::{
-    DEFAULT_FILE_MODE, Extensions, MODE_BITS, WINDOW, check_time, entry_from, set_times, write_failure,
-};
+use crate::remote::{Extensions, MODE_BITS, WINDOW, check_time, entry_from, set_times, write_failure};
 use netvfs_vfs::{
     CancelToken, Disposition, EntryType, ErrorName, ExactSource, Progress, ReadHandle, Sink, Source, Status,
     WriteHandle, WriteOptions,
@@ -62,8 +60,7 @@ pub async fn open_for_write(
             Disposition::Truncate => FXF_CREAT | FXF_TRUNC,
             Disposition::Resume => 0,
         };
-    let mode = options.create_mode.map_or(DEFAULT_FILE_MODE, |m| m & MODE_BITS);
-    let attrs = Attrs { permissions: Some(mode), ..Attrs::default() };
+    let attrs = Attrs { permissions: options.create_mode.map(|m| m & MODE_BITS), ..Attrs::default() };
     let handle = match client.open(remote, flags, &attrs, cancel).await {
         Ok(handle) => handle,
         Err(f) => {
