@@ -587,9 +587,10 @@ impl Webdav {
     }
 }
 
-const fn capabilities() -> [Capability; 8] {
+const fn capabilities() -> [Capability; 9] {
     [
         Capability::DeepETags,
+        Capability::SetModifiedOnUpload,
         Capability::Search,
         Capability::ReadHandles,
         Capability::NativeNoReplace,
@@ -681,7 +682,9 @@ impl Backend for Webdav {
                 flags: capabilities()
                     .into_iter()
                     .filter(|c| dav.quota || *c != Capability::SpaceInfo)
-                    .filter(|c| dav.owncloud || *c != Capability::DeepETags)
+                    .filter(|c| {
+                        dav.owncloud || !matches!(c, Capability::DeepETags | Capability::SetModifiedOnUpload)
+                    })
                     .filter(|c| dav.search_root.is_some() || *c != Capability::Search)
                     .collect(),
                 ..Capabilities::default()

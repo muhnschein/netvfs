@@ -13,8 +13,9 @@
 
 use netvfs_ftps::backend::Ftps;
 use netvfs_vfs::{
-    Backend, CancelToken, Credentials, Disposition, Entry, EntryType, ErrorName, IdentityKind, ListOptions,
-    ListSink, Params, Progress, RenameMode, Sink, Source, Status, Value, WriteOptions, Zeroizing,
+    Backend, CancelToken, Capability, Credentials, Disposition, Entry, EntryType, ErrorName, IdentityKind,
+    ListOptions, ListSink, Params, Progress, RenameMode, Sink, Source, Status, Value, WriteOptions,
+    Zeroizing,
 };
 
 struct Server {
@@ -164,6 +165,23 @@ async fn files_and_folders_round_trip() {
     assert_eq!(e.name, ErrorName::NotFound, "{e:?}");
     f.keep_alive(&c).await.unwrap();
     f.disconnect().await;
+}
+
+#[tokio::test]
+async fn an_upload_keeps_the_modification_time_it_names() {
+    let Some(s) = server() else { return };
+    let mut f = s.signed_in().await;
+    let c = CancelToken::new();
+    assert!(f.capabilities().has(Capability::SetModifiedOnUpload), "{:?}", f.capabilities().names());
+    let path = format!("/dated-{}", std::process::id());
+    let o = WriteOptions { mtime_ms: Some(1_500_000_000_000), ..WriteOptions::default() };
+    f.upload(path.as_bytes(), &o, &mut Data(vec![1, 2, 3], 0), &mut Quiet, &c).await.unwrap();
+    assert_eq!(f.stat(path.as_bytes(), true, &c).await.unwrap().mtime_ms, Some(1_500_000_000_000));
+    let o = WriteOptions { disposition: Disposition::Truncate, mtime_ms: Some(1_600_000_000_000), ..o };
+    f.upload(path.as_bytes(), &o, &mut Data(vec![4], 0), &mut Quiet, &c).await.unwrap();
+    let st = f.stat(path.as_bytes(), true, &c).await.unwrap();
+    assert_eq!((st.size, st.mtime_ms), (Some(1), Some(1_600_000_000_000)));
+    f.remove_file(path.as_bytes(), &c).await.unwrap();
 }
 
 #[tokio::test]
