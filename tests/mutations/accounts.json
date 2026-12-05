@@ -481,5 +481,12 @@
     "search": ".value(QStringLiteral(\"advanced\")).toBool() == advanced)",
     "replace": ".value(QStringLiteral(\"advanced\")).toBool() || !advanced)",
     "test": "build/tests/unit/qml/descriptors/tst_qmldescriptors"
+  },
+  {
+    "name": "identity prompt shows the fingerprint ungrouped",
+    "file": "src/qml/netvfshelpers.cpp",
+    "search": "map.insert(QStringLiteral(\"groupedFingerprint\"), groupedFingerprint(fingerprint));",
+    "replace": "map.insert(QStringLiteral(\"groupedFingerprint\"), fingerprint);",
+    "test": "build/tests/unit/qml/helpers/tst_qmlhelpers"
   }
 ]

@@ -86,7 +86,6 @@ public:
     Q_INVOKABLE bool trustedBySystem(const QString &pin, const QVariantMap &identity) const;
     Q_INVOKABLE QString seenPin(const QString &provider, const QVariantMap &configuration) const;
 
-    Q_INVOKABLE QString groupedFingerprint(const QString &fingerprint) const;
     Q_INVOKABLE QString hostKeyHint(const QString &algorithm) const;
 
     Q_INVOKABLE QString authModeText(const QString &authMode) const;

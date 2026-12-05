@@ -139,8 +139,10 @@ QVariantMap identityToVariant(const ServerIdentity &identity)
     map.insert(QStringLiteral("kind"), identity.kind == ServerIdentity::Kind::TlsCertificate ? QStringLiteral("tls")
                                                                                          : QStringLiteral("ssh"));
     map.insert(QStringLiteral("algorithm"), identity.algorithm);
-    map.insert(QStringLiteral("fingerprint"),
-               identity.fingerprint.isEmpty() ? sha256Fingerprint(identity.publicKey) : identity.fingerprint);
+    const QString fingerprint = identity.fingerprint.isEmpty() ? sha256Fingerprint(identity.publicKey)
+                                                               : identity.fingerprint;
+    map.insert(QStringLiteral("fingerprint"), fingerprint);
+    map.insert(QStringLiteral("groupedFingerprint"), groupedFingerprint(fingerprint));
     map.insert(QStringLiteral("pin"), identity.toPin());
     map.insert(QStringLiteral("pinOptions"), pinOptions(identity));
     if (!identity.certificateName.isEmpty())
@@ -544,11 +546,6 @@ bool Helpers::trustedBySystem(const QString &pin, const QVariantMap &identity) c
 QString Helpers::seenPin(const QString &provider, const QVariantMap &configuration) const
 {
     return configuration.value(providerOptionKey(provider, str(Keys::HostKeySeen))).toString();
-}
-
-QString Helpers::groupedFingerprint(const QString &fingerprint) const
-{
-    return NetVfsUi::groupedFingerprint(fingerprint);
 }
 
 QString Helpers::hostKeyHint(const QString &algorithm) const

@@ -25,7 +25,7 @@ Dialog {
         if (map === undefined || map.fingerprint === undefined) {
             return ""
         }
-        var grouped = NetVfsHelpers.groupedFingerprint(map.fingerprint)
+        var grouped = map.groupedFingerprint
         if (map.kind === "tls") {
             //% "Public key %1"
             return qsTrId("settings-accounts-netvfs-la-tls_public_key").arg(grouped)
