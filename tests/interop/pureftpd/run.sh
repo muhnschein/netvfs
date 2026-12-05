@@ -28,7 +28,7 @@ openssl req -x509 -newkey ec -pkeyopt ec_paramgen_curve:P-256 -nodes -keyout "$c
 chmod 644 "$certs"/*
 
 docker build -q -t "$image" "$here/server" >/dev/null
-docker run -d --init --name "$name" --network host --cap-add SYS_NICE --cap-add DAC_READ_SEARCH \
+docker run -d --init --name "$name" --network host --cap-add SYS_NICE --cap-add DAC_READ_SEARCH --cap-add AUDIT_WRITE \
     -e TEST_PASSWORD="$password" -e FTP_PORT=$port -e PASV_FIRST=$first -e PASV_LAST=$last \
     -v "$certs:/etc/netvfs:ro" -v "$work/ftp:/srv/ftp" "$image" >/dev/null
 i=0
