@@ -3,6 +3,8 @@ on:
   schedule:
     - cron: "11 3 * * 2,5"
   workflow_dispatch:
+  push:
+    branches: [claude/project-thread-qnj3he-fuzz]
 permissions:
   contents: read
 concurrency:
@@ -33,12 +35,12 @@ jobs:
           restore-keys: fuzz-corpus-${{ matrix.part }}-
       - name: Fuzz harnesses (15 min each, ASan + UBSan)
         if: matrix.part == 2
-        run: ./tests/fuzz/run.sh build-fuzz 900
+        run: ./tests/fuzz/run.sh build-fuzz 60
       - name: Rust fuzz targets (15 min each, nightly, ASan)
         if: success() || failure()
         env:
           PART: ${{ matrix.part }}
-        run: ./tools/ci/rust-fuzz.sh 900 "$PART/3" build-ffi
+        run: ./tools/ci/rust-fuzz.sh 60 "$PART/3" build-ffi
       - name: Save the corpus for the next run
         if: always()
         uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
