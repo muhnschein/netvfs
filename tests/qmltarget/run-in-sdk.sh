@@ -12,7 +12,7 @@ cp "$root/common.pri" "$root/.qmake.conf" "$work/"
 cp -r "$root/src/core" "$root/src/qml" "$work/src/"
 cp -r "$root/src/backends/rs" "$work/src/backends/"
 cp "$root/src/bridge/ffi/netvfs_bridge_ffi.h" "$work/src/bridge/ffi/"
-cp -r "$root/accounts/ui" "$root/accounts/descriptors" "$work/accounts/"
+cp -r "$root/accounts/ui" "$root/accounts/descriptors" "$root/accounts/icons" "$work/accounts/"
 cp -r "$root/tests/qmltarget" "$work/tests/"
 chmod -R a+rwX "$work"
 
@@ -21,6 +21,10 @@ docker run --rm -v "$work:/home/mersdk/src" "$SDK_IMAGE" bash -euc "
     cd ~/src && mkdir -p build/tests/qmltarget && cd build/tests/qmltarget
     sb2 qmake -r ~/src/tests/qmltarget/qmltarget.pro NETVFS_WERROR=1
     sb2 make -j\$(nproc)
+    mkdir -p ~/src/build/icons && cd ~/src/build/icons
+    sb2 qmake ~/src/accounts/icons/icons.pro
+    sb2 make
+    sb2 -m sdk-install -R make install
     cd ~/src
     # Provider descriptors, so the account dialogs render their fields.
     QT_QPA_PLATFORM=minimal NETVFS_PROVIDERS_DIR=~/src/accounts/descriptors sb2 build/tests/qmltarget/qmlcheck/qmlcheck --create \
