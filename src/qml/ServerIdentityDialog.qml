@@ -17,6 +17,12 @@ Dialog {
     readonly property bool isTls: identity !== undefined && identity.kind === "tls"
     readonly property bool showsCertificate: isTls && _value(identity, "certificateFingerprint") !== ""
 
+    readonly property string _acceptChangedText: isTls
+                                                 ? //% "Accept new certificate"
+                                                   qsTrId("settings-accounts-netvfs-bt-accept_new_certificate")
+                                                 : //% "Accept new key"
+                                                   qsTrId("settings-accounts-netvfs-bt-accept_new_key")
+
     function _value(map, key) {
         return map !== undefined && map[key] !== undefined ? String(map[key]) : ""
     }
@@ -46,9 +52,9 @@ Dialog {
             spacing: Theme.paddingLarge
 
             DialogHeader {
-                visible: !dialog.changed
-                //% "Trust"
-                acceptText: qsTrId("settings-accounts-netvfs-bt-trust_key")
+                acceptText: dialog.changed ? dialog._acceptChangedText
+                                           : //% "Trust"
+                                             qsTrId("settings-accounts-netvfs-bt-trust_key")
             }
 
             Column {
@@ -282,11 +288,7 @@ Dialog {
                 Button {
                     anchors.horizontalCenter: parent.horizontalCenter
                     preferredWidth: Theme.buttonWidthLarge
-                    text: dialog.isTls
-                          ? //% "Accept new certificate"
-                            qsTrId("settings-accounts-netvfs-bt-accept_new_certificate")
-                          : //% "Accept new key"
-                            qsTrId("settings-accounts-netvfs-bt-accept_new_key")
+                    text: dialog._acceptChangedText
                     onClicked: {
                         dialog._acceptChosen = true
                         dialog.accept()
