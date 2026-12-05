@@ -355,5 +355,19 @@
     "search": "        setFailed(keyTooCostlyText(), QString());",
     "replace": "        setFailed(keyTooCostlyText(), result.message());",
     "test": "build/tests/unit/qml/keytool/tst_qmlkeytool"
+  },
+  {
+    "name": "test result reveal scrolls past the result to the end",
+    "file": "src/qml/ScrollToEnd.qml",
+    "search": "        return Math.min(end, bottom - flickable.height)",
+    "replace": "        return end",
+    "test": "build/tests/unit/qml/scroll/tst_qmlscroll"
+  },
+  {
+    "name": "test result reveal leaves no room below the result",
+    "file": "src/qml/ScrollToEnd.qml",
+    "search": ", target.height).y + margin\n",
+    "replace": ", target.height).y\n",
+    "test": "build/tests/unit/qml/scroll/tst_qmlscroll"
   }
 ]

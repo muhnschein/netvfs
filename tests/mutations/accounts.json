@@ -383,5 +383,103 @@
     "search": "accounts.value(accountId); !own.isEmpty())",
     "replace": "accounts.value(accountId); false)",
     "test": "dbus-run-session -- build/tests/unit/qml/descriptors/tst_qmldescriptors"
+  },
+  {
+    "name": "update sign-in details drops the changed user name",
+    "file": "src/qml/netvfshelpers.cpp",
+    "search": "    QVariantMap global;\n    global.insert(str(Keys::Username), params.username);\n",
+    "replace": "    QVariantMap global;\n",
+    "test": "build/tests/unit/qml/helpers/tst_qmlhelpers"
+  },
+  {
+    "name": "certificate prompt loses the certificate name",
+    "file": "src/qml/netvfshelpers.cpp",
+    "search": "    if (!identity.certificateName.isEmpty())\n",
+    "replace": "    if (false)\n",
+    "test": "build/tests/unit/qml/helpers/tst_qmlhelpers"
+  },
+  {
+    "name": "certificate prompt loses the expiry",
+    "file": "src/qml/netvfshelpers.cpp",
+    "search": "    if (identity.certificateExpiresMs > 0)\n",
+    "replace": "    if (false)\n",
+    "test": "build/tests/unit/qml/helpers/tst_qmlhelpers"
+  },
+  {
+    "name": "certificate prompt shows the expiry in local time",
+    "file": "src/qml/netvfshelpers.cpp",
+    "search": "QDateTime::fromMSecsSinceEpoch(identity.certificateExpiresMs, Qt::UTC)",
+    "replace": "QDateTime::fromMSecsSinceEpoch(identity.certificateExpiresMs + 1)",
+    "test": "build/tests/unit/qml/helpers/tst_qmlhelpers"
+  },
+  {
+    "name": "certificate prompt loses the fingerprint",
+    "file": "src/qml/netvfshelpers.cpp",
+    "search": "    if (!identity.certificateSha256.isEmpty())\n",
+    "replace": "    if (false)\n",
+    "test": "build/tests/unit/qml/helpers/tst_qmlhelpers"
+  },
+  {
+    "name": "certificate fingerprint on one line",
+    "file": "src/qml/netvfshelpers.cpp",
+    "search": "    return lines.join(QLatin1Char('\\n'));\n}\n\nQString groupedFingerprint",
+    "replace": "    return lines.join(QLatin1Char(':'));\n}\n\nQString groupedFingerprint",
+    "test": "build/tests/unit/qml/helpers/tst_qmlhelpers"
+  },
+  {
+    "name": "certificate fingerprint in lower case",
+    "file": "src/qml/netvfshelpers.cpp",
+    "search": ".toHex().toUpper()",
+    "replace": ".toHex()",
+    "test": "build/tests/unit/qml/helpers/tst_qmlhelpers"
+  },
+  {
+    "name": "key fingerprint not grouped",
+    "file": "src/qml/netvfshelpers.cpp",
+    "search": "            lines << groups.join(QLatin1Char(' '));\n            groups.clear();",
+    "replace": "            lines << groups.join(QString());\n            groups.clear();",
+    "test": "build/tests/unit/qml/helpers/tst_qmlhelpers"
+  },
+  {
+    "name": "key fingerprint drops its last short line",
+    "file": "src/qml/netvfshelpers.cpp",
+    "search": "    if (!groups.isEmpty())\n        lines << groups.join(QLatin1Char(' '));\n",
+    "replace": "",
+    "test": "build/tests/unit/qml/helpers/tst_qmlhelpers"
+  },
+  {
+    "name": "key fingerprint loses its SHA256 prefix",
+    "file": "src/qml/netvfshelpers.cpp",
+    "search": "        lines.first().prepend(prefix);",
+    "replace": "        lines.first().prepend(QString());",
+    "test": "build/tests/unit/qml/helpers/tst_qmlhelpers"
+  },
+  {
+    "name": "descriptor without a name accepted",
+    "file": "src/qml/providerdescriptors.cpp",
+    "search": "!name.isString() || name.toString().isEmpty())",
+    "replace": "!name.isString())",
+    "test": "build/tests/unit/qml/descriptors/tst_qmldescriptors"
+  },
+  {
+    "name": "descriptor with unknown password note accepted",
+    "file": "src/qml/providerdescriptors.cpp",
+    "search": "!note.isUndefined() && !isTextId(note, known))",
+    "replace": "false)",
+    "test": "build/tests/unit/qml/descriptors/tst_qmldescriptors"
+  },
+  {
+    "name": "advanced service field accepted",
+    "file": "src/qml/providerdescriptors.cpp",
+    "search": "(!advanced.isBool() || !service.isUndefined()))",
+    "replace": "!advanced.isBool())",
+    "test": "build/tests/unit/qml/descriptors/tst_qmldescriptors"
+  },
+  {
+    "name": "advanced fields shown in main list",
+    "file": "src/qml/providerdescriptors.cpp",
+    "search": ".value(QStringLiteral(\"advanced\")).toBool() == advanced)",
+    "replace": ".value(QStringLiteral(\"advanced\")).toBool() || !advanced)",
+    "test": "build/tests/unit/qml/descriptors/tst_qmldescriptors"
   }
 ]

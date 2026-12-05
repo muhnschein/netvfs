@@ -177,6 +177,7 @@ fn certificate_info_reads_name_expiry_and_digest() {
     );
     assert_eq!(san.sha256, hex("4AFC9903BCA3AF3F7672235C35B4804C828D3E4E15A4B8B1B27C173CBD5210B4"));
     assert_eq!(cert_info(V1).name, "localhost", "no extensions");
+    assert_eq!(cert_info(CA).name, "netvfs test CA", "extensions without a name");
     let garbage = cert_info(b"not a certificate");
     assert_eq!((garbage.name.as_str(), garbage.expires_ms), ("", 0));
     assert_eq!(garbage.sha256.len(), 32);
