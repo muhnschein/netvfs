@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: LGPL-2.1-or-later
 #![allow(clippy::arithmetic_side_effects, clippy::items_after_statements, reason = "tests")]
 use super::*;
-use crate::fake::{CA, Cert, Fake, LEAF, MTIME_MS, Node, SELF};
+use crate::fake::{CA, Cert, Fake, LEAF, MTIME_MS, Node, OntoFolder, SELF};
 use netvfs_vfs::{Disposition, IdentityKind, ReadHandle, Value};
 use rustls::RootCertStore;
 use rustls::pki_types::CertificateDer;
@@ -878,12 +878,18 @@ async fn rename_modes() {
         w.rename(b"/a", b"/b", RenameMode::NoReplace, &c).await.unwrap_err().name,
         ErrorName::AlreadyExists
     );
+    assert_eq!(
+        w.rename(b"/a", b"/e", RenameMode::NoReplace, &c).await.unwrap_err().name,
+        ErrorName::AlreadyExists
+    );
+    w.rename(b"/a", b"/c", RenameMode::NoReplace, &c).await.unwrap();
     let mv = fake.seen().into_iter().find(|s| s.method.as_str() == "MOVE").unwrap();
     assert_eq!(mv.headers.get("overwrite").unwrap(), "F");
     assert_eq!(mv.headers.get("depth").unwrap(), "infinity");
     let origin = format!("https://localhost:{}", fake.addr.port());
-    assert_eq!(mv.headers.get("destination").unwrap().to_str().unwrap(), format!("{origin}/b"));
-    w.rename(b"/a", b"/b", RenameMode::Replace, &c).await.unwrap();
+    assert_eq!(mv.headers.get("destination").unwrap().to_str().unwrap(), format!("{origin}/c"));
+    w.rename(b"/c", b"/b", RenameMode::Replace, &c).await.unwrap();
+    assert_eq!(fake.get("/c"), None);
     assert_eq!((fake.get("/a"), fake.get("/b")), (None, Some(file(b"a"))));
     assert_eq!(
         w.rename(b"/b", b"/e", RenameMode::Replace, &c).await.unwrap_err().name,
@@ -1236,6 +1242,23 @@ async fn names_nextcloud_forbids_are_invalid_names_for_every_request() {
 }
 
 #[tokio::test]
+async fn a_file_stays_put_when_its_new_name_is_a_folder_on_servers_that_move_into_folders() {
+    let fake = server(Cert::Trusted).await;
+    fake.put("/f", file(b"x"));
+    fake.put("/d", Node::Dir);
+    fake.with(|s| s.onto_folder = OntoFolder::Inside);
+    let mut w = signed_in(&fake, "").await;
+    let c = CancelToken::new();
+    for mode in [RenameMode::NoReplace, RenameMode::Replace] {
+        let e = w.rename(b"/f", b"/d", mode, &c).await.unwrap_err();
+        assert_eq!(e.name, ErrorName::AlreadyExists, "rename {mode:?}");
+        let e = w.copy(b"/f", b"/d", false, mode, &c).await.unwrap_err();
+        assert_eq!(e.name, ErrorName::AlreadyExists, "copy {mode:?}");
+    }
+    assert_eq!((fake.get("/f"), fake.get("/d"), fake.get("/d/f")), (Some(file(b"x")), Some(Node::Dir), None));
+}
+
+#[tokio::test]
 async fn a_bad_request_for_a_folder_where_a_file_is_means_the_name_is_taken() {
     let fake = server(Cert::Trusted).await;
     fake.put("/f", file(b"x"));
@@ -1263,7 +1286,7 @@ async fn a_bad_request_for_a_folder_where_a_file_is_means_the_name_is_taken() {
     let e = w.rename(b"/d", b"/new", RenameMode::NoReplace, &c).await.unwrap_err();
     assert_eq!((e.name, e.detail.as_str()), (ErrorName::ProtocolError, "HTTP 400 Bad Request"));
     canned(b"MOVE");
-    let e = w.rename(b"/f", b"/d", RenameMode::NoReplace, &c).await.unwrap_err();
+    let e = w.rename(b"/f", b"/g", RenameMode::NoReplace, &c).await.unwrap_err();
     assert_eq!(e.name, ErrorName::ProtocolError, "a file move keeps the server's answer");
 }
 

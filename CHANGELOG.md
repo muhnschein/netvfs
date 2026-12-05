@@ -25,6 +25,7 @@
 
 ### WebDAV and Nextcloud
 
+- Renaming or copying a file to the name of an existing folder now says the name is taken. Before, servers such as lighttpd put the file inside that folder and the app reported success.
 - Uploads that take longer than a minute no longer fail with "The server did not answer in time".
 - Removing a folder that looks empty no longer deletes files in it that the server names in a way the app cannot read, such as a bare "%" in the name. The folder is left alone instead, and moving a file onto such a folder no longer replaces it.
 - Copying, moving or removing a folder no longer reports success when the server could not handle some of the files in it.
