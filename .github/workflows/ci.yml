@@ -401,6 +401,14 @@ jobs:
           persist-credentials: false
       - name: Install dependencies
         run: ./tools/ci/install-host-deps.sh
+      - name: Restore the corpus of the scheduled fuzz runs
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
+        with:
+          path: |
+            build-fuzz/fuzz/work
+            rust/fuzz/corpus
+          key: fuzz-corpus-${{ matrix.part }}-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: fuzz-corpus-${{ matrix.part }}-
       - name: Fuzz harnesses (60 s each, ASan + UBSan)
         if: matrix.part == 2
         run: ./tests/fuzz/run.sh build-fuzz 60
