@@ -21,6 +21,10 @@ docker run --rm -v "$work:/home/mersdk/src" "$SDK_IMAGE" bash -euc "
     cd ~/src && mkdir -p build/tests/qmltarget && cd build/tests/qmltarget
     sb2 qmake -r ~/src/tests/qmltarget/qmltarget.pro NETVFS_WERROR=1
     sb2 make -j\$(nproc)
+    for attempt in 1 2 3; do
+        sb2 -m sdk-install -R zypper --non-interactive in sailfish-svg2png && break
+        [ \$attempt -lt 3 ] && sleep 20
+    done
     mkdir -p ~/src/build/icons && cd ~/src/build/icons
     sb2 qmake ~/src/accounts/icons/icons.pro
     sb2 make install INSTALL_ROOT=~/src/build/icons-root
