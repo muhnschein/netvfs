@@ -630,7 +630,7 @@ impl State {
             Some(_) => {}
             None if flags & FXF_CREAT != 0 => {
                 self.check_parent(&p)?;
-                let mode = attrs.permissions.unwrap_or(0o666) & 0o7777;
+                let mode = attrs.permissions.unwrap_or(0o644) & 0o7777;
                 self.nodes.insert(p.clone(), Node::File { data: Vec::new(), mode, mtime: 5000, atime: 5000 });
             }
             None => return Err(NO_SUCH_FILE),
