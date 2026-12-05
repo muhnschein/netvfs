@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Apps that use network locations, such as Lautta, can reach them again at once after their data is cleared several times in a row. Before, the third or fourth time within three minutes left them without network locations for up to three minutes.
 - On the SSH key page, the password field for installing the key now has a short label that fits the screen, and "used once, not stored" is shown under it.
 - The settings page of an account now shows the account's name in its header instead of "Accounts".
 - Cancel or Back in Update sign-in details now returns to the account's settings page instead of the Accounts list.

@@ -2,6 +2,7 @@
 [Unit]
 Description=netvfs bridge rendezvous for Photo 100%% Sync
 ConditionPathIsDirectory=%h/.local/share/harbour-photos/harbour-photos
+StartLimitIntervalSec=0
 
 [Socket]
 ListenStream=%h/.local/share/harbour-photos/harbour-photos/netvfs/bridge.sock

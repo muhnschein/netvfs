@@ -2,6 +2,7 @@
 [Unit]
 Description=netvfs bridge rendezvous for Lautta
 ConditionPathIsDirectory=%h/.local/share/org.netvfs/lautta
+StartLimitIntervalSec=0
 
 [Socket]
 ListenStream=%h/.local/share/org.netvfs/lautta/netvfs/bridge.sock
