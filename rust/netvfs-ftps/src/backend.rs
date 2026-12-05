@@ -138,7 +138,8 @@ impl Ftp {
     }
 
     async fn explain(&mut self, path: &[u8], e: Status) -> Status {
-        if e.name != ErrorName::PermissionDenied {
+        if !matches!(e.name, ErrorName::PermissionDenied | ErrorName::InvalidName | ErrorName::ProtocolError)
+        {
             return e;
         }
         match self.find(parent(path)).await {
