@@ -171,13 +171,16 @@ impl Ftp {
             }
             Err(e) => return Err(e),
         };
-        let bytes = self.session.read_all(data, MAX_LISTING, "Listing the folder").await?;
+        let (bytes, end) = self.session.read_all(data, MAX_LISTING, "Listing the folder").await?;
+        if end.text().to_ascii_lowercase().contains("truncated") {
+            return Err(too_many_entries().with_detail(end.text()));
+        }
         let mut out = Vec::new();
         for l in bytes.split(|b| *b == b'\n') {
             let l = l.strip_suffix(b"\r").unwrap_or(l);
             if let Line::Child(e) = mlsx::parse(l) {
                 if out.len() >= MAX_ENTRIES {
-                    return Err(Status::new(ErrorName::ProtocolError, "The folder has too many entries"));
+                    return Err(too_many_entries());
                 }
                 out.push(e);
             }
@@ -620,6 +623,10 @@ impl Backend for Ftps {
         let ftp = self.ftp(cancel)?;
         ftp.download(path, offset, length, sink, progress, cancel).await
     }
+}
+
+fn too_many_entries() -> Status {
+    Status::new(ErrorName::ProtocolError, "The folder has too many entries")
 }
 
 #[cfg(test)]

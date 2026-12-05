@@ -960,6 +960,26 @@ async fn downloads_ask_only_for_what_they_need() {
 }
 
 #[tokio::test]
+async fn a_listing_the_server_cut_short_is_refused() {
+    let fake = Fake::start(Cert::Trusted).await;
+    fake.with(|s| s.listing = Some(b"type=file; a\r\ntype=file; b\r\n".to_vec()));
+    let mut f = signed_in(&fake).await;
+    let c = CancelToken::new();
+    let mut sink = Collect::default();
+    fake.with(|s| s.list_end = Some("226 2 matches total"));
+    f.list(b"/", ListOptions::default(), &mut sink, &c).await.unwrap();
+    assert_eq!(names(&sink.0), ["a", "b"]);
+    fake.with(|s| s.list_end = Some("226 Output truncated to 2 matches"));
+    let e = f.list(b"/", ListOptions::default(), &mut Collect::default(), &c).await.unwrap_err();
+    assert_eq!((e.name, e.message.as_str()), (ErrorName::ProtocolError, "The folder has too many entries"));
+    assert_eq!(e.detail, "226 Output truncated to 2 matches");
+    fake.with(|s| s.list_end = None);
+    let mut again = Collect::default();
+    f.list(b"/", ListOptions::default(), &mut again, &c).await.unwrap();
+    assert_eq!(names(&again.0), ["a", "b"]);
+}
+
+#[tokio::test]
 async fn listings_are_read_up_to_32_mib() {
     let fake = Fake::start(Cert::Trusted).await;
     let mut listing = b"type=file; a\r\n".to_vec();
