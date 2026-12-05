@@ -148,7 +148,7 @@ async fn upload_in_chunks_then_fsync_and_close() {
     assert_eq!(fake.kinds(), ["OPEN", "WRITE", "WRITE", "WRITE", "fsync@openssh.com", "CLOSE"]);
     let open = &fake.requests(FXP_OPEN)[0];
     assert_eq!(open.pflags, Some(FXF_WRITE | FXF_CREAT | FXF_EXCL));
-    assert_eq!(open.attrs, Some(Attrs { permissions: Some(0o666), ..Attrs::default() }));
+    assert_eq!(open.attrs, Some(Attrs::default()));
     let writes: Vec<(Option<u64>, Vec<u8>)> =
         fake.requests(FXP_WRITE).into_iter().map(|w| (w.offset, w.strings[1].clone())).collect();
     assert_eq!(writes, [(Some(0), b"0123".to_vec()), (Some(4), b"4567".to_vec()), (Some(8), b"89".to_vec())]);
@@ -275,6 +275,14 @@ async fn upload_mode_and_modification_time() {
         fake.node("/home/u/f"),
         Some(Node::File { data: b"x".to_vec(), mode: 0o4640, mtime: 9000, atime: 5000 })
     );
+}
+
+#[tokio::test]
+async fn upload_without_a_mode_lets_the_server_pick_it() {
+    let (fake, remote) = setup().await;
+    upload(&remote, b"/home/u/f", &create_new(), &mut Bytes::new(b"x")).await.unwrap();
+    assert_eq!(fake.requests(FXP_OPEN)[0].attrs, Some(Attrs::default()));
+    assert!(matches!(fake.node("/home/u/f"), Some(Node::File { mode: 0o644, .. })));
 }
 
 #[tokio::test]
