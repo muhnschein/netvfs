@@ -5,7 +5,7 @@ libFuzzer harnesses, clang (`-fsanitize=fuzzer,address,undefined`), no qmake. Ne
     tests/fuzz/run.sh <build-dir> [seconds]     # default: 60 s per harness
     FUZZ_ONLY="names url" tests/fuzz/run.sh build 10
 
-`run.sh` builds each `tests/fuzz/fuzz_<name>.cpp` into `<build-dir>/fuzz/fuzz_<name>`, runs it for the budget, fails on build error or crash. Corpus growth: `<build-dir>/fuzz/work/<name>`; reproducers: `<build-dir>/fuzz/artifacts` (rerun: `<build-dir>/fuzz/fuzz_<name> <artifact>`). CI job "Fuzzing (fixed budget)".
+`run.sh` builds each `tests/fuzz/fuzz_<name>.cpp` into `<build-dir>/fuzz/fuzz_<name>`, runs it for the budget, fails on build error or crash. Corpus growth: `<build-dir>/fuzz/work/<name>`, merged down (`-merge=1`) after each run, kept between CI runs (`doc/RUST.md` "Fuzz"); reproducers: `<build-dir>/fuzz/artifacts` (rerun: `<build-dir>/fuzz/fuzz_<name> <artifact>`). CI jobs "Fuzzing (fixed budget)" (PRs, 60 s) and workflow `fuzz.yml` (15 min, Tuesday and Friday).
 
 | Harness | Property |
 | --- | --- |
