@@ -222,6 +222,20 @@ private slots:
         QVERIFY(code.contains(QStringLiteral("_storedName = name")));
     }
 
+    void finishPageOffersAppsOnlyWithFiles()
+    {
+        const QString code = codeOf(SourceDir + QStringLiteral("/src/qml/NetVfsCreationAgent.qml"));
+        QVERIFY(code.contains(QStringLiteral("pageStack.replace(finishComponent, { \"files\": _files })")));
+        static const QRegularExpression button(
+                    QStringLiteral("Button\\s*\\{\\s*visible: ([^\\n]*)\\n[^}]*onClicked: pageStack.push\\((\\w+)\\)"));
+        const QRegularExpressionMatch match = button.match(code);
+        QVERIFY(match.hasMatch());
+        QCOMPARE(match.captured(1).trimmed(), QStringLiteral("finishDialog.files"));
+        const QRegularExpression page(
+                    QStringLiteral("id: ") + match.captured(2) + QStringLiteral("\\s*NetVfsConsentPage \\{\\}"));
+        QVERIFY(page.match(code).hasMatch());
+    }
+
     void credentialsUpdateIsPushedAboveSettings()
     {
         const QString code = codeOf(SourceDir + QStringLiteral("/src/qml/NetVfsSettingsPage.qml"));

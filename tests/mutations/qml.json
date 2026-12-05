@@ -369,5 +369,26 @@
     "search": ", target.height).y + margin\n",
     "replace": ", target.height).y\n",
     "test": "build/tests/unit/qml/scroll/tst_qmlscroll"
+  },
+  {
+    "name": "account added page offers Choose apps without Files",
+    "file": "src/qml/NetVfsCreationAgent.qml",
+    "search": "                        visible: finishDialog.files\n",
+    "replace": "",
+    "test": "dbus-run-session -- build/tests/unit/qml/module/tst_qmlmodule"
+  },
+  {
+    "name": "account added page loses which services were chosen",
+    "file": "src/qml/NetVfsCreationAgent.qml",
+    "search": "pageStack.replace(finishComponent, { \"files\": _files })",
+    "replace": "pageStack.replace(finishComponent, { \"files\": _backup })",
+    "test": "dbus-run-session -- build/tests/unit/qml/module/tst_qmlmodule"
+  },
+  {
+    "name": "Choose apps opens the wrong page",
+    "file": "src/qml/NetVfsCreationAgent.qml",
+    "search": "        NetVfsConsentPage {}\n",
+    "replace": "        NetVfsAccessPage {}\n",
+    "test": "dbus-run-session -- build/tests/unit/qml/module/tst_qmlmodule"
   }
 ]
