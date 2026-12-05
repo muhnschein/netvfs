@@ -63,6 +63,7 @@
 ### FTPS
 
 - A folder with more files than the server is willing to list (Pure-FTPd stops at 10,000 by default) now says "The folder has too many entries" instead of showing only part of its files as if that were all.
+- Uploading or moving into a folder that no longer exists now says the folder was not found on Pure-FTPd servers, instead of "the server refused the name" or "unexpected reply from the server".
 - Reading a file from the middle (resumed downloads, ranged reads) no longer returns the wrong bytes on FTP servers that forget the restart position when a transfer is prepared.
 - A server that will not set up protected transfers (PBSZ) is now reported as not protecting file transfers, instead of the account asking for a new password.
 - Cancelling a request while the server has not answered yet no longer breaks the connection, so the next request goes on without signing in again.
