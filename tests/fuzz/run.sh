@@ -62,6 +62,13 @@ for src in "$here"/fuzz_*.cpp; do
          "$out/$stem" $options "$out/work/$name" "$seeds"; then
         echo "== $name: FAILED, reproducers in $out/artifacts" >&2
         status=1
+        continue
     fi
+    rm -rf "$out/work/$name.min"
+    mkdir "$out/work/$name.min"
+    "$out/$stem" -merge=1 -max_len="${FUZZ_MAX_LEN:-4096}" -timeout=10 -rss_limit_mb=2048 \
+        "$out/work/$name.min" "$out/work/$name"
+    rm -rf "$out/work/$name"
+    mv "$out/work/$name.min" "$out/work/$name"
 done
 exit $status
