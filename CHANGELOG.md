@@ -11,6 +11,7 @@
 - The background service no longer wakes the phone every 5 seconds while an app stays connected without any open server connection.
 - Updating no longer fails with "installed netvfs-devel-2.0.0-1 requires 'netvfs = 2.0.0-1'" on phones that got netvfs-devel from an earlier release: the update removes that package. Thanks to doctorflynt, PatsJolla and cedrix for their reports.
 - After Test connection on an account's settings page, the page now scrolls down to show the result.
+- The background service no longer grows in memory each time the phone's sign-in service restarts while it stays open.
 
 ### SFTP
 

@@ -8,10 +8,34 @@
 #include <SignOn/Identity>
 #include <SignOn/SessionData>
 
+#include <QtDBus/QDBusConnection>
+
 namespace NetVfs {
 
 namespace {
 const char AuthMethod[] = "password";
+const char SignonPeerPrefix[] = "libsignon-qt";
+
+void closeDeadSignonPeers()
+{
+    static int next = 0;
+    next = closeDeadPeerConnections(QLatin1String(SignonPeerPrefix), next);
+}
+}
+
+int closeDeadPeerConnections(const QString &prefix, int from)
+{
+    int live = from;
+    for (;; ++live) {
+        const QDBusConnection connection(prefix + QString::number(live));
+        if (connection.name().isEmpty())
+            return from;
+        if (connection.isConnected())
+            break;
+    }
+    for (int i = from; i < live; ++i)
+        QDBusConnection::disconnectFromPeer(prefix + QString::number(i));
+    return live;
 }
 
 SecretSource::SecretSource(QObject *parent)
@@ -67,7 +91,7 @@ void SignonSecretSource::onResponse(const SignOn::SessionData &data)
     secureWipe(secret);
     const Credentials credentials(data.UserName(), bytes);
     secureWipe(bytes);
-    finish();
+    lookupDone();
     if (credentials.secret.isEmpty())
         noSecret(Result(Error::AuthFailed, QStringLiteral("The stored secret is empty")), credentials.userName);
     else
@@ -107,8 +131,14 @@ void SignonSecretSource::onError(const SignOn::Error &error)
 {
     qCWarning(lcNetVfsCore) << "Credentials lookup failed with signond error" << error.type();
     qCDebug(lcNetVfsCore) << "signond:" << error.message();
-    finish();
+    lookupDone();
     noSecret(secretErrorFromSignon(error.type()));
+}
+
+void SignonSecretSource::lookupDone()
+{
+    finish();
+    closeDeadSignonPeers();
 }
 
 void SignonSecretSource::finish()
