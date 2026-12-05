@@ -407,7 +407,7 @@ jobs:
           path: |
             build-fuzz/fuzz/work
             rust/fuzz/corpus
-          key: fuzz-corpus-${{ matrix.part }}-${{ github.run_id }}
+          key: fuzz-corpus-${{ matrix.part }}-${{ github.run_id }}-${{ github.run_attempt }}
           restore-keys: fuzz-corpus-${{ matrix.part }}-
       - name: Fuzz harnesses (60 s each, ASan + UBSan)
         if: matrix.part == 2
