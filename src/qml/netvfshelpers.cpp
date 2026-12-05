@@ -10,6 +10,7 @@
 #include <Accounts/Service>
 
 #include <QtCore/QCryptographicHash>
+#include <QtCore/QDateTime>
 #include <QtCore/QRegularExpression>
 #include <QtCore/QUrl>
 
@@ -33,6 +34,9 @@ constexpr const char *StateCredentialsMissing = "credentials-missing";
 constexpr int MaxHostLength = 253;
 constexpr int MaxLabelLength = 63;
 constexpr int MaxShareLength = 80;
+constexpr int HexBytesPerLine = 8;
+constexpr int FingerprintGroup = 11;
+constexpr int FingerprintGroupsPerLine = 2;
 
 QString str(const char *latin1)
 {
@@ -139,7 +143,47 @@ QVariantMap identityToVariant(const ServerIdentity &identity)
                identity.fingerprint.isEmpty() ? sha256Fingerprint(identity.publicKey) : identity.fingerprint);
     map.insert(QStringLiteral("pin"), identity.toPin());
     map.insert(QStringLiteral("pinOptions"), pinOptions(identity));
+    if (!identity.certificateName.isEmpty())
+        map.insert(QStringLiteral("certificateName"), identity.certificateName);
+    if (identity.certificateExpiresMs > 0)
+        map.insert(QStringLiteral("certificateExpires"),
+                   QDateTime::fromMSecsSinceEpoch(identity.certificateExpiresMs, Qt::UTC));
+    if (!identity.certificateSha256.isEmpty())
+        map.insert(QStringLiteral("certificateFingerprint"), hexFingerprint(identity.certificateSha256));
     return map;
+}
+
+QString hexFingerprint(const QByteArray &digest)
+{
+    QStringList lines;
+    for (int i = 0; i < digest.size(); i += HexBytesPerLine) {
+        QStringList bytes;
+        for (const char byte : digest.mid(i, HexBytesPerLine))
+            bytes << QString::fromLatin1(QByteArray(1, byte).toHex().toUpper());
+        lines << bytes.join(QLatin1Char(':'));
+    }
+    return lines.join(QLatin1Char('\n'));
+}
+
+QString groupedFingerprint(const QString &fingerprint)
+{
+    const int colon = fingerprint.indexOf(QLatin1Char(':'));
+    const QString prefix = fingerprint.left(colon + 1);
+    const QString digest = fingerprint.mid(colon + 1);
+    QStringList lines;
+    QStringList groups;
+    for (int i = 0; i < digest.size(); i += FingerprintGroup) {
+        groups << digest.mid(i, FingerprintGroup);
+        if (groups.size() == FingerprintGroupsPerLine) {
+            lines << groups.join(QLatin1Char(' '));
+            groups.clear();
+        }
+    }
+    if (!groups.isEmpty())
+        lines << groups.join(QLatin1Char(' '));
+    if (!prefix.isEmpty() && !lines.isEmpty())
+        lines.first().prepend(prefix);
+    return lines.join(QLatin1Char('\n'));
 }
 
 InputRules::InputRules(QObject *parent)
@@ -441,6 +485,7 @@ QVariantMap Helpers::updateSettings(const QVariantMap &paramsMap) const
 {
     const ConnectionParams params = paramsFromVariant(paramsMap);
     QVariantMap global;
+    global.insert(str(Keys::Username), params.username);
     global.insert(str(Keys::DefaultCredentialsUsername), accountLabel(params.username, params.host));
     global.insert(str(Keys::CredentialsNeedUpdate), false);
     insertOptions(&global, params);
@@ -499,6 +544,11 @@ bool Helpers::trustedBySystem(const QString &pin, const QVariantMap &identity) c
 QString Helpers::seenPin(const QString &provider, const QVariantMap &configuration) const
 {
     return configuration.value(providerOptionKey(provider, str(Keys::HostKeySeen))).toString();
+}
+
+QString Helpers::groupedFingerprint(const QString &fingerprint) const
+{
+    return NetVfsUi::groupedFingerprint(fingerprint);
 }
 
 QString Helpers::hostKeyHint(const QString &algorithm) const

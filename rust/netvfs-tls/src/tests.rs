@@ -13,6 +13,7 @@ const LEAF: &[u8] = include_bytes!("../testdata/leaf.der");
 const LEAF_KEY: &[u8] = include_bytes!("../testdata/leaf.key.der");
 const SELF: &[u8] = include_bytes!("../testdata/self.der");
 const SELF_KEY: &[u8] = include_bytes!("../testdata/self.key.der");
+const SAN_ONLY: &[u8] = include_bytes!("../testdata/san-only.der");
 const V1: &[u8] = include_bytes!("../testdata/v1-self.der");
 const V1_KEY: &[u8] = include_bytes!("../testdata/v1-self.key.der");
 const CRITICAL: &[u8] = include_bytes!("../testdata/critical-self.der");
@@ -129,7 +130,10 @@ async fn a_system_trusted_certificate_needs_no_pin() {
     assert_eq!(client.seen(), None);
     assert_eq!(client.settle(false), None, "nothing seen yet");
     shake(&client, addr).await.unwrap();
-    assert_eq!(client.seen(), Some(Seen { spki: spki(LEAF), system_trusted: true }));
+    assert_eq!(
+        client.seen(),
+        Some(Seen { spki: spki(LEAF), system_trusted: true, certificate: cert_info(LEAF) })
+    );
     assert_eq!(client.settle(false), None);
 }
 
@@ -147,8 +151,53 @@ async fn a_pinned_account_gets_the_key_even_when_trusted() {
             algorithm: "tls-spki-sha256".to_owned(),
             public_key: spki(LEAF),
             fingerprint: "SHA256:YRJNT1raOBF1/lvOiGJd7ek5P0kbBz/nm/WIOLFcoA0".to_owned(),
+            certificate: CertificateInfo {
+                name: "localhost".to_owned(),
+                expires_ms: 4_948_540_750_000,
+                sha256: hex("1DE02AFAE573F56F62E856511F2DFF8EE5D4EBDD1855253FC42A13E63D1442A4"),
+            },
         }
     );
+}
+
+fn hex(text: &str) -> Vec<u8> {
+    data_encoding::HEXUPPER.decode(text.as_bytes()).unwrap()
+}
+
+#[test]
+fn certificate_info_reads_name_expiry_and_digest() {
+    let info = cert_info(SELF);
+    assert_eq!((info.name.as_str(), info.expires_ms), ("localhost", 4_948_540_750_000));
+    assert_eq!(info.sha256, hex("C987A1AB009B0BA195F25AD70F783C0B9751F9675D6956D320AEC9B99C3B2BE4"));
+    let san = cert_info(SAN_ONLY);
+    assert_eq!(
+        (san.name.as_str(), san.expires_ms),
+        ("files.example", 2_111_858_388_000),
+        "UTCTime, IP SAN first"
+    );
+    assert_eq!(san.sha256, hex("4AFC9903BCA3AF3F7672235C35B4804C828D3E4E15A4B8B1B27C173CBD5210B4"));
+    assert_eq!(cert_info(V1).name, "localhost", "no extensions");
+    let garbage = cert_info(b"not a certificate");
+    assert_eq!((garbage.name.as_str(), garbage.expires_ms), ("", 0));
+    assert_eq!(garbage.sha256.len(), 32);
+}
+
+fn utf8(text: &str) -> AnyRef<'_> {
+    AnyRef::new(Tag::Utf8String, text.as_bytes()).unwrap()
+}
+
+#[test]
+fn certificate_names_are_capped_and_checked() {
+    let long = "a".repeat(MAX_NAME_BYTES + 10);
+    assert_eq!(text_of(utf8(&long)).unwrap().len(), MAX_NAME_BYTES);
+    let wide = "é".repeat(MAX_NAME_BYTES);
+    let cut = text_of(utf8(&wide)).unwrap();
+    assert!(cut.len() <= MAX_NAME_BYTES && cut.len() >= MAX_NAME_BYTES - 1);
+    assert_eq!(text_of(utf8("nas\nhome")), None);
+    assert_eq!(text_of(utf8("")), None);
+    assert_eq!(text_of(AnyRef::new(Tag::BmpString, b"\0a").unwrap()), None);
+    assert_eq!(text_of(AnyRef::new(Tag::PrintableString, b"nas").unwrap()).as_deref(), Some("nas"));
+    assert_eq!(text_of(AnyRef::new(Tag::Ia5String, &[0xff]).unwrap()), None);
 }
 
 #[tokio::test]
@@ -156,8 +205,11 @@ async fn a_self_signed_certificate_is_reported() {
     let addr = server(vec![(SELF, SELF_KEY)]).await;
     let client = Client::new("localhost", &[], &anchors()).unwrap();
     shake(&client, addr).await.unwrap();
-    assert_eq!(client.seen(), Some(Seen { spki: spki(SELF), system_trusted: false }));
-    assert_eq!(client.settle(false), Some(identity(spki(SELF))));
+    assert_eq!(
+        client.seen(),
+        Some(Seen { spki: spki(SELF), system_trusted: false, certificate: cert_info(SELF) })
+    );
+    assert_eq!(client.settle(false), Some(identity(spki(SELF), cert_info(SELF))));
 }
 
 #[tokio::test]
@@ -166,7 +218,7 @@ async fn another_host_name_is_not_trusted() {
     let client = Client::new("nas.example", &[], &anchors()).unwrap();
     shake(&client, addr).await.unwrap();
     assert!(!client.seen().unwrap().system_trusted);
-    assert_eq!(client.settle(false), Some(identity(spki(LEAF))));
+    assert_eq!(client.settle(false), Some(identity(spki(LEAF), cert_info(LEAF))));
 }
 
 #[tokio::test]
@@ -196,8 +248,11 @@ async fn certificates_webpki_cannot_read_are_pinned_by_their_key() {
         let addr = server(vec![(cert, key), (cert, key), (SELF, SELF_KEY)]).await;
         let client = Client::new("localhost", &[], &anchors()).unwrap();
         shake(&client, addr).await.unwrap();
-        assert_eq!(client.seen(), Some(Seen { spki: key_spki(key), system_trusted: false }));
-        assert_eq!(client.settle(false), Some(identity(key_spki(key))));
+        assert_eq!(
+            client.seen(),
+            Some(Seen { spki: key_spki(key), system_trusted: false, certificate: cert_info(cert) })
+        );
+        assert_eq!(client.settle(false), Some(identity(key_spki(key), cert_info(cert))));
         shake(&client, addr).await.unwrap();
         let e = shake(&client, addr).await.unwrap_err();
         assert_eq!(e.name, ErrorName::ServerIdentityChanged, "{e:?}");
@@ -415,7 +470,7 @@ fn hosts_ports_and_timeouts_of_params() {
 
 #[test]
 fn credentials_go_only_where_the_pin_matches() {
-    let seen = Seen { spki: spki(SELF), system_trusted: false };
+    let seen = Seen { spki: spki(SELF), system_trusted: false, certificate: cert_info(SELF) };
     let right = format!("tls-spki-sha256 {}", data_encoding::BASE64.encode(&seen.spki));
     let wrong = format!("tls-spki-sha256 {}", data_encoding::BASE64.encode(&spki(LEAF)));
     assert!(!refuses_credentials(None, None));

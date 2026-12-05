@@ -315,17 +315,17 @@
     "test": "build/tests/unit/qml/module/tst_qmlmodule"
   },
   {
-    "name": "settings header shows Accounts instead of the account name",
+    "name": "settings account header shows the provider instead of the account name",
     "file": "src/qml/NetVfsSettingsPage.qml",
-    "search": "title: page._storedName !== \"\" ? page._storedName : (page.agent ? page.agent.accountsHeaderText : \"\")",
-    "replace": "title: page.agent ? page.agent.accountsHeaderText : \"\"",
+    "search": "                title: page._storedName\n",
+    "replace": "                title: NetVfsProviders.descriptor(page.provider)[\"name\"] || \"\"\n",
     "test": "build/tests/unit/qml/module/tst_qmlmodule"
   },
   {
-    "name": "settings header has no fallback when the name is empty",
+    "name": "settings account header does not name the account type",
     "file": "src/qml/NetVfsSettingsPage.qml",
-    "search": "title: page._storedName !== \"\" ? page._storedName : (page.agent ? page.agent.accountsHeaderText : \"\")",
-    "replace": "title: page._storedName",
+    "search": "                description: NetVfsProviders.descriptor(page.provider)[\"name\"] || \"\"\n",
+    "replace": "                description: \"\"\n",
     "test": "build/tests/unit/qml/module/tst_qmlmodule"
   },
   {

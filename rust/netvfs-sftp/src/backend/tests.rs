@@ -179,6 +179,7 @@ fn pins() {
         algorithm: "ssh-ed25519".to_owned(),
         public_key: vec![0, 0, 0],
         fingerprint: "f".to_owned(),
+        certificate: netvfs_vfs::CertificateInfo::default(),
     };
     let settings = |pin: &str| Settings::of(&with_option(params(addr), "host_key", pin)).unwrap();
     assert!(!Settings::of(&params(addr)).unwrap().mismatch(&identity));

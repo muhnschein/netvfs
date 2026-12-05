@@ -455,6 +455,9 @@ impl IdentityBuf {
             public_key: a.bytes(&i.public_key),
             fingerprint: a.bytes(i.fingerprint.as_bytes()),
             pin: a.bytes(i.pin.as_bytes()),
+            cert_name: a.bytes(&[]),
+            cert_sha256: a.bytes(&[]),
+            cert_expires_ms: 0,
         };
         Self { _arena: a, raw }
     }

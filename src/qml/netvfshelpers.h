@@ -15,6 +15,8 @@ QVariantMap paramsToVariant(const NetVfs::ConnectionParams &params);
 QVariantMap identityToVariant(const NetVfs::ServerIdentity &identity);
 
 QString sha256Fingerprint(const QByteArray &publicKeyBlob);
+QString hexFingerprint(const QByteArray &digest);
+QString groupedFingerprint(const QString &fingerprint);
 
 int parsePort(const QString &port);
 QString cleanFolderPath(const QString &provider, const QString &path);
@@ -84,6 +86,7 @@ public:
     Q_INVOKABLE bool trustedBySystem(const QString &pin, const QVariantMap &identity) const;
     Q_INVOKABLE QString seenPin(const QString &provider, const QVariantMap &configuration) const;
 
+    Q_INVOKABLE QString groupedFingerprint(const QString &fingerprint) const;
     Q_INVOKABLE QString hostKeyHint(const QString &algorithm) const;
 
     Q_INVOKABLE QString authModeText(const QString &authMode) const;

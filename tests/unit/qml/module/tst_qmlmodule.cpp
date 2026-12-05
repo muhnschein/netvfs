@@ -212,12 +212,12 @@ private slots:
     void settingsHeaderNamesTheAccount()
     {
         const QString code = codeOf(SourceDir + QStringLiteral("/src/qml/NetVfsSettingsPage.qml"));
-        static const QRegularExpression header(QStringLiteral("PageHeader\\s*\\{\\s*title:([^\\n]*)"));
+        static const QRegularExpression header(
+                    QStringLiteral("AccountHeader\\s*\\{\\s*provider: page.provider\\s*title:([^\\n]*)\\s*description:([^\\n]*)"));
         const QRegularExpressionMatch match = header.match(code);
         QVERIFY(match.hasMatch());
-        const QString title = match.captured(1);
-        QVERIFY2(title.contains(QStringLiteral("_storedName")), qPrintable(title));
-        QVERIFY2(title.contains(QStringLiteral("accountsHeaderText")), qPrintable(title));
+        QCOMPARE(match.captured(1).trimmed(), QStringLiteral("page._storedName"));
+        QVERIFY2(match.captured(2).contains(QStringLiteral("[\"name\"]")), qPrintable(match.captured(2)));
         QVERIFY(code.contains(QStringLiteral("_storedName = account.displayName")));
         QVERIFY(code.contains(QStringLiteral("_storedName = name")));
     }
@@ -314,7 +314,9 @@ private slots:
             QStringLiteral("NetVfsConsentPage"), QStringLiteral("NetVfsConsentModel"), QStringLiteral("ListItem"),
             QStringLiteral("Image"), QStringLiteral("NetVfsAccessPage"), QStringLiteral("NetVfsAccessRequestDialog"),
             QStringLiteral("NetVfsAccessModel"), QStringLiteral("AccessColumn"), QStringLiteral("AccessComboBox"),
-            QStringLiteral("ScrollToEnd"), QStringLiteral("Connections"), QStringLiteral("SmoothedAnimation")
+            QStringLiteral("ScrollToEnd"), QStringLiteral("Connections"), QStringLiteral("SmoothedAnimation"),
+            QStringLiteral("AccountHeader"), QStringLiteral("ServiceSwitch"), QStringLiteral("IconTextSwitch"),
+            QStringLiteral("HighlightImage")
         };
         const QSet<QString> agentMembers {
             QStringLiteral("initialPage"), QStringLiteral("delayDeletion"), QStringLiteral("accountManager"),

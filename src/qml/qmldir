@@ -15,3 +15,5 @@ ProbeBusyPage 1.0 ProbeBusyPage.qml
 ServerIdentityDialog 1.0 ServerIdentityDialog.qml
 SshKeyPage 1.0 SshKeyPage.qml
 ScrollToEnd 1.0 ScrollToEnd.qml
+AccountHeader 1.0 AccountHeader.qml
+ServiceSwitch 1.0 ServiceSwitch.qml
