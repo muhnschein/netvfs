@@ -8,7 +8,7 @@
 namespace NetVfsUi {
 
 namespace {
-constexpr std::array<const char *, 33> TextIds = { {
+constexpr std::array<const char *, 35> TextIds = { {
     //% "Server"
     QT_TRID_NOOP("settings-accounts-netvfs-la-server"),
     //% "Server name or IP address"
@@ -47,8 +47,8 @@ constexpr std::array<const char *, 33> TextIds = { {
     QT_TRID_NOOP("settings-accounts-netvfs-me-key_generate"),
     //% "SSH key: import a key file"
     QT_TRID_NOOP("settings-accounts-netvfs-me-key_import"),
-    //% "Use a strong password that you use nowhere else: any server this account connects to can try to guess it."
-    QT_TRID_NOOP("settings-accounts-netvfs-la-smb_password_warning"),
+    //% "Use a password that you use nowhere else. A server you connect to could try to guess it."
+    QT_TRID_NOOP("settings-accounts-netvfs-la-password_warning"),
     //% "After checking the server's identity you can copy the public key, or install it on the server with your password."
     QT_TRID_NOOP("settings-accounts-netvfs-la-key_mode_hint"),
     //% "Connection security"
@@ -71,9 +71,13 @@ constexpr std::array<const char *, 33> TextIds = { {
     QT_TRID_NOOP("settings-accounts-netvfs-la-files_root_smb"),
     //% "Leave empty for the home folder."
     QT_TRID_NOOP("settings-accounts-netvfs-la-files_root_home"),
+    //% "Home folder"
+    QT_TRID_NOOP("settings-accounts-netvfs-ph-files_root_home"),
+    //% "Top of the share"
+    QT_TRID_NOOP("settings-accounts-netvfs-ph-files_root_share"),
     //% "Guests can only use shares that the server opens to everyone."
     QT_TRID_NOOP("settings-accounts-netvfs-la-guest_hint"),
-    //% "Encrypted and signed connections are used by default. Change this only if the server cannot do better."
+    //% "Change this only if the server cannot do better."
     QT_TRID_NOOP("settings-accounts-netvfs-la-security_profile_description"),
 } };
 static_assert(TextIds.back() != nullptr, "one entry per text id");

@@ -315,17 +315,17 @@
     "test": "build/tests/unit/qml/module/tst_qmlmodule"
   },
   {
-    "name": "settings header shows Accounts instead of the account name",
+    "name": "settings account header shows the provider instead of the account name",
     "file": "src/qml/NetVfsSettingsPage.qml",
-    "search": "title: page._storedName !== \"\" ? page._storedName : (page.agent ? page.agent.accountsHeaderText : \"\")",
-    "replace": "title: page.agent ? page.agent.accountsHeaderText : \"\"",
+    "search": "                title: page._storedName\n",
+    "replace": "                title: NetVfsProviders.descriptor(page.provider)[\"name\"] || \"\"\n",
     "test": "build/tests/unit/qml/module/tst_qmlmodule"
   },
   {
-    "name": "settings header has no fallback when the name is empty",
+    "name": "settings account header does not name the account type",
     "file": "src/qml/NetVfsSettingsPage.qml",
-    "search": "title: page._storedName !== \"\" ? page._storedName : (page.agent ? page.agent.accountsHeaderText : \"\")",
-    "replace": "title: page._storedName",
+    "search": "                description: NetVfsProviders.descriptor(page.provider)[\"name\"] || \"\"\n",
+    "replace": "                description: \"\"\n",
     "test": "build/tests/unit/qml/module/tst_qmlmodule"
   },
   {
@@ -355,5 +355,40 @@
     "search": "        setFailed(keyTooCostlyText(), QString());",
     "replace": "        setFailed(keyTooCostlyText(), result.message());",
     "test": "build/tests/unit/qml/keytool/tst_qmlkeytool"
+  },
+  {
+    "name": "test result reveal scrolls past the result to the end",
+    "file": "src/qml/ScrollToEnd.qml",
+    "search": "        return Math.min(end, bottom - flickable.height)",
+    "replace": "        return end",
+    "test": "build/tests/unit/qml/scroll/tst_qmlscroll"
+  },
+  {
+    "name": "test result reveal leaves no room below the result",
+    "file": "src/qml/ScrollToEnd.qml",
+    "search": ", target.height).y + margin\n",
+    "replace": ", target.height).y\n",
+    "test": "build/tests/unit/qml/scroll/tst_qmlscroll"
+  },
+  {
+    "name": "account added page offers Choose apps without Files",
+    "file": "src/qml/NetVfsCreationAgent.qml",
+    "search": "                        visible: finishDialog.files\n",
+    "replace": "",
+    "test": "dbus-run-session -- build/tests/unit/qml/module/tst_qmlmodule"
+  },
+  {
+    "name": "account added page loses which services were chosen",
+    "file": "src/qml/NetVfsCreationAgent.qml",
+    "search": "pageStack.replace(finishComponent, { \"files\": _files })",
+    "replace": "pageStack.replace(finishComponent, { \"files\": _backup })",
+    "test": "dbus-run-session -- build/tests/unit/qml/module/tst_qmlmodule"
+  },
+  {
+    "name": "Choose apps opens the wrong page",
+    "file": "src/qml/NetVfsCreationAgent.qml",
+    "search": "        NetVfsConsentPage {}\n",
+    "replace": "        NetVfsAccessPage {}\n",
+    "test": "dbus-run-session -- build/tests/unit/qml/module/tst_qmlmodule"
   }
 ]

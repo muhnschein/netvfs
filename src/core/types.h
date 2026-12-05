@@ -90,6 +90,9 @@ struct NETVFS_EXPORT ServerIdentity {
     QString algorithm;        // TLS: TlsAlgorithm
     QByteArray publicKey;     // SSH: key blob; TLS: DER SubjectPublicKeyInfo
     QString fingerprint;
+    QString certificateName;
+    qint64 certificateExpiresMs = 0;
+    QByteArray certificateSha256;
 
     static constexpr const char *TlsAlgorithm = "tls-spki-sha256";
 

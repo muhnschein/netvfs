@@ -351,6 +351,7 @@ private slots:
         QCOMPARE(global.value(QStringLiteral("CredentialsNeedUpdate")), QVariant(false));
         QCOMPARE(global.value(QStringLiteral("default_credentials_username")).toString(),
                  QStringLiteral("alice@nas.example"));
+        QCOMPARE(global.value(QStringLiteral("netvfs/username")).toString(), QStringLiteral("alice"));
         QCOMPARE(global.value(QStringLiteral("netvfs/sftp/host_key")).toString(), QStringLiteral("ssh-ed25519 AAAA"));
         QCOMPARE(global.value(QStringLiteral("netvfs/sftp/public_key")).toString(),
                  QStringLiteral("ssh-ed25519 BBBB sailfish-backup"));
@@ -405,7 +406,9 @@ private slots:
         QCOMPARE(identity.value(QStringLiteral("fingerprint")).toString(), NetVfsUi::sha256Fingerprint(blob));
         QCOMPARE(identity.value(QStringLiteral("pin")).toString(), pin);
         QCOMPARE(identity.value(QStringLiteral("pinOptions")).toMap(), QVariantMap({ { QStringLiteral("host_key"), pin } }));
-        QCOMPARE(identity.size(), 5);
+        QCOMPARE(identity.value(QStringLiteral("groupedFingerprint")).toString(),
+                 NetVfsUi::groupedFingerprint(NetVfsUi::sha256Fingerprint(blob)));
+        QCOMPARE(identity.size(), 6);
         const QString tlsPin = QStringLiteral("tls-spki-sha256 ") + QString::fromLatin1(blob.toBase64());
         const QVariantMap certificate = helpers.identityFromPin(tlsPin);
         QCOMPARE(certificate.value(QStringLiteral("kind")).toString(), QStringLiteral("tls"));
@@ -425,11 +428,41 @@ private slots:
         QCOMPARE(NetVfsUi::identityToVariant(seen).value(QStringLiteral("fingerprint")).toString(),
                  QStringLiteral("SHA256:given"));
         QVERIFY(NetVfsUi::identityToVariant(ServerIdentity()).isEmpty());
+        ServerIdentity longKey = seen;
+        longKey.fingerprint = QStringLiteral("SHA256:abcdefghijklmnopqrstuvwxyz");
+        QCOMPARE(NetVfsUi::identityToVariant(longKey).value(QStringLiteral("groupedFingerprint")).toString(),
+                 QStringLiteral("SHA256:abcdefghijk lmnopqrstuv\nwxyz"));
+        QVERIFY(!NetVfsUi::identityToVariant(seen).contains(QStringLiteral("certificateName")));
+        QVERIFY(!NetVfsUi::identityToVariant(seen).contains(QStringLiteral("certificateExpires")));
+        QVERIFY(!NetVfsUi::identityToVariant(seen).contains(QStringLiteral("certificateFingerprint")));
+
+        seen.kind = ServerIdentity::Kind::TlsCertificate;
+        seen.certificateName = QStringLiteral("cloud.home");
+        seen.certificateExpiresMs = 1804982400000;
+        seen.certificateSha256 = QByteArray::fromHex("3a9f1c77b204e85d610bc4927eaf13d6582c90e14b76a30fc8356d1af28947be");
+        const QVariantMap tls = NetVfsUi::identityToVariant(seen);
+        QCOMPARE(tls.value(QStringLiteral("certificateName")).toString(), QStringLiteral("cloud.home"));
+        QCOMPARE(tls.value(QStringLiteral("certificateExpires")).toDateTime(),
+                 QDateTime(QDate(2027, 3, 14), QTime(0, 0), Qt::UTC));
+        QCOMPARE(tls.value(QStringLiteral("certificateFingerprint")).toString(),
+                 QStringLiteral("3A:9F:1C:77:B2:04:E8:5D\n61:0B:C4:92:7E:AF:13:D6\n"
+                                "58:2C:90:E1:4B:76:A3:0F\nC8:35:6D:1A:F2:89:47:BE"));
 
         QVariantMap configuration;
         configuration.insert(QStringLiteral("netvfs/sftp/host_key_seen"), pin);
         QCOMPARE(helpers.seenPin(QStringLiteral("sftp"), configuration), pin);
         QCOMPARE(helpers.seenPin(QStringLiteral("smb"), configuration), QString());
+    }
+
+    void fingerprintsAreGroupedForComparing()
+    {
+        QCOMPARE(NetVfsUi::groupedFingerprint(QStringLiteral("SHA256:m3Qp7VtXw0rJc9YhLk2NfUe8aBdZs1GoTi4HxRy6Wvc")),
+                 QStringLiteral("SHA256:m3Qp7VtXw0r Jc9YhLk2NfU\ne8aBdZs1GoT i4HxRy6Wvc"));
+        QCOMPARE(NetVfsUi::groupedFingerprint(QStringLiteral("SHA256:abcdefghijklmnopqrstuvwxyz")),
+                 QStringLiteral("SHA256:abcdefghijk lmnopqrstuv\nwxyz"));
+        QCOMPARE(NetVfsUi::groupedFingerprint(QStringLiteral("abc")), QStringLiteral("abc"));
+        QCOMPARE(NetVfsUi::groupedFingerprint(QString()), QString());
+        QCOMPARE(NetVfsUi::hexFingerprint(QByteArray::fromHex("00ff10")), QStringLiteral("00:FF:10"));
     }
 
     void hostKeyHint_data()
