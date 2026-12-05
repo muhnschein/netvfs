@@ -105,6 +105,41 @@
     "test": "dbus-run-session -- build/tests/unit/accounts/tst_accounts"
   },
   {
+    "name": "dead sign-in connections kept after a lookup",
+    "file": "src/core/secretsource.cpp",
+    "search": "    finish();\n    closeDeadSignonPeers();\n}",
+    "replace": "    finish();\n}",
+    "test": "dbus-run-session -- build/tests/unit/accounts/tst_accounts"
+  },
+  {
+    "name": "dead connections closed without a live one",
+    "file": "src/core/secretsource.cpp",
+    "search": "            return from;\n        if (connection.isConnected())",
+    "replace": "            break;\n        if (connection.isConnected())",
+    "test": "dbus-run-session -- build/tests/unit/accounts/tst_accounts"
+  },
+  {
+    "name": "live sign-in connection closed too",
+    "file": "src/core/secretsource.cpp",
+    "search": "    for (int i = from; i < live; ++i)",
+    "replace": "    for (int i = from; i <= live; ++i)",
+    "test": "dbus-run-session -- build/tests/unit/accounts/tst_accounts"
+  },
+  {
+    "name": "live connection not recognised",
+    "file": "src/core/secretsource.cpp",
+    "search": "        if (connection.isConnected())\n            break;",
+    "replace": "        if (false)\n            break;",
+    "test": "dbus-run-session -- build/tests/unit/accounts/tst_accounts"
+  },
+  {
+    "name": "sweep start not advanced",
+    "file": "src/core/secretsource.cpp",
+    "search": "    return live;\n}",
+    "replace": "    return from;\n}",
+    "test": "dbus-run-session -- build/tests/unit/accounts/tst_accounts"
+  },
+  {
     "name": "XA-4 session skips the policy check",
     "file": "src/core/accountsession.cpp",
     "search": "    if (const Result r = checkServicePolicy(m_config.params, service); !r.ok()) {",

@@ -53,6 +53,7 @@ public:
 private:
     void onResponse(const SignOn::SessionData &data);
     void onError(const SignOn::Error &error);
+    void lookupDone();
     void finish();
     void noSecret(const NetVfs::Result &lookup, const QString &userName = QString());
 
@@ -61,6 +62,9 @@ private:
 };
 
 NETVFS_EXPORT Result secretErrorFromSignon(int signonErrorType);
+// Drops the dead peer connections named prefix<from>, prefix<from+1>, ... below the first live one and returns
+// its index; without a live one drops nothing and returns from.
+NETVFS_EXPORT int closeDeadPeerConnections(const QString &prefix, int from);
 
 // Whether a lookup without usable secret still yields credentials: only for an optional secret,
 // only when there is no secret (AuthFailed), never on an outage.
