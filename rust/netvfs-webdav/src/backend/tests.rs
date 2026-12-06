@@ -630,15 +630,25 @@ async fn a_folder_copy_the_server_refuses_for_another_reason_is_not_retried_whil
 }
 
 #[tokio::test]
-async fn a_folder_copy_failing_with_nothing_processing_inside_is_not_retried() {
+async fn a_folder_copy_failing_twice_reports_the_error_and_is_not_sent_a_third_time() {
     let fake = server(Cert::Trusted).await;
     fake.put("/d", Node::Dir);
     fake.put("/d/f", file(b"x"));
     canned_copy(&fake, StatusCode::INTERNAL_SERVER_ERROR);
+    canned_copy(&fake, StatusCode::INTERNAL_SERVER_ERROR);
     let mut w = signed_in(&fake, "/").await;
     let e = w.copy(b"/d", b"/e", true, RenameMode::NoReplace, &CancelToken::new()).await.unwrap_err();
-    assert_eq!(e.name, ErrorName::ProtocolError);
+    assert_eq!((e.name, e.detail.as_str()), (ErrorName::ProtocolError, "HTTP 500 Internal Server Error"));
     assert_eq!(fake.get("/e"), None);
+}
+
+#[tokio::test]
+async fn a_folder_copy_whose_files_finish_processing_before_they_are_listed_is_copied() {
+    let fake = server(Cert::Trusted).await;
+    folder_with_busy_file(&fake, 1);
+    let mut w = signed_in(&fake, "/").await;
+    w.copy(b"/d", b"/e", true, RenameMode::NoReplace, &CancelToken::new()).await.unwrap();
+    assert_eq!(fake.get("/e/sub/f"), Some(file(b"x")));
 }
 
 #[tokio::test]

@@ -493,6 +493,7 @@ impl Dav {
         let depth = HeaderValue::from_static(if folder || method == b"MOVE" { "infinity" } else { "0" });
         let method = Method::from_bytes(method).map_err(|e| Status::internal(e.to_string()))?;
         let since = Instant::now();
+        let mut again = true;
         loop {
             let req = Req::new(method.clone(), src.clone())
                 .header(DESTINATION, destination.clone())
@@ -507,15 +508,12 @@ impl Dav {
             if method.as_str() != "COPY" || !unresolved(&e) {
                 return Err(self.taken(to, e).await);
             }
-            let busy = self.processing_inside(from).await?;
-            if busy.is_empty() {
+            self.discard(&dst).await?;
+            if !again {
                 return Err(self.taken(to, e).await);
             }
-            self.discard(&dst).await?;
-            if self.patience.saturating_sub(since.elapsed()).is_zero() {
-                return Err(status::processing());
-            }
-            for path in busy {
+            again = false;
+            for path in self.processing_inside(from).await? {
                 self.stat_until(&path, since).await?;
             }
         }

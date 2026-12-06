@@ -455,7 +455,14 @@ fn transfer(s: &mut State, k: &[u8], remove: bool, headers: &HeaderMap) -> Answe
     let dprefix = [dk.as_slice(), b"/"].concat();
     s.tree.retain(|p, _| *p != dk && !p.starts_with(&dprefix));
     let prefix = [k, b"/"].concat();
-    if !remove && s.processing.iter().any(|(p, left)| *left > 0 && p.starts_with(&prefix)) {
+    let mut busy = false;
+    for (_, left) in
+        s.processing.iter_mut().filter(|(p, left)| !remove && **left > 0 && p.starts_with(&prefix))
+    {
+        *left -= 1;
+        busy = true;
+    }
+    if busy {
         s.tree.insert(dk, Node::Dir);
         return answer(StatusCode::INTERNAL_SERVER_ERROR, "");
     }
