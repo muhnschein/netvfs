@@ -11,6 +11,9 @@
 #include <SignOn/Identity>
 #include <SignOn/IdentityInfo>
 
+#include <QtDBus/QDBusConnection>
+#include <QtDBus/QDBusConnectionInterface>
+#include <QtDBus/QDBusServer>
 #include <QtTest/QtTest>
 
 #include <algorithm>
@@ -540,6 +543,54 @@ private slots:
         QVERIFY(store.clearAttention(id).ok());
     }
 
+    void deadPeerConnectionsBelowTheLiveOneAreClosed()
+    {
+        QTemporaryDir dir;
+        QVERIFY(dir.isValid());
+        QDBusServer server;
+        QVERIFY(server.isConnected());
+        QStringList accepted;
+        connect(&server, &QDBusServer::newConnection, this,
+                [&accepted](const QDBusConnection &connection) { accepted << connection.name(); });
+        const QString missing = QStringLiteral("unix:path=%1/missing").arg(dir.path());
+        const QString prefix = QStringLiteral("tst-peer-");
+        const auto peer = [&prefix](int n) { return prefix + QString::number(n); };
+        const auto registered = [](const QString &name) { return !QDBusConnection(name).name().isEmpty(); };
+
+        QVERIFY(!QDBusConnection::connectToPeer(missing, peer(0)).isConnected());
+        QVERIFY(!QDBusConnection::connectToPeer(missing, peer(1)).isConnected());
+        QVERIFY(QDBusConnection::connectToPeer(server.address(), peer(2)).isConnected());
+        QTRY_COMPARE(accepted.size(), 1);
+        QVERIFY(registered(peer(0)));
+        QCOMPARE(closeDeadPeerConnections(prefix, 0), 2);
+        QVERIFY(!registered(peer(0)));
+        QVERIFY(!registered(peer(1)));
+        QVERIFY(QDBusConnection(peer(2)).isConnected());
+        QCOMPARE(closeDeadPeerConnections(prefix, 2), 2);
+        QCOMPARE(closeDeadPeerConnections(prefix, 7), 7);
+
+        QVERIFY(QDBusConnection::connectToPeer(server.address(), peer(3)).isConnected());
+        QTRY_COMPARE(accepted.size(), 2);
+        QDBusConnection::disconnectFromPeer(accepted.at(0));
+        QTRY_VERIFY(!QDBusConnection(peer(2)).isConnected());
+        QCOMPARE(closeDeadPeerConnections(prefix, 2), 3);
+        QVERIFY(!registered(peer(2)));
+        QVERIFY(QDBusConnection(peer(3)).isConnected());
+
+        QVERIFY(!QDBusConnection::connectToPeer(missing, peer(4)).isConnected());
+        QDBusConnection::disconnectFromPeer(accepted.at(1));
+        QTRY_VERIFY(!QDBusConnection(peer(3)).isConnected());
+        QCOMPARE(closeDeadPeerConnections(prefix, 3), 3);
+        QVERIFY(registered(peer(3)));
+        QVERIFY(registered(peer(4)));
+
+        QVERIFY(QDBusConnection::connectToPeer(server.address(), peer(5)).isConnected());
+        QCOMPARE(closeDeadPeerConnections(prefix, 3), 5);
+        QVERIFY(!registered(peer(3)));
+        QVERIFY(!registered(peer(4)));
+        QDBusConnection::disconnectFromPeer(peer(5));
+    }
+
     void signonSecretSource()
     {
         if (QStandardPaths::findExecutable(QStringLiteral("signond")).isEmpty()
@@ -554,10 +605,21 @@ private slots:
         info.setSecret(QStringLiteral("s3cret pass"), true);
         info.setMethod(QStringLiteral("password"), QStringList() << QStringLiteral("password"));
         info.setAccessControlList(QStringList() << QStringLiteral("*"));
+        const bool hadRuntimeDir = qEnvironmentVariableIsSet("XDG_RUNTIME_DIR");
+        const QByteArray runtimeDir = qgetenv("XDG_RUNTIME_DIR");
+        QTemporaryDir noSignond;
+        QVERIFY(noSignond.isValid());
+        qputenv("XDG_RUNTIME_DIR", QFile::encodeName(noSignond.path()));
         SignOn::Identity *identity = SignOn::Identity::newIdentity(info, this);
         QSignalSpy stored(identity, &SignOn::Identity::credentialsStored);
         QSignalSpy storeError(identity, &SignOn::Identity::error);
         identity->storeCredentials();
+        const QStringList peers = signonPeers();
+        if (hadRuntimeDir)
+            qputenv("XDG_RUNTIME_DIR", runtimeDir);
+        else
+            qunsetenv("XDG_RUNTIME_DIR");
+        QVERIFY(std::any_of(peers.begin(), peers.end(), [](const QString &name) { return !QDBusConnection(name).isConnected(); }));
         QVERIFY(stored.wait(15000) || !storeError.isEmpty());
         if (stored.isEmpty())
             QSKIP("signond is not usable in this environment");
@@ -571,6 +633,10 @@ private slots:
         const Credentials credentials = fetched.at(0).at(0).value<Credentials>();
         QCOMPARE(credentials.userName, QStringLiteral("alice"));
         QCOMPARE(credentials.secret, QByteArray("s3cret pass"));
+        const QStringList kept = signonPeers();
+        QVERIFY(!kept.isEmpty());
+        for (const QString &name : kept)
+            QVERIFY2(QDBusConnection(name).isConnected(), qPrintable(name));
 
         source.fetch(credentialsId + 1000);
         QVERIFY(failed.wait(15000));
@@ -607,6 +673,18 @@ private slots:
 
         empty->remove();
         identity->remove();
+    }
+
+private:
+    static QStringList signonPeers()
+    {
+        QStringList names;
+        for (int i = 0; i < 1000; ++i) {
+            const QString name = QStringLiteral("libsignon-qt%1").arg(i);
+            if (!QDBusConnection(name).name().isEmpty())
+                names << name;
+        }
+        return names;
     }
 };
 
