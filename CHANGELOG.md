@@ -14,7 +14,6 @@
 - Adding an account now shows Backups and Files as switches under Services, each with its own settings below it. Settings that are rarely needed, such as the port, are under Advanced at the end.
 - The header of an account's pages shows the server type's icon and name.
 - Test connection now sits right under the services on an account's settings page, so its result shows without scrolling past the server details.
-- Update sign-in details now also lets you change the user name.
 - The last step of adding an account says Done and, when Files is on, offers Choose apps to pick which apps may use the account.
 - When a server's key or certificate has changed, a clear security warning now shows, and Cancel is the main button. Accepting the new one needs its own button.
 - When the phone cannot check a server's certificate by itself, such as for a server you set up yourself, the page now shows who the certificate is issued to, until when it is valid, and the fingerprint that a web browser shows for it.

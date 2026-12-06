@@ -236,6 +236,14 @@ private slots:
         QVERIFY(page.match(code).hasMatch());
     }
 
+    void signInAgainKeepsTheUserName()
+    {
+        const QString dialog = codeOf(SourceDir + QStringLiteral("/src/qml/ConnectionDialog.qml"));
+        QVERIFY(dialog.contains(QStringLiteral("&& (!dialog.credentialsOnly || type === \"note\")")));
+        const QString agent = codeOf(SourceDir + QStringLiteral("/src/qml/NetVfsUpdateAgent.qml"));
+        QVERIFY(!agent.contains(QStringLiteral("_params[\"username\"] =")));
+    }
+
     void credentialsUpdateIsPushedAboveSettings()
     {
         const QString code = codeOf(SourceDir + QStringLiteral("/src/qml/NetVfsSettingsPage.qml"));
