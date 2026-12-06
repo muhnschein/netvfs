@@ -390,5 +390,33 @@
     "search": "        NetVfsConsentPage {}\n",
     "replace": "        NetVfsAccessPage {}\n",
     "test": "dbus-run-session -- build/tests/unit/qml/module/tst_qmlmodule"
+  },
+  {
+    "name": "sign in again shows the user name field",
+    "file": "src/qml/ConnectionDialog.qml",
+    "search": "&& (!dialog.credentialsOnly || type === \"note\")",
+    "replace": "&& (!dialog.credentialsOnly || type === \"note\" || key === \"username\")",
+    "test": "dbus-run-session -- build/tests/unit/qml/module/tst_qmlmodule"
+  },
+  {
+    "name": "sign in again overwrites the stored user name",
+    "file": "src/qml/NetVfsUpdateAgent.qml",
+    "search": "        _params = NetVfsHelpers.withOptions(_storedParams, options)\n",
+    "replace": "        _params = NetVfsHelpers.withOptions(_storedParams, options)\n        _params[\"username\"] = dialog.accountUserName.toUpperCase()\n",
+    "test": "dbus-run-session -- build/tests/unit/qml/module/tst_qmlmodule"
+  },
+  {
+    "name": "sign in again shows the old busy text",
+    "file": "src/qml/NetVfsUpdateAgent.qml",
+    "search": "            busyDescription: qsTrId(\"settings-accounts-netvfs-la-verifying_credentials\")\n",
+    "replace": "            busyDescription: root._verifyText()\n",
+    "test": "dbus-run-session -- build/tests/unit/qml/module/tst_qmlmodule"
+  },
+  {
+    "name": "sign in again switches to a saving text",
+    "file": "src/qml/NetVfsUpdateAgent.qml",
+    "search": "        _setup.update(root.accountId, _params, _usingStoredSecret ? \"\" : _secret())\n",
+    "replace": "        _busyPage.showBusy(\"Saving\")\n        _setup.update(root.accountId, _params, _usingStoredSecret ? \"\" : _secret())\n",
+    "test": "dbus-run-session -- build/tests/unit/qml/module/tst_qmlmodule"
   }
 ]

@@ -10,7 +10,7 @@ Dialog {
     property bool credentialsOnly
     property string initialAuthMode: "password"
     property string accountName
-    property string initialUserName
+    property string accountUserName
 
     property var values: ({})
 
@@ -42,8 +42,6 @@ Dialog {
     readonly property bool passwordMissing: secretKind === "password" && passwordField.text.length === 0
     readonly property bool connectionValid: services.length > 0
                                             && NetVfsProviders.isValid(provider, values, services)
-    readonly property bool userNameValid: NetVfsProviders.problem(provider, _field("username"), values, services) === ""
-    readonly property string userName: values["username"] !== undefined ? String(values["username"]).trim() : ""
 
     function connectionParams(pinOptions) {
         return NetVfsProviders.makeParams(provider, values, pinOptions)
@@ -131,9 +129,6 @@ Dialog {
 
     function _init() {
         var initial = NetVfsProviders.initialValues(provider)
-        if (initialUserName !== "") {
-            initial["username"] = initialUserName
-        }
         for (var i = 0; i < authModes.length; ++i) {
             if (authModes[i]["id"] === initialAuthMode) {
                 initial["auth_mode"] = initialAuthMode
@@ -197,7 +192,7 @@ Dialog {
     onProviderChanged: _init()
     Component.onCompleted: _init()
 
-    canAccept: !passwordMissing && (credentialsOnly ? userNameValid : connectionValid)
+    canAccept: !passwordMissing && (credentialsOnly || connectionValid)
 
     Component {
         id: fieldDelegate
@@ -210,7 +205,7 @@ Dialog {
             readonly property string key: field["key"]
             readonly property bool isService: field["service"] !== undefined
             readonly property bool shown: NetVfsProviders.isVisible(field, dialog.values, dialog.services)
-                                          && (!dialog.credentialsOnly || type === "note" || key === "username")
+                                          && (!dialog.credentialsOnly || type === "note")
             readonly property string problem: NetVfsProviders.problem(dialog.provider, field, dialog.values,
                                                                       dialog.services)
             readonly property string description: NetVfsProviders.text(field["description"] || "")
@@ -292,16 +287,27 @@ Dialog {
 
             DialogHeader {
                 acceptText: dialog.credentialsOnly
-                            ? //% "Continue"
-                              qsTrId("settings-accounts-netvfs-bt-continue")
+                            ? //% "Sign in"
+                              qsTrId("settings-accounts-netvfs-bt-sign_in")
                             : //% "Connect"
                               qsTrId("settings-accounts-netvfs-bt-connect")
             }
 
             AccountHeader {
                 provider: dialog.provider
-                title: dialog.accountName !== "" ? dialog.accountName : dialog.providerName
-                description: dialog.accountName !== "" ? dialog.providerName : ""
+                title: dialog.credentialsOnly || dialog.accountName === "" ? dialog.providerName : dialog.accountName
+                description: dialog.credentialsOnly ? dialog.accountUserName
+                                                    : dialog.accountName !== "" ? dialog.providerName : ""
+            }
+
+            Label {
+                visible: dialog.credentialsOnly
+                x: Theme.horizontalPageMargin
+                width: parent.width - 2 * x
+                wrapMode: Text.Wrap
+                color: Theme.highlightColor
+                //% "Sign in to refresh credentials"
+                text: qsTrId("settings-accounts-netvfs-la-sign_in_to_refresh")
             }
 
             Repeater {
