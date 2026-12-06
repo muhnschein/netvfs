@@ -567,6 +567,111 @@ async fn a_file_still_processing_when_the_request_timeout_runs_out_is_locked() {
     assert_eq!(fake.get("/f"), Some(file(b"x")));
 }
 
+fn folder_with_busy_file(fake: &Fake, answers: usize) {
+    fake.put("/d", Node::Dir);
+    fake.put("/d/sub", Node::Dir);
+    fake.put("/d/sub/f", file(b"x"));
+    still_processing(fake, "/d/sub/f", answers);
+}
+
+fn canned_copy(fake: &Fake, code: StatusCode) {
+    fake.with(|s| s.canned.push((Method::from_bytes(b"COPY").unwrap(), code, vec![], "".into())));
+}
+
+#[tokio::test]
+async fn a_folder_holding_a_file_still_processing_is_copied_once_the_file_is_done() {
+    let fake = server(Cert::Trusted).await;
+    folder_with_busy_file(&fake, 3);
+    let mut w = signed_in(&fake, "/").await;
+    w.copy(b"/d", b"/e", true, RenameMode::NoReplace, &CancelToken::new()).await.unwrap();
+    assert_eq!(fake.get("/e/sub/f"), Some(file(b"x")));
+    assert_eq!(processing_left(&fake, "/d/sub/f"), 0);
+}
+
+#[tokio::test]
+async fn a_folder_copy_still_blocked_when_the_request_timeout_runs_out_is_locked_and_leaves_no_half_copy() {
+    let fake = server(Cert::Trusted).await;
+    folder_with_busy_file(&fake, 50);
+    let mut w = Webdav::with_anchors(anchors());
+    let c = CancelToken::new();
+    let mut p = params(&fake, &[("base_path", "/")]);
+    p.request_timeout_ms = 300;
+    assert_eq!(w.connect(&p, &c).await.unwrap(), None);
+    w.authenticate(&creds("alice", "secret"), None, &c).await.unwrap();
+    let e = w.copy(b"/d", b"/e", true, RenameMode::NoReplace, &c).await.unwrap_err();
+    assert_eq!((e.name, e.message.as_str()), (ErrorName::Locked, "The server is still processing this file"));
+    assert_eq!(fake.get("/e"), None);
+    assert_eq!(fake.get("/d/sub/f"), Some(file(b"x")));
+}
+
+#[tokio::test]
+async fn a_folder_copy_onto_a_taken_name_never_removes_it_even_when_the_server_answers_500() {
+    let fake = server(Cert::Trusted).await;
+    folder_with_busy_file(&fake, 3);
+    fake.put("/e", Node::Dir);
+    fake.put("/e/keep", file(b"k"));
+    canned_copy(&fake, StatusCode::INTERNAL_SERVER_ERROR);
+    let mut w = signed_in(&fake, "/").await;
+    let e = w.copy(b"/d", b"/e", true, RenameMode::NoReplace, &CancelToken::new()).await.unwrap_err();
+    assert_eq!(e.name, ErrorName::AlreadyExists);
+    assert_eq!(fake.get("/e/keep"), Some(file(b"k")));
+}
+
+#[tokio::test]
+async fn a_folder_copy_the_server_refuses_for_another_reason_is_not_retried_while_a_file_inside_is_processing()
+ {
+    let fake = server(Cert::Trusted).await;
+    folder_with_busy_file(&fake, 3);
+    canned_copy(&fake, StatusCode::INSUFFICIENT_STORAGE);
+    let mut w = signed_in(&fake, "/").await;
+    let e = w.copy(b"/d", b"/e", true, RenameMode::NoReplace, &CancelToken::new()).await.unwrap_err();
+    assert_eq!(e.name, ErrorName::NoSpace);
+    assert_eq!(fake.get("/e"), None);
+}
+
+#[tokio::test]
+async fn a_folder_copy_failing_with_nothing_processing_inside_is_not_retried() {
+    let fake = server(Cert::Trusted).await;
+    fake.put("/d", Node::Dir);
+    fake.put("/d/f", file(b"x"));
+    canned_copy(&fake, StatusCode::INTERNAL_SERVER_ERROR);
+    let mut w = signed_in(&fake, "/").await;
+    let e = w.copy(b"/d", b"/e", true, RenameMode::NoReplace, &CancelToken::new()).await.unwrap_err();
+    assert_eq!(e.name, ErrorName::ProtocolError);
+    assert_eq!(fake.get("/e"), None);
+}
+
+#[tokio::test]
+async fn a_folder_copy_that_left_no_half_copy_is_still_copied_once_the_file_is_done() {
+    let fake = server(Cert::Trusted).await;
+    folder_with_busy_file(&fake, 3);
+    canned_copy(&fake, StatusCode::INTERNAL_SERVER_ERROR);
+    let mut w = signed_in(&fake, "/").await;
+    w.copy(b"/d", b"/e", true, RenameMode::NoReplace, &CancelToken::new()).await.unwrap();
+    assert_eq!(fake.get("/e/sub/f"), Some(file(b"x")));
+}
+
+#[tokio::test]
+async fn a_half_copy_the_server_refuses_to_remove_is_reported() {
+    let fake = server(Cert::Trusted).await;
+    folder_with_busy_file(&fake, 3);
+    fake.with(|s| s.canned.push((Method::DELETE, StatusCode::FORBIDDEN, vec![], "".into())));
+    let mut w = signed_in(&fake, "/").await;
+    let e = w.copy(b"/d", b"/e", true, RenameMode::NoReplace, &CancelToken::new()).await.unwrap_err();
+    assert_eq!(e.name, ErrorName::PermissionDenied);
+}
+
+#[tokio::test]
+async fn a_file_copy_over_a_file_answered_500_is_not_called_a_taken_name() {
+    let fake = server(Cert::Trusted).await;
+    fake.put("/f", file(b"x"));
+    fake.put("/g", file(b"y"));
+    canned_copy(&fake, StatusCode::INTERNAL_SERVER_ERROR);
+    let mut w = signed_in(&fake, "/").await;
+    let e = w.copy(b"/f", b"/g", false, RenameMode::Replace, &CancelToken::new()).await.unwrap_err();
+    assert_eq!((e.name, e.detail.as_str()), (ErrorName::ProtocolError, "HTTP 500 Internal Server Error"));
+}
+
 #[tokio::test]
 async fn an_empty_multistatus_is_not_found() {
     let fake = server(Cert::Trusted).await;
@@ -1075,15 +1180,15 @@ async fn the_first_failed_member_names_the_error() {
 }
 
 #[tokio::test]
-async fn a_tree_copy_whose_member_failed_is_not_called_a_taken_name_when_the_target_exists() {
+async fn a_tree_move_whose_member_failed_is_not_called_a_taken_name_when_the_target_exists() {
     let fake = server(Cert::Trusted).await;
     fake.put("/d", Node::Dir);
     fake.put("/d/in", file(b"i"));
     fake.put("/e", Node::Dir);
     let mut w = signed_in(&fake, "").await;
-    answer_with_multistatus(&fake, b"COPY", &multistatus_of(&["HTTP/1.1 500 Internal Server Error"]));
-    let copied = w.copy(b"/d", b"/e", true, RenameMode::NoReplace, &CancelToken::new()).await;
-    let e = copied.unwrap_err();
+    answer_with_multistatus(&fake, b"MOVE", &multistatus_of(&["HTTP/1.1 500 Internal Server Error"]));
+    let moved = w.rename(b"/d", b"/e", RenameMode::NoReplace, &CancelToken::new()).await;
+    let e = moved.unwrap_err();
     assert_eq!((e.name, e.detail.as_str()), (ErrorName::ProtocolError, "HTTP 207, an item HTTP 500"));
 }
 

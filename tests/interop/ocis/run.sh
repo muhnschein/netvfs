@@ -78,7 +78,6 @@ cat > "$work/conformance.json" <<JSON
     "baseDir": "conformance", "listCount": 300,
     "skip": {
       "uploadDownload": "oCIS ignores If-None-Match on PUT: a create-only upload replaces a file",
-      "copy": "oCIS answers 500 to COPY of a folder holding a file it is still processing and leaves a half copy (#284)",
       "unsupportedWithoutSideEffects": "a listing shows a file oCIS is still processing without size until it is done, so the before and after listings differ"
     } }
 ] }

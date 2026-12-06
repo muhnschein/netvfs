@@ -224,9 +224,14 @@ fn props(s: &State, path: &[u8], node: &Node, quota: Option<(&str, &str)>) -> St
     } else {
         "<d:propstat><d:prop><oc:fileid/></d:prop><d:status>HTTP/1.1 404 Not Found</d:status></d:propstat>"
     };
+    let busy = if s.processing.get(path).is_some_and(|left| *left > 0) {
+        "<d:propstat><d:prop><d:getcontentlength/></d:prop><d:status>HTTP/1.1 425 TOO EARLY</d:status></d:propstat>"
+    } else {
+        ""
+    };
     format!(
         "<d:response><d:href>{href}</d:href><d:propstat><d:prop>{p}</d:prop>\
-         <d:status>HTTP/1.1 200 OK</d:status></d:propstat>{unknown}</d:response>"
+         <d:status>HTTP/1.1 200 OK</d:status></d:propstat>{unknown}{busy}</d:response>"
     )
 }
 
@@ -450,6 +455,10 @@ fn transfer(s: &mut State, k: &[u8], remove: bool, headers: &HeaderMap) -> Answe
     let dprefix = [dk.as_slice(), b"/"].concat();
     s.tree.retain(|p, _| *p != dk && !p.starts_with(&dprefix));
     let prefix = [k, b"/"].concat();
+    if !remove && s.processing.iter().any(|(p, left)| *left > 0 && p.starts_with(&prefix)) {
+        s.tree.insert(dk, Node::Dir);
+        return answer(StatusCode::INTERNAL_SERVER_ERROR, "");
+    }
     let moved: Vec<(Vec<u8>, Node)> = s
         .tree
         .iter()
