@@ -487,7 +487,6 @@ QVariantMap Helpers::updateSettings(const QVariantMap &paramsMap) const
 {
     const ConnectionParams params = paramsFromVariant(paramsMap);
     QVariantMap global;
-    global.insert(str(Keys::Username), params.username);
     global.insert(str(Keys::DefaultCredentialsUsername), accountLabel(params.username, params.host));
     global.insert(str(Keys::CredentialsNeedUpdate), false);
     insertOptions(&global, params);

@@ -420,13 +420,6 @@
     "test": "dbus-run-session -- build/tests/unit/qml/descriptors/tst_qmldescriptors"
   },
   {
-    "name": "update sign-in details drops the changed user name",
-    "file": "src/qml/netvfshelpers.cpp",
-    "search": "    QVariantMap global;\n    global.insert(str(Keys::Username), params.username);\n",
-    "replace": "    QVariantMap global;\n",
-    "test": "build/tests/unit/qml/helpers/tst_qmlhelpers"
-  },
-  {
     "name": "certificate prompt loses the certificate name",
     "file": "src/qml/netvfshelpers.cpp",
     "search": "    if (!identity.certificateName.isEmpty())\n",
@@ -522,6 +515,13 @@
     "file": "src/qml/netvfshelpers.cpp",
     "search": "map.insert(QStringLiteral(\"groupedFingerprint\"), groupedFingerprint(fingerprint));",
     "replace": "map.insert(QStringLiteral(\"groupedFingerprint\"), fingerprint);",
+    "test": "build/tests/unit/qml/helpers/tst_qmlhelpers"
+  },
+  {
+    "name": "update settings rewrite the user name",
+    "file": "src/qml/netvfshelpers.cpp",
+    "search": "QVariantMap Helpers::updateSettings(const QVariantMap &paramsMap) const\n{\n    const ConnectionParams params = paramsFromVariant(paramsMap);\n    QVariantMap global;\n",
+    "replace": "QVariantMap Helpers::updateSettings(const QVariantMap &paramsMap) const\n{\n    const ConnectionParams params = paramsFromVariant(paramsMap);\n    QVariantMap global;\n    global.insert(str(Keys::Username), params.username);\n",
     "test": "build/tests/unit/qml/helpers/tst_qmlhelpers"
   }
 ]
