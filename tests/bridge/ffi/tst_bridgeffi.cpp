@@ -9,6 +9,7 @@
 #include <QtCore/QElapsedTimer>
 #include <QtCore/QProcess>
 #include <QtCore/QTemporaryDir>
+#include <QtCore/QTimer>
 #include <QtTest/QtTest>
 
 #include <atomic>
@@ -178,9 +179,12 @@ QByteArray pinFor(const QByteArray &key)
 
 void offQtThread(const std::function<void()> &fn)
 {
-    std::thread worker([fn]() {
-        fn();
-        t->quit(0);
+    std::thread worker;
+    QTimer::singleShot(0, [&worker, fn]() {
+        worker = std::thread([fn]() {
+            fn();
+            t->quit(0);
+        });
     });
     t->run();
     worker.join();
