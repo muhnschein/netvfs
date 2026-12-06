@@ -41,4 +41,6 @@ NETVFS_QML_MODULE_FILES = \
     ProbeBusyPage.qml \
     ServerIdentityDialog.qml \
     SshKeyPage.qml \
-    ScrollToEnd.qml
+    ScrollToEnd.qml \
+    AccountHeader.qml \
+    ServiceSwitch.qml

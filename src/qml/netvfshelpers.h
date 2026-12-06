@@ -15,6 +15,8 @@ QVariantMap paramsToVariant(const NetVfs::ConnectionParams &params);
 QVariantMap identityToVariant(const NetVfs::ServerIdentity &identity);
 
 QString sha256Fingerprint(const QByteArray &publicKeyBlob);
+QString hexFingerprint(const QByteArray &digest);
+QString groupedFingerprint(const QString &fingerprint);
 
 int parsePort(const QString &port);
 QString cleanFolderPath(const QString &provider, const QString &path);

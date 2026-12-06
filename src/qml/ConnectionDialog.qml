@@ -9,11 +9,16 @@ Dialog {
     property string provider
     property bool credentialsOnly
     property string initialAuthMode: "password"
+    property string accountName
+    property string initialUserName
 
     property var values: ({})
 
     readonly property var descriptor: NetVfsProviders.descriptor(provider)
     readonly property var fields: descriptor["fields"] || []
+    readonly property var mainFields: NetVfsProviders.fields(provider, false)
+    readonly property var advancedFields: NetVfsProviders.fields(provider, true)
+    readonly property string providerName: descriptor["name"] || ""
     readonly property var authModes: descriptor["authModes"] || []
     readonly property bool offersBackup: NetVfsProviders.offersService(provider, "backup")
                                          && NetVfsHelpers.isServiceInstalled(NetVfsHelpers.backupServiceName(provider))
@@ -37,6 +42,8 @@ Dialog {
     readonly property bool passwordMissing: secretKind === "password" && passwordField.text.length === 0
     readonly property bool connectionValid: services.length > 0
                                             && NetVfsProviders.isValid(provider, values, services)
+    readonly property bool userNameValid: NetVfsProviders.problem(provider, _field("username"), values, services) === ""
+    readonly property string userName: values["username"] !== undefined ? String(values["username"]).trim() : ""
 
     function connectionParams(pinOptions) {
         return NetVfsProviders.makeParams(provider, values, pinOptions)
@@ -69,8 +76,64 @@ Dialog {
         return list
     }
 
+    function _field(key) {
+        for (var i = 0; i < fields.length; ++i) {
+            if (fields[i]["key"] === key) {
+                return fields[i]
+            }
+        }
+        return {}
+    }
+
+    function _fieldsFor(list, service) {
+        var result = []
+        for (var i = 0; i < list.length; ++i) {
+            if ((list[i]["service"] || "") === service) {
+                result.push(list[i])
+            }
+        }
+        return result
+    }
+
+    function _anyShown(list) {
+        for (var i = 0; i < list.length; ++i) {
+            if (NetVfsProviders.isVisible(list[i], values, services)) {
+                return true
+            }
+        }
+        return false
+    }
+
+    function _inputs(item, list) {
+        for (var i = 0; i < item.children.length; ++i) {
+            var child = item.children[i]
+            if (!child.visible) {
+                continue
+            }
+            if (child.objectName === "input") {
+                list.push(child)
+            } else {
+                _inputs(child, list)
+            }
+        }
+        return list
+    }
+
+    function _focusNext(item) {
+        var inputs = _inputs(column, [])
+        var index = inputs.indexOf(item)
+        if (index >= 0 && index + 1 < inputs.length) {
+            inputs[index + 1].forceActiveFocus()
+        } else {
+            item.focus = false
+        }
+    }
+
     function _init() {
         var initial = NetVfsProviders.initialValues(provider)
+        if (initialUserName !== "") {
+            initial["username"] = initialUserName
+        }
         for (var i = 0; i < authModes.length; ++i) {
             if (authModes[i]["id"] === initialAuthMode) {
                 initial["auth_mode"] = initialAuthMode
@@ -134,7 +197,89 @@ Dialog {
     onProviderChanged: _init()
     Component.onCompleted: _init()
 
-    canAccept: !passwordMissing && (credentialsOnly || connectionValid)
+    canAccept: !passwordMissing && (credentialsOnly ? userNameValid : connectionValid)
+
+    Component {
+        id: fieldDelegate
+
+        Column {
+            id: fieldItem
+
+            readonly property var field: modelData
+            readonly property string type: field["type"]
+            readonly property string key: field["key"]
+            readonly property bool isService: field["service"] !== undefined
+            readonly property bool shown: NetVfsProviders.isVisible(field, dialog.values, dialog.services)
+                                          && (!dialog.credentialsOnly || type === "note" || key === "username")
+            readonly property string problem: NetVfsProviders.problem(dialog.provider, field, dialog.values,
+                                                                      dialog.services)
+            readonly property string description: NetVfsProviders.text(field["description"] || "")
+
+            visible: shown
+            width: column.width
+
+            TextField {
+                objectName: fieldItem.type === "text" ? "input" : ""
+                visible: fieldItem.type === "text"
+                width: parent.width
+                label: NetVfsProviders.text(fieldItem.field["label"])
+                placeholderText: NetVfsProviders.text(fieldItem.field["placeholder"] || fieldItem.field["label"])
+                text: dialog._text(fieldItem.field)
+                inputMethodHints: fieldItem.isService ? Qt.ImhNoPredictiveText : dialog._inputHints(fieldItem.field)
+                errorHighlight: (fieldItem.isService || text.length > 0) && fieldItem.problem !== ""
+                description: errorHighlight ? fieldItem.problem : fieldItem.description
+                onTextChanged: {
+                    if (fieldItem.type === "text") {
+                        dialog.setValue(fieldItem.key, text)
+                    }
+                }
+                EnterKey.iconSource: "image://theme/icon-m-enter-next"
+                EnterKey.onClicked: dialog._focusNext(this)
+            }
+
+            TextSwitch {
+                visible: fieldItem.type === "switch"
+                automaticCheck: false
+                checked: dialog.values[fieldItem.key] === true
+                text: NetVfsProviders.text(fieldItem.field["label"])
+                description: fieldItem.description
+                onClicked: dialog.setValue(fieldItem.key, !checked)
+            }
+
+            ComboBox {
+                visible: fieldItem.type === "choice"
+                width: parent.width
+                label: NetVfsProviders.text(fieldItem.field["label"])
+                description: fieldItem.description
+                currentIndex: dialog._choiceIndex(fieldItem.field)
+                menu: ContextMenu {
+                    Repeater {
+                        model: fieldItem.field["choices"] || []
+
+                        MenuItem {
+                            text: NetVfsProviders.text(modelData["label"])
+                        }
+                    }
+                }
+                onCurrentIndexChanged: {
+                    var choices = fieldItem.field["choices"] || []
+                    if (fieldItem.type === "choice" && currentIndex >= 0 && currentIndex < choices.length) {
+                        dialog.setValue(fieldItem.key, choices[currentIndex]["value"])
+                    }
+                }
+            }
+
+            Label {
+                visible: fieldItem.type === "note"
+                x: Theme.horizontalPageMargin
+                width: parent.width - 2 * x
+                wrapMode: Text.Wrap
+                font.pixelSize: Theme.fontSizeExtraSmall
+                color: Theme.secondaryHighlightColor
+                text: NetVfsProviders.text(fieldItem.field["label"])
+            }
+        }
+    }
 
     SilicaFlickable {
         anchors.fill: parent
@@ -153,85 +298,15 @@ Dialog {
                               qsTrId("settings-accounts-netvfs-bt-connect")
             }
 
+            AccountHeader {
+                provider: dialog.provider
+                title: dialog.accountName !== "" ? dialog.accountName : dialog.providerName
+                description: dialog.accountName !== "" ? dialog.providerName : ""
+            }
+
             Repeater {
-                model: dialog.fields
-
-                Column {
-                    id: fieldItem
-
-                    readonly property var field: modelData
-                    readonly property string type: field["type"]
-                    readonly property string key: field["key"]
-                    readonly property bool shown: field["service"] === undefined
-                                                  && NetVfsProviders.isVisible(field, dialog.values, dialog.services)
-                                                  && (!dialog.credentialsOnly || type === "note")
-                    readonly property string problem: NetVfsProviders.problem(dialog.provider, field, dialog.values,
-                                                                              dialog.services)
-                    readonly property string description: NetVfsProviders.text(field["description"] || "")
-
-                    visible: shown
-                    width: column.width
-
-                    TextField {
-                        visible: fieldItem.type === "text"
-                        width: parent.width
-                        label: NetVfsProviders.text(fieldItem.field["label"])
-                        placeholderText: NetVfsProviders.text(fieldItem.field["placeholder"] || fieldItem.field["label"])
-                        text: dialog._text(fieldItem.field)
-                        inputMethodHints: dialog._inputHints(fieldItem.field)
-                        errorHighlight: text.length > 0 && fieldItem.problem !== ""
-                        description: errorHighlight ? fieldItem.problem : fieldItem.description
-                        onTextChanged: {
-                            if (fieldItem.type === "text" && fieldItem.field["service"] === undefined) {
-                                dialog.setValue(fieldItem.key, text)
-                            }
-                        }
-                        EnterKey.iconSource: "image://theme/icon-m-enter-close"
-                        EnterKey.onClicked: focus = false
-                    }
-
-                    TextSwitch {
-                        visible: fieldItem.type === "switch"
-                        automaticCheck: false
-                        checked: dialog.values[fieldItem.key] === true
-                        text: NetVfsProviders.text(fieldItem.field["label"])
-                        description: fieldItem.description
-                        onClicked: dialog.setValue(fieldItem.key, !checked)
-                    }
-
-                    ComboBox {
-                        visible: fieldItem.type === "choice"
-                        width: parent.width
-                        label: NetVfsProviders.text(fieldItem.field["label"])
-                        description: fieldItem.description
-                        currentIndex: dialog._choiceIndex(fieldItem.field)
-                        menu: ContextMenu {
-                            Repeater {
-                                model: fieldItem.field["choices"] || []
-
-                                MenuItem {
-                                    text: NetVfsProviders.text(modelData["label"])
-                                }
-                            }
-                        }
-                        onCurrentIndexChanged: {
-                            var choices = fieldItem.field["choices"] || []
-                            if (fieldItem.type === "choice" && currentIndex >= 0 && currentIndex < choices.length) {
-                                dialog.setValue(fieldItem.key, choices[currentIndex]["value"])
-                            }
-                        }
-                    }
-
-                    Label {
-                        visible: fieldItem.type === "note"
-                        x: Theme.horizontalPageMargin
-                        width: parent.width - 2 * x
-                        wrapMode: Text.Wrap
-                        font.pixelSize: Theme.fontSizeExtraSmall
-                        color: Theme.secondaryHighlightColor
-                        text: NetVfsProviders.text(fieldItem.field["label"])
-                    }
-                }
+                model: dialog._fieldsFor(dialog.mainFields, "")
+                delegate: fieldDelegate
             }
 
             ComboBox {
@@ -261,6 +336,7 @@ Dialog {
                 width: parent.width
                 //% "Password"
                 label: qsTrId("settings-accounts-netvfs-la-password")
+                description: NetVfsProviders.text(dialog.descriptor["passwordNote"] || "")
                 EnterKey.iconSource: "image://theme/icon-m-enter-accept"
                 EnterKey.onClicked: {
                     if (dialog.canAccept) {
@@ -270,34 +346,36 @@ Dialog {
             }
 
             SectionHeader {
-                visible: !dialog.credentialsOnly && dialog.offersBackup && dialog.offersFiles
-                //% "Use this account for"
+                visible: backupSwitch.visible || filesSwitch.visible
+                //% "Services"
                 text: qsTrId("settings-accounts-netvfs-he-services")
             }
 
-            TextSwitch {
+            ServiceSwitch {
                 id: backupSwitch
 
                 visible: !dialog.credentialsOnly && dialog.offersBackup
+                service: "backup"
                 checked: true
-                enabled: dialog.backupAllowed
-                //% "Backups"
-                text: qsTrId("settings-accounts-netvfs-la-service_backup")
-                description: dialog.backupAllowed
-                             ? //% "The account appears as a backup target in Settings > Backup."
-                               qsTrId("settings-accounts-netvfs-la-enable_backups_description")
-                             : NetVfsHelpers.serviceRefusalText(dialog.draftParams, "backup")
+                refusal: dialog.backupAllowed ? "" : NetVfsHelpers.serviceRefusalText(dialog.draftParams, "backup")
             }
 
-            TextSwitch {
+            Repeater {
+                model: dialog.credentialsOnly ? [] : dialog._fieldsFor(dialog.mainFields, "backup")
+                delegate: fieldDelegate
+            }
+
+            ServiceSwitch {
                 id: filesSwitch
 
                 visible: !dialog.credentialsOnly && dialog.offersFiles && dialog.offersBackup && dialog.filesInstalled
+                service: "files"
                 checked: true
-                //% "Browsing files"
-                text: qsTrId("settings-accounts-netvfs-la-service_files")
-                //% "Apps that you allow can browse, open and save files on this server."
-                description: qsTrId("settings-accounts-netvfs-la-service_files_description")
+            }
+
+            Repeater {
+                model: dialog.credentialsOnly ? [] : dialog._fieldsFor(dialog.mainFields, "files")
+                delegate: fieldDelegate
             }
 
             Label {
@@ -311,33 +389,15 @@ Dialog {
                 text: qsTrId("settings-accounts-netvfs-la-no_service")
             }
 
+            SectionHeader {
+                visible: !dialog.credentialsOnly && dialog._anyShown(dialog.advancedFields)
+                //% "Advanced"
+                text: qsTrId("settings-accounts-netvfs-he-advanced")
+            }
+
             Repeater {
-                model: dialog.credentialsOnly ? [] : dialog.fields
-
-                TextField {
-                    id: serviceField
-
-                    readonly property var field: modelData
-                    readonly property string problem: NetVfsProviders.problem(dialog.provider, field, dialog.values,
-                                                                              dialog.services)
-
-                    visible: field["service"] !== undefined
-                             && NetVfsProviders.isVisible(field, dialog.values, dialog.services)
-                    width: column.width
-                    label: NetVfsProviders.text(field["label"])
-                    placeholderText: label
-                    text: dialog._text(field)
-                    inputMethodHints: Qt.ImhNoPredictiveText
-                    errorHighlight: problem !== ""
-                    description: errorHighlight ? problem : NetVfsProviders.text(field["description"] || "")
-                    onTextChanged: {
-                        if (field["service"] !== undefined) {
-                            dialog.setValue(field["key"], text)
-                        }
-                    }
-                    EnterKey.iconSource: "image://theme/icon-m-enter-close"
-                    EnterKey.onClicked: focus = false
-                }
+                model: dialog.credentialsOnly ? [] : dialog.advancedFields
+                delegate: fieldDelegate
             }
         }
 

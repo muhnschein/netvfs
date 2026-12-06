@@ -191,6 +191,9 @@ pub fn identity(id: &ServerIdentity) -> Option<*mut NvbIdentity> {
         public_key: out.bytes(&id.public_key),
         fingerprint: out.bytes(id.fingerprint.as_bytes()),
         pin: out.bytes(&[]),
+        cert_name: out.bytes(id.certificate.name.as_bytes()),
+        cert_sha256: out.bytes(&id.certificate.sha256),
+        cert_expires_ms: id.certificate.expires_ms,
     })
 }
 
@@ -223,7 +226,7 @@ pub fn space(s: &SpaceInfo) -> NvbSpace {
 mod tests {
     use super::*;
     use crate::ffi::alloc::free;
-    use netvfs_vfs::{Capability, EntryFlags, EntryType, ErrorName};
+    use netvfs_vfs::{Capability, CertificateInfo, EntryFlags, EntryType, ErrorName};
     use std::collections::BTreeSet;
 
     fn b(data: &[u8]) -> NvbBytes {
@@ -450,6 +453,7 @@ mod tests {
             algorithm: "ssh-ed25519".to_owned(),
             public_key: vec![1, 2],
             fingerprint: String::new(),
+            certificate: CertificateInfo::default(),
         };
         let p = identity(&id).unwrap();
         // SAFETY: test: a live block.
@@ -457,13 +461,26 @@ mod tests {
         assert_eq!(raw.kind, NVB_IDENTITY_SSH);
         assert_eq!((read(raw.algorithm), read(raw.public_key)), (b"ssh-ed25519".to_vec(), vec![1, 2]));
         assert!(read(raw.fingerprint).is_empty() && read(raw.pin).is_empty());
+        assert!(read(raw.cert_name).is_empty() && read(raw.cert_sha256).is_empty());
+        assert_eq!(raw.cert_expires_ms, 0);
         release(p);
 
-        let tls = ServerIdentity { kind: IdentityKind::Tls, algorithm: "tls-spki-sha256".to_owned(), ..id };
+        let tls = ServerIdentity {
+            kind: IdentityKind::Tls,
+            algorithm: "tls-spki-sha256".to_owned(),
+            certificate: CertificateInfo {
+                name: "nas.home".to_owned(),
+                expires_ms: 1_700_000_000_000,
+                sha256: vec![7; 32],
+            },
+            ..id
+        };
         let p = identity(&tls).unwrap();
         // SAFETY: test: a live block.
         let raw = unsafe { p.read() };
         assert_eq!((raw.kind, read(raw.algorithm)), (NVB_IDENTITY_TLS, b"tls-spki-sha256".to_vec()));
+        assert_eq!((read(raw.cert_name), read(raw.cert_sha256)), (b"nas.home".to_vec(), vec![7; 32]));
+        assert_eq!(raw.cert_expires_ms, 1_700_000_000_000);
         release(p);
 
         let caps = Capabilities {

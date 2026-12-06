@@ -32,6 +32,7 @@ public:
     Q_INVOKABLE QStringList providers() const;
     Q_INVOKABLE QString text(const QString &id) const;
 
+    Q_INVOKABLE QVariantList fields(const QString &provider, bool advanced);
     Q_INVOKABLE QVariantMap initialValues(const QString &provider);
     Q_INVOKABLE bool isVisible(const QVariantMap &field, const QVariantMap &values, const QStringList &services) const;
     Q_INVOKABLE QString problem(const QString &provider, const QVariantMap &field, const QVariantMap &values,

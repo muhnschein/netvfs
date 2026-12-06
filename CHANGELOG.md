@@ -12,6 +12,13 @@
 - Updating no longer fails with "installed netvfs-devel-2.0.0-1 requires 'netvfs = 2.0.0-1'" on phones that got netvfs-devel from an earlier release: the update removes that package. Thanks to doctorflynt, PatsJolla and cedrix for their reports.
 - After Test connection on an account's settings page, the page now scrolls down to show the result.
 - The background service no longer grows in memory each time the phone's sign-in service restarts while it stays open.
+- Adding an account now shows Backups and Files as switches under Services, each with its own settings below it. Settings that are rarely needed, such as the port, are under Advanced at the end.
+- The header of an account's pages shows the server type's icon and name.
+- Test connection now sits right under the services on an account's settings page, so its result shows without scrolling past the server details.
+- Update sign-in details now also lets you change the user name.
+- The last step of adding an account says Done and, when Files is on, offers Choose apps to pick which apps may use the account.
+- When a server's key or certificate has changed, a clear security warning now shows, and Cancel is the main button. Accepting the new one needs its own button.
+- When the phone cannot check a server's certificate by itself, such as for a server you set up yourself, the page now shows who the certificate is issued to, until when it is valid, and the fingerprint that a web browser shows for it.
 
 ### SFTP
 
@@ -57,6 +64,7 @@
 ### FTPS
 
 - A folder with more files than the server is willing to list (Pure-FTPd stops at 10,000 by default) now says "The folder has too many entries" instead of showing only part of its files as if that were all.
+- Uploading or moving into a folder that no longer exists now says the folder was not found on Pure-FTPd servers, instead of "the server refused the name" or "unexpected reply from the server".
 - Reading a file from the middle (resumed downloads, ranged reads) no longer returns the wrong bytes on FTP servers that forget the restart position when a transfer is prepared.
 - A server that will not set up protected transfers (PBSZ) is now reported as not protecting file transfers, instead of the account asking for a new password.
 - Cancelling a request while the server has not answered yet no longer breaks the connection, so the next request goes on without signing in again.

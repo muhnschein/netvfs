@@ -45,6 +45,34 @@ const QByteArray SettingsLikePage = QByteArrayLiteral(
         "        flickable: view\n"
         "    }\n"
         "}\n");
+
+const QByteArray ResultAboveMoreContent = QByteArrayLiteral(
+        "import QtQuick 2.0\n"
+        "Flickable {\n"
+        "    id: view\n"
+        "    property bool done\n"
+        "    property alias revealScrolling: reveal.scrolling\n"
+        "    width: 480\n"
+        "    height: 200\n"
+        "    contentHeight: column.height\n"
+        "    function finishTest() {\n"
+        "        done = true\n"
+        "        reveal.follow()\n"
+        "    }\n"
+        "    Column {\n"
+        "        id: column\n"
+        "        width: parent.width\n"
+        "        Item { width: 1; height: 400 }\n"
+        "        Item { id: result; width: 1; height: view.done ? 72 : 0 }\n"
+        "        Item { width: 1; height: 600 }\n"
+        "    }\n"
+        "    ScrollToEnd {\n"
+        "        id: reveal\n"
+        "        flickable: view\n"
+        "        target: result\n"
+        "        margin: 10\n"
+        "    }\n"
+        "}\n");
 }
 
 class TestQmlScroll : public QObject
@@ -103,6 +131,34 @@ private slots:
         QTRY_COMPARE(view->property("contentHeight").toReal(), finalHeight + 60);
         QVERIFY(!view->property("revealScrolling").toBool());
         QCOMPARE(view->property("contentY").toReal(), end);
+    }
+
+    void revealsTargetAndStopsAboveLaterContent()
+    {
+        QTemporaryDir dir;
+        QVERIFY(dir.isValid());
+        QVERIFY(QFile::copy(SourceDir + QStringLiteral("/src/qml/ScrollToEnd.qml"),
+                            dir.filePath(QStringLiteral("ScrollToEnd.qml"))));
+        QQmlEngine engine;
+        QQmlComponent component(&engine);
+        component.setData(ResultAboveMoreContent, QUrl::fromLocalFile(dir.filePath(QStringLiteral("Page.qml"))));
+        std::unique_ptr<QObject> object(component.create());
+        QVERIFY2(object, qPrintable(component.errorString()));
+        auto *view = qobject_cast<QQuickItem *>(object.get());
+        QVERIFY(view);
+
+        QQuickWindow window;
+        window.resize(480, 200);
+        view->setParentItem(window.contentItem());
+        window.show();
+        QVERIFY(QTest::qWaitForWindowExposed(&window));
+
+        QTRY_COMPARE(view->property("contentHeight").toReal(), 1000.0);
+        view->setProperty("contentY", 100.0);
+        QVERIFY(QMetaObject::invokeMethod(view, "finishTest"));
+        QTRY_COMPARE(view->property("contentHeight").toReal(), 1072.0);
+        QTRY_VERIFY(!view->property("revealScrolling").toBool());
+        QCOMPARE(view->property("contentY").toReal(), 282.0);
     }
 };
 

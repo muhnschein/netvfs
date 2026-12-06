@@ -473,6 +473,31 @@ async fn refusals_are_explained_by_their_parents() {
 }
 
 #[tokio::test]
+async fn other_refusals_of_a_path_whose_folder_is_missing_mean_not_found() {
+    let fake = Fake::start(Cert::Trusted).await;
+    fake.put("/d", Node::Dir);
+    fake.put("/f", file(b"x"));
+    let mut ftps = signed_in(&fake).await;
+    let c = CancelToken::new();
+    let (o, mut p) = (opts(Disposition::Truncate), Moves::quiet());
+    let missing = "553 Can't open that file: No such file or directory";
+    fake.with(|s| s.refuse = Some(("STOR", b"/no/n".to_vec(), missing)));
+    let e = ftps.upload(b"/no/n", &o, &mut Data(b"x".to_vec(), 0, 0), &mut p, &c).await.unwrap_err();
+    assert_eq!(e.name, ErrorName::NotFound);
+    fake.with(|s| s.refuse = Some(("STOR", b"/d/n".to_vec(), "553 Prohibited file name")));
+    let e = ftps.upload(b"/d/n", &o, &mut Data(b"x".to_vec(), 0, 0), &mut p, &c).await.unwrap_err();
+    assert_eq!(e.name, ErrorName::InvalidName);
+    let failed = "451 Rename/move failure: No such file or directory";
+    fake.with(|s| s.refuse = Some(("RNTO", b"/no/f".to_vec(), failed)));
+    let e = ftps.rename(b"/f", b"/no/f", RenameMode::NoReplace, &c).await.unwrap_err();
+    assert_eq!(e.name, ErrorName::NotFound);
+    fake.with(|s| s.refuse = Some(("RNTO", b"/d/f".to_vec(), "451 Local error")));
+    let e = ftps.rename(b"/f", b"/d/f", RenameMode::NoReplace, &c).await.unwrap_err();
+    assert_eq!(e.name, ErrorName::ProtocolError);
+    ftps.stat(b"/f", false, &c).await.unwrap();
+}
+
+#[tokio::test]
 async fn download_whole_and_ranges() {
     let fake = Fake::start(Cert::Trusted).await;
     let body: Vec<u8> = (0..=255u8).cycle().take(600_000).collect();
