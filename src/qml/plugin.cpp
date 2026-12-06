@@ -5,10 +5,8 @@
 #include "netvfsprobe.h"
 #include "providerdescriptors.h"
 #include "sshkeytool.h"
+#include "translations.h"
 
-#include <QtCore/QCoreApplication>
-#include <QtCore/QLocale>
-#include <QtCore/QTranslator>
 #include <QtQml/QQmlEngine>
 #include <QtQml/QQmlExtensionPlugin>
 #include <QtQml/qqml.h>
@@ -19,40 +17,6 @@
 #define NETVFS_TRANSLATIONS_DIR "/usr/share/translations"
 #endif
 
-namespace {
-class EngineTranslator : public QTranslator
-{
-    Q_DISABLE_COPY(EngineTranslator)
-public:
-    explicit EngineTranslator(QObject *parent)
-        : QTranslator(parent)
-    {
-    }
-
-    ~EngineTranslator() override
-    {
-        if (m_installed)
-            QCoreApplication::removeTranslator(this);
-    }
-
-    void loadAndInstall(const QString &fileName)
-    {
-        if (load(fileName, QStringLiteral(NETVFS_TRANSLATIONS_DIR)))
-            m_installed = QCoreApplication::installTranslator(this);
-    }
-
-    void loadAndInstall(const QLocale &locale, const QString &fileName)
-    {
-        if (load(locale, fileName, QStringLiteral("-"), QStringLiteral(NETVFS_TRANSLATIONS_DIR)))
-            m_installed = QCoreApplication::installTranslator(this);
-    }
-
-private:
-    bool m_installed = false;
-};
-
-
-}
 class NetVfsAccountsPlugin : public QQmlExtensionPlugin
 {
     Q_OBJECT
@@ -62,12 +26,7 @@ public:
     void initializeEngine(QQmlEngine *engine, const char *uri) override
     {
         Q_UNUSED(uri)
-        auto engineering = std::make_unique<EngineTranslator>(engine);
-        engineering->loadAndInstall(QStringLiteral("netvfs_eng_en"));
-        engineering.release();
-        auto translation = std::make_unique<EngineTranslator>(engine);
-        translation->loadAndInstall(QLocale(), QStringLiteral("netvfs"));
-        translation.release();
+        NetVfsUi::installTranslations(engine, QStringLiteral(NETVFS_TRANSLATIONS_DIR));
     }
 
     void registerTypes(const char *uri) override

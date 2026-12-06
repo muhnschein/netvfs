@@ -23,6 +23,8 @@ QMAKE_ARGS += NETVFS_HOST_BUTEO=$(BUILD_DIR)/host-buteo
 endif
 TEST_ENV = QT_QPA_PLATFORM=offscreen
 
+LUPDATE ?= $(shell $(QMAKE) -query QT_INSTALL_BINS)/lupdate
+
 CARGO ?= cargo
 NEXTEST_PROFILE ?= default
 RUST_FEATURES = --features netvfs-accounts/probe,netvfs-bridge/testing,netvfs-bridge/test-bins,netvfs-backend/testing
@@ -39,7 +41,7 @@ RUST_ENV =
 endif
 
 .PHONY: all host-buteo configure check check-comments check-rust check-rust-ffi check-unit check-interop check-packaging \
-    coverage clippy-report clean distclean
+    translations coverage clippy-report clean distclean
 
 all: configure
 	$(MAKE) -C $(BUILD_DIR) $(if $(findstring -j,$(MAKEFLAGS)),,-j$(JOBS))
@@ -54,6 +56,9 @@ configure: host-buteo
 	cd $(BUILD_DIR) && $(QMAKE) -r $(CURDIR)/netvfs.pro $(QMAKE_ARGS)
 
 check: check-comments check-rust check-unit check-rust-ffi check-interop
+
+translations:
+	$(LUPDATE) -silent -locations none -no-obsolete src/qml accounts/ui -ts translations/netvfs-*.ts
 
 check-comments:
 	python3 tools/no_comments_test.py
