@@ -216,11 +216,16 @@ impl Session {
         if r.class() == 2 { Ok(r) } else { Err(reply::error(&r, what)) }
     }
 
-    /// Reads `data` to its end within `cap` bytes, then the reply ending the transfer.
+    /// Reads `data` to its end within `cap` bytes, then the reply ending the transfer; both.
     ///
     /// # Errors
     /// `ProtocolError` past `cap`; transfer errors.
-    pub async fn read_all(&mut self, mut data: Data, cap: usize, what: &str) -> Result<Vec<u8>, Status> {
+    pub async fn read_all(
+        &mut self,
+        mut data: Data,
+        cap: usize,
+        what: &str,
+    ) -> Result<(Vec<u8>, Reply), Status> {
         let mut out = Vec::new();
         let mut buf = vec![0u8; 64 * 1024];
         loop {
@@ -234,8 +239,8 @@ impl Session {
             out.extend_from_slice(buf.get(..n).unwrap_or_default());
         }
         drop(self.close_data(data).await);
-        self.finish(what).await?;
-        Ok(out)
+        let end = self.finish(what).await?;
+        Ok((out, end))
     }
 
     /// One read of a data connection; ends early on `cancel`.

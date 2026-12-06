@@ -41,6 +41,16 @@ Page {
     readonly property var _identity: NetVfsHelpers.identityFromPin(_option("host_key"))
     readonly property var _details: NetVfsProviders.details(provider, _params)
 
+    readonly property string _rootPlaceholder: {
+        var fields = NetVfsProviders.fields(provider, false)
+        for (var i = 0; i < fields.length; ++i) {
+            if (fields[i]["key"] === NetVfsHelpers.filesRootKey) {
+                return NetVfsProviders.text(fields[i]["placeholder"] || "")
+            }
+        }
+        return ""
+    }
+
     function _option(key) {
         var options = _params["options"] || {}
         return options[key] !== undefined ? String(options[key]) : ""
@@ -256,6 +266,8 @@ Page {
         id: testReveal
 
         flickable: settingsFlickable
+        target: testResult
+        margin: Theme.paddingLarge
     }
 
     Component {
@@ -293,7 +305,13 @@ Page {
             width: parent.width
 
             PageHeader {
-                title: page._storedName !== "" ? page._storedName : (page.agent ? page.agent.accountsHeaderText : "")
+                title: page.agent ? page.agent.accountsHeaderText : ""
+            }
+
+            AccountHeader {
+                provider: page.provider
+                title: page._storedName
+                description: NetVfsProviders.descriptor(page.provider)["name"] || ""
             }
 
             Column {
@@ -322,29 +340,6 @@ Page {
                 }
             }
 
-            TextSwitch {
-                id: backupSwitch
-
-                visible: page._offersBackup
-                enabled: page._backupAllowed
-                //% "Back up to this server"
-                text: qsTrId("settings-accounts-netvfs-la-enable_backups")
-                description: page._backupAllowed
-                             ? //% "The account appears as a backup target in Settings > Backup."
-                               qsTrId("settings-accounts-netvfs-la-enable_backups_description")
-                             : NetVfsHelpers.serviceRefusalText(page._params, "backup")
-            }
-
-            TextSwitch {
-                id: filesSwitch
-
-                visible: page._offersFiles
-                //% "Browse files"
-                text: qsTrId("settings-accounts-netvfs-la-enable_files")
-                //% "Apps that you allow can browse, open and save files on this server."
-                description: qsTrId("settings-accounts-netvfs-la-service_files_description")
-            }
-
             TextField {
                 id: descriptionField
 
@@ -353,6 +348,19 @@ Page {
                 label: qsTrId("settings-accounts-netvfs-la-description")
                 EnterKey.iconSource: "image://theme/icon-m-enter-close"
                 EnterKey.onClicked: focus = false
+            }
+
+            SectionHeader {
+                visible: backupSwitch.visible || filesSwitch.visible
+                text: qsTrId("settings-accounts-netvfs-he-services")
+            }
+
+            ServiceSwitch {
+                id: backupSwitch
+
+                visible: page._offersBackup
+                service: "backup"
+                refusal: page._backupAllowed ? "" : NetVfsHelpers.serviceRefusalText(page._params, "backup")
             }
 
             TextField {
@@ -369,6 +377,13 @@ Page {
                 EnterKey.onClicked: focus = false
             }
 
+            ServiceSwitch {
+                id: filesSwitch
+
+                visible: page._offersFiles
+                service: "files"
+            }
+
             TextField {
                 id: filesRootField
 
@@ -376,13 +391,71 @@ Page {
                 width: parent.width
                 //% "Start folder"
                 label: qsTrId("settings-accounts-netvfs-la-files_root")
-                //% "Default folder"
-                placeholderText: qsTrId("settings-accounts-netvfs-ph-files_root")
+                placeholderText: page._rootPlaceholder !== ""
+                                 ? page._rootPlaceholder
+                                 : //% "Default folder"
+                                   qsTrId("settings-accounts-netvfs-ph-files_root")
                 inputMethodHints: Qt.ImhNoPredictiveText
                 errorHighlight: page._rootProblem !== ""
                 description: page._rootProblem
                 EnterKey.iconSource: "image://theme/icon-m-enter-close"
                 EnterKey.onClicked: focus = false
+            }
+
+            Item {
+                width: 1
+                height: Theme.paddingMedium
+            }
+
+            Column {
+                id: testResult
+
+                width: parent.width
+                spacing: Theme.paddingMedium
+
+                Button {
+                    anchors.horizontalCenter: parent.horizontalCenter
+                    enabled: page._loaded && page._testState !== "running" && page._folderProblem === ""
+                             && page._rootProblem === ""
+                    //% "Test connection"
+                    text: qsTrId("settings-accounts-netvfs-bt-test_connection")
+                    onClicked: page._startTest()
+                }
+
+                Row {
+                    visible: page._testState === "running"
+                    x: Theme.horizontalPageMargin
+                    spacing: Theme.paddingMedium
+
+                    BusyIndicator {
+                        size: BusyIndicatorSize.Small
+                        running: parent.visible
+                        anchors.verticalCenter: parent.verticalCenter
+                    }
+
+                    Label {
+                        anchors.verticalCenter: parent.verticalCenter
+                        color: Theme.highlightColor
+                        //% "Testing the connection"
+                        text: qsTrId("settings-accounts-netvfs-la-testing")
+                    }
+                }
+
+                Label {
+                    visible: page._testState === "ok" || page._testState === "failed"
+                    x: Theme.horizontalPageMargin
+                    width: parent.width - 2 * x
+                    wrapMode: Text.Wrap
+                    color: page._testState === "ok" ? Theme.highlightColor : Theme.errorColor
+                    text: page._testText + (page._testDetail !== "" ? "\n" + page._testDetail : "")
+                }
+
+                Button {
+                    visible: page._testOffersUpdate
+                    anchors.horizontalCenter: parent.horizontalCenter
+                    text: qsTrId("settings-accounts-netvfs-bt-update_credentials")
+                    onClicked: page._updateCredentials()
+                }
             }
 
             SectionHeader {
@@ -446,55 +519,6 @@ Page {
                 //% "Copy to clipboard"
                 text: qsTrId("settings-accounts-netvfs-bt-copy_public_key")
                 onClicked: Clipboard.text = page._option("public_key")
-            }
-
-            SectionHeader {
-                //% "Connection test"
-                text: qsTrId("settings-accounts-netvfs-he-test")
-            }
-
-            Button {
-                anchors.horizontalCenter: parent.horizontalCenter
-                enabled: page._loaded && page._testState !== "running" && page._folderProblem === ""
-                         && page._rootProblem === ""
-                //% "Test connection"
-                text: qsTrId("settings-accounts-netvfs-bt-test_connection")
-                onClicked: page._startTest()
-            }
-
-            Row {
-                visible: page._testState === "running"
-                x: Theme.horizontalPageMargin
-                spacing: Theme.paddingMedium
-
-                BusyIndicator {
-                    size: BusyIndicatorSize.Small
-                    running: parent.visible
-                    anchors.verticalCenter: parent.verticalCenter
-                }
-
-                Label {
-                    anchors.verticalCenter: parent.verticalCenter
-                    color: Theme.highlightColor
-                    //% "Testing the connection"
-                    text: qsTrId("settings-accounts-netvfs-la-testing")
-                }
-            }
-
-            Label {
-                visible: page._testState === "ok" || page._testState === "failed"
-                x: Theme.horizontalPageMargin
-                width: parent.width - 2 * x
-                wrapMode: Text.Wrap
-                color: page._testState === "ok" ? Theme.highlightColor : Theme.errorColor
-                text: page._testText + (page._testDetail !== "" ? "\n" + page._testDetail : "")
-            }
-
-            Button {
-                visible: page._testOffersUpdate
-                anchors.horizontalCenter: parent.horizontalCenter
-                text: qsTrId("settings-accounts-netvfs-bt-update_credentials")
-                onClicked: page._updateCredentials()
             }
         }
 

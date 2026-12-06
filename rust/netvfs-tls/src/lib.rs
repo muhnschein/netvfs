@@ -8,8 +8,9 @@
 //! when the first one was system trusted.
 #![forbid(unsafe_code)]
 
-use der::{Reader, SliceReader, Tag, TagNumber};
-use netvfs_vfs::{ErrorName, IdentityKind, Params, ServerIdentity, Status};
+use der::asn1::{AnyRef, GeneralizedTime, UtcTime};
+use der::{Decode, Reader, SliceReader, Tag, TagNumber, Tagged};
+use netvfs_vfs::{CertificateInfo, ErrorName, IdentityKind, Params, ServerIdentity, Status};
 use rustls::client::danger::{HandshakeSignatureValid, ServerCertVerified, ServerCertVerifier};
 use rustls::client::{
     ClientSessionStore, Resumption, Tls12ClientSessionValue, Tls13ClientSessionValue, WebPkiServerVerifier,
@@ -38,6 +39,8 @@ pub struct Seen {
     pub spki: Vec<u8>,
     /// Chain and host name verified against the trust anchors.
     pub system_trusted: bool,
+    /// What the leaf says about itself.
+    pub certificate: CertificateInfo,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -103,6 +106,134 @@ pub fn cert_spki(cert: &[u8]) -> Option<&[u8]> {
     Some(spki)
 }
 
+/// Longest certificate name kept, in bytes.
+pub const MAX_NAME_BYTES: usize = 255;
+
+const OID_COMMON_NAME: &[u8] = &[0x55, 0x04, 0x03];
+const OID_SUBJECT_ALT_NAME: &[u8] = &[0x55, 0x1d, 0x11];
+
+fn text_of(any: AnyRef<'_>) -> Option<String> {
+    match any.tag() {
+        Tag::Utf8String | Tag::PrintableString | Tag::Ia5String => {
+            let text = std::str::from_utf8(any.value()).ok()?;
+            if text.is_empty() || text.chars().any(char::is_control) {
+                return None;
+            }
+            let mut kept = String::with_capacity(text.len().min(MAX_NAME_BYTES));
+            for c in text.chars() {
+                if kept.len().saturating_add(c.len_utf8()) > MAX_NAME_BYTES {
+                    break;
+                }
+                kept.push(c);
+            }
+            Some(kept)
+        }
+        _ => None,
+    }
+}
+
+fn common_name(subject: &[u8]) -> der::Result<Option<String>> {
+    let mut rdns = SliceReader::new(subject)?;
+    while !rdns.is_finished() {
+        let set = AnyRef::decode(&mut rdns)?;
+        let mut attributes = SliceReader::new(set.value())?;
+        while !attributes.is_finished() {
+            let attribute = AnyRef::decode(&mut attributes)?;
+            let mut parts = SliceReader::new(attribute.value())?;
+            let oid = AnyRef::decode(&mut parts)?;
+            let value = AnyRef::decode(&mut parts)?;
+            if oid.tag() == Tag::ObjectIdentifier
+                && oid.value() == OID_COMMON_NAME
+                && let Some(name) = text_of(value)
+            {
+                return Ok(Some(name));
+            }
+        }
+    }
+    Ok(None)
+}
+
+fn dns_name(extensions: &[u8]) -> der::Result<Option<String>> {
+    let mut outer = SliceReader::new(extensions)?;
+    let list = AnyRef::decode(&mut outer)?;
+    let mut items = SliceReader::new(list.value())?;
+    while !items.is_finished() {
+        let extension = AnyRef::decode(&mut items)?;
+        let mut parts = SliceReader::new(extension.value())?;
+        let oid = AnyRef::decode(&mut parts)?;
+        if oid.tag() != Tag::ObjectIdentifier || oid.value() != OID_SUBJECT_ALT_NAME {
+            continue;
+        }
+        let mut value = AnyRef::decode(&mut parts)?;
+        if value.tag() == Tag::Boolean {
+            value = AnyRef::decode(&mut parts)?;
+        }
+        let mut wrapped = SliceReader::new(value.value())?;
+        let names = AnyRef::decode(&mut wrapped)?;
+        let mut entries = SliceReader::new(names.value())?;
+        while !entries.is_finished() {
+            let entry = AnyRef::decode(&mut entries)?;
+            if entry.tag() == (Tag::ContextSpecific { constructed: false, number: TagNumber(2) })
+                && let Some(name) = text_of(AnyRef::new(Tag::Ia5String, entry.value())?)
+            {
+                return Ok(Some(name));
+            }
+        }
+    }
+    Ok(None)
+}
+
+fn expiry_ms(validity: &[u8]) -> der::Result<i64> {
+    let mut times = SliceReader::new(validity)?;
+    let _not_before = AnyRef::decode(&mut times)?;
+    let not_after = AnyRef::decode(&mut times)?;
+    let since_epoch = match not_after.tag() {
+        Tag::UtcTime => UtcTime::try_from(not_after)?.to_unix_duration(),
+        Tag::GeneralizedTime => GeneralizedTime::try_from(not_after)?.to_unix_duration(),
+        tag => return Err(tag.value_error().into()),
+    };
+    Ok(i64::try_from(since_epoch.as_millis()).unwrap_or(0))
+}
+
+fn tbs_info(cert: &[u8]) -> der::Result<(String, i64)> {
+    let mut reader = SliceReader::new(cert)?;
+    let outer = AnyRef::decode(&mut reader)?;
+    let mut parts = SliceReader::new(outer.value())?;
+    let tbs = AnyRef::decode(&mut parts)?;
+    let mut fields = SliceReader::new(tbs.value())?;
+    let v3 = Tag::ContextSpecific { constructed: true, number: TagNumber(0) };
+    if Tag::peek(&fields)? == v3 {
+        fields.tlv_bytes()?;
+    }
+    let _serial = fields.tlv_bytes()?;
+    let _signature = fields.tlv_bytes()?;
+    let _issuer = fields.tlv_bytes()?;
+    let validity = AnyRef::decode(&mut fields)?;
+    let subject = AnyRef::decode(&mut fields)?;
+    let _spki = fields.tlv_bytes()?;
+    let expires = expiry_ms(validity.value()).unwrap_or(0);
+    let mut name = common_name(subject.value()).unwrap_or(None);
+    let extensions = Tag::ContextSpecific { constructed: true, number: TagNumber(3) };
+    while name.is_none() && !fields.is_finished() {
+        let field = AnyRef::decode(&mut fields)?;
+        if field.tag() == extensions {
+            name = dns_name(field.value()).unwrap_or(None);
+        }
+    }
+    Ok((name.unwrap_or_default(), expires))
+}
+
+/// Name, end of validity and SHA-256 of DER X.509 certificate `cert`; what cannot be read stays empty.
+#[must_use]
+pub fn cert_info(cert: &[u8]) -> CertificateInfo {
+    let (name, expires_ms) = tbs_info(cert).unwrap_or_default();
+    CertificateInfo {
+        name,
+        expires_ms,
+        sha256: ::ring::digest::digest(&::ring::digest::SHA256, cert).as_ref().to_vec(),
+    }
+}
+
 fn spki_of(cert: &CertificateDer<'_>) -> Result<Vec<u8>, rustls::Error> {
     if let Ok(parsed) = webpki::EndEntityCert::try_from(cert) {
         return Ok(parsed.subject_public_key_info().as_ref().to_vec());
@@ -131,7 +262,7 @@ impl ServerCertVerifier for Verifier {
             Policy::Key(key) => *key == spki,
             Policy::System => system_trusted,
         };
-        state.last = Some(Seen { spki, system_trusted });
+        state.last = Some(Seen { spki, system_trusted, certificate: cert_info(end_entity) });
         drop(state);
         if allowed {
             Ok(ServerCertVerified::assertion())
@@ -284,7 +415,7 @@ impl Client {
         }
         state.policy = Policy::Key(seen.spki.clone());
         drop(state);
-        Some(identity(seen.spki))
+        Some(identity(seen.spki, seen.certificate))
     }
 }
 
@@ -344,15 +475,17 @@ pub fn pin_matches(pin: &str, spki: &[u8]) -> bool {
         && data_encoding::BASE64.decode(key.as_bytes()).is_ok_and(|k| !k.is_empty() && k == spki)
 }
 
-/// The `ServerIdentity` of a key; fingerprint `SHA256:` + unpadded base64 of the SPKI's digest, as for SSH keys.
+/// The `ServerIdentity` of a key and the certificate that carried it; fingerprint `SHA256:` + unpadded base64
+/// of the SPKI's digest, as for SSH keys.
 #[must_use]
-pub fn identity(spki: Vec<u8>) -> ServerIdentity {
+pub fn identity(spki: Vec<u8>, certificate: CertificateInfo) -> ServerIdentity {
     let digest = ::ring::digest::digest(&::ring::digest::SHA256, &spki);
     ServerIdentity {
         kind: IdentityKind::Tls,
         algorithm: ALGORITHM.to_owned(),
         fingerprint: format!("SHA256:{}", data_encoding::BASE64_NOPAD.encode(digest.as_ref())),
         public_key: spki,
+        certificate,
     }
 }
 

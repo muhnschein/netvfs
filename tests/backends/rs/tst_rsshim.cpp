@@ -398,6 +398,8 @@ void tst_RsShim::establish()
     QCOMPARE(seen.algorithm, QStringLiteral("ssh-ed25519"));
     QCOMPARE(seen.publicKey, QByteArray("mem host key"));
     QCOMPARE(seen.fingerprint, QStringLiteral("tester@example.org:2222 3000/4000 ms"));
+    QVERIFY(seen.certificateName.isEmpty() && seen.certificateSha256.isEmpty());
+    QCOMPARE(seen.certificateExpiresMs, qint64(0));
 
     QVERIFY(backend->capabilities().has(Capability::Symlinks));
     QCOMPARE(backend->authenticate(Credentials(QStringLiteral("tester"), "wrong")), Result(Error::AuthFailed));
@@ -427,6 +429,9 @@ void tst_RsShim::establish()
              Result::success());
     QCOMPARE(seen.kind, ServerIdentity::Kind::TlsCertificate);
     QCOMPARE(seen.algorithm, QStringLiteral("tls-spki-sha256"));
+    QCOMPARE(seen.certificateName, QStringLiteral("mem.example"));
+    QCOMPARE(seen.certificateExpiresMs, qint64(1804982400000));
+    QCOMPARE(seen.certificateSha256, QByteArray(32, '\xab'));
 
     std::unique_ptr<Backend> plain = newBackend(&r);
     QCOMPARE(plain->connect(memParams(), &seen), Result::success());

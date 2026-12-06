@@ -188,6 +188,9 @@ Result checkFieldShape(const QJsonObject &field, const QString &key)
         return invalid(key + QStringLiteral(": bad service"));
     if (!service.isUndefined() && isConnectionKey(key))
         return invalid(key + QStringLiteral(": a connection key cannot be a service setting"));
+    if (const QJsonValue advanced = field.value(QStringLiteral("advanced"));
+        !advanced.isUndefined() && (!advanced.isBool() || !service.isUndefined()))
+        return invalid(key + QStringLiteral(": bad advanced"));
     return Result::success();
 }
 
@@ -268,9 +271,14 @@ Result ProviderDescriptors::validate(const QJsonObject &descriptor, const QStrin
     if (const QJsonValue port = descriptor.value(QStringLiteral("defaultPort"));
         !port.isDouble() || port.toInt(-1) < 0 || port.toInt(-1) > MaxPort || port.toDouble() != port.toInt(-1))
         return invalid(QStringLiteral("bad defaultPort"));
+    if (const QJsonValue name = descriptor.value(QStringLiteral("name")); !name.isString() || name.toString().isEmpty())
+        return invalid(QStringLiteral("no name"));
     QSet<QString> known;
     for (const QString &id : knownTextIds())
         known.insert(id);
+    if (const QJsonValue note = descriptor.value(QStringLiteral("passwordNote"));
+        !note.isUndefined() && !isTextId(note, known))
+        return invalid(QStringLiteral("unknown passwordNote"));
     Result r = checkServices(descriptor);
     if (r.ok())
         r = checkAuthModes(descriptor, known);
@@ -323,6 +331,16 @@ QStringList ProviderDescriptors::providers() const
 QString ProviderDescriptors::text(const QString &id) const
 {
     return id.isEmpty() ? QString() : qtTrId(id.toUtf8().constData());
+}
+
+QVariantList ProviderDescriptors::fields(const QString &provider, bool advanced)
+{
+    QVariantList result;
+    for (const QVariant &item : fieldsOf(descriptor(provider))) {
+        if (item.toMap().value(QStringLiteral("advanced")).toBool() == advanced)
+            result << item;
+    }
+    return result;
 }
 
 QVariantMap ProviderDescriptors::initialValues(const QString &provider)

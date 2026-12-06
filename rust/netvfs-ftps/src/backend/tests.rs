@@ -473,6 +473,31 @@ async fn refusals_are_explained_by_their_parents() {
 }
 
 #[tokio::test]
+async fn other_refusals_of_a_path_whose_folder_is_missing_mean_not_found() {
+    let fake = Fake::start(Cert::Trusted).await;
+    fake.put("/d", Node::Dir);
+    fake.put("/f", file(b"x"));
+    let mut ftps = signed_in(&fake).await;
+    let c = CancelToken::new();
+    let (o, mut p) = (opts(Disposition::Truncate), Moves::quiet());
+    let missing = "553 Can't open that file: No such file or directory";
+    fake.with(|s| s.refuse = Some(("STOR", b"/no/n".to_vec(), missing)));
+    let e = ftps.upload(b"/no/n", &o, &mut Data(b"x".to_vec(), 0, 0), &mut p, &c).await.unwrap_err();
+    assert_eq!(e.name, ErrorName::NotFound);
+    fake.with(|s| s.refuse = Some(("STOR", b"/d/n".to_vec(), "553 Prohibited file name")));
+    let e = ftps.upload(b"/d/n", &o, &mut Data(b"x".to_vec(), 0, 0), &mut p, &c).await.unwrap_err();
+    assert_eq!(e.name, ErrorName::InvalidName);
+    let failed = "451 Rename/move failure: No such file or directory";
+    fake.with(|s| s.refuse = Some(("RNTO", b"/no/f".to_vec(), failed)));
+    let e = ftps.rename(b"/f", b"/no/f", RenameMode::NoReplace, &c).await.unwrap_err();
+    assert_eq!(e.name, ErrorName::NotFound);
+    fake.with(|s| s.refuse = Some(("RNTO", b"/d/f".to_vec(), "451 Local error")));
+    let e = ftps.rename(b"/f", b"/d/f", RenameMode::NoReplace, &c).await.unwrap_err();
+    assert_eq!(e.name, ErrorName::ProtocolError);
+    ftps.stat(b"/f", false, &c).await.unwrap();
+}
+
+#[tokio::test]
 async fn download_whole_and_ranges() {
     let fake = Fake::start(Cert::Trusted).await;
     let body: Vec<u8> = (0..=255u8).cycle().take(600_000).collect();
@@ -932,6 +957,26 @@ async fn downloads_ask_only_for_what_they_need() {
     fake.with(|s| s.retr_end = Some("451 Local error"));
     let (r, n, _) = get(0, None).await;
     assert_eq!((r.unwrap_err().name, n), (ErrorName::ProtocolError, 8 << 20));
+}
+
+#[tokio::test]
+async fn a_listing_the_server_cut_short_is_refused() {
+    let fake = Fake::start(Cert::Trusted).await;
+    fake.with(|s| s.listing = Some(b"type=file; a\r\ntype=file; b\r\n".to_vec()));
+    let mut f = signed_in(&fake).await;
+    let c = CancelToken::new();
+    let mut sink = Collect::default();
+    fake.with(|s| s.list_end = Some("226 2 matches total"));
+    f.list(b"/", ListOptions::default(), &mut sink, &c).await.unwrap();
+    assert_eq!(names(&sink.0), ["a", "b"]);
+    fake.with(|s| s.list_end = Some("226 Output truncated to 2 matches"));
+    let e = f.list(b"/", ListOptions::default(), &mut Collect::default(), &c).await.unwrap_err();
+    assert_eq!((e.name, e.message.as_str()), (ErrorName::ProtocolError, "The folder has too many entries"));
+    assert_eq!(e.detail, "226 Output truncated to 2 matches");
+    fake.with(|s| s.list_end = None);
+    let mut again = Collect::default();
+    f.list(b"/", ListOptions::default(), &mut again, &c).await.unwrap();
+    assert_eq!(names(&again.0), ["a", "b"]);
 }
 
 #[tokio::test]

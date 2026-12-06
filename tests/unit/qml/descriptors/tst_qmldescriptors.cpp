@@ -49,6 +49,20 @@ QJsonObject withFirstField(QJsonObject object, const std::function<void(QJsonObj
     return object;
 }
 
+QJsonObject withField(QJsonObject object, const QString &key, const std::function<void(QJsonObject *)> &edit)
+{
+    QJsonArray fields = object.value(QStringLiteral("fields")).toArray();
+    for (int i = 0; i < fields.size(); ++i) {
+        QJsonObject field = fields.at(i).toObject();
+        if (field.value(QStringLiteral("key")).toString() == key) {
+            edit(&field);
+            fields.replace(i, field);
+        }
+    }
+    object.insert(QStringLiteral("fields"), fields);
+    return object;
+}
+
 QVariantMap field(const QVariantMap &descriptor, const QString &key)
 {
     for (const QVariant &item : descriptor.value(QStringLiteral("fields")).toList()) {
@@ -238,6 +252,15 @@ private slots:
                 << fieldWith(QStringLiteral("service"), QStringLiteral("files")) << "connection key";
         QTest::newRow("default type") << fieldWith(QStringLiteral("default"), true) << "default";
         QTest::newRow("choices on text") << fieldWith(QStringLiteral("choices"), QJsonArray()) << "choices";
+        QTest::newRow("no name") << without(QStringLiteral("name")) << "no name";
+        QTest::newRow("empty name") << with(QStringLiteral("name"), QString()) << "no name";
+        QTest::newRow("name type") << with(QStringLiteral("name"), 1) << "no name";
+        QTest::newRow("password note") << with(QStringLiteral("passwordNote"), QStringLiteral("Careful"))
+                                       << "passwordNote";
+        QTest::newRow("advanced type") << fieldWith(QStringLiteral("advanced"), QStringLiteral("yes")) << "advanced";
+        QTest::newRow("advanced service field") << withField(base, QStringLiteral("files_root"), [](QJsonObject *f) {
+            f->insert(QStringLiteral("advanced"), true);
+        }) << "advanced";
         QTest::newRow("condition key") << fieldWith(QStringLiteral("visibleWhen"),
                                                     QJsonObject({ { QStringLiteral("nothing"), QJsonArray({ QStringLiteral("x") }) } }))
                                        << "unknown key";
@@ -288,6 +311,55 @@ private slots:
                                                                             { QStringLiteral("label"), QStringLiteral("settings-accounts-netvfs-la-server") } }) }));
         });
         QVERIFY(ProviderDescriptors::validate(choice, QStringLiteral("sftp")).ok());
+        QJsonObject extras = withFirstField(sftpJson(), [](QJsonObject *f) {
+            f->insert(QStringLiteral("advanced"), false);
+        });
+        extras.insert(QStringLiteral("passwordNote"), QStringLiteral("settings-accounts-netvfs-la-password_warning"));
+        QVERIFY(ProviderDescriptors::validate(extras, QStringLiteral("sftp")).ok());
+    }
+
+    void fieldsSplitIntoMainAndAdvanced_data()
+    {
+        QTest::addColumn<QString>("provider");
+        QTest::addColumn<QString>("name");
+        QTest::addColumn<QStringList>("main");
+        QTest::addColumn<QStringList>("advanced");
+        QTest::addColumn<bool>("passwordNote");
+        QTest::newRow("sftp") << "sftp" << "SFTP"
+                              << QStringList({ "host", "username", "key_mode_hint", "backups_path", "files_root" })
+                              << QStringList({ "port" }) << false;
+        QTest::newRow("smb") << "smb" << "SMB"
+                             << QStringList({ "host", "share", "username", "domain", "backups_path", "files_root" })
+                             << QStringList({ "port", "security_profile", "allow_insecure", "guest_hint",
+                                              "show_admin_shares" }) << true;
+        QTest::newRow("webdav") << "webdav" << "WebDAV"
+                                << QStringList({ "host", "base_path", "username", "backups_path", "files_root" })
+                                << QStringList({ "port" }) << true;
+        QTest::newRow("ftps") << "ftps" << "FTPS"
+                              << QStringList({ "host", "username", "backups_path", "files_root" })
+                              << QStringList({ "port" }) << false;
+    }
+
+    void fieldsSplitIntoMainAndAdvanced()
+    {
+        QFETCH(QString, provider);
+        QFETCH(QString, name);
+        QFETCH(QStringList, main);
+        QFETCH(QStringList, advanced);
+        QFETCH(bool, passwordNote);
+        ProviderDescriptors d;
+        auto keys = [](const QVariantList &fields) {
+            QStringList result;
+            for (const QVariant &f : fields)
+                result << f.toMap().value(QStringLiteral("key")).toString();
+            return result;
+        };
+        QCOMPARE(keys(d.fields(provider, false)), main);
+        QCOMPARE(keys(d.fields(provider, true)), advanced);
+        QCOMPARE(d.descriptor(provider).value(QStringLiteral("name")).toString(), name);
+        const QString note = d.text(d.descriptor(provider).value(QStringLiteral("passwordNote")).toString());
+        QCOMPARE(!note.isEmpty(), passwordNote);
+        QVERIFY(d.fields(QStringLiteral("nope"), false).isEmpty());
     }
 
     void brokenFiles()

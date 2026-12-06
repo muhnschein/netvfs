@@ -341,5 +341,26 @@
     "search": "    return m_t->alive(m_conn) != 0;",
     "replace": "    return true;",
     "test": "build/tests/backends/rs/tst_rsshim"
+  },
+  {
+    "name": "TLS identity loses the certificate name",
+    "file": "src/backends/rs/rsmarshal.cpp",
+    "search": "    out.certificateName = toUtf8String(identity.cert_name);\n",
+    "replace": "",
+    "test": "build/tests/backends/rs/tst_rsshim"
+  },
+  {
+    "name": "TLS identity loses the certificate digest",
+    "file": "src/backends/rs/rsmarshal.cpp",
+    "search": "    out.certificateSha256 = toByteArray(identity.cert_sha256);\n",
+    "replace": "",
+    "test": "build/tests/backends/rs/tst_rsshim"
+  },
+  {
+    "name": "TLS identity loses the certificate expiry",
+    "file": "src/backends/rs/rsmarshal.cpp",
+    "search": "    out.certificateExpiresMs = identity.cert_expires_ms;\n",
+    "replace": "",
+    "test": "build/tests/backends/rs/tst_rsshim"
   }
 ]
