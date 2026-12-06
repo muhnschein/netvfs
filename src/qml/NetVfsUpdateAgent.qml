@@ -137,7 +137,6 @@ AccountCredentialsAgent {
             options["auth_mode"] = _authMode
         }
         _params = NetVfsHelpers.withOptions(_storedParams, options)
-        _params["username"] = dialog.userName
     }
 
     function _secret() {
@@ -160,8 +159,6 @@ AccountCredentialsAgent {
         if (!_onBusyPage()) {
             return
         }
-        //% "Saving the sign-in details"
-        _busyPage.showBusy(qsTrId("settings-accounts-netvfs-la-saving_credentials"))
         _setup.update(root.accountId, _params, _usingStoredSecret ? "" : _secret())
     }
 
@@ -259,7 +256,7 @@ AccountCredentialsAgent {
             credentialsOnly: true
             initialAuthMode: root._authMode
             accountName: root._account.displayName
-            initialUserName: root._storedParams["username"] || ""
+            accountUserName: root._storedParams["username"] || ""
             acceptDestination: authMode === "publickey" ? keyComponent : verifyComponent
             acceptDestinationAction: PageStackAction.Push
             onAccepted: root._collectCredentials(credentialsDialog)
@@ -296,7 +293,8 @@ AccountCredentialsAgent {
         ProbeBusyPage {
             id: verifyPage
 
-            busyDescription: root._verifyText()
+            //% "Verifying credentials"
+            busyDescription: qsTrId("settings-accounts-netvfs-la-verifying_credentials")
             onPageActivated: root._startVerify(verifyPage)
             onEditRequested: root._goBack()
             onLeft: root._probe.cancel()

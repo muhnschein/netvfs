@@ -351,7 +351,7 @@ private slots:
         QCOMPARE(global.value(QStringLiteral("CredentialsNeedUpdate")), QVariant(false));
         QCOMPARE(global.value(QStringLiteral("default_credentials_username")).toString(),
                  QStringLiteral("alice@nas.example"));
-        QCOMPARE(global.value(QStringLiteral("netvfs/username")).toString(), QStringLiteral("alice"));
+        QVERIFY(!global.contains(QStringLiteral("netvfs/username")));
         QCOMPARE(global.value(QStringLiteral("netvfs/sftp/host_key")).toString(), QStringLiteral("ssh-ed25519 AAAA"));
         QCOMPARE(global.value(QStringLiteral("netvfs/sftp/public_key")).toString(),
                  QStringLiteral("ssh-ed25519 BBBB sailfish-backup"));
