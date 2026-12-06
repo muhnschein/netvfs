@@ -97,6 +97,14 @@ fn only_2xx_propstats_count() {
 }
 
 #[test]
+fn a_propstat_too_early_marks_the_file_as_processing() {
+    let r = one(&response("/f", "<d:getcontentlength/>", "HTTP/1.1 425 TOO EARLY"));
+    assert_eq!(r.props, Props { processing: true, ..Props::default() });
+    let r = one(&response("/f", "<d:getcontentlength/>", "HTTP/1.1 424 Failed Dependency"));
+    assert_eq!(r.props, Props::default());
+}
+
+#[test]
 fn later_2xx_propstats_add_to_earlier_ones() {
     let r = one("<d:response><d:href>/x</d:href>\
          <d:propstat><d:prop><d:getcontentlength>5</d:getcontentlength><d:getetag>a</d:getetag></d:prop>\

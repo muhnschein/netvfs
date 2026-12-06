@@ -37,6 +37,14 @@ pub fn unresolved(e: &Status) -> bool {
         && (e.detail.starts_with("HTTP 400 ") || e.detail.starts_with("HTTP 500 "))
 }
 
+const PROCESSING: &str = "The server is still processing this file";
+
+/// A file the server answers for with 425 ("Too Early"), as oCIS does until it has processed an upload.
+#[must_use]
+pub fn processing() -> Status {
+    Status::new(ErrorName::Locked, PROCESSING).with_detail("HTTP 425 Too Early")
+}
+
 const OWNCLOUD_INVALID_PATH: &[u8] =
     b"<s:exception>OCA\\DAV\\Connector\\Sabre\\Exception\\InvalidPath</s:exception>";
 
@@ -63,6 +71,7 @@ pub fn error(code: StatusCode, op: Op, headers: &HeaderMap, page: &[u8], now: Sy
         414 => (ErrorName::InvalidName, "The path is too long for the server"),
         415 | 501 => (ErrorName::Unsupported, "The server does not support this request"),
         423 => (ErrorName::Locked, "The file is locked"),
+        425 => (ErrorName::Locked, PROCESSING),
         507 => (ErrorName::NoSpace, "Not enough space on the server"),
         429 | 503 => {
             let wait = retry_after_ms(headers, now);
@@ -105,6 +114,7 @@ mod tests {
             (415, Unsupported),
             (501, Unsupported),
             (423, Locked),
+            (425, Locked),
             (507, NoSpace),
             (429, RateLimited),
             (503, ProtocolError),
