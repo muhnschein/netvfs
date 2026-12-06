@@ -1225,7 +1225,7 @@ dependencies = [
 
 [[package]]
 name = "netvfs-accounts"
-version = "2.0.1"
+version = "2.0.2"
 dependencies = [
  "libc",
  "rusqlite",
@@ -1233,7 +1233,7 @@ dependencies = [
 
 [[package]]
 name = "netvfs-backend"
-version = "2.0.1"
+version = "2.0.2"
 dependencies = [
  "data-encoding",
  "libc",
@@ -1250,7 +1250,7 @@ dependencies = [
 
 [[package]]
 name = "netvfs-bridge"
-version = "2.0.1"
+version = "2.0.2"
 dependencies = [
  "futures-lite",
  "libc",
@@ -1264,7 +1264,7 @@ dependencies = [
 
 [[package]]
 name = "netvfs-bridge-proto"
-version = "2.0.1"
+version = "2.0.2"
 dependencies = [
  "futures-lite",
  "netvfs-vfs",
@@ -1277,7 +1277,7 @@ dependencies = [
 
 [[package]]
 name = "netvfs-faults"
-version = "2.0.1"
+version = "2.0.2"
 dependencies = [
  "netvfs-vfs",
  "tokio",
@@ -1285,7 +1285,7 @@ dependencies = [
 
 [[package]]
 name = "netvfs-ftps"
-version = "2.0.1"
+version = "2.0.2"
 dependencies = [
  "data-encoding",
  "netvfs-faults",
@@ -1298,7 +1298,7 @@ dependencies = [
 
 [[package]]
 name = "netvfs-sftp"
-version = "2.0.1"
+version = "2.0.2"
 dependencies = [
  "data-encoding",
  "netvfs-faults",
@@ -1312,7 +1312,7 @@ dependencies = [
 
 [[package]]
 name = "netvfs-smb"
-version = "2.0.1"
+version = "2.0.2"
 dependencies = [
  "aes",
  "aes-gcm",
@@ -1331,7 +1331,7 @@ dependencies = [
 
 [[package]]
 name = "netvfs-tls"
-version = "2.0.1"
+version = "2.0.2"
 dependencies = [
  "data-encoding",
  "der",
@@ -1347,7 +1347,7 @@ dependencies = [
 
 [[package]]
 name = "netvfs-vfs"
-version = "2.0.1"
+version = "2.0.2"
 dependencies = [
  "tokio",
  "zeroize",
@@ -1355,7 +1355,7 @@ dependencies = [
 
 [[package]]
 name = "netvfs-webdav"
-version = "2.0.1"
+version = "2.0.2"
 dependencies = [
  "bytes",
  "data-encoding",
