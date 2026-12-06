@@ -8,7 +8,7 @@ image=netvfs-ftps-vsftpd:3.0.5
 name="netvfs-vsftpd-$$"
 work=$(mktemp -d)
 password=$(od -An -N16 -tx1 /dev/urandom | tr -d ' \n')
-port=$((32000 + $$ % 1200 * 10))
+port=$((2000 + $$ % 700 * 10))
 first=$((port + 1))
 last=$((port + 9))
 
@@ -34,7 +34,7 @@ i=0
 until printf 'QUIT\r\n' | timeout 2 openssl s_client -quiet -starttls ftp -connect "127.0.0.1:$port" 2>/dev/null | grep -q '^221'; do
     i=$((i + 1))
     if [ $i -ge 60 ]; then
-        echo "vsftpd did not come up:" >&2
+        echo "vsftpd did not come up ($(docker inspect -f '{{.State.Status}}, exit code {{.State.ExitCode}}' "$name")):" >&2
         docker logs "$name" >&2
         exit 1
     fi
