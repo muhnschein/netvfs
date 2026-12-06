@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+- The account pages in Settings speak the phone's language: 39 languages, the same as Lautta's.
+- When signing in or a key fails, the page shows only the plain explanation in your language, without the server's technical English message.
+
 ## 2.0.2 - 2026-12-06
 
 Reworked account pages, clearer server security warnings, and many fixes for all four server types. Thanks to jmacusik for a careful review and many bug reports, and to doctorflynt, PatsJolla and cedrix for reporting the update problem.

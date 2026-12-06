@@ -418,5 +418,124 @@
     "search": "        _setup.update(root.accountId, _params, _usingStoredSecret ? \"\" : _secret())\n",
     "replace": "        _busyPage.showBusy(\"Saving\")\n        _setup.update(root.accountId, _params, _usingStoredSecret ? \"\" : _secret())\n",
     "test": "dbus-run-session -- build/tests/unit/qml/module/tst_qmlmodule"
+  },
+  {
+    "name": "engineering English not installed",
+    "file": "src/qml/translations.cpp",
+    "search": "        english->install();",
+    "replace": "",
+    "test": "build/tests/unit/qml/translations/tst_qmltranslations"
+  },
+  {
+    "name": "language catalogue not installed",
+    "file": "src/qml/translations.cpp",
+    "search": "        local->install();",
+    "replace": "",
+    "test": "build/tests/unit/qml/translations/tst_qmltranslations"
+  },
+  {
+    "name": "language catalogue ignores the phone's language",
+    "file": "src/qml/translations.cpp",
+    "search": "local->load(QLocale(), ",
+    "replace": "local->load(QLocale(QLocale::English), ",
+    "test": "build/tests/unit/qml/translations/tst_qmltranslations"
+  },
+  {
+    "name": "language catalogue under the wrong name",
+    "file": "src/qml/translations.cpp",
+    "search": "QStringLiteral(\"netvfs\"), QStringLiteral(\"-\")",
+    "replace": "QStringLiteral(\"netvfs\"), QStringLiteral(\"_\")",
+    "test": "build/tests/unit/qml/translations/tst_qmltranslations"
+  },
+  {
+    "name": "language before engineering English",
+    "file": "src/qml/translations.cpp",
+    "search": "    auto english = std::make_unique<InstalledTranslator>(owner);\n    if (english->load(QStringLiteral(\"netvfs_eng_en\"), directory))\n        english->install();\n    english.release();\n    auto local = std::make_unique<InstalledTranslator>(owner);\n    if (local->load(QLocale(), QStringLiteral(\"netvfs\"), QStringLiteral(\"-\"), directory))\n        local->install();\n    local.release();",
+    "replace": "    auto local = std::make_unique<InstalledTranslator>(owner);\n    if (local->load(QLocale(), QStringLiteral(\"netvfs\"), QStringLiteral(\"-\"), directory))\n        local->install();\n    local.release();\n    auto english = std::make_unique<InstalledTranslator>(owner);\n    if (english->load(QStringLiteral(\"netvfs_eng_en\"), directory))\n        english->install();\n    english.release();",
+    "test": "build/tests/unit/qml/translations/tst_qmltranslations"
+  },
+  {
+    "name": "catalogue message missing",
+    "file": "translations/netvfs-de.ts",
+    "search": "    <message id=\"settings-accounts-netvfs-he-server_key\">\n        <source>Server key</source>\n        <translation>Serverschlüssel</translation>\n    </message>\n",
+    "replace": "",
+    "test": "build/tests/unit/qml/translations/tst_qmltranslations"
+  },
+  {
+    "name": "catalogue message unfinished",
+    "file": "translations/netvfs-de.ts",
+    "search": "        <translation>Serverschlüssel</translation>",
+    "replace": "        <translation type=\"unfinished\">Serverschlüssel</translation>",
+    "test": "build/tests/unit/qml/translations/tst_qmltranslations"
+  },
+  {
+    "name": "catalogue message empty",
+    "file": "translations/netvfs-de.ts",
+    "search": "        <translation>Serverschlüssel</translation>",
+    "replace": "        <translation> </translation>",
+    "test": "build/tests/unit/qml/translations/tst_qmltranslations"
+  },
+  {
+    "name": "catalogue drops a placeholder",
+    "file": "translations/netvfs-fr.ts",
+    "search": "Espace libre sur le serveur&#xa0;: %1</translation>",
+    "replace": "Espace libre sur le serveur</translation>",
+    "test": "build/tests/unit/qml/translations/tst_qmltranslations"
+  },
+  {
+    "name": "catalogue with another language",
+    "file": "translations/netvfs-fi.ts",
+    "search": "<TS version=\"2.1\" language=\"fi\">",
+    "replace": "<TS version=\"2.1\" language=\"sv\">",
+    "test": "build/tests/unit/qml/translations/tst_qmltranslations"
+  },
+  {
+    "name": "catalogue not regenerated",
+    "file": "translations/netvfs-de.ts",
+    "search": "    <message id=\"settings-accounts-netvfs-he-server_key\">",
+    "replace": "    <message id=\"settings-accounts-netvfs-he-server_key\">\n        <comment>stale</comment>",
+    "test": "build/tests/unit/qml/translations/tst_qmltranslations"
+  },
+  {
+    "name": "consent title cut off in long languages",
+    "file": "src/qml/NetVfsConsentPage.qml",
+    "search": "                wrapMode: Text.Wrap\n            }\n\n            Label {",
+    "replace": "            }\n\n            Label {",
+    "test": "build/tests/unit/qml/module/tst_qmlmodule"
+  },
+  {
+    "name": "server detail shown on failure page",
+    "file": "src/qml/ProbeBusyPage.qml",
+    "search": "        infoDescription = text\n",
+    "replace": "        infoDescription = text\n        infoExtraDescription = text\n",
+    "test": "build/tests/unit/qml/module/tst_qmlmodule"
+  },
+  {
+    "name": "server detail shown after Test connection",
+    "file": "src/qml/NetVfsSettingsPage.qml",
+    "search": "_finishTest(\"failed\", probe.errorText, offerUpdate)",
+    "replace": "_finishTest(\"failed\", probe.errorText + \"\\n\" + probe.errorDetail, offerUpdate)",
+    "test": "build/tests/unit/qml/module/tst_qmlmodule"
+  },
+  {
+    "name": "key tool detail shown on key page",
+    "file": "src/qml/SshKeyPage.qml",
+    "search": "                text: dialog._errorText\n",
+    "replace": "                text: dialog._errorText + keyTool.errorDetail\n",
+    "test": "build/tests/unit/qml/module/tst_qmlmodule"
+  },
+  {
+    "name": "probe failure detail not logged",
+    "file": "src/qml/netvfsprobe.cpp",
+    "search": "qCWarning(lcNetVfsUi) << \"Probe failed:\"",
+    "replace": "qCDebug(lcNetVfsUi) << \"Probe failed:\"",
+    "test": "dbus-run-session -- build/tests/unit/qml/probe/tst_qmlprobe"
+  },
+  {
+    "name": "key tool failure detail not logged",
+    "file": "src/qml/sshkeytool.cpp",
+    "search": "    qCWarning(lcNetVfsUi) << \"SSH key action failed:\" << detail;\n",
+    "replace": "",
+    "test": "build/tests/unit/qml/keytool/tst_qmlkeytool"
   }
 ]

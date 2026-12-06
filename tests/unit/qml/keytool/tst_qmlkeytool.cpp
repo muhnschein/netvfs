@@ -222,6 +222,7 @@ private slots:
         QFETCH(QString, text);
         QFETCH(QString, detail);
         SshKeyTool tool(&tools, nullptr);
+        QTest::ignoreMessage(QtWarningMsg, qPrintable(QStringLiteral("SSH key action failed: \"%1\"").arg(detail)));
         tool.importFile(writeFile(name, contents));
         QTRY_COMPARE(tool.state(), SshKeyTool::State::Failed);
         QCOMPARE(tool.errorText(), text);

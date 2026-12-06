@@ -77,7 +77,7 @@ Every added or changed test, before push:
 
 - Account UI (`accounts/ui`, `src/qml`): Silica stock components; of closed platform types only those `doc/SPEC.md` "Backup platform contract" names; built like existing pages.
 - "Design first" / "no PR yet" → mockup, wait for approval, then code.
-- Every string `qsTrId()` with `//%` engineering English; catalogue generated at build (`translations/translations.pro`).
+- Every string `qsTrId()` with `//%` engineering English; English catalogue generated at build (`translations/translations.pro`). Changed strings → `make translations`, fill every language catalogue (`doc/TRANSLATING.md`; `tst_qmltranslations` fails on drift or gap).
 - Host QML tests (`tests/unit/qml`) and target load (`tests/qmltarget`, real Silica) don't prove looks: unproven until device test. Say so.
 - Phone = battery: no polling, no timers without work. Bridge keeps its idle exit; backups run when Buteo schedules them.
 

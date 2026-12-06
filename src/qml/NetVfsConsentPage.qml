@@ -54,6 +54,7 @@ Page {
             PageHeader {
                 //% "Apps using network locations"
                 title: qsTrId("settings-accounts-netvfs-he-consent_page")
+                wrapMode: Text.Wrap
             }
 
             Label {
