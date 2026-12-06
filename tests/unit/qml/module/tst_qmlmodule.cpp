@@ -244,6 +244,18 @@ private slots:
         QVERIFY(!agent.contains(QStringLiteral("_params[\"username\"] =")));
     }
 
+    void signInAgainShowsOneBusyTextLikeStock()
+    {
+        const QString agent = codeOf(SourceDir + QStringLiteral("/src/qml/NetVfsUpdateAgent.qml"));
+        QVERIFY(agent.contains(QStringLiteral(
+            "busyDescription: qsTrId(\"settings-accounts-netvfs-la-verifying_credentials\")\n"
+            "            onPageActivated: root._startVerify(verifyPage)")));
+        const int verified = agent.indexOf(QStringLiteral("function _verified()"));
+        const int updated = agent.indexOf(QStringLiteral("function _updated()"));
+        QVERIFY(verified > 0 && updated > verified);
+        QVERIFY(!agent.mid(verified, updated - verified).contains(QStringLiteral("showBusy")));
+    }
+
     void credentialsUpdateIsPushedAboveSettings()
     {
         const QString code = codeOf(SourceDir + QStringLiteral("/src/qml/NetVfsSettingsPage.qml"));

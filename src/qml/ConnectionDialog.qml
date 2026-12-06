@@ -306,8 +306,8 @@ Dialog {
                 width: parent.width - 2 * x
                 wrapMode: Text.Wrap
                 color: Theme.highlightColor
-                //% "Sign in again to update the sign-in details."
-                text: qsTrId("settings-accounts-netvfs-la-sign_in_again")
+                //% "Sign in to refresh credentials"
+                text: qsTrId("settings-accounts-netvfs-la-sign_in_to_refresh")
             }
 
             Repeater {

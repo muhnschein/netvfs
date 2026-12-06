@@ -159,8 +159,6 @@ AccountCredentialsAgent {
         if (!_onBusyPage()) {
             return
         }
-        //% "Saving the sign-in details"
-        _busyPage.showBusy(qsTrId("settings-accounts-netvfs-la-saving_credentials"))
         _setup.update(root.accountId, _params, _usingStoredSecret ? "" : _secret())
     }
 
@@ -295,7 +293,8 @@ AccountCredentialsAgent {
         ProbeBusyPage {
             id: verifyPage
 
-            busyDescription: root._verifyText()
+            //% "Verifying credentials"
+            busyDescription: qsTrId("settings-accounts-netvfs-la-verifying_credentials")
             onPageActivated: root._startVerify(verifyPage)
             onEditRequested: root._goBack()
             onLeft: root._probe.cancel()
