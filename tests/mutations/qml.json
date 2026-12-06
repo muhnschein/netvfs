@@ -495,5 +495,47 @@
     "search": "    <message id=\"settings-accounts-netvfs-he-server_key\">",
     "replace": "    <message id=\"settings-accounts-netvfs-he-server_key\">\n        <comment>stale</comment>",
     "test": "build/tests/unit/qml/translations/tst_qmltranslations"
+  },
+  {
+    "name": "consent title cut off in long languages",
+    "file": "src/qml/NetVfsConsentPage.qml",
+    "search": "                wrapMode: Text.Wrap\n            }\n\n            Label {",
+    "replace": "            }\n\n            Label {",
+    "test": "build/tests/unit/qml/module/tst_qmlmodule"
+  },
+  {
+    "name": "server detail shown on failure page",
+    "file": "src/qml/ProbeBusyPage.qml",
+    "search": "        infoDescription = text\n",
+    "replace": "        infoDescription = text\n        infoExtraDescription = text\n",
+    "test": "build/tests/unit/qml/module/tst_qmlmodule"
+  },
+  {
+    "name": "server detail shown after Test connection",
+    "file": "src/qml/NetVfsSettingsPage.qml",
+    "search": "_finishTest(\"failed\", probe.errorText, offerUpdate)",
+    "replace": "_finishTest(\"failed\", probe.errorText + \"\\n\" + probe.errorDetail, offerUpdate)",
+    "test": "build/tests/unit/qml/module/tst_qmlmodule"
+  },
+  {
+    "name": "key tool detail shown on key page",
+    "file": "src/qml/SshKeyPage.qml",
+    "search": "                text: dialog._errorText\n",
+    "replace": "                text: dialog._errorText + keyTool.errorDetail\n",
+    "test": "build/tests/unit/qml/module/tst_qmlmodule"
+  },
+  {
+    "name": "probe failure detail not logged",
+    "file": "src/qml/netvfsprobe.cpp",
+    "search": "qCWarning(lcNetVfsUi) << \"Probe failed:\"",
+    "replace": "qCDebug(lcNetVfsUi) << \"Probe failed:\"",
+    "test": "dbus-run-session -- build/tests/unit/qml/probe/tst_qmlprobe"
+  },
+  {
+    "name": "key tool failure detail not logged",
+    "file": "src/qml/sshkeytool.cpp",
+    "search": "    qCWarning(lcNetVfsUi) << \"SSH key action failed:\" << detail;\n",
+    "replace": "",
+    "test": "build/tests/unit/qml/keytool/tst_qmlkeytool"
   }
 ]

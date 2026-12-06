@@ -206,6 +206,7 @@ private slots:
         NetVfsProbe probe;
         QSignalSpy failed(&probe, &NetVfsProbe::failed);
         QSignalSpy identified(&probe, &NetVfsProbe::identified);
+        QTest::ignoreMessage(QtWarningMsg, QRegularExpression(QStringLiteral("^Probe failed: .*no route to host")));
         probe.identify(params());
         QTRY_COMPARE(failed.count(), 1);
         QCOMPARE(identified.count(), 0);

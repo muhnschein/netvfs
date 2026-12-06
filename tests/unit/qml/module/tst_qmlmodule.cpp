@@ -222,6 +222,25 @@ private slots:
         QVERIFY(code.contains(QStringLiteral("_storedName = name")));
     }
 
+    void consentTitleWrapsInLongLanguages()
+    {
+        const QString code = codeOf(SourceDir + QStringLiteral("/src/qml/NetVfsConsentPage.qml"));
+        static const QRegularExpression header(
+                    QStringLiteral("PageHeader\\s*\\{\\s*title: qsTrId\\(\"settings-accounts-netvfs-he-consent_page\"\\)\\s*wrapMode: Text.Wrap\\s*\\}"));
+        QVERIFY(header.match(code).hasMatch());
+    }
+
+    void failurePagesShowOnlyTranslatedText()
+    {
+        for (const QString &file : QDir(SourceDir + QStringLiteral("/src/qml")).entryList({ QStringLiteral("*.qml") })) {
+            const QString code = codeOf(SourceDir + QStringLiteral("/src/qml/") + file);
+            QVERIFY2(!code.contains(QStringLiteral("errorDetail")), qPrintable(file));
+            QVERIFY2(!code.contains(QStringLiteral("infoExtraDescription")), qPrintable(file));
+        }
+        QVERIFY(codeOf(SourceDir + QStringLiteral("/src/qml/ProbeBusyPage.qml"))
+                .contains(QStringLiteral("function showError(heading, text) {")));
+    }
+
     void finishPageOffersAppsOnlyWithFiles()
     {
         const QString code = codeOf(SourceDir + QStringLiteral("/src/qml/NetVfsCreationAgent.qml"));

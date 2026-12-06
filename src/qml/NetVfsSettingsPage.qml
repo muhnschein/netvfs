@@ -23,7 +23,6 @@ Page {
     property string _storedName
     property string _testState
     property string _testText
-    property string _testDetail
     property bool _testOffersUpdate
 
     readonly property string _backupService: NetVfsHelpers.backupServiceName(provider)
@@ -175,7 +174,6 @@ Page {
         testReveal.cancel()
         _testState = "running"
         _testText = ""
-        _testDetail = ""
         _testOffersUpdate = false
         if (save(false)) {
             _testAfterSave = true
@@ -191,12 +189,12 @@ Page {
     function _identifiedForTest() {
         if (probe.identityStatus === NetVfsProbe.IdentityChanged) {
             //% "The server presented a different key than the one stored for this account. Use Update sign-in details to check it."
-            _finishTest("failed", qsTrId("settings-accounts-netvfs-la-test_key_changed"), "", true)
+            _finishTest("failed", qsTrId("settings-accounts-netvfs-la-test_key_changed"), true)
             return
         }
         if (probe.identityStatus === NetVfsProbe.IdentityUnknown) {
             //% "The server's identity has not been confirmed for this account. Use Update sign-in details to check it."
-            _finishTest("failed", qsTrId("settings-accounts-netvfs-la-test_identity_unknown"), "", true)
+            _finishTest("failed", qsTrId("settings-accounts-netvfs-la-test_identity_unknown"), true)
             return
         }
         probe.verifyAccount(agent.accountId, {}, _testService())
@@ -208,18 +206,17 @@ Page {
                   qsTrId("settings-accounts-netvfs-la-test_ok_space").arg(Format.formatFileSize(probe.freeBytes))
                 : //% "The connection works."
                   qsTrId("settings-accounts-netvfs-la-test_ok")
-        _finishTest("ok", text, "", false)
+        _finishTest("ok", text, false)
     }
 
     function _testFailed() {
         var offerUpdate = probe.error === NetVfsProbe.AuthFailed || probe.error === NetVfsProbe.ServerIdentityChanged
-        _finishTest("failed", probe.errorText, probe.errorDetail, offerUpdate)
+        _finishTest("failed", probe.errorText, offerUpdate)
     }
 
-    function _finishTest(state, text, detail, offerUpdate) {
+    function _finishTest(state, text, offerUpdate) {
         _testState = state
         _testText = text
-        _testDetail = detail
         _testOffersUpdate = offerUpdate
         testReveal.follow()
     }
@@ -447,7 +444,7 @@ Page {
                     width: parent.width - 2 * x
                     wrapMode: Text.Wrap
                     color: page._testState === "ok" ? Theme.highlightColor : Theme.errorColor
-                    text: page._testText + (page._testDetail !== "" ? "\n" + page._testDetail : "")
+                    text: page._testText
                 }
 
                 Button {

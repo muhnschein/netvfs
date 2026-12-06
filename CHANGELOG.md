@@ -3,6 +3,7 @@
 ## Unreleased
 
 - The account pages in Settings speak the phone's language: 39 languages, the same as Lautta's.
+- When signing in or a key fails, the page shows only the plain explanation in your language, without the server's technical English message.
 
 ## 2.0.2 - 2026-12-06
 
