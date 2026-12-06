@@ -253,7 +253,7 @@ impl Dav {
     /// The entry at location path `path`.
     ///
     /// # Errors
-    /// `NotFound`; `ProtocolError` when the server answered for it in a way that cannot be read; request errors.
+    /// `NotFound`; `Locked` when the server is still processing it once the request timeout runs out; `ProtocolError` when the server answered for it in a way that cannot be read; request errors.
     pub async fn stat(&self, path: &[u8]) -> Result<Entry, Status> {
         let since = Instant::now();
         let mut wait = FIRST_PROCESSING_WAIT;
@@ -262,10 +262,11 @@ impl Dav {
             if !props.processing {
                 return Ok(entry(last_name(path), &props));
             }
-            if since.elapsed().saturating_add(wait) > self.patience {
+            let left = self.patience.saturating_sub(since.elapsed());
+            if left.is_zero() {
                 return Err(status::processing());
             }
-            tokio::time::sleep(wait).await;
+            tokio::time::sleep(wait.min(left)).await;
             wait = wait.saturating_mul(2).min(MAX_PROCESSING_WAIT);
         }
     }
