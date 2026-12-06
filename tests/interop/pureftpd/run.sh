@@ -8,9 +8,9 @@ image=netvfs-ftps-pureftpd:1.0.50
 name="netvfs-pureftpd-$$"
 work=$(mktemp -d)
 password=$(od -An -N16 -tx1 /dev/urandom | tr -d ' \n')
-port=$((15000 + $$ % 500 * 10))
+port=$((15000 + $$ % 100 * 50))
 first=$((port + 1))
-last=$((port + 9))
+last=$((port + 49))
 
 cleanup() {
     docker rm -f "$name" >/dev/null 2>&1 || true
