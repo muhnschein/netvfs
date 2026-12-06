@@ -28,7 +28,7 @@ EXTENSIONS = {
     ".spec": "line", ".desktop": "line", ".properties": "line", ".conf": "line", ".supp": "line", ".dict": "line",
     ".service-type": "xml",
 }
-DATA_EXTENSIONS = (".json", ".md", ".svg", ".png", ".lock", ".txt", ".expected")
+DATA_EXTENSIONS = (".json", ".md", ".svg", ".png", ".lock", ".ts", ".txt", ".expected")
 DATA_NAMES = {"LICENSE"}
 SPDX_LANGUAGES = {"rust", "js", "cpp", "sh", "py", "make"}
 INTEGRATION_TEST = re.compile(r"^rust/[^/]+/tests/")

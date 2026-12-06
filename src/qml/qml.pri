@@ -12,7 +12,8 @@ HEADERS += \
     $$PWD/netvfshelpers.h \
     $$PWD/netvfsprobe.h \
     $$PWD/providerdescriptors.h \
-    $$PWD/sshkeytool.h
+    $$PWD/sshkeytool.h \
+    $$PWD/translations.h
 
 SOURCES += \
     $$PWD/accessmodel.cpp \
@@ -23,7 +24,8 @@ SOURCES += \
     $$PWD/netvfsprobe.cpp \
     $$PWD/providerdescriptors.cpp \
     $$PWD/descriptortexts.cpp \
-    $$PWD/sshkeytool.cpp
+    $$PWD/sshkeytool.cpp \
+    $$PWD/translations.cpp
 
 NETVFS_QML_MODULE_FILES = \
     qmldir \
