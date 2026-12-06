@@ -3,9 +3,10 @@
 mod tree;
 
 use netvfs_vfs::{
-    Attributes, Backend, CancelToken, Capabilities, Capability, Credentials, Entry, ErrorName, ExactSource,
-    IdentityKind, ListOptions, ListSink, Params, Progress, Prompt, PromptRequest, Prompter, ReadHandle,
-    RenameMode, ServerIdentity, Sink, Source, SpaceInfo, Status, WriteHandle, WriteOptions,
+    Attributes, Backend, CancelToken, Capabilities, Capability, CertificateInfo, Credentials, Entry,
+    ErrorName, ExactSource, IdentityKind, ListOptions, ListSink, Params, Progress, Prompt, PromptRequest,
+    Prompter, ReadHandle, RenameMode, ServerIdentity, Sink, Source, SpaceInfo, Status, WriteHandle,
+    WriteOptions,
 };
 use sha2::{Digest, Sha256};
 use std::collections::BTreeMap;
@@ -112,6 +113,15 @@ impl Mem {
         self.params = params.clone();
         params.option("identity").map(|algorithm| ServerIdentity {
             kind: if algorithm.starts_with("tls-") { IdentityKind::Tls } else { IdentityKind::Ssh },
+            certificate: if algorithm.starts_with("tls-") {
+                CertificateInfo {
+                    name: "mem.example".to_owned(),
+                    expires_ms: 1_804_982_400_000,
+                    sha256: vec![0xab; 32],
+                }
+            } else {
+                CertificateInfo::default()
+            },
             algorithm,
             public_key: b"mem host key".to_vec(),
             fingerprint: format!(

@@ -137,6 +137,7 @@ AccountCredentialsAgent {
             options["auth_mode"] = _authMode
         }
         _params = NetVfsHelpers.withOptions(_storedParams, options)
+        _params["username"] = dialog.userName
     }
 
     function _secret() {
@@ -228,6 +229,7 @@ AccountCredentialsAgent {
         id: identityComponent
 
         ServerIdentityDialog {
+            accountName: root._account.displayName
             acceptDestination: checkComponent
             acceptDestinationAction: PageStackAction.Push
             onAccepted: root._pinOptions = identity.pinOptions
@@ -256,6 +258,8 @@ AccountCredentialsAgent {
             provider: root.provider
             credentialsOnly: true
             initialAuthMode: root._authMode
+            accountName: root._account.displayName
+            initialUserName: root._storedParams["username"] || ""
             acceptDestination: authMode === "publickey" ? keyComponent : verifyComponent
             acceptDestinationAction: PageStackAction.Push
             onAccepted: root._collectCredentials(credentialsDialog)

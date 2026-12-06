@@ -15,4 +15,9 @@ fuzz_target!(|data: &[u8]| {
     if let (Ok(cert), Some(spki)) = (webpki::EndEntityCert::try_from(&CertificateDer::from(data)), ours) {
         assert_eq!(cert.subject_public_key_info().as_ref(), spki);
     }
+    let info = netvfs_tls::cert_info(data);
+    assert!(info.name.len() <= netvfs_tls::MAX_NAME_BYTES);
+    assert!(!info.name.chars().any(char::is_control));
+    assert!(info.expires_ms >= 0);
+    assert_eq!(info.sha256.len(), 32);
 });

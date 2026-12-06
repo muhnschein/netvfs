@@ -117,6 +117,9 @@ typedef struct nvb_identity {
     nvb_bytes public_key;
     nvb_bytes fingerprint;
     nvb_bytes pin;
+    nvb_bytes cert_name;
+    nvb_bytes cert_sha256;
+    int64_t cert_expires_ms;
 } nvb_identity;
 
 enum {

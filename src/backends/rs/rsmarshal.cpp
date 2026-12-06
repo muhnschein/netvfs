@@ -90,6 +90,9 @@ ServerIdentity identityOf(const nvb_identity &identity)
     out.algorithm = toUtf8String(identity.algorithm);
     out.publicKey = toByteArray(identity.public_key);
     out.fingerprint = toUtf8String(identity.fingerprint);
+    out.certificateName = toUtf8String(identity.cert_name);
+    out.certificateSha256 = toByteArray(identity.cert_sha256);
+    out.certificateExpiresMs = identity.cert_expires_ms;
     return out;
 }
 

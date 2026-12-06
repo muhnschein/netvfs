@@ -11,6 +11,13 @@
 - The background service no longer wakes the phone every 5 seconds while an app stays connected without any open server connection.
 - Updating no longer fails with "installed netvfs-devel-2.0.0-1 requires 'netvfs = 2.0.0-1'" on phones that got netvfs-devel from an earlier release: the update removes that package. Thanks to doctorflynt, PatsJolla and cedrix for their reports.
 - After Test connection on an account's settings page, the page now scrolls down to show the result.
+- Adding an account now shows Backups and Files as switches under Services, each with its own settings below it. Settings that are rarely needed, such as the port, are under Advanced at the end.
+- The header of an account's pages shows the server type's icon and name.
+- Test connection now sits right under the services on an account's settings page, so its result shows without scrolling past the server details.
+- Update sign-in details now also lets you change the user name.
+- The last step of adding an account says Done and, when Files is on, offers Choose apps to pick which apps may use the account.
+- When a server's key or certificate has changed, a clear security warning now shows, and Cancel is the main button. Accepting the new one needs its own button.
+- When the phone cannot check a server's certificate by itself, such as for a server you set up yourself, the page now shows who the certificate is issued to, until when it is valid, and the fingerprint that a web browser shows for it.
 
 ### SFTP
 

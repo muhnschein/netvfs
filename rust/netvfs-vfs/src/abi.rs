@@ -272,6 +272,12 @@ pub struct NvbIdentity {
     pub fingerprint: NvbBytes,
     /// `ServerIdentity::toPin()`; empty without identity.
     pub pin: NvbBytes,
+    /// TLS: the certificate's subject common name, else first DNS name.
+    pub cert_name: NvbBytes,
+    /// TLS: SHA-256 of the DER certificate.
+    pub cert_sha256: NvbBytes,
+    /// TLS: end of the certificate's validity, ms since the Unix epoch; 0 for unknown.
+    pub cert_expires_ms: i64,
 }
 
 /// `nvb_secret`: where the credentials come from.
@@ -472,8 +478,16 @@ mod layout {
 
     #[test]
     fn establish_structs() {
-        assert_eq!(size_of::<NvbIdentity>(), 72);
+        assert_eq!(size_of::<NvbIdentity>(), 112);
         assert_eq!((offset_of!(NvbIdentity, algorithm), offset_of!(NvbIdentity, pin)), (8, 56));
+        assert_eq!(
+            (
+                offset_of!(NvbIdentity, cert_name),
+                offset_of!(NvbIdentity, cert_sha256),
+                offset_of!(NvbIdentity, cert_expires_ms)
+            ),
+            (72, 88, 104)
+        );
         assert_eq!(size_of::<NvbSecret>(), 48);
         assert_eq!((offset_of!(NvbSecret, user), offset_of!(NvbSecret, secret)), (8, 24));
         assert_eq!((offset_of!(NvbSecret, credentials_id), offset_of!(NvbSecret, secret_optional)), (40, 44));

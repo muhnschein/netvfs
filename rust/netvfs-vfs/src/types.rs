@@ -302,6 +302,17 @@ pub enum IdentityKind {
     Tls,
 }
 
+/// What a TLS certificate says about itself, for a person to compare with the server's.
+#[derive(Debug, Clone, PartialEq, Eq, Default)]
+pub struct CertificateInfo {
+    /// Subject common name, else first DNS name; empty for none.
+    pub name: String,
+    /// End of validity, ms since the Unix epoch; 0 for unknown.
+    pub expires_ms: i64,
+    /// SHA-256 of the DER certificate; empty for none.
+    pub sha256: Vec<u8>,
+}
+
 /// The server identity seen during `connect`: an SSH host key or a TLS certificate's key.
 #[derive(Debug, Clone, PartialEq, Eq, Default)]
 pub struct ServerIdentity {
@@ -313,6 +324,8 @@ pub struct ServerIdentity {
     pub public_key: Vec<u8>,
     /// `SHA256:` and unpadded base64; empty lets C++ compute it.
     pub fingerprint: String,
+    /// TLS: the certificate that carried the key; empty for SSH.
+    pub certificate: CertificateInfo,
 }
 
 /// One keyboard-interactive prompt.

@@ -120,7 +120,7 @@ AccountCreationAgent {
         connectionDialog.clearPassword()
         _keyTool.clear()
         root.accountCreated(accountId)
-        pageStack.replace(finishComponent, { "freeBytes": _probe.freeBytes, "backup": _backup })
+        pageStack.replace(finishComponent, { "files": _files })
     }
 
     function _setupFailed(text) {
@@ -233,8 +233,7 @@ AccountCreationAgent {
         Dialog {
             id: finishDialog
 
-            property real freeBytes: -1
-            property bool backup
+            property bool files
 
             backNavigation: false
             acceptDestination: root.endDestination
@@ -253,28 +252,16 @@ AccountCreationAgent {
                     width: parent.width
                     spacing: Theme.paddingLarge
 
-                    DialogHeader {}
-
-                    Label {
-                        x: Theme.horizontalPageMargin
-                        width: parent.width - 2 * x
-                        wrapMode: Text.Wrap
-                        color: Theme.highlightColor
-                        text: finishDialog.backup
-                              ? //% "The account was added. Backups to this server can now be made in Settings > Backup."
-                                qsTrId("settings-accounts-netvfs-la-account_added")
-                              : //% "The account was added. Apps that you allow can now use files on this server."
-                                qsTrId("settings-accounts-netvfs-la-account_added_files")
+                    DialogHeader {
+                        //% "Done"
+                        acceptText: qsTrId("settings-accounts-netvfs-bt-done")
                     }
 
-                    Label {
-                        visible: finishDialog.freeBytes >= 0
-                        x: Theme.horizontalPageMargin
-                        width: parent.width - 2 * x
-                        wrapMode: Text.Wrap
-                        color: Theme.secondaryHighlightColor
-                        //% "Free space on the server: %1"
-                        text: qsTrId("settings-accounts-netvfs-la-free_space").arg(Format.formatFileSize(finishDialog.freeBytes))
+                    AccountHeader {
+                        provider: root.provider
+                        //% "Account added"
+                        title: qsTrId("settings-accounts-netvfs-he-account_added")
+                        description: NetVfsProviders.descriptor(root.provider)["name"] || ""
                     }
 
                     TextField {
@@ -287,8 +274,22 @@ AccountCreationAgent {
                         EnterKey.iconSource: "image://theme/icon-m-enter-close"
                         EnterKey.onClicked: focus = false
                     }
+
+                    Button {
+                        visible: finishDialog.files
+                        anchors.horizontalCenter: parent.horizontalCenter
+                        //% "Choose apps"
+                        text: qsTrId("settings-accounts-netvfs-bt-choose_apps")
+                        onClicked: pageStack.push(consentComponent)
+                    }
                 }
             }
         }
+    }
+
+    Component {
+        id: consentComponent
+
+        NetVfsConsentPage {}
     }
 }

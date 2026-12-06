@@ -5,6 +5,8 @@ Item {
     id: root
 
     property Flickable flickable
+    property Item target
+    property real margin
     property bool following
     readonly property bool scrolling: animation.running
 
@@ -19,7 +21,12 @@ Item {
     }
 
     function _end() {
-        return flickable.originY + Math.max(0, flickable.contentHeight - flickable.height)
+        var end = flickable.originY + Math.max(0, flickable.contentHeight - flickable.height)
+        if (!target) {
+            return end
+        }
+        var bottom = target.mapToItem(flickable.contentItem, 0, target.height).y + margin
+        return Math.min(end, bottom - flickable.height)
     }
 
     function _scroll() {
