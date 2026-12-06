@@ -2,110 +2,145 @@
 
 ## 2.0.2 - 2026-12-06
 
-Reworked account pages in Settings, clearer warnings when a server's key or certificate changes, and many fixes for SFTP, SMB, WebDAV and FTPS servers. Most fixes come from testing against more server programs and from a careful outside review. Thanks to jmacusik for that review and their bug reports, and to doctorflynt, PatsJolla and cedrix for reporting the update problem.
+Reworked account pages, clearer server security warnings, and many fixes for all four server types. Thanks to jmacusik for a careful review and many bug reports, and to doctorflynt, PatsJolla and cedrix for reporting the update problem.
 
 Installs over 2.0.0 and 2.0.1. Works with Lautta 1.1.0 and newer.
 
 ### Updating
 
-- Updating no longer fails with "installed netvfs-devel-2.0.0-1 requires 'netvfs = 2.0.0-1'" on phones that got netvfs-devel from an earlier release: the update now removes that package. Developer packages it pulled in stay installed; [#125](https://github.com/muhnschein/netvfs/issues/125) shows how to remove them and get the space back.
+- Updating no longer fails when netvfs-devel from an earlier release is installed: the update removes it. To also remove the developer packages it pulled in, see [#125](https://github.com/muhnschein/netvfs/issues/125). ([#148])
 
 ### Accounts in Settings
 
-- Adding an account shows Backups and Files as switches, each with its own settings below it. Rarely needed settings, such as the port, are under Advanced at the end.
-- The last step of adding an account says Done and, when Files is on, offers Choose apps to pick which apps may use the account.
-- An account's pages show the server type's icon and name, and its settings page shows the account's name instead of "Accounts".
-- Test connection sits right under the services, and the page scrolls down to show its result.
-- Update sign-in details works like it does for the phone's own accounts: it shows the account and its user name and asks you to sign in again. Cancel or Back returns to the account's settings page instead of the Accounts list.
-- On the SSH key page, the password field for putting the key on the server has a short label that fits the screen, with "used once, not stored" under it.
-- When a server's key or certificate has changed, a clear security warning shows, with Cancel as the main button. Accepting the new one needs its own button. This now also happens for servers the phone trusted on its own before, where it used to ask as if it were the first connection.
-- For a server you set up yourself, the page shows who its certificate is issued to, until when it is valid, and the fingerprint a web browser shows for it, so you can compare them.
-- Older NAS boxes with an older kind of self-signed certificate can now be accepted, instead of every connection failing with "The TLS handshake failed".
-- Importing an SSH key now says what is wrong when the key uses an older kind of encryption or would take too long to open, instead of calling the passphrase wrong or the key type unsupported.
+- Adding and editing an account is tidier: Backups and Files are switches with their own settings, rarely needed settings sit under Advanced, the header shows the server type and the account's name, Test connection sits right under the services and scrolls to its result, and the last step offers Choose apps. ([#274], [#252], [#256])
+- Update sign-in details works like it does for the phone's own accounts, and Cancel returns to the account's settings. ([#282], [#258])
+- A changed server key or certificate shows a clear security warning, also for servers the phone trusted on its own before. For a server you set up yourself, the page shows the certificate's details. ([#274], [#236])
+- Older NAS boxes with an older kind of self-signed certificate can be accepted. ([#181])
+- SSH keys: clearer messages when a key can't be imported, and a password label that fits the screen. ([#218], [#257], [#253])
 
 ### App access
 
-- Changing the level for new accounts no longer changes the level of accounts you already have.
-- A level change that could not be saved is no longer shown as applied.
-- Narrowing or taking away an app's access now always takes effect at once, also for requests the app had just sent.
-
-### Backups and file dates
-
-- Files uploaded to Nextcloud, ownCloud, or an FTPS server that supports it (such as ProFTPD) keep their original date instead of getting the time of the upload.
-- A restore that cannot put a file in place no longer deletes the file it was meant to replace.
+- Changing the level for new accounts leaves existing accounts alone, and a change that could not be saved is no longer shown as applied. ([#234])
+- Narrowing or taking away an app's access always takes effect at once. ([#200])
 
 ### All servers
 
-- A server whose first address does not answer, often its IPv6 address, is now reached on its next address instead of failing with a timeout.
-- An upload whose data stops early, such as a copy from another server that breaks off, now fails instead of keeping the shorter file as if it were complete.
-- Copying or uploading no longer overwrites or deletes an existing file named like its temporary copy ("name.partial").
-- A copy between two servers that you cancel ends as canceled, not with an error.
-- Copying a folder into one of its own subfolders is refused at once instead of copying again and again until the server is full.
-- Folders whose links lead back into themselves are no longer walked over and over when removed or copied.
+- A server whose first address doesn't answer, often its IPv6 address, is reached on its next one. ([#222])
+- Uploads keep their original date on Nextcloud, ownCloud, and FTPS servers that support it. ([#262])
+- Broken-off uploads and failed replacements no longer leave a short or mixed-up file behind, and an existing "name.partial" file is never overwritten. ([#158], [#157], [#229])
+- Copying a folder into its own subfolder is refused, and folders whose links loop are no longer walked forever. ([#227], [#231])
+- A copy between two servers that you cancel ends as canceled, not with an error. ([#197])
+- A faulty server can no longer keep a folder listing running forever. ([#220], [#193])
 
 ### SFTP
 
-- New files no longer end up writable by every user on servers that don't narrow file permissions themselves, such as ProFTPD's SFTP server.
-- Scrubbing through a video or jumping around in a file no longer drops the connection on a slow network.
-- Renaming a file onto itself under another name, such as a change of upper or lower case, no longer deletes it.
-- Replacing a file on the server no longer leaves a mix of old and new when the copy fails or is canceled: the old file stays as it was.
-- Uploading a file dated before 1970 or after 2106 fails with a clear error instead of storing it dated 1 January 1970.
-- A connection that drops while signing in is reported as a lost connection instead of "SFTP is not enabled for this user".
-- A faulty server can no longer keep a folder listing running forever: it stops with "The folder has too many entries" after 200,000 entries.
+- New files are no longer writable by everyone on servers such as ProFTPD. ([#276])
+- Scrubbing through a video on a slow network no longer drops the connection. ([#214])
+- Renaming a file onto itself under another name, such as a change of case, no longer deletes it. ([#146])
+- Clearer errors for a connection lost while signing in, and for files dated before 1970 or after 2106. ([#216], [#212])
 
 ### SMB
 
-- After the server drops a share or ends the session, the connection is replaced at once instead of every action failing for about a minute.
-- Removing a folder that another computer still has open is no longer reported as failed.
-- On Windows servers, removing or renaming a junction or link now acts on the link itself. Before, removing a junction could delete the files in the folder it points to.
-- Files Windows keeps in a special way, such as OneDrive placeholders, show as files or folders everywhere, not as links.
-- Only shared folders can be opened; system shares such as IPC$ and printers are refused.
-- A faulty server can no longer keep a folder listing running forever: it stops with an error after 200,000 entries.
+- A dropped share or session is reconnected at once instead of failing for about a minute. ([#159])
+- On Windows servers, removing or renaming a junction or link acts on the link, not on the folder it points to, and OneDrive placeholders show as files. ([#195])
+- Removing a folder another computer has open is no longer reported as failed, and system shares such as IPC$ can't be opened. ([#145], [#160])
 
 ### WebDAV and Nextcloud
 
-- Uploads that take longer than a minute no longer fail with "The server did not answer in time".
-- Uploads to ownCloud Infinite Scale (oCIS) no longer fail while the server is still checking the new file: netvfs waits up to a minute for it.
-- Copying a folder on oCIS right after uploading into it no longer fails with "The name is taken" or leaves a half-made copy behind.
-- Renaming or copying a file onto the name of an existing folder says the name is taken. Before, servers such as lighttpd put the file inside that folder.
-- Removing a folder that looks empty no longer deletes files in it that the server names in a way the app can't read.
-- Copying, moving or removing a folder no longer reports success when the server could not handle some of the files in it.
-- When the connection drops right after the server did what was asked, the app reports the lost connection instead of trying again and failing with "not found" or "already exists".
-- Playing media and showing previews from the server no longer opens a new connection for every piece of the file.
+- Uploads that take longer than a minute no longer time out. ([#154])
+- ownCloud Infinite Scale: uploads, and working with files and folders right after uploading, no longer fail while the server checks the new files. ([#285], [#287])
+- Copying, moving or removing a folder no longer reports success when some files failed, and never deletes files the app couldn't read. ([#155], [#156])
+- Renaming onto an existing folder's name says the name is taken, also on lighttpd. ([#279])
+- A connection that drops right after a change is reported as lost, instead of a confusing "not found" or "already exists". ([#185])
+- Media and previews no longer open a new connection for every read. ([#186])
 
 ### FTPS
 
-- A folder with more files than the server will list (Pure-FTPd stops at 10,000) says "The folder has too many entries" instead of quietly showing only some of them.
-- Uploading or moving into a folder that no longer exists says the folder was not found on Pure-FTPd, instead of a confusing error.
-- Resumed downloads and reading from the middle of a file no longer get the wrong data on some FTP servers.
-- A server that won't protect file transfers is reported as such, instead of the account asking for a new password.
-- Cancelling something before the server answers no longer breaks the connection for the next request.
-- Servers on a local IPv6 address now list folders and transfer files, not only sign in.
-- Listings and transfers no longer fail with a lost connection when the server is briefly busy, such as during two transfers at once.
+- Big folders on Pure-FTPd say "The folder has too many entries" instead of quietly showing only some files, and a missing folder is reported as not found. ([#277], [#280])
+- Resumed downloads read the right data, cancelling no longer breaks the connection, and a busy server is asked again for a data port. ([#142], [#180], [#255])
+- Servers on a local IPv6 address work fully, and a server that won't protect transfers says so instead of asking for a new password. ([#179], [#178])
 
-### Battery and memory
+### Background service
 
-- The background service no longer wakes the phone every 5 seconds while an app stays connected without using a server, nor 50 times a second while an app in the background stops reading a folder.
-- The background service no longer grows in memory each time the phone's sign-in service restarts.
-- Checking a folder with very many files for changes no longer takes memory for the whole folder, and cancelling stops it at once.
-- With two accounts on one server, work for one starts as soon as the other's transfers end, instead of up to a minute later.
-- Checking many folders for changes stops at once with a clear error when the connection drops, and works again after a server restart.
-- Apps can reach network locations again at once after their data is cleared several times in a row, instead of waiting up to three minutes.
-- Drives and the network type no longer stay unavailable until a restart when the phone looked at them too early after booting.
+- It no longer wakes the phone every 5 seconds, or 50 times a second, while apps sit idle, and no longer grows in memory when the phone's sign-in service restarts. ([#202], [#173], [#267])
+- Checking folders for changes takes less memory and stops at once on cancel or a lost connection. ([#161])
+- With two accounts on one server, one no longer waits up to a minute for the other. ([#153])
+- Apps reach network locations at once after their data is cleared several times, and drives no longer stay unavailable when checked too early after booting. ([#264], [#189])
 
 ### Security
 
-- An app allowed only to add files can no longer take over, read details of, or destroy someone else's file.
-- A program on the phone can no longer make every network location vanish from apps by storing oversized server keys on accounts.
-- An SSH key file made in an unusual way can no longer keep the phone busy for hours while it is opened.
-- Passwords from the phone's account store are cleared from memory after use, as intended.
-- Putting an SSH key on a server whose key list is larger than 1 MiB is refused instead of loading it all into memory.
+- An app allowed only to add files can no longer take over other files or read their details. ([#150], [#172], [#229])
+- A program on the phone can no longer hide every network location from apps. ([#169])
+- Unusual SSH key files can no longer keep the phone busy for hours, an oversized key list on a server is refused, and passwords are cleared from memory after use. ([#152], [#204], [#208])
 
-### Command line (netvfs-cli)
+### Command line and restore
 
-- Error messages from a server can no longer change the terminal's colours, title or contents.
-- Pressing Ctrl-C at a password prompt no longer leaves the terminal without echo.
-- `cp -r` refuses to copy a folder into itself or one of its subfolders, and `get` no longer deletes the file it was meant to replace when it can't put the download in place.
+- Server error messages can no longer change the terminal, Ctrl-C at a password prompt no longer leaves the terminal without echo, and `cp -r` refuses to copy a folder into itself. ([#210], [#225], [#227])
+- A restore or `netvfs-cli get` that can't put a file in place no longer deletes the file it was meant to replace. ([#206])
+
+[#142]: https://github.com/muhnschein/netvfs/pull/142
+[#145]: https://github.com/muhnschein/netvfs/pull/145
+[#146]: https://github.com/muhnschein/netvfs/pull/146
+[#148]: https://github.com/muhnschein/netvfs/pull/148
+[#150]: https://github.com/muhnschein/netvfs/pull/150
+[#152]: https://github.com/muhnschein/netvfs/pull/152
+[#153]: https://github.com/muhnschein/netvfs/pull/153
+[#154]: https://github.com/muhnschein/netvfs/pull/154
+[#155]: https://github.com/muhnschein/netvfs/pull/155
+[#156]: https://github.com/muhnschein/netvfs/pull/156
+[#157]: https://github.com/muhnschein/netvfs/pull/157
+[#158]: https://github.com/muhnschein/netvfs/pull/158
+[#159]: https://github.com/muhnschein/netvfs/pull/159
+[#160]: https://github.com/muhnschein/netvfs/pull/160
+[#161]: https://github.com/muhnschein/netvfs/pull/161
+[#169]: https://github.com/muhnschein/netvfs/pull/169
+[#172]: https://github.com/muhnschein/netvfs/pull/172
+[#173]: https://github.com/muhnschein/netvfs/pull/173
+[#178]: https://github.com/muhnschein/netvfs/pull/178
+[#179]: https://github.com/muhnschein/netvfs/pull/179
+[#180]: https://github.com/muhnschein/netvfs/pull/180
+[#181]: https://github.com/muhnschein/netvfs/pull/181
+[#185]: https://github.com/muhnschein/netvfs/pull/185
+[#186]: https://github.com/muhnschein/netvfs/pull/186
+[#189]: https://github.com/muhnschein/netvfs/pull/189
+[#193]: https://github.com/muhnschein/netvfs/pull/193
+[#195]: https://github.com/muhnschein/netvfs/pull/195
+[#197]: https://github.com/muhnschein/netvfs/pull/197
+[#200]: https://github.com/muhnschein/netvfs/pull/200
+[#202]: https://github.com/muhnschein/netvfs/pull/202
+[#204]: https://github.com/muhnschein/netvfs/pull/204
+[#206]: https://github.com/muhnschein/netvfs/pull/206
+[#208]: https://github.com/muhnschein/netvfs/pull/208
+[#210]: https://github.com/muhnschein/netvfs/pull/210
+[#212]: https://github.com/muhnschein/netvfs/pull/212
+[#214]: https://github.com/muhnschein/netvfs/pull/214
+[#216]: https://github.com/muhnschein/netvfs/pull/216
+[#218]: https://github.com/muhnschein/netvfs/pull/218
+[#220]: https://github.com/muhnschein/netvfs/pull/220
+[#222]: https://github.com/muhnschein/netvfs/pull/222
+[#225]: https://github.com/muhnschein/netvfs/pull/225
+[#227]: https://github.com/muhnschein/netvfs/pull/227
+[#229]: https://github.com/muhnschein/netvfs/pull/229
+[#231]: https://github.com/muhnschein/netvfs/pull/231
+[#234]: https://github.com/muhnschein/netvfs/pull/234
+[#236]: https://github.com/muhnschein/netvfs/pull/236
+[#252]: https://github.com/muhnschein/netvfs/pull/252
+[#253]: https://github.com/muhnschein/netvfs/pull/253
+[#255]: https://github.com/muhnschein/netvfs/pull/255
+[#256]: https://github.com/muhnschein/netvfs/pull/256
+[#257]: https://github.com/muhnschein/netvfs/pull/257
+[#258]: https://github.com/muhnschein/netvfs/pull/258
+[#262]: https://github.com/muhnschein/netvfs/pull/262
+[#264]: https://github.com/muhnschein/netvfs/pull/264
+[#267]: https://github.com/muhnschein/netvfs/pull/267
+[#274]: https://github.com/muhnschein/netvfs/pull/274
+[#276]: https://github.com/muhnschein/netvfs/pull/276
+[#277]: https://github.com/muhnschein/netvfs/pull/277
+[#279]: https://github.com/muhnschein/netvfs/pull/279
+[#280]: https://github.com/muhnschein/netvfs/pull/280
+[#282]: https://github.com/muhnschein/netvfs/pull/282
+[#285]: https://github.com/muhnschein/netvfs/pull/285
+[#287]: https://github.com/muhnschein/netvfs/pull/287
 
 ## 2.0.1 - 2026-12-01
 
