@@ -18,7 +18,6 @@ Dialog {
     readonly property string _publicKey: keyTool ? keyTool.publicKey : ""
     readonly property string _fingerprint: keyTool ? keyTool.fingerprint : ""
     readonly property string _errorText: keyTool ? keyTool.errorText : ""
-    readonly property string _errorDetail: keyTool ? keyTool.errorDetail : ""
     readonly property string _installErrorText: keyTool ? keyTool.installErrorText : ""
     readonly property string _installErrorDetail: keyTool ? keyTool.installErrorDetail : ""
 
@@ -113,7 +112,6 @@ Dialog {
                 wrapMode: Text.Wrap
                 color: Theme.errorColor
                 text: dialog._errorText
-                      + (dialog._errorDetail !== "" ? "\n" + dialog._errorDetail : "")
             }
 
             Column {

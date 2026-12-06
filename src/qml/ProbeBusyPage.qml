@@ -17,10 +17,9 @@ AccountBusyPage {
         state = "busy"
     }
 
-    function showError(heading, text, detail) {
+    function showError(heading, text) {
         infoHeading = heading
         infoDescription = text
-        infoExtraDescription = detail
         //% "Go back and edit"
         infoButtonText = qsTrId("settings-accounts-netvfs-bt-go_back")
         state = "info"

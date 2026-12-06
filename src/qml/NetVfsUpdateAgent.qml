@@ -172,7 +172,7 @@ AccountCredentialsAgent {
     function _setupFailed(text) {
         root.credentialsUpdateError(text)
         //% "The sign-in details could not be saved"
-        _busyPage.showError(qsTrId("settings-accounts-netvfs-he-update_failed"), text, "")
+        _busyPage.showError(qsTrId("settings-accounts-netvfs-he-update_failed"), text)
     }
 
     function _probeFailed() {
@@ -184,8 +184,7 @@ AccountCredentialsAgent {
             return
         }
         //% "Checking the server failed"
-        _busyPage.showError(qsTrId("settings-accounts-netvfs-he-check_failed"), _probe.errorText,
-                            _probe.errorDetail)
+        _busyPage.showError(qsTrId("settings-accounts-netvfs-he-check_failed"), _probe.errorText)
     }
 
     function _verifyText() {

@@ -80,7 +80,7 @@ AccountCreationAgent {
             _startVerify(_busyPage)
         } else {
             //% "The server's identity could not be checked."
-            _busyPage.showError(_errorHeading(), qsTrId("settings-accounts-netvfs-la-identity_unexpected"), "")
+            _busyPage.showError(_errorHeading(), qsTrId("settings-accounts-netvfs-la-identity_unexpected"))
         }
     }
 
@@ -126,14 +126,14 @@ AccountCreationAgent {
     function _setupFailed(text) {
         root.accountCreationError(text)
         //% "The account could not be added"
-        _busyPage.showError(qsTrId("settings-accounts-netvfs-he-setup_failed"), text, "")
+        _busyPage.showError(qsTrId("settings-accounts-netvfs-he-setup_failed"), text)
     }
 
     function _probeFailed() {
         if (!_onBusyPage()) {
             return
         }
-        _busyPage.showError(_errorHeading(), _probe.errorText, _probe.errorDetail)
+        _busyPage.showError(_errorHeading(), _probe.errorText)
     }
 
     function _errorHeading() {
