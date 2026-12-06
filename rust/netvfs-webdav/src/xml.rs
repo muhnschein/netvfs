@@ -89,6 +89,7 @@ pub fn search_body(scope: &str, text: &str, limit: u32) -> String {
 }
 
 const UNREADABLE_STATUS: u16 = 500;
+const TOO_EARLY: u16 = 425;
 const DAV: Namespace<'static> = Namespace("DAV:");
 const OWNCLOUD: Namespace<'static> = Namespace("http://owncloud.org/ns");
 
@@ -111,6 +112,8 @@ pub struct Props {
     pub quota_used: Option<u64>,
     /// ownCloud's `fileid` is set: the server is ownCloud or Nextcloud.
     pub owncloud: bool,
+    /// A `propstat` said 425: the server is still processing the file (oCIS after an upload).
+    pub processing: bool,
 }
 
 /// One `response`: decoded path and properties.
@@ -279,7 +282,10 @@ impl Parser {
                 self.response = outcome(&text);
                 self.response_code = status_code(&text);
             }
-            (Some(El::Propstat), El::Status) => self.propstat_ok = ok_status(&text),
+            (Some(El::Propstat), El::Status) => {
+                self.propstat_ok = ok_status(&text);
+                self.props.processing |= status_code(&text) == Some(TOO_EARLY);
+            }
             (Some(El::Prop), field) if self.stack.ends_with(&[El::Response, El::Propstat, El::Prop]) => {
                 self.prop(field, &text);
             }
