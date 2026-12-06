@@ -63,6 +63,7 @@ pub struct State {
     pub dasl: Option<&'static str>,
     pub searches: Vec<String>,
     pub onto_folder: OntoFolder,
+    pub processing: BTreeMap<Vec<u8>, usize>,
 }
 
 #[derive(Debug, Default, Clone, Copy, PartialEq, Eq)]
@@ -320,6 +321,17 @@ fn respond(s: &mut State, method: &Method, path: &[u8], headers: &HeaderMap, bod
     let k = key(path);
     if s.forbidden.as_ref() == Some(&k) {
         return answer(StatusCode::FORBIDDEN, "");
+    }
+    if let Some(left) = s.processing.get_mut(&k).filter(|left| **left > 0) {
+        *left -= 1;
+        if method.as_str() == "PROPFIND" {
+            let href = encode(&k);
+            return multistatus(&format!(
+                "<d:response><d:href>{href}</d:href><d:propstat><d:prop><d:getcontentlength/></d:prop>\
+                 <d:status>HTTP/1.1 425 TOO EARLY</d:status></d:propstat></d:response>"
+            ));
+        }
+        return answer(StatusCode::from_u16(425).unwrap(), "resource is processing");
     }
     match method.as_str() {
         "OPTIONS" => {

@@ -525,6 +525,48 @@ async fn stat_files_folders_and_missing_ones() {
     assert_eq!(w.stat(b"/d/..", false, &c).await.unwrap_err().name, ErrorName::InvalidName);
 }
 
+fn still_processing(fake: &Fake, path: &str, answers: usize) {
+    fake.with(|s| {
+        s.processing.insert(path.as_bytes().to_vec(), answers);
+    });
+}
+
+fn processing_left(fake: &Fake, path: &str) -> usize {
+    let mut left = 0;
+    fake.with(|s| left = s.processing.get(path.as_bytes()).copied().unwrap_or_default());
+    left
+}
+
+#[tokio::test]
+async fn a_file_the_server_is_still_processing_is_waited_for_before_it_is_renamed() {
+    let fake = server(Cert::Trusted).await;
+    fake.put("/f", file(b"x"));
+    let mut w = signed_in(&fake, "/").await;
+    still_processing(&fake, "/f", 2);
+    let c = CancelToken::new();
+    w.rename(b"/f", b"/g", RenameMode::NoReplace, &c).await.unwrap();
+    assert_eq!(fake.get("/g"), Some(file(b"x")));
+    assert_eq!(processing_left(&fake, "/f"), 0);
+}
+
+#[tokio::test]
+async fn a_file_still_processing_when_the_request_timeout_runs_out_is_locked() {
+    let fake = server(Cert::Trusted).await;
+    fake.put("/f", file(b"x"));
+    let mut w = Webdav::with_anchors(anchors());
+    let c = CancelToken::new();
+    let mut p = params(&fake, &[("base_path", "/")]);
+    p.request_timeout_ms = 300;
+    assert_eq!(w.connect(&p, &c).await.unwrap(), None);
+    w.authenticate(&creds("alice", "secret"), None, &c).await.unwrap();
+    still_processing(&fake, "/f", 50);
+    let e = w.rename(b"/f", b"/g", RenameMode::NoReplace, &c).await.unwrap_err();
+    assert_eq!((e.name, e.message.as_str()), (ErrorName::Locked, "The server is still processing this file"));
+    assert!(processing_left(&fake, "/f") > 40);
+    assert_eq!(fake.get("/g"), None);
+    assert_eq!(fake.get("/f"), Some(file(b"x")));
+}
+
 #[tokio::test]
 async fn an_empty_multistatus_is_not_found() {
     let fake = server(Cert::Trusted).await;

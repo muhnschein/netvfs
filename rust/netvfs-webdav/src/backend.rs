@@ -7,7 +7,7 @@
 use crate::http::{ALPN, Body, BodyReader, Http, Req, STALE_AFTER, Target};
 use crate::io::{self, WebdavRead};
 use crate::paths::{Base, below, child_name, encode, last_name, same};
-use crate::status::{Op, error, unresolved};
+use crate::status::{self, Op, error, unresolved};
 use crate::xml::{self, PROPFIND_ENTRY, PROPFIND_QUOTA, Props, Response};
 use bytes::Bytes;
 use http::header::{CONTENT_TYPE, HeaderName};
@@ -19,7 +19,7 @@ use netvfs_vfs::{
     SpaceInfo, Status, WriteOptions, Zeroizing,
 };
 use std::sync::Arc;
-use std::time::{Duration, SystemTime};
+use std::time::{Duration, Instant, SystemTime};
 use tokio::sync::Mutex;
 
 /// HTTPS.
@@ -39,6 +39,8 @@ const OVERWRITE: HeaderName = HeaderName::from_static("overwrite");
 const DASL: HeaderName = HeaderName::from_static("dasl");
 const BASIC_SEARCH: &str = "DAV:basicsearch";
 const MULTI_STATUS: u16 = 207;
+const FIRST_PROCESSING_WAIT: Duration = Duration::from_millis(100);
+const MAX_PROCESSING_WAIT: Duration = Duration::from_secs(2);
 /// Entries per batch `search` hands on.
 pub const SEARCH_BATCH: usize = 256;
 
@@ -129,6 +131,8 @@ pub struct Dav {
     pub owncloud: bool,
     /// The DAV root, when the server offers `SEARCH` with `basicsearch` there (`Search`).
     pub search_root: Option<Vec<u8>>,
+    /// How long a file the server is still processing is waited for: the request timeout.
+    pub patience: Duration,
 }
 
 /// What a folder's listing says beside its entries.
@@ -251,6 +255,22 @@ impl Dav {
     /// # Errors
     /// `NotFound`; `ProtocolError` when the server answered for it in a way that cannot be read; request errors.
     pub async fn stat(&self, path: &[u8]) -> Result<Entry, Status> {
+        let since = Instant::now();
+        let mut wait = FIRST_PROCESSING_WAIT;
+        loop {
+            let props = self.props(path).await?;
+            if !props.processing {
+                return Ok(entry(last_name(path), &props));
+            }
+            if since.elapsed().saturating_add(wait) > self.patience {
+                return Err(status::processing());
+            }
+            tokio::time::sleep(wait).await;
+            wait = wait.saturating_mul(2).min(MAX_PROCESSING_WAIT);
+        }
+    }
+
+    async fn props(&self, path: &[u8]) -> Result<Props, Status> {
         let decoded = self.base.resolve(path, false)?;
         let mut first = None;
         let mut hidden = false;
@@ -268,7 +288,7 @@ impl Dav {
             return Err(self.explain(path, e).await);
         }
         match first {
-            Some(props) => Ok(entry(last_name(path), &props)),
+            Some(props) => Ok(props),
             None if hidden => {
                 Err(Status::new(ErrorName::ProtocolError, "The server described the entry unreadably"))
             }
@@ -652,12 +672,14 @@ impl Backend for Webdav {
             }
         }
         let Connected { http, settings, .. } = *connected;
+        let patience = settings.target.request_timeout;
         let mut dav = Dav {
             http: Arc::new(Mutex::new(http)),
             base: settings.base,
             quota: false,
             owncloud: false,
             search_root: None,
+            patience,
         };
         let probe = cancel.guard(dav.folder()).await;
         match probe {

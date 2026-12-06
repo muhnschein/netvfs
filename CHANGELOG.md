@@ -33,6 +33,7 @@
 
 ### WebDAV and Nextcloud
 
+- Uploading to ownCloud Infinite Scale (oCIS), and renaming, copying, opening or deleting a file just uploaded there, no longer fails with "The server answered with an error" while the server is still checking the new file. The app now waits up to a minute for the check to finish, and then says the server is still processing the file.
 - Renaming or copying a file to the name of an existing folder now says the name is taken. Before, servers such as lighttpd put the file inside that folder and the app reported success.
 - Uploads that take longer than a minute no longer fail with "The server did not answer in time".
 - Removing a folder that looks empty no longer deletes files in it that the server names in a way the app cannot read, such as a bare "%" in the name. The folder is left alone instead, and moving a file onto such a folder no longer replaces it.
