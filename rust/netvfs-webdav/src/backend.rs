@@ -255,7 +255,10 @@ impl Dav {
     /// # Errors
     /// `NotFound`; `Locked` when the server is still processing it once the request timeout runs out; `ProtocolError` when the server answered for it in a way that cannot be read; request errors.
     pub async fn stat(&self, path: &[u8]) -> Result<Entry, Status> {
-        let since = Instant::now();
+        self.stat_until(path, Instant::now()).await
+    }
+
+    async fn stat_until(&self, path: &[u8], since: Instant) -> Result<Entry, Status> {
         let mut wait = FIRST_PROCESSING_WAIT;
         loop {
             let props = self.props(path).await?;
@@ -470,7 +473,7 @@ impl Dav {
         if same(&src, &dst) {
             return Ok(());
         }
-        if mode == RenameMode::Replace || !folder {
+        if mode == RenameMode::Replace || !folder || method == b"COPY" {
             match self.stat(to).await {
                 Ok(_) if mode == RenameMode::NoReplace => {
                     return Err(Status::new(ErrorName::AlreadyExists, "The name is taken"));
@@ -488,15 +491,67 @@ impl Dav {
                 .map_err(|_bad| Status::invalid_name("Unusable target path"))?;
         let overwrite = HeaderValue::from_static(if mode == RenameMode::Replace { "T" } else { "F" });
         let depth = HeaderValue::from_static(if folder || method == b"MOVE" { "infinity" } else { "0" });
-        let req = Req::new(Method::from_bytes(method).map_err(|e| Status::internal(e.to_string()))?, src)
-            .header(DESTINATION, destination)
-            .header(OVERWRITE, overwrite)
-            .header(DEPTH, depth);
-        let moved = simple(&mut *self.http.lock().await, req, Op::Other).await;
-        match moved {
+        let method = Method::from_bytes(method).map_err(|e| Status::internal(e.to_string()))?;
+        let since = Instant::now();
+        let mut again = true;
+        loop {
+            let req = Req::new(method.clone(), src.clone())
+                .header(DESTINATION, destination.clone())
+                .header(OVERWRITE, overwrite.clone())
+                .header(DEPTH, depth.clone());
+            let sent = simple(&mut *self.http.lock().await, req, Op::Other).await;
+            let e = match sent {
+                Ok(_) => return Ok(()),
+                Err(e) if !folder => return Err(self.explain(to, e).await),
+                Err(e) => e,
+            };
+            if method.as_str() != "COPY" || !unresolved(&e) {
+                return Err(self.taken(to, e).await);
+            }
+            self.discard(&dst).await?;
+            if !again {
+                return Err(self.taken(to, e).await);
+            }
+            again = false;
+            for path in self.processing_inside(from).await? {
+                self.stat_until(&path, since).await?;
+            }
+        }
+    }
+
+    async fn processing_inside(&self, dir: &[u8]) -> Result<Vec<Vec<u8>>, Status> {
+        let mut folders = vec![dir.to_vec()];
+        let mut busy = Vec::new();
+        while let Some(folder) = folders.pop() {
+            let decoded = self.base.resolve(&folder, true)?;
+            each_response(
+                &mut *self.http.lock().await,
+                propfind_req(self.base.resolve(&folder, false)?, "1", PROPFIND_ENTRY)?,
+                |r| {
+                    if let Some(name) = child_name(&decoded, &r.path) {
+                        let path = [folder.as_slice(), b"/", name].concat();
+                        if r.props.collection {
+                            folders.push(path);
+                        } else if r.props.processing {
+                            busy.push(path);
+                        }
+                    }
+                    Ok(())
+                },
+                |_| {},
+            )
+            .await?;
+        }
+        Ok(busy)
+    }
+
+    async fn discard(&self, dst: &[u8]) -> Result<(), Status> {
+        let req = Req::new(Method::DELETE, dst.to_vec());
+        let removed = simple(&mut *self.http.lock().await, req, Op::Other).await;
+        match removed {
             Ok(_) => Ok(()),
-            Err(e) if folder => Err(self.taken(to, e).await),
-            Err(e) => Err(self.explain(to, e).await),
+            Err(e) if e.name == ErrorName::NotFound => Ok(()),
+            Err(e) => Err(e),
         }
     }
 
