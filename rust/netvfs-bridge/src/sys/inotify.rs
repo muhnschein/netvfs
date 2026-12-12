@@ -133,6 +133,7 @@ mod tests {
         let wd = inotify.add_watch(&dir, libc::IN_CLOSE_WRITE).unwrap();
         assert_eq!(inotify.read_events().unwrap_err().kind(), io::ErrorKind::WouldBlock);
         std::fs::write(dir.join("f"), b"x").unwrap();
+        assert!(crate::sys::fd::poll(inotify.as_fd(), crate::sys::fd::Ready::Read, 10_000).unwrap());
         assert_eq!(
             inotify.read_events().unwrap(),
             [Event { wd, mask: libc::IN_CLOSE_WRITE, name: b"f".to_vec() }]
