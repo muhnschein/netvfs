@@ -699,7 +699,7 @@ impl Backend for Webdav {
         let settings = Settings::of(params)?;
         let tls = Tls::new(&settings.target.host, &[ALPN], &self.anchors)?;
         let mut http = Http::new(tls, settings.target.clone())?;
-        cancel.guard(http.open()).await?;
+        cancel.guard(http.open()).await.map_err(netvfs_tls::connecting)?;
         let identity = http.tls().settle(settings.pin.is_some());
         let mismatch = netvfs_tls::refuses_credentials(settings.pin.as_deref(), http.tls().seen().as_ref());
         self.state = State::Connected(Box::new(Connected { http, settings, mismatch }));

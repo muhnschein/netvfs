@@ -487,7 +487,10 @@ impl Backend for Ftps {
         cancel.check()?;
         let settings = Settings::of(params)?;
         let tls = Tls::new(&settings.target.host, &[], &self.anchors)?;
-        let session = cancel.guard(Session::open(tls, settings.target.clone())).await?;
+        let session = cancel
+            .guard(Session::open(tls, settings.target.clone()))
+            .await
+            .map_err(netvfs_tls::connecting)?;
         let identity = session.tls().settle(settings.pin.is_some());
         let mismatch =
             netvfs_tls::refuses_credentials(settings.pin.as_deref(), session.tls().seen().as_ref());

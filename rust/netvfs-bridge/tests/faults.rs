@@ -502,7 +502,7 @@ fn webdav_calls_on_a_reset_connection_fail_and_the_next_call_works() {
         "webdav",
         Trouble::Reset,
         [
-            "List: ConnectionLost, then Ok",
+            "List: NetworkUnreachable, then Ok",
             "Download: ConnectionLost, then Ok",
             "Upload: ConnectionLost, then Ok",
         ],
@@ -524,7 +524,7 @@ fn webdav_calls_on_a_stream_that_ends_early_fail_and_the_next_call_works() {
         "webdav",
         Trouble::HalfClose,
         [
-            "List: ConnectionLost, then Ok",
+            "List: NetworkUnreachable, then Ok",
             "Download: ConnectionLost, then Ok",
             "Upload: ProtocolError, then Ok",
         ],
@@ -551,7 +551,7 @@ fn ftps_calls_on_a_reset_connection_fail_and_the_next_call_works() {
         "ftps",
         Trouble::Reset,
         [
-            "List: ConnectionLost, then Ok",
+            "List: NetworkUnreachable, then Ok",
             "Download: ConnectionLost, then Ok",
             "Upload: ConnectionLost, then Ok",
         ],
@@ -573,7 +573,7 @@ fn ftps_calls_on_a_stream_that_ends_early_fail_and_the_next_call_works() {
         "ftps",
         Trouble::HalfClose,
         [
-            "List: ConnectionLost, then Ok",
+            "List: NetworkUnreachable, then Ok",
             "Download: ConnectionLost, then Ok",
             "Upload: ConnectionLost, then Ok",
         ],

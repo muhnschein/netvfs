@@ -182,6 +182,7 @@ SMB 3.1.1 only, NEGOTIATE offers 0x0311 alone, preauth SHA-512; ciphers AES-128-
 ## Budgets
 
 - `cancel()` from any thread ends in-flight call with `Canceled` within 2 s on healthy connection (Rust: 1 s grace then call dropped).
+- Connection lost in `connect`, before a session exists (SSH banner and key exchange, TLS handshake, FTP greeting) → `NetworkUnreachable` on SFTP, WebDAV, FTPS; later → `ConnectionLost`. SMB `connect` sends nothing; hang-up on NEGOTIATE → `SecurityPolicy`.
 - Timeouts: connect 15 s, single request 60 s (WebDAV: each wait: each body chunk sent or read, answer head after body; long transfer fails only when server stalls); no automatic retry in library (bridge's one read retry: Budgets pools line; WebDAV folder `COPY` once more after plain 400/500: WebDAV section). SMB request timeout ends connection.
 - Transfers stream in bounded memory. SFTP: 16 requests in flight, chunks ≤ 256 KiB (32 KiB without `limits@openssh.com`), read-ahead ≤ 4 MiB. SMB: ≤ 4 MiB in flight, chunks ≤ 1 MiB. WebDAV: one request per connection at a time, chunks 256 KiB. FTPS: one transfer per connection, chunks 256 KiB.
 - Backend calls block; one thread at a time per backend; owner keeps event loop running.
