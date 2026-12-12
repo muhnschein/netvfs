@@ -22,7 +22,7 @@ use std::panic::{AssertUnwindSafe, catch_unwind};
 use std::path::PathBuf;
 use std::process::ExitCode;
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
-use std::sync::{Arc, Mutex, mpsc};
+use std::sync::{Arc, Condvar, Mutex, mpsc};
 use std::thread;
 use std::time::{Duration, Instant};
 use zeroize::Zeroizing;
@@ -107,40 +107,77 @@ fn main() -> ExitCode {
     };
     env.ffi.init("netvfs-bridge-ffi-test").unwrap();
     let mut failed = 0;
+    let watchdog = Watchdog::start();
     for (name, test) in tests {
         env.fake.reset();
-        let watchdog = Watchdog::start(name);
+        watchdog.watch(Some(name));
         let ok = catch_unwind(AssertUnwindSafe(|| test(&env))).is_ok();
-        watchdog.stop();
+        watchdog.watch(None);
         println!("test {name} ... {}", if ok { "ok" } else { "FAILED" });
         failed += usize::from(!ok);
     }
+    watchdog.stop();
     env.ffi.shutdown().unwrap();
     if failed == 0 { ExitCode::SUCCESS } else { ExitCode::FAILURE }
 }
 
+#[derive(Default)]
+struct Watched {
+    ready: bool,
+    test: Option<(&'static str, Instant)>,
+    stopped: bool,
+}
+
+type WatchState = (Mutex<Watched>, Condvar);
+
 struct Watchdog {
-    done: mpsc::Sender<()>,
+    state: Arc<WatchState>,
     thread: thread::JoinHandle<()>,
 }
 
 impl Watchdog {
-    #[allow(clippy::exit)]
-    fn start(name: &'static str) -> Self {
-        let (done, finished) = mpsc::channel::<()>();
-        let thread = thread::spawn(move || {
-            if finished.recv_timeout(HANG) == Err(mpsc::RecvTimeoutError::Timeout) {
-                println!("test {name} ... FAILED (hung for {HANG:?})");
-                std::process::exit(2);
-            }
-        });
-        Self { done, thread }
+    fn start() -> Self {
+        let state = Arc::new(WatchState::default());
+        let watched = Arc::clone(&state);
+        let thread = thread::spawn(move || watch(&watched));
+        let (lock, changed) = &*state;
+        drop(changed.wait_while(lock.lock().unwrap(), |w| !w.ready).unwrap());
+        Self { state, thread }
+    }
+
+    fn watch(&self, test: Option<&'static str>) {
+        let (lock, changed) = &*self.state;
+        lock.lock().unwrap().test = test.map(|name| (name, Instant::now().checked_add(HANG).unwrap()));
+        changed.notify_all();
     }
 
     fn stop(self) {
-        drop(self.done);
+        let (lock, changed) = &*self.state;
+        lock.lock().unwrap().stopped = true;
+        changed.notify_all();
         self.thread.join().unwrap();
     }
+}
+
+#[allow(clippy::exit)]
+fn watch((lock, changed): &WatchState) {
+    let mut w = lock.lock().unwrap();
+    w.ready = true;
+    changed.notify_all();
+    while !w.stopped {
+        w = match w.test {
+            None => changed.wait(w).unwrap(),
+            Some((name, deadline)) => {
+                let left = deadline.saturating_duration_since(Instant::now());
+                if left.is_zero() {
+                    println!("test {name} ... FAILED (hung for {HANG:?})");
+                    std::process::exit(2);
+                }
+                changed.wait_timeout(w, left).unwrap().0
+            }
+        };
+    }
+    drop(w);
 }
 
 struct QuitOnDrop(Ffi);
