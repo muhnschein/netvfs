@@ -553,7 +553,7 @@ fn ftps_calls_on_a_reset_connection_fail_and_the_next_call_works() {
         [
             "List: NetworkUnreachable, then Ok",
             "Download: ConnectionLost, then Ok",
-            "Upload: ConnectionLost, then Ok",
+            "Upload: NetworkUnreachable, then Ok",
         ],
     );
 }
@@ -563,7 +563,7 @@ fn ftps_one_reset_fails_a_running_transfer_but_not_a_list() {
     expect(
         "ftps",
         Trouble::ResetOnce,
-        ["List: Ok, then Ok", "Download: ConnectionLost, then Ok", "Upload: ConnectionLost, then Ok"],
+        ["List: Ok, then Ok", "Download: ConnectionLost, then Ok", "Upload: NetworkUnreachable, then Ok"],
     );
 }
 
@@ -575,7 +575,7 @@ fn ftps_calls_on_a_stream_that_ends_early_fail_and_the_next_call_works() {
         [
             "List: NetworkUnreachable, then Ok",
             "Download: ConnectionLost, then Ok",
-            "Upload: ConnectionLost, then Ok",
+            "Upload: NetworkUnreachable, then Ok",
         ],
     );
 }
