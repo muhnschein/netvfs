@@ -245,7 +245,11 @@ mod tests {
         let _bound = std::os::unix::net::UnixDatagram::bind(&datagram).unwrap();
         assert!(datagram.exists() && !listening(&datagram));
         drop(listener);
-        assert!(!listening(&stream));
+        let end = deadline(Duration::from_secs(10));
+        while listening(&stream) {
+            assert!(Instant::now() < end, "still listening");
+            std::thread::sleep(Duration::from_millis(10));
+        }
     }
 
     #[test]
