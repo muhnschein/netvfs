@@ -47,8 +47,8 @@ async fn a_canceled_call_ends_while_the_server_is_silent() {
             "Connect: Canceled",
             "SignIn: Canceled",
             "List: Canceled, then Ok",
-            "Read: Canceled, then ConnectionLost",
-            "Write: Canceled, then ConnectionLost",
+            "Read: Canceled, then Ok",
+            "Write: Canceled, then Ok",
             "Rename: Canceled, then Ok",
         ]
     );

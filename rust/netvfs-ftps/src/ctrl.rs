@@ -78,6 +78,12 @@ async fn owed(r: &mut (impl AsyncBufRead + Unpin), torn: &mut bool) -> Result<Re
     Ok(reply)
 }
 
+#[derive(Debug)]
+enum Unfinished {
+    Abort(Data),
+    Close(Data),
+}
+
 /// A signed-out control connection, TLS from `AUTH TLS` on.
 #[derive(Debug)]
 pub struct Session {
@@ -87,6 +93,7 @@ pub struct Session {
     target: Target,
     pending: u32,
     torn: bool,
+    unfinished: Option<Box<Unfinished>>,
 }
 
 impl Session {
@@ -113,7 +120,15 @@ impl Session {
             ));
         }
         let stream = tls.handshake(plain.into_inner(), target.connect_timeout).await?;
-        Ok(Self { ctrl: BufReader::new(stream), tls, peer, target, pending: 0, torn: false })
+        Ok(Self {
+            ctrl: BufReader::new(stream),
+            tls,
+            peer,
+            target,
+            pending: 0,
+            torn: false,
+            unfinished: None,
+        })
     }
 
     /// The TLS client: its last certificate and pin policy.
@@ -127,6 +142,7 @@ impl Session {
     /// # Errors
     /// `ConnectionLost` on a torn or failed connection; `Timeout`; reply errors.
     pub async fn cmd(&mut self, line: &[u8]) -> Result<Reply, Status> {
+        self.settle().await;
         while self.pending > 0 {
             self.next().await?;
         }
@@ -302,6 +318,41 @@ impl Session {
         Ok(())
     }
 
+    /// Leaves `data` to be stopped with `abort` before the next command.
+    pub fn abort_later(&mut self, data: Data) {
+        self.unfinished = Some(Box::new(Unfinished::Abort(data)));
+    }
+
+    /// Leaves `data` to be ended with `close_left`, now or before the next command.
+    pub fn close_later(&mut self, data: Data) {
+        self.unfinished = Some(Box::new(Unfinished::Close(data)));
+    }
+
+    /// `close_data` of the data connection `close_later` left; it stays left until the close is done or failed.
+    ///
+    /// # Errors
+    /// `Timeout`, `ConnectionLost`.
+    pub async fn close_left(&mut self) -> Result<(), Status> {
+        let Some(Unfinished::Close(data)) = self.unfinished.as_deref_mut() else { return Ok(()) };
+        let shut = async {
+            data.shutdown().await.map_err(|e| lost(&e.to_string()))?;
+            let mut sink = [0u8; 512];
+            while matches!(data.read(&mut sink).await, Ok(n) if n > 0) {}
+            Ok(())
+        };
+        let closed = timed(self.target.request_timeout, "data", shut).await;
+        self.unfinished = None;
+        closed
+    }
+
+    async fn settle(&mut self) {
+        if matches!(self.unfinished.as_deref(), Some(Unfinished::Close(_))) {
+            drop(self.close_left().await);
+        } else if let Some(Unfinished::Abort(data)) = self.unfinished.take().map(|left| *left) {
+            drop(self.abort(data).await);
+        }
+    }
+
     /// Ends a data connection with a TLS close, then waits for the server's close. Upload: the close tells the
     /// file is whole; closing with unread data (session tickets) resets the connection, losing the file's tail.
     /// Without a TLS close proftpd ends the session.
@@ -318,14 +369,9 @@ impl Session {
         timed(self.target.request_timeout, "data", shut).await
     }
 
-    /// Marks the session torn: a transfer was given up midway.
-    pub const fn tear(&mut self) {
-        self.torn = true;
-    }
-
     /// `QUIT`, best effort.
     pub async fn quit(mut self) {
-        if !self.torn {
+        if !self.torn && self.unfinished.is_none() {
             let bye = async {
                 send(self.ctrl.get_mut(), b"QUIT").await?;
                 reply::read(&mut self.ctrl).await
