@@ -4,8 +4,8 @@
 use super::*;
 use crate::fake::{Action, Fake, Node, Rule, encode_attrs, string};
 use crate::proto::{
-    FX_FAILURE, FX_PERMISSION_DENIED, FXP_ATTRS, FXP_CLOSE, FXP_DATA, FXP_EXTENDED, FXP_FSTAT, FXP_OPEN,
-    FXP_READ, FXP_SETSTAT, FXP_WRITE,
+    FX_FAILURE, FX_PERMISSION_DENIED, FXP_ATTRS, FXP_CLOSE, FXP_DATA, FXP_EXTENDED, FXP_OPEN, FXP_READ,
+    FXP_SETSTAT, FXP_STAT, FXP_WRITE,
 };
 use crate::remote::Remote;
 use std::time::Duration;
@@ -456,7 +456,7 @@ async fn download_keeps_the_window_full_and_follows_a_growing_file() {
     fake.take_log();
 
     let opened = Attrs { size: Some(8), permissions: Some(0o100_644), ..Attrs::default() };
-    fake.rule(Rule::new(FXP_FSTAT, Action::Reply(FXP_ATTRS, encode_attrs(&opened))).once());
+    fake.rule(Rule::new(FXP_STAT, Action::Reply(FXP_ATTRS, encode_attrs(&opened))).once());
     let (data, progress) = download(&remote, b"/home/u/f", 0, None).await.unwrap();
     assert_eq!(data, content);
     assert_eq!(progress.updates[..3], [(4, Some(8)), (8, Some(8)), (12, Some(8))]);
@@ -546,11 +546,19 @@ async fn download_refusals() {
     );
     fake.rule(Rule::new(FXP_READ, Action::Reply(FXP_DATA, string(b""))).once());
     assert_eq!(download(&remote, b"/home/u/f", 0, None).await.unwrap().0, b"");
-    fake.rule(Rule::new(FXP_FSTAT, Action::Status(FX_FAILURE, "no")).once());
+    let opens = fake.requests(FXP_OPEN).len();
+    fake.rule(Rule::new(FXP_STAT, Action::Status(FX_PERMISSION_DENIED, "no")).once());
+    assert_eq!(
+        err(download(&remote, b"/home/u/f", 0, None).await),
+        named(ErrorName::PermissionDenied, "/home/u/f: permission denied")
+    );
+    let unknown = Attrs { size: None, permissions: None, ..Attrs::default() };
+    fake.rule(Rule::new(FXP_STAT, Action::Reply(FXP_ATTRS, encode_attrs(&unknown))).once());
     let (data, progress) = download(&remote, b"/home/u/f", 0, None).await.unwrap();
     assert_eq!((data.as_slice(), progress.updates[0]), (&b"0123456789"[..], (4, None)));
+    assert_eq!(fake.requests(FXP_OPEN).len(), opens + 1);
     eventually(|| fake.open_handles() == 0).await;
-    fake.rule(Rule::new(FXP_FSTAT, Action::Hangup).once());
+    fake.rule(Rule::new(FXP_STAT, Action::Hangup).once());
     assert_eq!(err(download(&remote, b"/home/u/f", 0, None).await).0, ErrorName::ConnectionLost);
 }
 
@@ -901,12 +909,36 @@ async fn seeks_and_cancels_while_replies_are_on_their_way_keep_the_connection() 
 }
 
 #[tokio::test]
-async fn open_for_read_refuses_a_folder() {
+async fn open_for_read_refuses_a_folder_without_opening_it() {
     let (fake, remote) = setup().await;
     fake.dir("/home/u/d");
     let e = open_for_read(remote.client(), b"/home/u/d", &cancel()).await.unwrap_err();
     assert_eq!((e.name, e.message.as_str()), (ErrorName::IsADirectory, "/home/u/d is a folder"));
-    eventually(|| fake.open_handles() == 0).await;
+    assert_eq!(fake.kinds(), ["STAT"]);
+}
+
+#[tokio::test]
+async fn open_for_read_refuses_fifos_sockets_and_devices_without_opening_them() {
+    let (fake, remote) = setup().await;
+    fake.dir("/dev");
+    fake.special("/dev/zero", 0o020_666);
+    fake.special("/home/u/fifo", 0o010_644);
+    fake.special("/home/u/socket", 0o140_755);
+    fake.link("/home/u/zero", "/dev/zero");
+    fake.file("/home/u/f", b"plain");
+    fake.rule(Rule::new(FXP_OPEN, Action::Ignore).on("/home/u/fifo"));
+    for path in ["/home/u/fifo", "/home/u/socket", "/home/u/zero", "/dev/zero"] {
+        let e = open_for_read(remote.client(), path.as_bytes(), &cancel()).await.unwrap_err();
+        assert_eq!((e.name, e.message), (ErrorName::Unsupported, format!("{path} is not a regular file")));
+    }
+    let down = Download { client: remote.client(), chunk: 4 };
+    let e = down
+        .run(b"/home/u/fifo", 0, None, &mut Collect::default(), &mut Recorder::default(), &cancel())
+        .await
+        .unwrap_err();
+    assert_eq!(e.name, ErrorName::Unsupported);
+    assert_eq!(fake.requests(FXP_OPEN).len(), 0);
+    assert_eq!(read(&mut reader(&fake, &remote, b"/home/u/f", 8).await, 0, 8).await.unwrap(), b"plain");
 }
 
 async fn writer(fake: &Fake, remote: &Remote, path: &[u8], options: &WriteOptions, chunk: u32) -> SftpWrite {

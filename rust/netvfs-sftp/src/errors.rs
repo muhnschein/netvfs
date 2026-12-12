@@ -99,6 +99,12 @@ pub fn timed_out(ms: u128) -> Status {
     Status::new(ErrorName::Timeout, format!("The server did not answer within {} s", ms.div_ceil(1000)))
 }
 
+/// `Unsupported`: `path` is a FIFO, socket or device.
+#[must_use]
+pub fn not_a_regular_file(path: &str) -> Status {
+    Status::new(ErrorName::Unsupported, format!("{path} is not a regular file"))
+}
+
 /// `Internal`: impossible range.
 #[must_use]
 pub fn invalid_range() -> Status {

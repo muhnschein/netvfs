@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+### SFTP
+
+- Opening a named pipe, socket or device on the server now fails at once with a clear message, instead of holding up the account's other files for a minute or, for a device, reading without end. ([#298])
+
 ### WebDAV and Nextcloud
 
 - An upload into a full Nextcloud account says there is not enough space, also when the file's size isn't known in advance, instead of saying the file is too large. ([#296])
@@ -9,6 +13,7 @@
 
 [#291]: https://github.com/muhnschein/netvfs/pull/291
 [#296]: https://github.com/muhnschein/netvfs/pull/296
+[#298]: https://github.com/muhnschein/netvfs/pull/298
 
 ## 2.0.2 - 2026-12-06
 
