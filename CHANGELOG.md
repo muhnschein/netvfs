@@ -6,7 +6,12 @@
 
 - On Apache 2.4.72 and newer, making a folder or moving one onto the name of an existing file says the name is taken instead of "No such file or folder". ([#291])
 
+### SMB
+
+- A network drop while signing in is reported as a lost connection, not as a server that doesn't meet the security settings. ([#302])
+
 [#291]: https://github.com/muhnschein/netvfs/pull/291
+[#302]: https://github.com/muhnschein/netvfs/pull/302
 
 ## 2.0.2 - 2026-12-06
 
