@@ -4,6 +4,7 @@
 
 ### WebDAV and Nextcloud
 
+- An upload into a full Nextcloud account says there is not enough space, also when the file's size isn't known in advance, instead of saying the file is too large. ([#296])
 - On Apache 2.4.72 and newer, making a folder or moving one onto the name of an existing file says the name is taken instead of "No such file or folder". ([#291])
 
 ### FTPS and SMB
@@ -11,6 +12,7 @@
 - Canceling a transfer on a connection that stopped answering ends at once instead of after a second. ([#293])
 
 [#291]: https://github.com/muhnschein/netvfs/pull/291
+[#296]: https://github.com/muhnschein/netvfs/pull/296
 [#293]: https://github.com/muhnschein/netvfs/pull/293
 
 ## 2.0.2 - 2026-12-06
