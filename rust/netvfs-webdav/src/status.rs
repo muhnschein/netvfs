@@ -37,6 +37,8 @@ pub fn unresolved(e: &Status) -> bool {
         && (e.detail.starts_with("HTTP 400 ") || e.detail.starts_with("HTTP 500 "))
 }
 
+const NO_SPACE: &str = "Not enough space on the server";
+
 const PROCESSING: &str = "The server is still processing this file";
 
 /// A file the server answers for with 425 ("Too Early"), as oCIS does until it has processed an upload.
@@ -48,14 +50,22 @@ pub fn processing() -> Status {
 const OWNCLOUD_INVALID_PATH: &[u8] =
     b"<s:exception>OCA\\DAV\\Connector\\Sabre\\Exception\\InvalidPath</s:exception>";
 
+const NEXTCLOUD_OUT_OF_SPACE: &[u8] =
+    b"<s:exception>OCA\\DAV\\Connector\\Sabre\\Exception\\EntityTooLarge</s:exception>";
+
+fn names(page: &[u8], exception: &[u8]) -> bool {
+    page.windows(exception.len()).any(|w| w == exception)
+}
+
 /// The error of a non-2xx answer to `op` with error page `page` (its start).
 #[must_use]
 pub fn error(code: StatusCode, op: Op, headers: &HeaderMap, page: &[u8], now: SystemTime) -> Status {
     let detail = format!("HTTP {code}");
-    if code == StatusCode::BAD_REQUEST
-        && page.windows(OWNCLOUD_INVALID_PATH.len()).any(|w| w == OWNCLOUD_INVALID_PATH)
-    {
+    if code == StatusCode::BAD_REQUEST && names(page, OWNCLOUD_INVALID_PATH) {
         return Status::invalid_name("The server does not allow this name").with_detail(detail);
+    }
+    if code == StatusCode::PAYLOAD_TOO_LARGE && names(page, NEXTCLOUD_OUT_OF_SPACE) {
+        return Status::new(ErrorName::NoSpace, NO_SPACE).with_detail(detail);
     }
     let (name, message) = match code.as_u16() {
         400 => (ErrorName::ProtocolError, "The server rejected the request as malformed"),
@@ -72,7 +82,7 @@ pub fn error(code: StatusCode, op: Op, headers: &HeaderMap, page: &[u8], now: Sy
         415 | 501 => (ErrorName::Unsupported, "The server does not support this request"),
         423 => (ErrorName::Locked, "The file is locked"),
         425 => (ErrorName::Locked, PROCESSING),
-        507 => (ErrorName::NoSpace, "Not enough space on the server"),
+        507 => (ErrorName::NoSpace, NO_SPACE),
         429 | 503 => {
             let wait = retry_after_ms(headers, now);
             if code.as_u16() == 429 || wait.is_some() {
@@ -168,6 +178,28 @@ mod tests {
         assert_eq!(of(400, b"InvalidPath").name, ErrorName::ProtocolError);
         for code in [403, 409, 500] {
             assert_ne!(of(code, page).name, ErrorName::InvalidName, "{code}");
+        }
+    }
+
+    #[test]
+    fn only_a_too_large_answer_with_nextclouds_entity_too_large_is_no_space() {
+        let page = b"<d:error xmlns:d=\"DAV:\" xmlns:s=\"http://sabredav.org/ns\">\n  <s:exception>OCA\\DAV\\Connector\\Sabre\\Exception\\EntityTooLarge</s:exception>\n  <s:message>Insufficient space</s:message>\n</d:error>";
+        let of = |code: u16, page: &[u8]| {
+            error(
+                StatusCode::from_u16(code).unwrap(),
+                Op::Put,
+                &HeaderMap::new(),
+                page,
+                SystemTime::UNIX_EPOCH,
+            )
+        };
+        let e = of(413, page);
+        assert_eq!((e.name, e.message.as_str()), (ErrorName::NoSpace, "Not enough space on the server"));
+        assert_eq!(e.detail, "HTTP 413 Payload Too Large");
+        assert_eq!(of(413, b"<html>413 Request Entity Too Large</html>").name, ErrorName::Unsupported);
+        assert_eq!(of(413, b"EntityTooLarge").name, ErrorName::Unsupported);
+        for code in [400, 403, 500] {
+            assert_ne!(of(code, page).name, ErrorName::NoSpace, "{code}");
         }
     }
 
