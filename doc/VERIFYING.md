@@ -28,6 +28,9 @@ clone under `~/.cache/netvfs-verify`, never in your tree: ~5 GB, checks for
 | `DIFFERENT` | 2 | Files differ. Please open an issue with the output. |
 | | 3 | Couldn't check (no Docker, no such commit, build failed). |
 
+Rebuild once, compare later: `--save <dir>` keeps the rebuilt RPMs (no
+`<rpm>`: rebuild only); `--rebuilt <dir>` compares with them, no build.
+
 ## What makes it reproducible
 
 - Package build time and file dates: commit's time (`SOURCE_DATE_EPOCH`, set
@@ -46,10 +49,11 @@ clone under `~/.cache/netvfs-verify`, never in your tree: ~5 GB, checks for
 - Inputs pinned: `rust/Cargo.lock` (crates by checksum), `rust/vendor` in the
   tree.
 
-CI checks it for releases: job "RPMs rebuild byte for byte" runs
-`tools/verify-rpm.sh` on the RPM job's packages, on another runner, from a
-fresh clone at another path, with another cargo home, time zone, umask and
-time. It runs only in a CI run started by hand (Actions → CI → Run workflow;
+CI checks it for releases: job "RPMs rebuilt for the byte for byte check"
+rebuilds with `tools/verify-rpm.sh --save` beside the RPM job, on another
+runner, from a fresh clone at another path, with another cargo home, time
+zone, umask and time; job "RPMs rebuild byte for byte" then compares the RPM
+job's packages with that rebuild (`--rebuilt`). It runs only in a CI run started by hand (Actions → CI → Run workflow;
 release steps require one on the release commit), not on pull requests, pushes to `main` or the weekly run.
 
 ## What it doesn't cover
