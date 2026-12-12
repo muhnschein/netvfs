@@ -3,8 +3,8 @@
 //! handshake that must pass the identity settled at connect (`netvfs_tls::Client`).
 
 use bytes::{Buf, Bytes};
-use http::header::{AUTHORIZATION, CONNECTION, CONTENT_LENGTH, HOST, USER_AGENT};
-use http::{HeaderName, HeaderValue, Method, Request, Response};
+use http::header::{AUTHORIZATION, CONNECTION, CONTENT_LENGTH, COOKIE, HOST, SET_COOKIE, USER_AGENT};
+use http::{HeaderName, HeaderValue, Method, Request, Response, StatusCode};
 use http_body::{Body as HttpBody, Frame, SizeHint};
 use hyper::body::Incoming;
 use hyper::client::conn::http1::{self, SendRequest};
@@ -15,11 +15,12 @@ use std::convert::Infallible;
 use std::pin::{Pin, pin};
 use std::sync::{Arc, Mutex, PoisonError};
 use std::task::{Context, Poll, ready};
-use std::time::{Duration, Instant};
+use std::time::{Duration, Instant, SystemTime};
 use tokio::io::{AsyncBufRead, AsyncRead, ReadBuf};
 use tokio::sync::mpsc;
 use tokio::time::Sleep;
 
+use crate::cookies::Jar;
 use crate::paths::encode;
 
 /// Default of [`Target::stale_after`].
@@ -28,6 +29,8 @@ pub const STALE_AFTER: Duration = Duration::from_secs(1);
 pub const ALPN: &[u8] = b"http/1.1";
 /// Bytes of an error page kept for [`crate::status::error`] to read.
 pub const ERROR_PAGE_KEPT: usize = 4096;
+
+const REFUSAL_BODY: usize = 64 * 1024;
 const AGENT: &str = concat!("netvfs/", env!("CARGO_PKG_VERSION"));
 
 /// A request body.
@@ -158,8 +161,12 @@ pub struct Req {
 
 impl Req {
     fn replayable(&self) -> bool {
-        !matches!(self.body, Body::Stream(..))
+        self.resendable()
             && matches!(self.method.as_str(), "GET" | "HEAD" | "OPTIONS" | "PROPFIND" | "SEARCH")
+    }
+
+    const fn resendable(&self) -> bool {
+        !matches!(self.body, Body::Stream(..))
     }
 
     /// `method` on `path`, no body.
@@ -213,6 +220,7 @@ struct Conn {
     busy: bool,
     last: bool,
     idle_since: Instant,
+    cookie_passed: bool,
 }
 
 /// The connection.
@@ -222,6 +230,9 @@ pub struct Http {
     target: Target,
     host: HeaderValue,
     auth: Option<HeaderValue>,
+    jar: Jar,
+    cookie_signed_in: bool,
+    cookie_refused: bool,
     conn: Option<Conn>,
     ended: bool,
 }
@@ -271,7 +282,17 @@ impl Http {
     pub fn new(tls: Tls, target: Target) -> Result<Self, Status> {
         let host = HeaderValue::from_str(&target.authority())
             .map_err(|_bad| Status::invalid_name(format!("Not a host name: {}", target.host)))?;
-        Ok(Self { tls, target, host, auth: None, conn: None, ended: false })
+        Ok(Self {
+            tls,
+            target,
+            host,
+            auth: None,
+            jar: Jar::default(),
+            cookie_signed_in: false,
+            cookie_refused: false,
+            conn: None,
+            ended: false,
+        })
     }
 
     /// The TLS side.
@@ -292,10 +313,28 @@ impl Http {
         format!("https://{}", self.target.authority())
     }
 
-    /// Sets the `Authorization` value of every later request.
+    /// Sets the `Authorization` value of later requests; forgets the server's cookies.
     pub fn set_auth(&mut self, mut value: HeaderValue) {
         value.set_sensitive(true);
         self.auth = Some(value);
+        self.jar.clear();
+        self.cookie_signed_in = false;
+        self.cookie_refused = false;
+    }
+
+    fn keep_cookies<B>(&mut self, response: &Response<B>, carried: bool, on_cookie: bool) {
+        if response.status() == StatusCode::UNAUTHORIZED {
+            self.jar.clear();
+            self.cookie_signed_in = false;
+            self.cookie_refused |= on_cookie;
+            return;
+        }
+        self.cookie_signed_in |= carried && !on_cookie;
+        let now = SystemTime::now();
+        for value in response.headers().get_all(SET_COOKIE) {
+            self.jar.take(value.as_bytes(), now);
+        }
+        self.cookie_signed_in &= !self.jar.is_empty();
     }
 
     /// Opens a new connection, dropping any old one.
@@ -312,7 +351,8 @@ impl Http {
         let tls = self.tls.handshake(tcp, left).await?;
         let (sender, conn) = http1::handshake(TokioIo::new(tls)).await.map_err(|e| lost(e.to_string()))?;
         tokio::spawn(async move { drop(conn.await) });
-        self.conn = Some(Conn { sender, busy: false, last: false, idle_since: Instant::now() });
+        self.conn =
+            Some(Conn { sender, busy: false, last: false, idle_since: Instant::now(), cookie_passed: false });
         Ok(())
     }
 
@@ -335,6 +375,14 @@ impl Http {
         }
     }
 
+    fn on_cookie(&self, resendable: bool) -> bool {
+        self.auth.is_some()
+            && self.cookie_signed_in
+            && !self.cookie_refused
+            && !self.jar.is_empty()
+            && (resendable || self.conn.as_ref().is_some_and(|c| c.cookie_passed))
+    }
+
     fn usable(&self, once_only: bool) -> bool {
         self.conn.as_ref().is_some_and(|c| {
             !c.busy
@@ -344,11 +392,19 @@ impl Http {
         })
     }
 
-    fn build(&self, req: &mut Req, handed: &HandedOver) -> Result<Request<Outgoing>, Status> {
+    fn build(
+        &self,
+        req: &mut Req,
+        handed: &HandedOver,
+        on_cookie: bool,
+    ) -> Result<Request<Outgoing>, Status> {
         let mut b = Request::builder().method(req.method.clone()).uri(encode(&req.path));
         b = b.header(HOST, self.host.clone()).header(USER_AGENT, HeaderValue::from_static(AGENT));
-        if let Some(auth) = &self.auth {
+        if let Some(auth) = self.auth.as_ref().filter(|_| !on_cookie) {
             b = b.header(AUTHORIZATION, auth.clone());
+        }
+        if let Some(cookies) = self.jar.header() {
+            b = b.header(COOKIE, cookies);
         }
         if matches!(req.body, Body::Empty) && !matches!(req.method, Method::GET | Method::OPTIONS) {
             b = b.header(CONTENT_LENGTH, HeaderValue::from_static("0"));
@@ -365,6 +421,10 @@ impl Http {
     /// handed over, for the answer head after the body.
     /// A read (`GET`, `HEAD`, `OPTIONS`, `PROPFIND`, `SEARCH`) without a streamed body that fails on a reused
     /// connection before any answer is sent once more on a new one; a write never is.
+    /// Once the server took its cookies along with the credentials, the cookies stand in for the credentials;
+    /// on a streamed body only once they passed on the same connection. A request without a streamed body
+    /// that the cookies alone get refused (401) goes once more with the credentials; from then on the
+    /// credentials go along again.
     ///
     /// # Errors
     /// `Timeout`, `ConnectionLost`, and what [`open`](Self::open) gives.
@@ -373,13 +433,16 @@ impl Http {
             return Err(lost("the connection was closed"));
         }
         let replayable = req.replayable();
+        let resendable = req.resendable();
         let mut fresh = !self.usable(!replayable);
         if fresh {
             self.open().await?;
         }
         loop {
             let handed = HandedOver::now();
-            let request = self.build(&mut req, &handed)?;
+            let on_cookie = self.on_cookie(resendable);
+            let carried = !self.jar.is_empty();
+            let request = self.build(&mut req, &handed, on_cookie)?;
             let timeout = self.target.request_timeout;
             let conn = self.conn.as_mut().ok_or_else(|| lost("no connection"))?;
             conn.busy = true;
@@ -392,6 +455,16 @@ impl Http {
             match sent {
                 Some(Ok(response)) => {
                     conn.last = ends_connection(&response);
+                    let refused = response.status() == StatusCode::UNAUTHORIZED;
+                    conn.cookie_passed = !refused;
+                    self.keep_cookies(&response, carried, on_cookie);
+                    if on_cookie && resendable && refused {
+                        self.discard(response.into_body(), REFUSAL_BODY).await;
+                        if !self.usable(false) {
+                            self.open().await?;
+                        }
+                        continue;
+                    }
                     return Ok(response);
                 }
                 Some(Err(e)) if !fresh && replayable && dropped_unanswered(&e) => {

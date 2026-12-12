@@ -182,6 +182,9 @@ pub async fn upload(
     if options.disposition == Disposition::Resume {
         return Err(Status::unsupported("WebDAV cannot append to a file"));
     }
+    if options.disposition == Disposition::CreateNew && dav.exists(path).await? {
+        return Err(Status::new(ErrorName::AlreadyExists, "The target already exists"));
+    }
     let decoded = dav.base.resolve(path, false)?;
     let size = options.expected_size.or_else(|| source.size());
     let mut source = ExactSource::new(source, options);
@@ -235,7 +238,10 @@ pub async fn upload(
         http.close();
     }
     drop(http);
-    if ok { Ok(()) } else { Err(error(head.status, Op::Put, &head.headers, &page, SystemTime::now())) }
+    if ok {
+        return Ok(());
+    }
+    Err(dav.explain(path, error(head.status, Op::Put, &head.headers, &page, SystemTime::now())).await)
 }
 
 /// `Backend::openRead`.
