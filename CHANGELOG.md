@@ -2,13 +2,23 @@
 
 ## Unreleased
 
+### SMB
+
+- Pipes and sockets on a share show as special files, and opening one says it can't be opened instead of showing a raw error code. ([#294])
+
 ### WebDAV and Nextcloud
 
 - Nextcloud answers faster: netvfs keeps the server's sign-in cookie while connected, so Nextcloud no longer checks the password on every request. The cookie stays in memory only and is dropped when the server refuses it. ([#306])
 - An upload into a full Nextcloud account says there is not enough space, also when the file's size isn't known in advance, instead of saying the file is too large. ([#296])
 - On Apache 2.4.72 and newer, making a folder or moving one onto the name of an existing file says the name is taken instead of "No such file or folder". ([#291])
 
+### FTPS
+
+- On FTPS servers such as Pure-FTPd, copying files and opening folders no longer signs in again each time, so many small files copy much faster. ([#295])
+
 [#291]: https://github.com/muhnschein/netvfs/pull/291
+[#294]: https://github.com/muhnschein/netvfs/pull/294
+[#295]: https://github.com/muhnschein/netvfs/pull/295
 [#296]: https://github.com/muhnschein/netvfs/pull/296
 [#306]: https://github.com/muhnschein/netvfs/pull/306
 
