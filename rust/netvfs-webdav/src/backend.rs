@@ -556,8 +556,13 @@ impl Dav {
     }
 
     async fn taken(&self, path: &[u8], e: Status) -> Status {
-        if unresolved(&e) && self.stat(path).await.is_ok() {
-            return Status::new(ErrorName::AlreadyExists, "The name is taken");
+        if unresolved(&e) || e.name == ErrorName::NotFound {
+            match self.stat(path).await {
+                Ok(found) if unresolved(&e) || found.kind != EntryType::Directory => {
+                    return Status::new(ErrorName::AlreadyExists, "The name is taken");
+                }
+                _ => {}
+            }
         }
         self.explain(path, e).await
     }

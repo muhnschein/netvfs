@@ -4,8 +4,7 @@
 
 ### WebDAV and Nextcloud
 
-- An upload into a full Nextcloud account says there is not enough space, also when the file's size isn't known in advance, instead of saying the file is too large. ([#296])
-
+[#291]: https://github.com/muhnschein/netvfs/pull/291
 [#296]: https://github.com/muhnschein/netvfs/pull/296
 
 ## 2.0.2 - 2026-12-06
