@@ -155,7 +155,7 @@ fn entries_of_reparse_tags() {
     assert_eq!(listed(link, 0xA000_000C), (EntryType::Symlink, EntryType::Unknown));
     assert_eq!(listed(link, 0xA000_001D), (EntryType::Symlink, EntryType::Unknown));
     for special in reparse::SPECIAL_FILES {
-        assert_eq!(listed(link, special), (EntryType::Symlink, EntryType::Unknown), "{special:#x}");
+        assert_eq!(listed(link, special), (EntryType::Special, EntryType::Unknown), "{special:#x}");
     }
     assert_eq!(listed(link, 0x8000_0013), (EntryType::File, EntryType::Unknown));
     assert_eq!(listed(dir, 0x9000_601A), (EntryType::Directory, EntryType::Unknown));
@@ -232,6 +232,41 @@ async fn stat_kinds_a_reparse_point_by_its_tag_as_the_listing_does() {
         assert_eq!((q[2], q[3], u32::from_le_bytes(q[4..8].try_into().unwrap())), (1, 35, 8));
         assert_eq!(&q[24..40], &RELATED_FILE_ID);
     }
+}
+
+#[tokio::test]
+async fn stat_of_a_special_file_the_server_cannot_follow_describes_the_file_itself() {
+    let (conn, mut peer) = started().await;
+    let c = CancelToken::new();
+    let link = attributes::REPARSE_POINT;
+    let (r, ()) = tokio::join!(stat(&conn, TREE, units!("p"), &c), async {
+        let reqs = peer.recv().await;
+        assert_eq!(create_of(&reqs[0]).2, 0);
+        let refused = NtStatus::IO_REPARSE_TAG_NOT_HANDLED;
+        answer(&mut peer, &reqs, vec![(refused, vec![]), (refused, vec![])]).await;
+        let reqs = peer.recv().await;
+        assert_eq!(create_of(&reqs[0]), (0x0010_0080, 1, options::OPEN_REPARSE_POINT, units!("p").to_vec()));
+        answer(
+            &mut peer,
+            &reqs,
+            vec![(NtStatus::SUCCESS, created_body(link, 0, FID)), (NtStatus::SUCCESS, close_body())],
+        )
+        .await;
+        let reqs = peer.recv().await;
+        assert_eq!(create_of(&reqs[0]).2, options::OPEN_REPARSE_POINT);
+        answer(
+            &mut peer,
+            &reqs,
+            vec![
+                (NtStatus::SUCCESS, created_body(link, 0, FID)),
+                (NtStatus::SUCCESS, tag_body(link, 0x8000_0024)),
+                (NtStatus::SUCCESS, close_body()),
+            ],
+        )
+        .await;
+    });
+    let e = r.unwrap().entry(b"p".to_vec());
+    assert_eq!((e.kind, e.target_kind), (EntryType::Special, EntryType::Unknown));
 }
 
 #[tokio::test]

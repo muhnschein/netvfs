@@ -109,6 +109,8 @@ statuses! {
     PATH_NOT_COVERED = 0xC000_0257,
     /// STATUS_DFS_UNAVAILABLE.
     DFS_UNAVAILABLE = 0xC000_026D,
+    /// STATUS_IO_REPARSE_TAG_NOT_HANDLED (a reparse point the server can't follow, such as a special file).
+    IO_REPARSE_TAG_NOT_HANDLED = 0xC000_0279,
     /// STATUS_NETWORK_SESSION_EXPIRED.
     NETWORK_SESSION_EXPIRED = 0xC000_035C,
     /// STATUS_QUOTA_EXCEEDED.
@@ -138,7 +140,7 @@ impl fmt::Debug for NtStatus {
 /// Detail for DFS statuses.
 pub const DFS_DETAIL: &str = "DFS referral";
 
-const TABLE: [(NtStatus, ErrorName, &str); 26] = [
+const TABLE: [(NtStatus, ErrorName, &str); 27] = [
     (NtStatus::LOGON_FAILURE, ErrorName::AuthFailed, "the server rejected the user name or password"),
     (NtStatus::WRONG_PASSWORD, ErrorName::AuthFailed, "the server rejected the password"),
     (NtStatus::NO_SUCH_USER, ErrorName::AuthFailed, "the server does not know this user"),
@@ -165,6 +167,11 @@ const TABLE: [(NtStatus, ErrorName, &str); 26] = [
         NtStatus::STOPPED_ON_SYMLINK,
         ErrorName::Unsupported,
         "the path is a symbolic link the server leaves to this device to follow, which is not supported",
+    ),
+    (
+        NtStatus::IO_REPARSE_TAG_NOT_HANDLED,
+        ErrorName::Unsupported,
+        "a special file on the server, which can't be opened",
     ),
     (NtStatus::NETWORK_NAME_DELETED, ErrorName::ConnectionLost, "the server disconnected the share"),
     (NtStatus::USER_SESSION_DELETED, ErrorName::ConnectionLost, "the server ended the session"),
@@ -243,6 +250,7 @@ mod tests {
             (NtStatus::NETWORK_SESSION_EXPIRED, ErrorName::ConnectionLost),
             (NtStatus::SHARING_VIOLATION, ErrorName::Locked),
             (NtStatus::STOPPED_ON_SYMLINK, ErrorName::Unsupported),
+            (NtStatus::IO_REPARSE_TAG_NOT_HANDLED, ErrorName::Unsupported),
             (NtStatus::PATH_NOT_COVERED, ErrorName::Unsupported),
             (NtStatus::DFS_UNAVAILABLE, ErrorName::Unsupported),
             (NtStatus::INVALID_PARAMETER, ErrorName::ProtocolError),
