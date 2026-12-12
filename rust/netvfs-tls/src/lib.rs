@@ -545,6 +545,21 @@ pub async fn connect_tcp(addrs: &[SocketAddr], timeout: Duration) -> Result<TcpS
         .map_err(|_elapsed| Status::new(ErrorName::Timeout, "The server did not answer in time"))?
 }
 
+/// `status` of a failed `connect`, with `ConnectionLost` as `NetworkUnreachable`: a connection that ended before a
+/// session was set up gave no session, as SFTP reports it.
+#[must_use]
+pub fn connecting(status: Status) -> Status {
+    if status.name != ErrorName::ConnectionLost {
+        return status;
+    }
+    let why = if status.detail.is_empty() {
+        status.message
+    } else {
+        format!("{}: {}", status.message, status.detail)
+    };
+    Status::new(ErrorName::NetworkUnreachable, "The server closed the connection").with_detail(why)
+}
+
 fn unreachable(why: &str) -> Status {
     Status::new(ErrorName::NetworkUnreachable, "Cannot reach the server").with_detail(why)
 }
