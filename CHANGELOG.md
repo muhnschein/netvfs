@@ -6,7 +6,12 @@
 
 - On Apache 2.4.72 and newer, making a folder or moving one onto the name of an existing file says the name is taken instead of "No such file or folder". ([#291])
 
+### WebDAV and FTPS
+
+- A server that cuts the connection while Lautta connects to it says it can't be reached, as SFTP servers already did, instead of saying the connection was lost. ([#304])
+
 [#291]: https://github.com/muhnschein/netvfs/pull/291
+[#304]: https://github.com/muhnschein/netvfs/pull/304
 
 ## 2.0.2 - 2026-12-06
 
