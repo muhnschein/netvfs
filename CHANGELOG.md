@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+### All servers
+
+- Opening a password account, a backup or *Test connection* no longer waits forever when the phone's sign-in service was just restarting: the password is asked for again, and after about 30 seconds without an answer you get an error. ([#300])
+
 ### WebDAV and Nextcloud
 
 - An upload into a full Nextcloud account says there is not enough space, also when the file's size isn't known in advance, instead of saying the file is too large. ([#296])
@@ -9,6 +13,7 @@
 
 [#291]: https://github.com/muhnschein/netvfs/pull/291
 [#296]: https://github.com/muhnschein/netvfs/pull/296
+[#300]: https://github.com/muhnschein/netvfs/pull/300
 
 ## 2.0.2 - 2026-12-06
 
