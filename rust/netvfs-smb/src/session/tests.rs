@@ -159,6 +159,17 @@ async fn the_server_closing_during_sign_in_is_a_lost_connection() {
 }
 
 #[tokio::test]
+async fn the_server_closing_before_answering_negotiate_hung_up() {
+    let (client, mut peer) = pair().await;
+    let c = CancelToken::new();
+    let (r, ()) = tokio::join!(sign_in(client, Profile::Guest, &Account::Anonymous, "srv", T, &c), async {
+        assert_eq!(peer.recv_one().await.command(), Command::Negotiate);
+        drop(peer);
+    });
+    assert_eq!(r.unwrap_err(), Error::HungUp("the server closed the connection".into()));
+}
+
+#[tokio::test]
 async fn session_setup_ids_and_rounds() {
     for change in [0u64, 99] {
         let (client, mut peer) = pair().await;
