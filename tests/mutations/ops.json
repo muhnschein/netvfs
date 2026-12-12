@@ -243,5 +243,40 @@
     "search": "            current = resolveTarget(current, part);\n            continue;",
     "replace": "            continue;",
     "test": "build/tests/unit/ops/tst_ops"
+  },
+  {
+    "name": "special entries in a copied folder not counted as skipped",
+    "file": "src/core/ops.cpp",
+    "search": "        else\n            ++m_skipped;\n",
+    "replace": "",
+    "test": "timeout 120 build/tests/unit/ops/tst_ops"
+  },
+  {
+    "name": "links that do not lead to a file not counted as skipped",
+    "file": "src/core/ops.cpp",
+    "search": "resolved.type != EntryType::File) {\n            ++m_skipped;",
+    "replace": "resolved.type != EntryType::File) {",
+    "test": "timeout 120 build/tests/unit/ops/tst_ops"
+  },
+  {
+    "name": "skipped items in a copied folder reported as success",
+    "file": "src/core/ops.cpp",
+    "search": "    if (r.ok() && visitor.skipped() > 0)",
+    "replace": "    if (false)",
+    "test": "timeout 120 build/tests/unit/ops/tst_ops"
+  },
+  {
+    "name": "single skipped item gets the plural message",
+    "file": "src/core/ops.cpp",
+    "search": "skipped == 1\n",
+    "replace": "skipped == 0\n",
+    "test": "timeout 120 build/tests/unit/ops/tst_ops"
+  },
+  {
+    "name": "skipped count wins over a failed copy",
+    "file": "src/core/ops.cpp",
+    "search": "    if (!visitor.result().ok())\n        return visitor.result();\n    if (r.ok() && visitor.skipped() > 0)",
+    "replace": "    if (visitor.skipped() > 0)\n        return skippedResult(visitor.skipped());\n    if (!visitor.result().ok())",
+    "test": "timeout 120 build/tests/unit/ops/tst_ops"
   }
 ]
