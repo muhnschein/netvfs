@@ -259,6 +259,20 @@ JSON
     )
 }
 
+no_zombies() {
+    for key in o103 o96 o89; do
+        tries=0
+        until [ "$(docker exec "$prefix-$key" sh -c 'grep -l "^State:.*Z" /proc/[0-9]*/status 2>/dev/null | wc -l')" -eq 0 ]; do
+            tries=$((tries + 1))
+            if [ "$tries" -gt 100 ]; then
+                log "$key keeps ended sessions as zombies"
+                return 1
+            fi
+            sleep 0.1
+        done
+    done
+}
+
 json() {
     json_key=$1
     python3 -c 'import json, sys
@@ -337,5 +351,8 @@ if [ $# -eq 0 ] && [ -z "${NETVFS_INTEROP_CLI_ONLY:-}" ] && [ "${NETVFS_SFTP_RUS
     if ! (cd "$here/../../../rust" && cargo test --locked --package netvfs-sftp --test openssh --test faults); then
         status=1
     fi
+fi
+if [ $# -eq 0 ] && ! no_zombies; then
+    status=1
 fi
 exit $status
