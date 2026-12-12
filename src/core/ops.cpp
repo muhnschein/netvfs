@@ -578,10 +578,13 @@ public:
             m_result = copyOne(path, target, entry);
         else if (entry.type == EntryType::Symlink)
             m_result = copyLinked(path, target);
+        else
+            ++m_skipped;
         return m_result.ok();
     }
 
     const Result &result() const { return m_result; }
+    int skipped() const { return m_skipped; }
 
 private:
     Result copyOne(const QString &path, const QString &target, const Entry &entry)
@@ -603,8 +606,10 @@ private:
     Result copyLinked(const QString &path, const QString &target)
     {
         Entry resolved;
-        if (!m_source->stat(path, &resolved).ok() || resolved.type != EntryType::File)
+        if (!m_source->stat(path, &resolved).ok() || resolved.type != EntryType::File) {
+            ++m_skipped;
             return Result::success();
+        }
         return copyOne(path, target, resolved);
     }
 
@@ -615,8 +620,18 @@ private:
     QString m_sourcePrefix;
     QString m_destinationRoot;
     qint64 m_done = 0;
+    int m_skipped = 0;
     Result m_result;
 };
+
+Result skippedResult(int skipped)
+{
+    return Result(Error::Unsupported,
+                  skipped == 1
+                      ? QStringLiteral("1 item was skipped: a special file or a link that does not lead to a file")
+                      : QStringLiteral("%1 items were skipped: special files or links that do not lead to a file")
+                            .arg(skipped));
+}
 
 Result copyTree(Backend *source, const QString &sourcePath, Backend *destination, const QString &destinationPath,
                 const CopyAcrossOptions &options, Progress *progress)
@@ -626,7 +641,11 @@ Result copyTree(Backend *source, const QString &sourcePath, Backend *destination
         return r;
     CopyTreeVisitor visitor(source, sourcePath, destination, destinationPath, options, progress);
     r = walk(source, sourcePath, &visitor);
-    return visitor.result().ok() ? r : visitor.result();
+    if (!visitor.result().ok())
+        return visitor.result();
+    if (r.ok() && visitor.skipped() > 0)
+        return skippedResult(visitor.skipped());
+    return r;
 }
 
 }
