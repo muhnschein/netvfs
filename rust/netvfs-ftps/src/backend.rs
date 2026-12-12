@@ -86,6 +86,7 @@ pub struct Ftp {
     session: Session,
     login: Login,
     mfmt: bool,
+    issues_tickets: bool,
 }
 
 #[derive(Debug)]
@@ -97,7 +98,7 @@ struct Login {
 
 impl Ftp {
     async fn ensure_ticket(&mut self) -> Result<(), Status> {
-        if self.session.tls().tickets() > 0 {
+        if !self.issues_tickets || self.session.tls().tickets() > 0 {
             return Ok(());
         }
         let mut fresh = Session::open(self.session.tls().clone(), self.login.target.clone()).await?;
@@ -523,7 +524,8 @@ impl Backend for Ftps {
             user,
             secret: Zeroizing::new(credentials.secret.to_vec()),
         };
-        self.state = State::Ready(Box::new(Ftp { session: connected.session, login, mfmt }));
+        let issues_tickets = connected.session.tls().tickets() > 0;
+        self.state = State::Ready(Box::new(Ftp { session: connected.session, login, mfmt, issues_tickets }));
         Ok(())
     }
 
