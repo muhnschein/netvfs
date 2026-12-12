@@ -91,8 +91,7 @@ cat > "$work/conformance.json" <<JSON
       "namesLong": "nginx writes an upload to its name plus an 11-byte suffix first: names over 244 bytes fail",
       "renameFiles": "nginx makes missing parent folders on MOVE",
       "renameFolders": "nginx answers 409, not 412, when a file meets a folder",
-      "copy": "nginx answers 409, not 412, when a file meets a folder",
-      "uploadDownload": "nginx ignores If-None-Match on PUT: a create-only upload replaces a file"
+      "copy": "nginx answers 409, not 412, when a file meets a folder"
     } }
 ] }
 JSON

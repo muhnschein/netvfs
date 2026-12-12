@@ -77,7 +77,6 @@ cat > "$work/conformance.json" <<JSON
     "secretEnv": "NETVFS_CONFORMANCE_SECRET",
     "baseDir": "conformance", "listCount": 300,
     "skip": {
-      "uploadDownload": "oCIS ignores If-None-Match on PUT: a create-only upload replaces a file",
       "unsupportedWithoutSideEffects": "a listing shows a file oCIS is still processing without size until it is done, so the before and after listings differ"
     } }
 ] }

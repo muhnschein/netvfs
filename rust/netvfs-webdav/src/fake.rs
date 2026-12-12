@@ -5,6 +5,7 @@
     clippy::too_many_lines,
     clippy::type_complexity,
     clippy::significant_drop_tightening,
+    clippy::struct_excessive_bools,
     reason = "tests"
 )]
 
@@ -64,6 +65,7 @@ pub struct State {
     pub searches: Vec<String>,
     pub onto_folder: OntoFolder,
     pub processing: BTreeMap<Vec<u8>, usize>,
+    pub ignore_if_none_match: bool,
 }
 
 #[derive(Debug, Default, Clone, Copy, PartialEq, Eq)]
@@ -398,7 +400,9 @@ fn delete(s: &mut State, k: &[u8]) -> Answer {
 fn put(s: &mut State, k: Vec<u8>, headers: &HeaderMap, body: &Bytes) -> Answer {
     match s.tree.get(&k) {
         Some(Node::Dir) => answer(StatusCode::METHOD_NOT_ALLOWED, ""),
-        Some(_) if headers.get(header::IF_NONE_MATCH).is_some_and(|v| v == "*") => {
+        Some(_)
+            if !s.ignore_if_none_match && headers.get(header::IF_NONE_MATCH).is_some_and(|v| v == "*") =>
+        {
             answer(StatusCode::PRECONDITION_FAILED, "")
         }
         existing => {

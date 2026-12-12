@@ -274,6 +274,14 @@ impl Dav {
         }
     }
 
+    pub(crate) async fn exists(&self, path: &[u8]) -> Result<bool, Status> {
+        match self.props(path).await {
+            Ok(_) => Ok(true),
+            Err(e) if e.name == ErrorName::NotFound => Ok(false),
+            Err(e) => Err(e),
+        }
+    }
+
     async fn props(&self, path: &[u8]) -> Result<Props, Status> {
         let decoded = self.base.resolve(path, false)?;
         let mut first = None;
@@ -567,7 +575,7 @@ impl Dav {
         self.explain(path, e).await
     }
 
-    async fn explain(&self, path: &[u8], e: Status) -> Status {
+    pub(crate) async fn explain(&self, path: &[u8], e: Status) -> Status {
         if !unresolved(&e) {
             return e;
         }
