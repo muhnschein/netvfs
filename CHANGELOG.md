@@ -6,6 +6,11 @@
 
 - Pipes and sockets on a share show as special files, and opening one says it can't be opened instead of showing a raw error code. ([#294])
 
+### WebDAV and Nextcloud
+
+- On Apache 2.4.72 and newer, making a folder or moving one onto the name of an existing file says the name is taken instead of "No such file or folder". ([#291])
+
+[#291]: https://github.com/muhnschein/netvfs/pull/291
 [#294]: https://github.com/muhnschein/netvfs/pull/294
 
 ## 2.0.2 - 2026-12-06
