@@ -161,10 +161,10 @@
     "test": "timeout 1800 tests/interop/smb/run.sh build dfsReferral"
   },
   {
-    "name": "XC-21 a drop during sign-in not SecurityPolicy",
+    "name": "XC-21 a drop during sign-in not ConnectionLost",
     "file": "rust/netvfs-smb/src/error.rs",
-    "search": "                Phase::Setup => Status::new(ErrorName::SecurityPolicy, SERVER_CLOSED).with_detail(m),",
-    "replace": "                Phase::Setup => Status::new(ErrorName::ConnectionLost, SERVER_CLOSED).with_detail(m),",
+    "search": "            Self::Lost(m) => Status::new(ErrorName::ConnectionLost, CONNECTION_LOST).with_detail(m),",
+    "replace": "            Self::Lost(m) => Status::new(ErrorName::SecurityPolicy, SERVER_CLOSED).with_detail(m),",
     "test": "timeout 1800 tests/interop/smb/run.sh build connectionDropped"
   },
   {
