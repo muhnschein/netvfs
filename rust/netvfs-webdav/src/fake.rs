@@ -51,6 +51,7 @@ pub struct State {
     pub tree: BTreeMap<Vec<u8>, Node>,
     pub seen: Vec<Seen>,
     pub auth: Option<String>,
+    pub session: Option<&'static str>,
     pub no_ranges: bool,
     pub close: bool,
     pub canned: Vec<(Method, StatusCode, Vec<(&'static str, &'static str)>, Bytes)>,
@@ -303,10 +304,25 @@ async fn handle(state: &Mutex<State>, req: Request<Incoming>) -> Answer {
     let mut s = state.lock().unwrap();
     s.seen.push(Seen { method: head.method.clone(), path: path.clone(), headers: head.headers.clone() });
     let mut out = respond(&mut s, &head.method, &path, &head.headers, &body);
+    if let Some(session) = s.session
+        && out.status() != StatusCode::UNAUTHORIZED
+        && head.headers.contains_key(header::AUTHORIZATION)
+    {
+        out.headers_mut().append(header::SET_COOKIE, HeaderValue::from_static(session));
+    }
     if s.close {
         out.headers_mut().insert(header::CONNECTION, HeaderValue::from_static("close"));
     }
     out
+}
+
+fn in_session(session: Option<&str>, headers: &HeaderMap) -> bool {
+    session.is_some_and(|session| {
+        headers
+            .get_all(header::COOKIE)
+            .iter()
+            .any(|v| v.to_str().is_ok_and(|v| v.split("; ").any(|c| c == session)))
+    })
 }
 
 fn respond(s: &mut State, method: &Method, path: &[u8], headers: &HeaderMap, body: &Bytes) -> Answer {
@@ -314,12 +330,13 @@ fn respond(s: &mut State, method: &Method, path: &[u8], headers: &HeaderMap, bod
         let (_, code, extra, text) = s.canned.remove(at);
         let mut out = answer(code, text);
         for (k, v) in extra {
-            out.headers_mut().insert(k, HeaderValue::from_static(v));
+            out.headers_mut().append(k, HeaderValue::from_static(v));
         }
         return out;
     }
     if let Some(want) = &s.auth
         && headers.get(header::AUTHORIZATION).and_then(|v| v.to_str().ok()) != Some(want.as_str())
+        && !in_session(s.session, headers)
     {
         return answer(StatusCode::UNAUTHORIZED, "who?");
     }
