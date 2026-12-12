@@ -21,6 +21,11 @@ mkdir -p /srv/smb/backup /srv/smb/readonly /srv/smb/small /srv/smb/media /srv/sm
 chown backup /srv/smb/backup /srv/smb/small /srv/smb/media /srv/smb/hidden
 chmod 777 /srv/smb/public
 echo "read-only share" > /srv/smb/readonly/existing.txt
+rm -rf /srv/smb/readonly/special
+mkdir /srv/smb/readonly/special
+mkfifo /srv/smb/readonly/special/fifo
+python3 -c 'import socket, sys; socket.socket(socket.AF_UNIX).bind(sys.argv[1])' /srv/smb/readonly/special/socket
+echo plain > /srv/smb/readonly/special/plain.txt
 ln -sfn 'msdfs:elsewhere.invalid\share' /srv/smb/dfs/away
 
 if [ "$variant" = default ]; then
