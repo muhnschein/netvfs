@@ -1348,12 +1348,12 @@ async fn copy_onto_itself() {
     remote.copy(b"l", b"l", false, RenameMode::Replace, &c).await.unwrap();
     assert_eq!(fake.data("/home/u/src"), Some(b"S".to_vec()));
     assert_eq!(fake.node("/home/u/l"), Some(Node::Link { target: b"src".to_vec() }));
-    assert!(fake.requests(FXP_OPEN).is_empty());
+    assert_eq!(fake.requests(FXP_OPEN), Vec::new());
     assert_eq!(
         err(remote.copy(b"src", b"src", false, RenameMode::NoReplace, &c).await),
         named(ErrorName::AlreadyExists, "/home/u/src exists")
     );
-    assert!(fake.requests(FXP_OPEN).is_empty());
+    assert_eq!(fake.requests(FXP_OPEN), Vec::new());
 }
 
 #[tokio::test]
