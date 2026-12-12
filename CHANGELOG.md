@@ -1,5 +1,13 @@
 # Changelog
 
+## Unreleased
+
+### WebDAV and Nextcloud
+
+- On Apache 2.4.72 and newer, making a folder or moving one onto the name of an existing file says the name is taken instead of "No such file or folder". ([#291])
+
+[#291]: https://github.com/muhnschein/netvfs/pull/291
+
 ## 2.0.2 - 2026-12-06
 
 Reworked account pages, clearer server security warnings, and many fixes for all four server types. Thanks to jmacusik for a careful review and many bug reports, and to doctorflynt, PatsJolla and cedrix for reporting the update problem.
