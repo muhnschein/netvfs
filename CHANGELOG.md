@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+### SMB
+
+- Pipes and sockets on a share show as special files, and opening one says it can't be opened instead of showing a raw error code. ([#294])
+
 ### WebDAV and Nextcloud
 
 - An upload into a full Nextcloud account says there is not enough space, also when the file's size isn't known in advance, instead of saying the file is too large. ([#296])
@@ -11,7 +15,13 @@
 
 - An app's access request no longer stays behind in Events when the phone updates or removes netvfs or the user logs out, and one left behind by a crash goes away the next time the app connects. ([#303])
 
+### FTPS
+
+- On FTPS servers such as Pure-FTPd, copying files and opening folders no longer signs in again each time, so many small files copy much faster. ([#295])
+
 [#291]: https://github.com/muhnschein/netvfs/pull/291
+[#294]: https://github.com/muhnschein/netvfs/pull/294
+[#295]: https://github.com/muhnschein/netvfs/pull/295
 [#296]: https://github.com/muhnschein/netvfs/pull/296
 [#303]: https://github.com/muhnschein/netvfs/pull/303
 
