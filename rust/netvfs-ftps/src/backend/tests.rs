@@ -1057,6 +1057,37 @@ async fn a_reply_that_times_out_ends_the_connection() {
 }
 
 #[tokio::test]
+async fn a_server_that_hands_out_no_tickets_keeps_one_session_for_every_transfer() {
+    let fake = Fake::start(Cert::Trusted).await;
+    fake.with(|s| {
+        s.tickets = false;
+        s.require_reuse = false;
+    });
+    fake.put("/d", Node::Dir);
+    let mut f = signed_in(&fake).await;
+    let c = CancelToken::new();
+    for i in 0..3 {
+        let path = format!("/d/{i}");
+        f.upload(
+            path.as_bytes(),
+            &opts(Disposition::Truncate),
+            &mut Data(vec![b'x'], 0, 0),
+            &mut Moves::quiet(),
+            &c,
+        )
+        .await
+        .unwrap();
+    }
+    let mut sink = Collect(Vec::new(), 0);
+    f.list(b"/d", ListOptions::default(), &mut sink, &c).await.unwrap();
+    assert_eq!(sink.0.len(), 3);
+    let mut out = Out::default();
+    f.download(b"/d/2", 0, None, &mut out, &mut Moves::quiet(), &c).await.unwrap();
+    assert_eq!(out.0, b"x");
+    assert_eq!(fake.with(|s| (s.connections, s.resumed)), (1, 0));
+}
+
+#[tokio::test]
 async fn a_fresh_session_brings_tickets_when_uploads_used_them_up() {
     let fake = Fake::start(Cert::Trusted).await;
     fake.put("/d", Node::Dir);

@@ -42,6 +42,7 @@ pub struct State {
     pub auth_code: u16,
     pub prot_code: u16,
     pub require_reuse: bool,
+    pub tickets: bool,
     pub resumed: usize,
     pub connections: usize,
     pub forbidden: Option<Vec<u8>>,
@@ -69,6 +70,7 @@ impl Default for State {
             auth_code: 234,
             prot_code: 200,
             require_reuse: true,
+            tickets: true,
             resumed: 0,
             connections: 0,
             forbidden: None,
@@ -129,8 +131,13 @@ impl Fake {
         let shared = Arc::clone(&state);
         tokio::spawn(async move {
             while let Ok((tcp, _)) = listener.accept().await {
-                shared.lock().unwrap().connections += 1;
-                tokio::spawn(serve(tcp, acceptor.clone(), uploads.clone(), Arc::clone(&shared)));
+                let tickets = {
+                    let mut s = shared.lock().unwrap();
+                    s.connections += 1;
+                    s.tickets
+                };
+                let first = if tickets { acceptor.clone() } else { uploads.clone() };
+                tokio::spawn(serve(tcp, first, uploads.clone(), Arc::clone(&shared)));
             }
         });
         Self { state, addr }
