@@ -216,4 +216,5 @@ for name in $INSTANCES; do
     done
 done
 touch /run/netvfs-ready
-exec sleep infinity
+sleep infinity &
+wait
