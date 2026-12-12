@@ -1352,7 +1352,7 @@ fn writes_and_reads_already_answering_are_not_run_again(h: &Harness) {
         let job = p.check(ACCOUNT_LOC, &items, "interactive").await.unwrap();
         let (results, error, _) = checked(&mut signals, job).await;
         assert_eq!(error, "ConnectionLost");
-        assert!(!results.is_empty());
+        assert_ne!(results, Vec::new());
         assert_eq!(fake.log_count("lstat:n"), 1);
         assert_eq!(p.stat(ACCOUNT_LOC, b"/m", true, "interactive").await.unwrap().name, b"m");
         assert_eq!(fake.log_count("connect"), connects + 2);
