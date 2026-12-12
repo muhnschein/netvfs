@@ -23,6 +23,7 @@ const HOME: &str = "/remote.php/dav/files/alice";
 struct Server {
     port: i32,
     password: String,
+    major: Option<u32>,
 }
 
 fn server() -> Option<Server> {
@@ -34,6 +35,9 @@ fn server() -> Option<Server> {
     Some(Server {
         port: port.unwrap_or_else(|| panic!("NETVFS_INTEROP_NEXTCLOUD_PORT is not a port")),
         password,
+        major: std::env::var("NETVFS_INTEROP_NEXTCLOUD_VERSION")
+            .ok()
+            .and_then(|v| v.split('.').next().and_then(|m| m.parse().ok())),
     })
 }
 
@@ -258,6 +262,17 @@ impl Source for Bytes {
     }
 }
 
+struct SizeUnknown(Bytes);
+
+impl Source for SizeUnknown {
+    fn read(&mut self, buf: &mut [u8]) -> Result<usize, Status> {
+        self.0.read(buf)
+    }
+    fn size(&self) -> Option<u64> {
+        None
+    }
+}
+
 async fn listed(w: &mut Webdav, dir: &str) -> Vec<String> {
     let mut sink = Collect::default();
     w.list(dir.as_bytes(), ListOptions::default(), &mut sink, &c()).await.unwrap();
@@ -291,6 +306,22 @@ async fn a_full_quota_is_no_space_and_leaves_no_file() {
     let mut data = Bytes(vec![7; 2 << 20], 0);
     let e = w.upload(name.as_bytes(), &options, &mut data, &mut Quiet, &c()).await.unwrap_err();
     assert_eq!(e.name, ErrorName::NoSpace, "{e:?}");
+    assert_eq!(w.stat(name.as_bytes(), true, &c()).await.unwrap_err().name, ErrorName::NotFound);
+}
+
+#[tokio::test]
+async fn an_upload_of_unknown_size_into_a_full_quota_is_no_space() {
+    let Some(s) = server() else { return };
+    if s.major.is_some_and(|major| major < 35) {
+        eprintln!("skipped: Nextcloud before 35 stores an upload of unknown size past the quota");
+        return;
+    }
+    let mut w = s.sign_in("carol", &s.password, "/remote.php/dav/files/carol").await.unwrap();
+    let name = unique("big-unsized");
+    let options = WriteOptions { disposition: Disposition::CreateNew, ..WriteOptions::default() };
+    let mut data = SizeUnknown(Bytes(vec![7; 2 << 20], 0));
+    let e = w.upload(name.as_bytes(), &options, &mut data, &mut Quiet, &c()).await.unwrap_err();
+    assert_eq!((e.name, e.detail.as_str()), (ErrorName::NoSpace, "HTTP 413 Payload Too Large"), "{e:?}");
     assert_eq!(w.stat(name.as_bytes(), true, &c()).await.unwrap_err().name, ErrorName::NotFound);
 }
 

@@ -261,6 +261,7 @@ mod tests {
         lock_exclusive_nonblocking(holder.as_fd()).unwrap();
         assert!(LockFile::try_lock(&path).unwrap().is_none());
         assert!(path.exists());
+        crate::sys::lock::unlock(holder.as_fd());
         drop(holder);
         let rmlock = LockFile::try_lock(&dir.join("l.rmlock")).unwrap().unwrap();
         assert!(LockFile::try_lock(&path).unwrap().is_none());
