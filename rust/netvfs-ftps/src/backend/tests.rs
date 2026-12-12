@@ -564,7 +564,7 @@ async fn a_refused_restart_fails_the_read_before_retr() {
     let e = f.download(b"/f", 5, None, &mut out, &mut Moves::quiet(), &CancelToken::new()).await.unwrap_err();
     assert_eq!(e.name, ErrorName::Unsupported);
     assert_eq!(e.message, "Reading from an offset: the server does not support this");
-    assert!(out.0.is_empty());
+    assert_eq!(out.0, b"");
     assert!(fake.with(|s| s.seen.iter().all(|l| !l.starts_with(b"RETR"))));
 }
 
