@@ -334,6 +334,7 @@ impl Http {
         for value in response.headers().get_all(SET_COOKIE) {
             self.jar.take(value.as_bytes(), now);
         }
+        self.cookie_signed_in &= !self.jar.is_empty();
     }
 
     /// Opens a new connection, dropping any old one.
@@ -455,7 +456,7 @@ impl Http {
                 Some(Ok(response)) => {
                     conn.last = ends_connection(&response);
                     let refused = response.status() == StatusCode::UNAUTHORIZED;
-                    conn.cookie_passed = carried && !refused;
+                    conn.cookie_passed = !refused;
                     self.keep_cookies(&response, carried, on_cookie);
                     if on_cookie && resendable && refused {
                         self.discard(response.into_body(), REFUSAL_BODY).await;

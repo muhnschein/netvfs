@@ -556,3 +556,34 @@ async fn a_streamed_body_the_cookie_alone_gets_refused_is_unauthorized_and_goes_
     assert_eq!(sent(&fake), [on_cookie("PUT")]);
     assert!(fake.state.lock().unwrap().tree.keys().all(|k| !k.ends_with(b"a")));
 }
+
+#[tokio::test]
+async fn a_refused_requests_error_page_up_to_64_kib_keeps_the_connection_for_the_second_try() {
+    let fake = Fake::start(Cert::Trusted).await;
+    let mut http = signed_in_fake_http(&fake);
+    round_trip(&mut http, options()).await;
+    round_trip(&mut http, options()).await;
+    fake.with(|s| {
+        s.canned.push((Method::DELETE, StatusCode::UNAUTHORIZED, vec![], Bytes::from(vec![b'x'; 60 * 1024])));
+    });
+    assert_eq!(round_trip(&mut http, Req::new(Method::DELETE, b"/x".to_vec())).await, StatusCode::NOT_FOUND);
+    assert_eq!(connections(&fake), 1);
+}
+
+#[tokio::test]
+async fn cookies_that_all_expired_are_signed_out_and_new_ones_go_along_with_the_credentials() {
+    let fake = Fake::start(Cert::Trusted).await;
+    let mut http = signed_in_fake_http(&fake);
+    round_trip(&mut http, options()).await;
+    round_trip(&mut http, options()).await;
+    fake.with(|s| {
+        s.session = None;
+        s.canned.push((Method::OPTIONS, StatusCode::OK, vec![("set-cookie", "sid=1; Max-Age=0")], "".into()));
+    });
+    round_trip(&mut http, options()).await;
+    fake.with(|s| s.session = Some("sid=2"));
+    fake.clear_seen();
+    round_trip(&mut http, options()).await;
+    round_trip(&mut http, options()).await;
+    assert_eq!(sent(&fake), [with_auth("OPTIONS", None), with_auth("OPTIONS", Some("sid=2"))]);
+}

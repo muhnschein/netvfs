@@ -86,6 +86,12 @@ fn unusable_cookies_change_nothing() {
         "d=a,b",
         "e=\\",
         "f=é",
+        "=v",
+        "g h=v",
+        "i,=v",
+        "j\"=v",
+        "k\\=v",
+        "é=v",
         &long,
         "a; Max-Age=0",
     ]);
