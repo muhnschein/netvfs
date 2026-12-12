@@ -11,8 +11,13 @@
 - An upload into a full Nextcloud account says there is not enough space, also when the file's size isn't known in advance, instead of saying the file is too large. ([#296])
 - On Apache 2.4.72 and newer, making a folder or moving one onto the name of an existing file says the name is taken instead of "No such file or folder". ([#291])
 
+### FTPS
+
+- On FTPS servers such as Pure-FTPd, copying files and opening folders no longer signs in again each time, so many small files copy much faster. ([#295])
+
 [#291]: https://github.com/muhnschein/netvfs/pull/291
 [#294]: https://github.com/muhnschein/netvfs/pull/294
+[#295]: https://github.com/muhnschein/netvfs/pull/295
 [#296]: https://github.com/muhnschein/netvfs/pull/296
 
 ## 2.0.2 - 2026-12-06
