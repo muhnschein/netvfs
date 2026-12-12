@@ -37,10 +37,11 @@ const MAX_FILE_BYTES: u64 = 16 * 1024;
 const GENERATOR_LINE: usize = 2047;
 const MAX_CONSUMERS_DIR: usize = 2048;
 
-const VARIABLES: [&str; 7] = [
+const VARIABLES: [&str; 8] = [
     "HOME",
     "XDG_CONFIG_HOME",
     "XDG_DATA_HOME",
+    "XDG_CACHE_HOME",
     "NETVFS_CONSUMERS_DIR",
     "NETVFS_ACCOUNTS_HELPER",
     "NETVFS_BRIDGE_IDLE_EXIT_MS",
@@ -141,6 +142,18 @@ impl Env {
     #[must_use]
     pub fn data_home(&self) -> PathBuf {
         self.non_empty("XDG_DATA_HOME").map_or_else(|| self.home().join(".local/share"), PathBuf::from)
+    }
+
+    /// `QStandardPaths::GenericCacheLocation`: `$XDG_CACHE_HOME` or `~/.cache`.
+    #[must_use]
+    pub fn cache_home(&self) -> PathBuf {
+        self.non_empty("XDG_CACHE_HOME").map_or_else(|| self.home().join(".cache"), PathBuf::from)
+    }
+
+    /// The id of `consumer`'s shown access request: `~/.cache/netvfs/bridge/<id>/notification`.
+    #[must_use]
+    pub fn notification_file(&self, consumer: &str) -> PathBuf {
+        self.cache_home().join("netvfs/bridge").join(consumer).join("notification")
     }
 
     /// The consent file: `~/.config/netvfs/bridge.conf`.
@@ -614,6 +627,13 @@ mod tests {
         assert_eq!(xdg.consent_file(), Path::new("/c/netvfs/bridge.conf"));
         assert_eq!(env.added_file("lautta"), Path::new("/home/u/.local/share/netvfs/bridge/lautta/added"));
         assert_eq!(xdg.added_file("p"), Path::new("/d/netvfs/bridge/p/added"));
+        assert_eq!(
+            env.notification_file("lautta"),
+            Path::new("/home/u/.cache/netvfs/bridge/lautta/notification")
+        );
+        let cache = env.clone().with("XDG_CACHE_HOME", "/k");
+        assert_eq!(cache.notification_file("p"), Path::new("/k/netvfs/bridge/p/notification"));
+        assert_eq!(env.clone().with("XDG_CACHE_HOME", "").cache_home(), Path::new("/home/u/.cache"));
         let empty = Env::default().with("HOME", "").with("XDG_CONFIG_HOME", "");
         assert_eq!(empty.consent_file(), Path::new("/.config/netvfs/bridge.conf"));
         assert_eq!(env.accounts_helper(), Path::new(ACCOUNTS_HELPER));
