@@ -68,8 +68,8 @@ fn main() -> ExitCode {
     if let Err(status) = ffi.init(APP_NAME) {
         return fail(format_args!("Cannot start the backends: {}", status.message));
     }
+    let deps = Deps::system(ffi, listen, &env, &consumer.id);
     let config = Config::new(&env, consumer);
-    let deps = Deps::system(ffi, listen, &env);
     let bridge = std::thread::Builder::new().name(RUNTIME_THREAD.to_owned()).spawn(move || {
         let code = netvfs_bridge::serve(config, deps);
         ffi.quit(0);

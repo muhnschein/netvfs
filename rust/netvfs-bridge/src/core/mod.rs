@@ -162,11 +162,13 @@ impl fmt::Debug for Deps {
 }
 
 impl Deps {
-    /// The bridge's own.
+    /// The bridge's own, for `consumer`.
     #[must_use]
-    pub fn system(ffi: Ffi, listen: ListenAddress, env: &Env) -> Self {
+    pub fn system(ffi: Ffi, listen: ListenAddress, env: &Env, consumer: &str) -> Self {
         let helper = env.accounts_helper();
-        let services: MakeServices = Box::new(move |link| Box::pin(system_services(ffi, helper, link)));
+        let shown = env.notification_file(consumer);
+        let services: MakeServices =
+            Box::new(move |link| Box::pin(system_services(ffi, helper, shown, link)));
         Self { ffi, listen, services }
     }
 }
@@ -178,7 +180,22 @@ async fn session_bus() -> Option<zbus::Connection> {
         .ok()
 }
 
-async fn system_services(ffi: Ffi, helper: PathBuf, link: CoreLink) -> Services {
+fn stop_on_sigterm(link: CoreLink) {
+    match tokio::signal::unix::signal(tokio::signal::unix::SignalKind::terminate()) {
+        Ok(mut terminate) => {
+            tokio::task::spawn_local(async move {
+                if terminate.recv().await.is_some() {
+                    crate::log::debug(format_args!("Stopping on SIGTERM"));
+                    let _stopping = link.shutdown();
+                }
+            });
+        }
+        Err(e) => crate::log::warning(format_args!("Cannot stop cleanly on SIGTERM: {e}")),
+    }
+}
+
+async fn system_services(ffi: Ffi, helper: PathBuf, shown: PathBuf, link: CoreLink) -> Services {
+    stop_on_sigterm(link.clone());
     let bus = session_bus().await;
     let mut changes = AccountChanges::subscribe(bus.as_ref()).await;
     let changed = link.clone();
@@ -195,7 +212,7 @@ async fn system_services(ffi: Ffi, helper: PathBuf, link: CoreLink) -> Services 
     let network_changed = link.clone();
     Services {
         accounts: Rc::new(HelperDirectory::new(helper)),
-        prompt: Box::new(NotificationPrompt::start(bus.clone(), move |e| {
+        prompt: Box::new(NotificationPrompt::start(bus.clone(), shown, move |e| {
             let _told = answers.prompt(e);
         })),
         nearby: Box::new(FfiNearby::new(ffi, link)),
@@ -467,6 +484,7 @@ pub(crate) async fn run(config: Config, deps: Deps) -> ExitCode {
     let accounts = core.accounts.list().await;
     core.set_accounts(&accounts);
     core.run(&mut rx).await;
+    core.prompt.close().await;
     accepting.abort();
     drop(core);
     ExitCode::SUCCESS
