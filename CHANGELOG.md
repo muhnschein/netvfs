@@ -7,8 +7,13 @@
 - An upload into a full Nextcloud account says there is not enough space, also when the file's size isn't known in advance, instead of saying the file is too large. ([#296])
 - On Apache 2.4.72 and newer, making a folder or moving one onto the name of an existing file says the name is taken instead of "No such file or folder". ([#291])
 
+### Apps using network locations
+
+- An app's access request no longer stays behind in Events when the phone updates or removes netvfs or the user logs out, and one left behind by a crash goes away the next time the app connects. ([#303])
+
 [#291]: https://github.com/muhnschein/netvfs/pull/291
 [#296]: https://github.com/muhnschein/netvfs/pull/296
+[#303]: https://github.com/muhnschein/netvfs/pull/303
 
 ## 2.0.2 - 2026-12-06
 
