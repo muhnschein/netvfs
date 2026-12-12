@@ -1,5 +1,13 @@
 # Changelog
 
+## Unreleased
+
+### WebDAV and Nextcloud
+
+- An upload into a full Nextcloud account says there is not enough space, also when the file's size isn't known in advance, instead of saying the file is too large. ([#296])
+
+[#296]: https://github.com/muhnschein/netvfs/pull/296
+
 ## 2.0.2 - 2026-12-06
 
 Reworked account pages, clearer server security warnings, and many fixes for all four server types. Thanks to jmacusik for a careful review and many bug reports, and to doctorflynt, PatsJolla and cedrix for reporting the update problem.
