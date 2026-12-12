@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- Canceling an FTPS or SMB transfer on a connection that stopped answering ends at once instead of after a second. ([#293])
+
 ## 2.0.2 - 2026-12-06
 
 Reworked account pages, clearer server security warnings, and many fixes for all four server types. Thanks to jmacusik for a careful review and many bug reports, and to doctorflynt, PatsJolla and cedrix for reporting the update problem.
@@ -141,6 +145,7 @@ Installs over 2.0.0 and 2.0.1. Works with Lautta 1.1.0 and newer.
 [#282]: https://github.com/muhnschein/netvfs/pull/282
 [#285]: https://github.com/muhnschein/netvfs/pull/285
 [#287]: https://github.com/muhnschein/netvfs/pull/287
+[#293]: https://github.com/muhnschein/netvfs/pull/293
 
 ## 2.0.1 - 2026-12-01
 
