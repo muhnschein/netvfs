@@ -4,7 +4,7 @@
 
 ### SFTP
 
-- Opening a named pipe, socket or device on the server now fails at once with a clear message, instead of holding up the account's other files for a minute or, for a device, reading without end. ([#263])
+- Opening a named pipe, socket or device on the server now fails at once with a clear message, instead of holding up the account's other files for a minute or, for a device, reading without end. ([#298])
 
 ## 2.0.2 - 2026-12-06
 
@@ -147,6 +147,7 @@ Installs over 2.0.0 and 2.0.1. Works with Lautta 1.1.0 and newer.
 [#282]: https://github.com/muhnschein/netvfs/pull/282
 [#285]: https://github.com/muhnschein/netvfs/pull/285
 [#287]: https://github.com/muhnschein/netvfs/pull/287
+[#298]: https://github.com/muhnschein/netvfs/pull/298
 
 ## 2.0.1 - 2026-12-01
 
