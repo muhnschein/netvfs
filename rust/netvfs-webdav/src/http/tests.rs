@@ -173,7 +173,8 @@ async fn trickled(parts: Vec<&'static [u8]>, gap: Duration, request_timeout: Dur
         while server.read(&mut buf).await.is_ok_and(|got| got > 0) {}
     });
     let mut http = http_to(SocketAddr::from((Ipv4Addr::LOCALHOST, 9)), request_timeout, STALE_AFTER);
-    http.conn = Some(Conn { sender, busy: false, last: false, idle_since: Instant::now() });
+    http.conn =
+        Some(Conn { sender, busy: false, last: false, idle_since: Instant::now(), cookie_passed: false });
     http
 }
 
@@ -353,7 +354,8 @@ async fn upload_to(server: Upload, body_len: usize, request_timeout: Duration) -
         while io.read(&mut buf).await.is_ok_and(|got| got > 0) {}
     });
     let mut http = http_to(SocketAddr::from((Ipv4Addr::LOCALHOST, 9)), request_timeout, STALE_AFTER);
-    http.conn = Some(Conn { sender, busy: false, last: false, idle_since: Instant::now() });
+    http.conn =
+        Some(Conn { sender, busy: false, last: false, idle_since: Instant::now(), cookie_passed: false });
     http
 }
 
@@ -403,4 +405,154 @@ async fn an_upload_the_server_stops_reading_times_out() {
     let (put, len) = paced(&[Duration::ZERO; 64], &BLOCK);
     let mut http = upload_to(Upload::Unread, len, Duration::from_mins(1)).await;
     assert_eq!(http.send(put).await.unwrap_err().name, ErrorName::Timeout);
+}
+
+fn cookie_sent(fake: &Fake) -> Option<String> {
+    fake.seen().last().and_then(|s| s.headers.get(COOKIE)).map(|v| v.to_str().unwrap().to_owned())
+}
+
+#[tokio::test]
+async fn the_servers_cookies_go_back_on_later_requests_and_on_new_connections() {
+    let fake = Fake::start(Cert::Trusted).await;
+    let mut http = http_to(fake.addr, LONG, STALE_AFTER);
+    fake.with(|s| {
+        s.canned.push((
+            Method::OPTIONS,
+            StatusCode::OK,
+            vec![("set-cookie", "oc1=s1; path=/; secure; HttpOnly"), ("set-cookie", "nc_token=t; path=/")],
+            "".into(),
+        ));
+    });
+    round_trip(&mut http, options()).await;
+    assert_eq!(cookie_sent(&fake), None);
+    round_trip(&mut http, options()).await;
+    assert_eq!(cookie_sent(&fake).as_deref(), Some("oc1=s1; nc_token=t"));
+    http.close();
+    round_trip(&mut http, Req::new(Method::DELETE, b"/x".to_vec())).await;
+    assert_eq!(cookie_sent(&fake).as_deref(), Some("oc1=s1; nc_token=t"));
+    assert_eq!(connections(&fake), 2);
+}
+
+#[tokio::test]
+async fn a_401_drops_every_cookie_and_keeps_none_it_sets() {
+    let fake = Fake::start(Cert::Trusted).await;
+    let mut http = http_to(fake.addr, LONG, STALE_AFTER);
+    fake.with(|s| {
+        s.canned.push((Method::OPTIONS, StatusCode::OK, vec![("set-cookie", "oc1=s1")], "".into()));
+        s.canned.push((Method::GET, StatusCode::UNAUTHORIZED, vec![("set-cookie", "oc1=s2")], "".into()));
+    });
+    round_trip(&mut http, options()).await;
+    assert_eq!(round_trip(&mut http, Req::new(Method::GET, b"/".to_vec())).await, StatusCode::UNAUTHORIZED);
+    assert_eq!(cookie_sent(&fake).as_deref(), Some("oc1=s1"));
+    round_trip(&mut http, options()).await;
+    assert_eq!(cookie_sent(&fake), None);
+}
+
+#[tokio::test]
+async fn new_credentials_drop_the_cookies() {
+    let fake = Fake::start(Cert::Trusted).await;
+    let mut http = http_to(fake.addr, LONG, STALE_AFTER);
+    fake.with(|s| {
+        s.canned.push((Method::OPTIONS, StatusCode::OK, vec![("set-cookie", "oc1=s1")], "".into()));
+    });
+    round_trip(&mut http, options()).await;
+    http.set_auth(HeaderValue::from_static("Basic b3RoZXI6dXNlcg=="));
+    round_trip(&mut http, options()).await;
+    assert_eq!(cookie_sent(&fake), None);
+}
+
+fn signed_in_fake_http(fake: &Fake) -> Http {
+    let mut http = http_to(fake.addr, LONG, STALE_AFTER);
+    http.set_auth(HeaderValue::from_static("Basic dTpw"));
+    fake.with(|s| {
+        s.auth = Some("Basic dTpw".into());
+        s.session = Some("sid=1");
+    });
+    http
+}
+
+fn sent(fake: &Fake) -> Vec<(String, bool, Option<String>)> {
+    fake.seen()
+        .iter()
+        .map(|s| {
+            let cookie = s.headers.get(COOKIE).map(|v| v.to_str().unwrap().to_owned());
+            (s.method.to_string(), s.headers.contains_key(AUTHORIZATION), cookie)
+        })
+        .collect()
+}
+
+fn with_auth(method: &str, cookie: Option<&str>) -> (String, bool, Option<String>) {
+    (method.to_owned(), true, cookie.map(str::to_owned))
+}
+
+fn on_cookie(method: &str) -> (String, bool, Option<String>) {
+    (method.to_owned(), false, Some("sid=1".to_owned()))
+}
+
+#[tokio::test]
+async fn once_the_server_took_its_cookie_with_the_credentials_the_cookie_alone_goes() {
+    let fake = Fake::start(Cert::Trusted).await;
+    let mut http = signed_in_fake_http(&fake);
+    for _ in 0..3 {
+        assert_eq!(round_trip(&mut http, options()).await, StatusCode::OK);
+    }
+    assert_eq!(round_trip(&mut http, Req::new(Method::DELETE, b"/x".to_vec())).await, StatusCode::NOT_FOUND);
+    assert_eq!(
+        sent(&fake),
+        [
+            with_auth("OPTIONS", None),
+            with_auth("OPTIONS", Some("sid=1")),
+            on_cookie("OPTIONS"),
+            on_cookie("DELETE")
+        ]
+    );
+}
+
+#[tokio::test]
+async fn a_request_the_cookie_alone_gets_refused_goes_once_more_with_the_credentials_which_go_along_from_then_on()
+ {
+    let fake = Fake::start(Cert::Trusted).await;
+    let mut http = signed_in_fake_http(&fake);
+    round_trip(&mut http, options()).await;
+    round_trip(&mut http, options()).await;
+    fake.with(|s| s.session = Some("sid=2"));
+    fake.clear_seen();
+    assert_eq!(round_trip(&mut http, Req::new(Method::DELETE, b"/x".to_vec())).await, StatusCode::NOT_FOUND);
+    round_trip(&mut http, options()).await;
+    round_trip(&mut http, options()).await;
+    assert_eq!(
+        sent(&fake),
+        [
+            on_cookie("DELETE"),
+            with_auth("DELETE", None),
+            with_auth("OPTIONS", Some("sid=2")),
+            with_auth("OPTIONS", Some("sid=2"))
+        ]
+    );
+}
+
+#[tokio::test]
+async fn a_streamed_body_goes_on_the_cookie_alone_only_once_it_passed_on_that_connection() {
+    let fake = Fake::start(Cert::Trusted).await;
+    let mut http = signed_in_fake_http(&fake);
+    round_trip(&mut http, options()).await;
+    round_trip(&mut http, options()).await;
+    http.close();
+    fake.clear_seen();
+    round_trip(&mut http, stream_put(b"/a")).await;
+    round_trip(&mut http, stream_put(b"/b")).await;
+    assert_eq!(sent(&fake), [with_auth("PUT", Some("sid=1")), on_cookie("PUT")]);
+}
+
+#[tokio::test]
+async fn a_streamed_body_the_cookie_alone_gets_refused_is_unauthorized_and_goes_once() {
+    let fake = Fake::start(Cert::Trusted).await;
+    let mut http = signed_in_fake_http(&fake);
+    round_trip(&mut http, options()).await;
+    round_trip(&mut http, options()).await;
+    fake.with(|s| s.session = Some("sid=2"));
+    fake.clear_seen();
+    assert_eq!(round_trip(&mut http, stream_put(b"/a")).await, StatusCode::UNAUTHORIZED);
+    assert_eq!(sent(&fake), [on_cookie("PUT")]);
+    assert!(fake.state.lock().unwrap().tree.keys().all(|k| !k.ends_with(b"a")));
 }
