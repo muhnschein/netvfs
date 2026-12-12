@@ -290,13 +290,19 @@ impl Ftp {
                 break Some(Status::canceled());
             }
         };
-        if let Some(e) = stopped {
-            drop(self.session.close_data(data).await);
-            drop(self.session.finish("Uploading").await);
-            return Err(e);
-        }
-        self.session.close_data(data).await?;
-        self.session.finish("Uploading").await?;
+        self.session.close_later(data);
+        let session = &mut self.session;
+        cancel
+            .guard(async {
+                if let Some(e) = stopped {
+                    drop(session.close_left().await);
+                    drop(session.finish("Uploading").await);
+                    return Err(e);
+                }
+                session.close_left().await?;
+                session.finish("Uploading").await
+            })
+            .await?;
         match options.mtime_ms.and_then(mlsx::time_value) {
             Some(time) if self.mfmt => {
                 let mut line = b"MFMT ".to_vec();
@@ -359,11 +365,21 @@ impl Ftp {
             }
         };
         if let Some(e) = stopped {
-            self.session.abort(data).await?;
+            if cancel.is_canceled() {
+                self.session.abort_later(data);
+            } else {
+                self.session.abort(data).await?;
+            }
             return e.map_or(Ok(()), Err);
         }
-        drop(self.session.close_data(data).await);
-        self.session.finish("Downloading").await.map(drop)
+        self.session.close_later(data);
+        let session = &mut self.session;
+        cancel
+            .guard(async {
+                drop(session.close_left().await);
+                session.finish("Downloading").await.map(drop)
+            })
+            .await
     }
 }
 

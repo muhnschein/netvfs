@@ -59,8 +59,8 @@ impl Open {
         check_close_response(&resp.msg)
     }
 
-    async fn close_anyway(&self) {
-        drop(self.close(&CancelToken::new()).await);
+    async fn close_anyway(&self, cancel: &CancelToken) {
+        drop(self.close(cancel).await);
     }
 }
 
@@ -311,6 +311,14 @@ impl SmbWrite {
         Ok(open)
     }
 
+    /// Closes without commit; once `cancel` is tripped, without waiting for the server.
+    pub async fn abandon(mut self, cancel: &CancelToken) {
+        self.drop_in_flight();
+        if let Some(open) = self.open.take() {
+            open.close_anyway(cancel).await;
+        }
+    }
+
     fn drop_in_flight(&mut self) {
         self.in_flight.clear();
         self.in_flight_bytes = 0;
@@ -436,7 +444,7 @@ impl WriteHandle for SmbWrite {
         let closed = if r.is_ok() {
             open.close(cancel).await.map_err(|e| status(e, "close"))
         } else {
-            open.close_anyway().await;
+            open.close_anyway(cancel).await;
             Ok(())
         };
         r?;
@@ -449,11 +457,8 @@ impl WriteHandle for SmbWrite {
         Ok(())
     }
 
-    async fn abort(mut self) {
-        self.drop_in_flight();
-        if let Some(open) = self.open.take() {
-            open.close_anyway().await;
-        }
+    async fn abort(self) {
+        self.abandon(&CancelToken::new()).await;
     }
 }
 

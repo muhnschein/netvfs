@@ -227,6 +227,9 @@ async fn stopped_transfers_leave_the_session_usable() {
     let token = CancelToken::new();
     let e = f.download(b"/stops/data", 0, None, &mut Out(Vec::new()), &mut Trip(token.clone()), &token).await;
     assert_eq!(e.unwrap_err().name, ErrorName::Canceled);
+    let token = CancelToken::new();
+    let e = f.upload(b"/stops/up", &o, &mut Data(body.clone(), 0), &mut Trip(token.clone()), &token).await;
+    assert_eq!(e.unwrap_err().name, ErrorName::Canceled);
     let mut out = Out(Vec::new());
     f.download(b"/stops/data", 0, None, &mut out, &mut Quiet, &c).await.unwrap();
     assert_eq!(out.0, body);
