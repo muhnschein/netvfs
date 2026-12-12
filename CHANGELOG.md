@@ -1,5 +1,13 @@
 # Changelog
 
+## Unreleased
+
+### SMB
+
+- Pipes and sockets on a share show as special files, and opening one says it can't be opened instead of showing a raw error code. ([#294])
+
+[#294]: https://github.com/muhnschein/netvfs/pull/294
+
 ## 2.0.2 - 2026-12-06
 
 Reworked account pages, clearer server security warnings, and many fixes for all four server types. Thanks to jmacusik for a careful review and many bug reports, and to doctorflynt, PatsJolla and cedrix for reporting the update problem.
