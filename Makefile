@@ -90,7 +90,7 @@ clippy-report:
 
 check-unit: all
 	$(TEST_ENV) dbus-run-session -- $(MAKE) -C $(BUILD_DIR)/tests \
-	    $(if $(findstring -j,$(MAKEFLAGS)),,-j$(JOBS)) -Otarget check
+	    $(if $(findstring -j,$(MAKEFLAGS)),,-j$(JOBS)) -Otarget check TESTRUNNER="dbus-run-session --"
 
 check-interop: all
 	$(TEST_ENV) ./tests/interop/run.sh $(BUILD_DIR)
