@@ -6,6 +6,13 @@
 
 - Opening a password account, a backup or *Test connection* no longer waits forever when the phone's sign-in service was just restarting: the password is asked for again, and after about 30 seconds without an answer you get an error. ([#300])
 
+### WebDAV and Nextcloud
+
+- On Apache 2.4.72 and newer, making a folder or moving one onto the name of an existing file says the name is taken instead of "No such file or folder". ([#291])
+
+[#291]: https://github.com/muhnschein/netvfs/pull/291
+[#300]: https://github.com/muhnschein/netvfs/pull/300
+
 ## 2.0.2 - 2026-12-06
 
 Reworked account pages, clearer server security warnings, and many fixes for all four server types. Thanks to jmacusik for a careful review and many bug reports, and to doctorflynt, PatsJolla and cedrix for reporting the update problem.
@@ -147,7 +154,6 @@ Installs over 2.0.0 and 2.0.1. Works with Lautta 1.1.0 and newer.
 [#282]: https://github.com/muhnschein/netvfs/pull/282
 [#285]: https://github.com/muhnschein/netvfs/pull/285
 [#287]: https://github.com/muhnschein/netvfs/pull/287
-[#300]: https://github.com/muhnschein/netvfs/pull/300
 
 ## 2.0.1 - 2026-12-01
 
