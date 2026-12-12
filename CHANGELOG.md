@@ -2,7 +2,16 @@
 
 ## Unreleased
 
-- Canceling an FTPS or SMB transfer on a connection that stopped answering ends at once instead of after a second. ([#293])
+### WebDAV and Nextcloud
+
+- On Apache 2.4.72 and newer, making a folder or moving one onto the name of an existing file says the name is taken instead of "No such file or folder". ([#291])
+
+### FTPS and SMB
+
+- Canceling a transfer on a connection that stopped answering ends at once instead of after a second. ([#293])
+
+[#291]: https://github.com/muhnschein/netvfs/pull/291
+[#293]: https://github.com/muhnschein/netvfs/pull/293
 
 ## 2.0.2 - 2026-12-06
 
@@ -145,7 +154,6 @@ Installs over 2.0.0 and 2.0.1. Works with Lautta 1.1.0 and newer.
 [#282]: https://github.com/muhnschein/netvfs/pull/282
 [#285]: https://github.com/muhnschein/netvfs/pull/285
 [#287]: https://github.com/muhnschein/netvfs/pull/287
-[#293]: https://github.com/muhnschein/netvfs/pull/293
 
 ## 2.0.1 - 2026-12-01
 
