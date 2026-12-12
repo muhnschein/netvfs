@@ -6,9 +6,11 @@
 
 - An upload into a full Nextcloud account says there is not enough space, also when the file's size isn't known in advance, instead of saying the file is too large. ([#296])
 - On Apache 2.4.72 and newer, making a folder or moving one onto the name of an existing file says the name is taken instead of "No such file or folder". ([#291])
+- On nginx, oCIS, rclone and SFTPGo WebDAV servers, an upload that must only create a new file no longer replaces a file with the same name. ([#305])
 
 [#291]: https://github.com/muhnschein/netvfs/pull/291
 [#296]: https://github.com/muhnschein/netvfs/pull/296
+[#305]: https://github.com/muhnschein/netvfs/pull/305
 
 ## 2.0.2 - 2026-12-06
 
