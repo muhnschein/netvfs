@@ -1406,6 +1406,13 @@ async fn copy_refusals() {
         named(ErrorName::PermissionDenied, "/home/u/y: permission denied")
     );
     assert_eq!(fake.node("/home/u/y"), None);
+    fake.special("/home/u/fifo", 0o010_644);
+    assert_eq!(
+        err(remote.copy(b"fifo", b"x", false, RenameMode::Replace, &c).await),
+        named(ErrorName::Unsupported, "/home/u/fifo is not a regular file")
+    );
+    assert_eq!(fake.node("/home/u/x"), None);
+    assert!(fake.requests(FXP_OPEN).iter().all(|l| l.strings[0] != b"/home/u/fifo"));
     assert!(fake.requests(FXP_EXTENDED).iter().all(|l| l.ext != "copy-data"));
     no_open_handles(&fake).await;
 

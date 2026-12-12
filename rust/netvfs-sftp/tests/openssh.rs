@@ -569,6 +569,35 @@ async fn files_on_the_servers_disk() {
 }
 
 #[tokio::test]
+async fn fifos_and_devices_are_refused_and_the_session_stays_usable() {
+    let Some(s) = servers() else { return };
+    let mut sftp = password_session(&s, "o103", "default").await;
+    let dir = unique("netvfs-rs/special");
+    let disk = format!("/home/alice/{dir}");
+    sftp.make_dir(b"netvfs-rs", false, &c()).await.unwrap();
+    sftp.make_dir(dir.as_bytes(), true, &c()).await.unwrap();
+    s.exec(
+        "o103",
+        &format!("cd '{disk}' && mkfifo fifo && ln -s /dev/zero zero && printf plain > plain"),
+        b"",
+    );
+    for name in ["fifo", "zero"] {
+        let path = format!("{dir}/{name}");
+        let refused = format!("{disk}/{name} is not a regular file");
+        let e = get(&mut sftp, &path, 0, None).await.unwrap_err();
+        assert_eq!((e.name, e.message.as_str()), (ErrorName::Unsupported, refused.as_str()), "{name}");
+        let e = sftp.open_read(path.as_bytes(), &c()).await.map(drop).unwrap_err();
+        assert_eq!(e.name, ErrorName::Unsupported, "{name}");
+        let copied = sftp
+            .copy(path.as_bytes(), format!("{dir}/copy").as_bytes(), false, RenameMode::NoReplace, &c())
+            .await;
+        assert_eq!(copied.unwrap_err().name, ErrorName::Unsupported, "{name}");
+    }
+    assert_eq!(get(&mut sftp, &format!("{dir}/plain"), 0, None).await.unwrap(), b"plain");
+    s.exec("o103", &format!("rm -rf '{disk}'"), b"");
+}
+
+#[tokio::test]
 async fn cancel_and_request_timeout() {
     let Some(s) = servers() else { return };
     s.exec("o89", "rm -f /tmp/hold", b"");
