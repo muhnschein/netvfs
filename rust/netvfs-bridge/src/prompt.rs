@@ -86,7 +86,8 @@ impl NotificationPrompt {
             owner: None,
             signals: None,
         };
-        tokio::spawn(actor.run(receiver));
+        let left_behind = kept_id(&actor.shown);
+        tokio::spawn(actor.run(left_behind, receiver));
         Self { shared, commands }
     }
 
@@ -149,8 +150,10 @@ struct Actor {
 }
 
 impl Actor {
-    async fn run(mut self, mut commands: mpsc::UnboundedReceiver<Command>) {
-        close_left_behind(self.bus.clone(), self.shown.clone()).await;
+    async fn run(mut self, left_behind: Option<u32>, mut commands: mpsc::UnboundedReceiver<Command>) {
+        if let Some(id) = left_behind {
+            close_left_behind(self.bus.clone(), id, self.shown.clone()).await;
+        }
         loop {
             tokio::select! {
                 biased;
@@ -256,14 +259,21 @@ impl Actor {
     }
 }
 
-async fn close_left_behind(bus: Option<Connection>, shown: PathBuf) {
-    let Ok(text) = std::fs::read_to_string(&shown) else { return };
-    let Some(bus) = bus else { return };
-    let closed = match text.trim().parse::<u32>() {
-        Ok(id) if id != 0 => close_notification(&bus, id).await,
-        _ => true,
-    };
-    if closed {
+fn kept_id(shown: &Path) -> Option<u32> {
+    let text = std::fs::read_to_string(shown).ok()?;
+    match text.trim().parse::<u32>() {
+        Ok(id) if id != 0 => Some(id),
+        _ => {
+            forget(shown);
+            None
+        }
+    }
+}
+
+async fn close_left_behind(bus: Option<Connection>, id: u32, shown: PathBuf) {
+    if let Some(bus) = bus
+        && close_notification(&bus, id).await
+    {
         forget(&shown);
     }
 }
@@ -296,12 +306,7 @@ fn remember(shown: &Path, id: u32) {
 }
 
 fn forget(shown: &Path) {
-    match std::fs::remove_file(shown) {
-        Err(e) if e.kind() != std::io::ErrorKind::NotFound => {
-            crate::log::warning(format_args!("Cannot drop the consent notification's id: {e}"));
-        }
-        _ => {}
-    }
+    std::fs::remove_file(shown).ok();
 }
 
 async fn subscribe(bus: &Connection) -> Option<MessageStream> {

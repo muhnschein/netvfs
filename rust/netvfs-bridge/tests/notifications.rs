@@ -295,10 +295,12 @@ async fn a_start_closes_the_notification_left_behind() {
 
 #[tokio::test]
 async fn an_unreadable_id_left_behind_is_dropped_without_a_call() {
-    let Some(mut s) = setup_with(Some("seven")).await else { return };
-    forgotten(&s.shown).await;
-    s.prompt.show("A");
-    assert_eq!(s.fake.next_call().await.header().member().unwrap().as_str(), "Notify");
+    for kept in ["seven", "0"] {
+        let Some(mut s) = setup_with(Some(kept)).await else { return };
+        forgotten(&s.shown).await;
+        s.prompt.show("A");
+        assert_eq!(s.fake.next_call().await.header().member().unwrap().as_str(), "Notify", "{kept}");
+    }
 }
 
 #[tokio::test]
