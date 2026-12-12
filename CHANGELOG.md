@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+### SFTP
+
+- Opening a named pipe, socket or device on the server now fails at once with a clear message, instead of holding up the account's other files for a minute or, for a device, reading without end. ([#298])
+
 ### SMB
 
 - Pipes and sockets on a share show as special files, and opening one says it can't be opened instead of showing a raw error code. ([#294])
@@ -21,6 +25,7 @@
 [#294]: https://github.com/muhnschein/netvfs/pull/294
 [#295]: https://github.com/muhnschein/netvfs/pull/295
 [#296]: https://github.com/muhnschein/netvfs/pull/296
+[#298]: https://github.com/muhnschein/netvfs/pull/298
 [#305]: https://github.com/muhnschein/netvfs/pull/305
 [#306]: https://github.com/muhnschein/netvfs/pull/306
 
