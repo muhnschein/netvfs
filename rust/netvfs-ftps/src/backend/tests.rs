@@ -582,7 +582,7 @@ impl Progress for Drop {
 }
 
 #[tokio::test]
-async fn canceled_transfers_leave_the_connection_usable() {
+async fn transfers_stopped_by_their_progress_leave_the_connection_usable() {
     let fake = Fake::start(Cert::Trusted).await;
     fake.put("/f", Node::File(vec![7; 8 << 20]));
     let mut f = signed_in(&fake).await;
@@ -591,19 +591,34 @@ async fn canceled_transfers_leave_the_connection_usable() {
     let e = f.download(b"/f", 0, None, &mut Out::default(), &mut p, &c).await.unwrap_err();
     assert_eq!(e.name, ErrorName::Canceled);
     assert_eq!(f.stat(b"/f", false, &c).await.unwrap().size, Some(8 << 20));
-    for _ in 0..2 {
-        let token = CancelToken::new();
-        let e = f.download(b"/f", 0, None, &mut Out::default(), &mut Drop(token.clone()), &token).await;
-        assert_eq!(e.unwrap_err().name, ErrorName::Canceled);
-        let token = CancelToken::new();
-        let o = opts(Disposition::Truncate);
-        let e =
-            f.upload(b"/u", &o, &mut Data(vec![1; 8 << 20], 0, 0), &mut Drop(token.clone()), &token).await;
-        assert_eq!(e.unwrap_err().name, ErrorName::Canceled);
-    }
+    let mut p = Moves { after: Some(1), last: (0, None) };
+    let o = opts(Disposition::Truncate);
+    let e = f.upload(b"/u", &o, &mut Data(vec![1; 8 << 20], 0, 0), &mut p, &c).await;
+    assert_eq!(e.unwrap_err().name, ErrorName::Canceled);
     f.keep_alive(&c).await.unwrap();
+    assert!(f.alive());
     assert_eq!(fake.with(|s| s.connections), 1);
-    assert_eq!(fake.verbs().iter().filter(|v| *v == "ABOR").count(), 3);
+    assert_eq!(fake.verbs().iter().filter(|v| *v == "ABOR").count(), 1);
+}
+
+#[tokio::test]
+async fn transfers_canceled_by_their_token_give_the_connection_up_without_waiting() {
+    let fake = Fake::start(Cert::Trusted).await;
+    fake.put("/f", Node::File(vec![7; 8 << 20]));
+    let c = CancelToken::new();
+    let mut f = signed_in(&fake).await;
+    let token = CancelToken::new();
+    let e = f.download(b"/f", 0, None, &mut Out::default(), &mut Drop(token.clone()), &token).await;
+    assert_eq!(e.unwrap_err().name, ErrorName::Canceled);
+    assert!(!f.alive());
+    assert_eq!(f.stat(b"/f", false, &c).await.unwrap_err().name, ErrorName::ConnectionLost);
+    let mut f = signed_in(&fake).await;
+    let token = CancelToken::new();
+    let o = opts(Disposition::Truncate);
+    let e = f.upload(b"/u", &o, &mut Data(vec![1; 8 << 20], 0, 0), &mut Drop(token.clone()), &token).await;
+    assert_eq!(e.unwrap_err().name, ErrorName::Canceled);
+    assert!(!f.alive());
+    assert_eq!(fake.verbs().iter().filter(|v| *v == "ABOR").count(), 0);
 }
 
 #[tokio::test]

@@ -318,6 +318,11 @@ impl Session {
         timed(self.target.request_timeout, "data", shut).await
     }
 
+    /// Marks the session torn: a transfer was given up midway.
+    pub const fn tear(&mut self) {
+        self.torn = true;
+    }
+
     /// `QUIT`, best effort.
     pub async fn quit(mut self) {
         if !self.torn {
