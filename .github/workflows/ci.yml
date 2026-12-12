@@ -497,12 +497,36 @@ jobs:
           path: RPMS/*.rpm
           if-no-files-found: error
 
-  reproducible:
-    name: RPMs rebuild byte for byte
-    needs: rpm
-    if: github.event_name == 'workflow_dispatch'
+  rebuild:
+    name: RPMs rebuilt for the byte for byte check
+    needs: changes
+    if: github.event_name == 'workflow_dispatch' && needs.changes.outputs.code == 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - name: Cross-build tools (i386 C library for the SDK compiler)
+        run: ./tools/ci/apt-install.sh --no-install-recommends libc6-i386
+      - name: Rebuild
+        env:
+          TZ: Pacific/Chatham
+        run: |
+          umask 0002
+          CARGO_HOME="$RUNNER_TEMP/cargo" NETVFS_REPO="$GITHUB_WORKSPACE" \
+            ./tools/verify-rpm.sh --ref "$GITHUB_SHA" --save "$RUNNER_TEMP/rebuilt"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: netvfs-rpms-rebuilt
+          path: ${{ runner.temp }}/rebuilt/*.rpm
+          if-no-files-found: error
+
+  reproducible:
+    name: RPMs rebuild byte for byte
+    needs: [rpm, rebuild]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
     permissions:
       contents: read
       actions: read
@@ -510,23 +534,18 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           persist-credentials: false
-      - name: Cross-build tools (i386 C library for the SDK compiler)
-        run: ./tools/ci/apt-install.sh --no-install-recommends libc6-i386
-      - name: Fetch the RPM job's packages
+      - name: Fetch both jobs' packages
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh run download "$GITHUB_RUN_ID" -R "$GITHUB_REPOSITORY" -n netvfs-rpms-aarch64 --dir "$RUNNER_TEMP/rpms"
-      - name: Rebuild and compare
-        env:
-          TZ: Pacific/Chatham
         run: |
-          umask 0002
-          CARGO_HOME="$RUNNER_TEMP/cargo" NETVFS_REPO="$GITHUB_WORKSPACE" \
-            ./tools/verify-rpm.sh --ref "$GITHUB_SHA" "$RUNNER_TEMP"/rpms/*.rpm
+          gh run download "$GITHUB_RUN_ID" -R "$GITHUB_REPOSITORY" -n netvfs-rpms-aarch64 --dir "$RUNNER_TEMP/rpms"
+          gh run download "$GITHUB_RUN_ID" -R "$GITHUB_REPOSITORY" -n netvfs-rpms-rebuilt --dir "$RUNNER_TEMP/rebuilt"
+      - name: Compare
+        run: ./tools/verify-rpm.sh --ref "$GITHUB_SHA" --rebuilt "$RUNNER_TEMP/rebuilt" "$RUNNER_TEMP"/rpms/*.rpm
 
   report:
     name: Report a failed weekly run
-    needs: [check, sanitize, mutation, windows-smb, fuzz, rust-supply-chain, rpm, reproducible]
+    needs: [check, sanitize, mutation, windows-smb, fuzz, rust-supply-chain, rpm, rebuild, reproducible]
     if: failure() && github.event_name == 'schedule'
     runs-on: ubuntu-24.04
     timeout-minutes: 5
