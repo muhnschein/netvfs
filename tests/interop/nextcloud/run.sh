@@ -134,7 +134,8 @@ JSON
 
 nextcloud_tests() {
     cd "$here/../../../rust"
-    NETVFS_INTEROP_NEXTCLOUD_PORT="$port" NETVFS_INTEROP_NEXTCLOUD_PASSWORD="$password" \
+    NETVFS_INTEROP_NEXTCLOUD_VERSION="$version" NETVFS_INTEROP_NEXTCLOUD_PORT="$port" \
+        NETVFS_INTEROP_NEXTCLOUD_PASSWORD="$password" \
         NETVFS_INTEROP_NEXTCLOUD_APP_PASSWORD="$app_password" cargo test --locked -q -p netvfs-webdav --test nextcloud
 }
 
