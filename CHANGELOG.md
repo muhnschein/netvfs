@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+### All servers
+
+- Opening a password account, a backup or *Test connection* no longer waits forever when the phone's sign-in service was just restarting: the password is asked for again, and after about 30 seconds without an answer you get an error. ([#300])
+
 ### SFTP
 
 - Opening a named pipe, socket or device on the server now fails at once with a clear message, instead of holding up the account's other files for a minute or, for a device, reading without end. ([#298])
@@ -26,6 +30,7 @@
 [#295]: https://github.com/muhnschein/netvfs/pull/295
 [#296]: https://github.com/muhnschein/netvfs/pull/296
 [#298]: https://github.com/muhnschein/netvfs/pull/298
+[#300]: https://github.com/muhnschein/netvfs/pull/300
 [#305]: https://github.com/muhnschein/netvfs/pull/305
 [#306]: https://github.com/muhnschein/netvfs/pull/306
 
