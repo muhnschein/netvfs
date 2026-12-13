@@ -3,7 +3,7 @@
 //! the checks that turn OpenSSH's plain failures into proper error names (existing target, folder, non-empty folder).
 
 use crate::client::{Client, Field, PathOf, Simple, ok};
-use crate::errors::Failure;
+use crate::errors::{Failure, not_a_regular_file};
 use crate::paths::{display, is_entry_name, join, last_component, resolve};
 use crate::proto::{
     Attrs, FX_FAILURE, FXF_CREAT, FXF_EXCL, FXF_READ, FXF_WRITE, Limits, Reply, ServerVersion, Statvfs,
@@ -936,8 +936,8 @@ impl Remote {
     /// Server-side copy with `copy-data`: a file, never a folder.
     ///
     /// # Errors
-    /// `Unsupported` without the extension or for a folder with
-    /// `recursive`; `IsADirectory`, `AlreadyExists`, `NotFound`.
+    /// `Unsupported` without the extension, for a folder with `recursive` or for a FIFO, socket or device;
+    /// `IsADirectory`, `AlreadyExists`, `NotFound`.
     pub async fn copy(
         &mut self,
         from: &[u8],
@@ -957,6 +957,9 @@ impl Remote {
                 return Err(Status::unsupported("The server cannot copy folders"));
             }
             return Err(Status::new(ErrorName::IsADirectory, format!("{} is a folder", display(&source))));
+        }
+        if entry.kind == EntryType::Special {
+            return Err(not_a_regular_file(&display(&source)));
         }
         if mode == RenameMode::Replace && source == target {
             return Ok(());
