@@ -149,6 +149,13 @@ doc = false
 bench = false
 
 [[bin]]
+name = "webdav_cookies"
+path = "fuzz_targets/webdav_cookies.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
 name = "ftps_replies"
 path = "fuzz_targets/ftps_replies.rs"
 test = false

@@ -2,14 +2,24 @@
 
 ## Unreleased
 
+### All servers
+
+- Opening a password account, a backup or *Test connection* no longer waits forever when the phone's sign-in service was just restarting: the password is asked for again, and after about 30 seconds without an answer you get an error. ([#300])
+
+### SFTP
+
+- Opening a named pipe, socket or device on the server now fails at once with a clear message, instead of holding up the account's other files for a minute or, for a device, reading without end. ([#298])
+
 ### SMB
 
 - Pipes and sockets on a share show as special files, and opening one says it can't be opened instead of showing a raw error code. ([#294])
 
 ### WebDAV and Nextcloud
 
+- Nextcloud answers faster: netvfs keeps the server's sign-in cookie while connected, so Nextcloud no longer checks the password on every request. The cookie stays in memory only and is dropped when the server refuses it. ([#306])
 - An upload into a full Nextcloud account says there is not enough space, also when the file's size isn't known in advance, instead of saying the file is too large. ([#296])
 - On Apache 2.4.72 and newer, making a folder or moving one onto the name of an existing file says the name is taken instead of "No such file or folder". ([#291])
+- On nginx, oCIS, rclone and SFTPGo WebDAV servers, an upload that must only create a new file no longer replaces a file with the same name. ([#305])
 
 ### FTPS
 
@@ -19,6 +29,10 @@
 [#294]: https://github.com/muhnschein/netvfs/pull/294
 [#295]: https://github.com/muhnschein/netvfs/pull/295
 [#296]: https://github.com/muhnschein/netvfs/pull/296
+[#298]: https://github.com/muhnschein/netvfs/pull/298
+[#300]: https://github.com/muhnschein/netvfs/pull/300
+[#305]: https://github.com/muhnschein/netvfs/pull/305
+[#306]: https://github.com/muhnschein/netvfs/pull/306
 
 ## 2.0.2 - 2026-12-06
 

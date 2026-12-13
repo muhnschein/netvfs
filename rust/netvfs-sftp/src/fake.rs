@@ -27,6 +27,7 @@ pub enum Node {
     File { data: Vec<u8>, mode: u32, mtime: u32, atime: u32 },
     Dir { mode: u32, mtime: u32 },
     Link { target: Vec<u8> },
+    Special { mode: u32 },
 }
 
 #[derive(Debug, Clone)]
@@ -186,6 +187,10 @@ impl Fake {
         self.state()
             .nodes
             .insert(path.as_bytes().to_vec(), Node::Link { target: target.as_bytes().to_vec() });
+    }
+
+    pub fn special(&self, path: &str, mode: u32) {
+        self.state().nodes.insert(path.as_bytes().to_vec(), Node::Special { mode });
     }
 
     pub fn node(&self, path: &str) -> Option<Node> {
@@ -452,7 +457,7 @@ impl State {
                         current = normalize(&joined);
                         continue;
                     }
-                    Some(Node::File { .. }) | None => return Err(NO_SUCH_FILE),
+                    Some(Node::File { .. } | Node::Special { .. }) | None => return Err(NO_SUCH_FILE),
                 }
             }
             match self.nodes.get(&current) {
@@ -479,6 +484,7 @@ impl State {
             }
             Node::Dir { mode, mtime } => (4096, 0o040_000 | mode, (*mtime, *mtime)),
             Node::Link { target } => (target.len() as u64, 0o120_777, (0, 0)),
+            Node::Special { mode } => (0, *mode, (0, 0)),
         };
         Attrs {
             size: Some(size),
@@ -731,7 +737,7 @@ impl State {
                     *mtime = m;
                 }
             }
-            Some(Node::Link { .. }) => {}
+            Some(Node::Link { .. } | Node::Special { .. }) => {}
             None => return Err(NO_SUCH_FILE),
         }
         Ok(ok(id))
