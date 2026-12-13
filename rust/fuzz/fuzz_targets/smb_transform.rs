@@ -9,8 +9,11 @@ const SESSION: u64 = 0x0000_4000_0000_0011;
 fuzz_target!(|data: &[u8]| {
     let [pick, lo, hi, msg @ ..] = data else { return };
     let at = usize::from(u16::from_le_bytes([*lo, *hi]));
-    let (cipher, key) =
-        if pick & 1 == 0 { (Cipher::Aes128Gcm, &[0x5a; 32][..16]) } else { (Cipher::Aes256Gcm, &[0x5a; 32][..]) };
+    let (cipher, key) = if pick & 1 == 0 {
+        (Cipher::Aes128Gcm, &[0x5a; 32][..16])
+    } else {
+        (Cipher::Aes256Gcm, &[0x5a; 32][..])
+    };
     let open = OpenKey::from_bytes(cipher, key, SESSION).unwrap();
     assert!(open.open(data).is_err());
 

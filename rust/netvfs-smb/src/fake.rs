@@ -367,7 +367,8 @@ impl Acceptor {
     }
 
     pub fn session_key(&mut self) -> Vec<u8> {
+        use secrecy::ExposeSecret as _;
         use sspi::Sspi;
-        self.ctx.query_context_session_key().unwrap().session_key.as_ref().clone()
+        self.ctx.query_context_session_key().unwrap().session_key.expose_secret().to_vec()
     }
 }

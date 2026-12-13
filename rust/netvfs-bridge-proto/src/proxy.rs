@@ -3,13 +3,12 @@
 //! `org.netvfs.Bridge1.xml` ([`crate::methods::INTROSPECTION_XML`]).
 
 use crate::wire::{Opts, WireCapabilities, WireDrive, WireEntry, WireLocation};
-use zbus::zvariant::Fd;
+use zbus::wire::Fd;
 
 #[zbus::proxy(
     interface = "org.netvfs.Bridge1",
     default_path = "/org/netvfs/Bridge",
-    default_service = "org.netvfs.Bridge",
-    gen_blocking = false
+    default_service = "org.netvfs.Bridge"
 )]
 /// Client calls of `org.netvfs.Bridge1`. Signals come from
 /// [`crate::Connection::signals`], in order.

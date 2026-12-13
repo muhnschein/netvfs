@@ -13,7 +13,7 @@ use netvfs_bridge_proto::{
 use std::collections::HashMap;
 use zbus::Message;
 use zbus::message::Header;
-use zbus::zvariant::{OwnedValue, Value};
+use zbus::wire::{OwnedVariant, Variant};
 
 /// The bridge version `Hello` announces.
 pub const BRIDGE_VERSION: &str = env!("CARGO_PKG_VERSION");
@@ -110,7 +110,7 @@ impl Reply {
     /// # Errors
     /// zbus cannot build the message (a value the wire cannot carry).
     pub fn build(&self, call: &Header<'_>) -> zbus::Result<Message> {
-        let reply = Message::method_return(call)?;
+        let reply = Message::method_return(call);
         match self {
             Self::Empty => reply.build(&()),
             Self::Hello => reply.build(&(BRIDGE_VERSION,)),
@@ -132,11 +132,11 @@ impl Reply {
     }
 }
 
-fn wire_location(l: &WireLocation) -> (String, String, String, &HashMap<String, OwnedValue>) {
+fn wire_location(l: &WireLocation) -> (String, String, String, &HashMap<String, OwnedVariant>) {
     (wire_text(&l.id), wire_text(&l.provider), wire_text(&l.name), &l.info)
 }
 
-fn wire_drive(d: &WireDrive) -> (String, String, &[u8], &HashMap<String, OwnedValue>) {
+fn wire_drive(d: &WireDrive) -> (String, String, &[u8], &HashMap<String, OwnedVariant>) {
     (wire_text(&d.id), wire_text(&d.label), &d.mount_point, &d.info)
 }
 
@@ -157,7 +157,7 @@ pub fn error_name(status: &Status, from_validation: bool) -> &'static str {
 /// # Errors
 /// zbus cannot build the message (an invalid error name).
 pub fn error_reply(call: &Header<'_>, name: &str, status: &Status) -> zbus::Result<Message> {
-    let reply = Message::error(call, name)?;
+    let reply = Message::error(call, name);
     let short = name.rsplit('.').next().unwrap_or(name);
     let text = if status.message.is_empty() { short.to_owned() } else { wire_text(&status.message) };
     let extra = status_extra(status);
@@ -166,13 +166,13 @@ pub fn error_reply(call: &Header<'_>, name: &str, status: &Status) -> zbus::Resu
 
 /// `detail` and `retryAfterMs` of a status, as error replies and `JobFinished` carry them.
 #[must_use]
-pub fn status_extra(status: &Status) -> HashMap<String, Value<'static>> {
+pub fn status_extra(status: &Status) -> HashMap<String, Variant<'static>> {
     let mut extra = HashMap::new();
     if !status.detail.is_empty() {
-        extra.insert("detail".to_owned(), Value::from(wire_text(&status.detail)));
+        extra.insert("detail".to_owned(), Variant::from(wire_text(&status.detail)));
     }
     if status.retry_after_ms >= 0 {
-        extra.insert("retryAfterMs".to_owned(), Value::from(status.retry_after_ms));
+        extra.insert("retryAfterMs".to_owned(), Variant::from(status.retry_after_ms));
     }
     extra
 }
@@ -232,7 +232,7 @@ pub enum OutSignal {
         /// The outcome.
         result: Result<(), Status>,
         /// Job results (`files`, `dirs`, …).
-        extra: HashMap<String, OwnedValue>,
+        extra: HashMap<String, OwnedVariant>,
     },
     /// `ua(us(ayyyxxxxixxssqays)ba(ayyyxxxxixxssqays))`.
     CheckBatch {
@@ -269,7 +269,7 @@ impl OutSignal {
     /// # Errors
     /// zbus cannot build the message (a value the wire cannot carry).
     pub fn build(&self) -> zbus::Result<Message> {
-        let signal = Message::signal(OBJECT_PATH, INTERFACE, self.name())?;
+        let signal = Message::signal(OBJECT_PATH, INTERFACE, self.name());
         match self {
             Self::ConsentChanged(s) | Self::NetworkChanged(s) => signal.build(&(wire_text(s),)),
             Self::LocationsChanged | Self::DrivesChanged => signal.build(&()),
@@ -321,9 +321,9 @@ fn wire_walk_item(item: &WireWalkItem) -> WireWalkItem {
 }
 
 fn job_extra<'a>(
-    extra: &'a HashMap<String, OwnedValue>,
-    added: &'a HashMap<String, Value<'static>>,
-) -> HashMap<&'a str, &'a Value<'static>> {
+    extra: &'a HashMap<String, OwnedVariant>,
+    added: &'a HashMap<String, Variant<'static>>,
+) -> HashMap<&'a str, &'a Variant<'static>> {
     extra.iter().map(|(k, v)| (k.as_str(), &**v)).chain(added.iter().map(|(k, v)| (k.as_str(), v))).collect()
 }
 

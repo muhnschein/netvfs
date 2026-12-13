@@ -26,6 +26,7 @@ pub mod inbound;
 pub mod listener;
 pub mod paths;
 pub mod session;
+pub mod stream;
 
 pub use args::Call;
 pub use encode::{OutSignal, Reply};
@@ -133,9 +134,9 @@ impl ReplyTo {
     pub(crate) fn new(call: &Message, method: &'static MethodInfo, outbox: Outbox) -> zbus::Result<Self> {
         let header = call.header();
         let mut stub =
-            Message::method_call(OBJECT_PATH, method.name)?.serial(call.primary_header().serial_num());
+            Message::method_call(OBJECT_PATH, method.name).serial(call.primary_header().serial_num());
         if let Some(sender) = header.sender() {
-            stub = stub.sender(sender.to_owned())?;
+            stub = stub.sender(sender.to_owned());
         }
         Ok(Self {
             call: stub.build(&())?,
@@ -206,7 +207,7 @@ impl Drop for ReplyTo {
 }
 
 fn no_reply_expected(msg: &Message) -> bool {
-    msg.primary_header().flags().contains(zbus::message::Flags::NoReplyExpected)
+    msg.primary_header().flags().contains(zbus::message::Flags::NO_REPLY_EXPECTED)
 }
 
 #[cfg(test)]

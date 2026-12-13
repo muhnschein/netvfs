@@ -6,8 +6,8 @@ use crate::drives::sample::{
     unlock,
 };
 use netvfs_bridge_proto::{drive_info, value_bool, value_i64, value_str};
-use zbus::zvariant::serialized::{Context, Data};
-use zbus::zvariant::{LE, OwnedObjectPath, OwnedValue, to_bytes};
+use zbus::wire::serialized::{Context, Data};
+use zbus::wire::{LE, OwnedObjectPath, OwnedVariant, to_bytes};
 
 fn ids(objects: &ManagedObjects) -> Vec<String> {
     drives(objects).into_iter().map(|d| d.id).collect()
@@ -41,7 +41,7 @@ fn a_card_in_a_reader_and_the_sdhc_and_sdxc_media() {
 
 #[test]
 fn system_hidden_and_unmountable_devices_are_not_listed() {
-    let cases: [(&str, &str, OwnedValue); 4] = [
+    let cases: [(&str, &str, OwnedVariant); 4] = [
         (BLOCK, "HintSystem", owned(true)),
         (BLOCK, "HintIgnore", owned(true)),
         (BLOCK, "IdUsage", owned("crypto")),
@@ -153,7 +153,7 @@ fn luks_devices_of_the_emmc_hidden_or_of_other_kinds_are_not_listed() {
     let mut objects = phone();
     objects.insert(device("mmcblk0p21"), luks(EMMC, "home"));
     assert_eq!(ids(&objects), ["mmcblk1p1", "sda1"]);
-    let cases: [(&str, &str, OwnedValue); 4] = [
+    let cases: [(&str, &str, OwnedVariant); 4] = [
         (BLOCK, "HintSystem", owned(true)),
         (BLOCK, "HintIgnore", owned(true)),
         (BLOCK, "IdType", owned("BitLocker")),
@@ -234,7 +234,7 @@ fn the_wire_entry() {
 
 #[test]
 fn damaged_answers_fail_or_classify() {
-    let ctxt = Context::new_dbus(LE, 0);
+    let ctxt = Context::new(LE, 0);
     let bytes = to_bytes(ctxt, &phone()).unwrap().to_vec();
     let decode =
         |bytes: &[u8]| Data::new(bytes, ctxt).deserialize::<ManagedObjects>().map(|(objects, _)| objects);

@@ -7,7 +7,7 @@ use crate::ffi::Params;
 use netvfs_bridge_proto::{WireLocation, location_state};
 use std::collections::HashMap;
 use std::sync::OnceLock;
-use zbus::zvariant::{OwnedValue, Str, Value};
+use zbus::wire::{OwnedVariant, Str, Variant};
 
 pub use crate::accounts::Attention;
 
@@ -98,7 +98,7 @@ impl LocationSpec {
         &self,
         state: ConnectionState,
         format_url: impl FnOnce(&Params, &[u8]) -> Option<String>,
-    ) -> HashMap<String, OwnedValue> {
+    ) -> HashMap<String, OwnedVariant> {
         let mut map = HashMap::new();
         map.insert(location_state::KEY.to_owned(), text(state.as_str()));
         if let Some(error) = state.error() {
@@ -108,12 +108,12 @@ impl LocationSpec {
         map.insert("access".to_owned(), text(self.access.as_str()));
         map.insert("host".to_owned(), text(&self.params.host));
         if self.params.port > 0 {
-            map.insert("port".to_owned(), OwnedValue::from(self.params.port));
+            map.insert("port".to_owned(), OwnedVariant::from(self.params.port));
         }
         if !self.params.username.is_empty() {
             map.insert("user".to_owned(), text(&self.params.username));
         }
-        if let Ok(path) = OwnedValue::try_from(Value::from(self.start_path.clone())) {
+        if let Ok(path) = OwnedVariant::try_from(Variant::from(self.start_path.clone())) {
             map.insert("path".to_owned(), path);
         }
         let url =
@@ -121,7 +121,7 @@ impl LocationSpec {
         if let Some(url) = url {
             map.insert("url".to_owned(), text(url));
         }
-        map.insert("accountId".to_owned(), OwnedValue::from(self.account_id));
+        map.insert("accountId".to_owned(), OwnedVariant::from(self.account_id));
         if self.attention != Attention::None {
             map.insert("attention".to_owned(), text(self.attention.as_str()));
         }
@@ -143,8 +143,8 @@ impl LocationSpec {
     }
 }
 
-fn text(s: &str) -> OwnedValue {
-    OwnedValue::from(Str::from(s.to_owned()))
+fn text(s: &str) -> OwnedVariant {
+    OwnedVariant::from(Str::from(s.to_owned()))
 }
 
 #[cfg(test)]
@@ -168,11 +168,11 @@ mod tests {
         }
     }
 
-    fn string(map: &HashMap<String, OwnedValue>, key: &str) -> Option<String> {
+    fn string(map: &HashMap<String, OwnedVariant>, key: &str) -> Option<String> {
         map.get(key).map(|v| String::try_from(v.try_clone().unwrap()).unwrap())
     }
 
-    fn int(map: &HashMap<String, OwnedValue>, key: &str) -> Option<i32> {
+    fn int(map: &HashMap<String, OwnedVariant>, key: &str) -> Option<i32> {
         map.get(key).map(|v| i32::try_from(v).unwrap())
     }
 

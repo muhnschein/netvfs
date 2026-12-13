@@ -9,7 +9,7 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::time::Duration;
 use tokio::time::Instant;
-use zbus::zvariant::{OwnedValue, Value};
+use zbus::wire::{OwnedVariant, Variant};
 
 /// What the user decided for this app, for every account location.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -177,15 +177,15 @@ pub enum InfoValue {
 impl InfoValue {
     /// The value as the bridge sends it.
     #[must_use]
-    pub fn to_owned_value(&self) -> OwnedValue {
+    pub fn to_owned_value(&self) -> OwnedVariant {
         let v = match self {
-            Self::Str(s) => Value::from(s.clone()),
-            Self::Int(n) => Value::from(*n),
-            Self::Bool(b) => Value::from(*b),
-            Self::Bytes(b) => Value::from(b.clone()),
-            Self::Strings(s) => Value::from(s.clone()),
+            Self::Str(s) => Variant::from(s.clone()),
+            Self::Int(n) => Variant::from(*n),
+            Self::Bool(b) => Variant::from(*b),
+            Self::Bytes(b) => Variant::from(b.clone()),
+            Self::Strings(s) => Variant::from(s.clone()),
         };
-        OwnedValue::try_from(v).unwrap_or_else(|_e| OwnedValue::from(0u8))
+        OwnedVariant::try_from(v).unwrap_or_else(|_e| OwnedVariant::from(0u8))
     }
 }
 
@@ -225,9 +225,9 @@ impl FakeDrive {
             (drive_info::FS_TYPE, InfoValue::Str("vfat".to_owned())),
             (drive_info::READ_ONLY, InfoValue::Bool(false)),
         ];
-        let mut info: HashMap<String, OwnedValue> =
+        let mut info: HashMap<String, OwnedVariant> =
             info.iter().map(|(k, v)| ((*k).to_owned(), v.to_owned_value())).collect();
-        info.insert(drive_info::SIZE.to_owned(), OwnedValue::from(self.size));
+        info.insert(drive_info::SIZE.to_owned(), OwnedVariant::from(self.size));
         WireDrive {
             id: self.id.clone(),
             label: self.label.clone(),
@@ -375,7 +375,7 @@ impl State {
             .iter()
             .filter_map(|(id, rec)| {
                 let level = self.level(id)?;
-                let mut info: HashMap<String, OwnedValue> =
+                let mut info: HashMap<String, OwnedVariant> =
                     rec.info.iter().map(|(k, v)| (k.clone(), v.to_owned_value())).collect();
                 info.insert(
                     access::KEY.to_owned(),

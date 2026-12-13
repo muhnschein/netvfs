@@ -9,9 +9,9 @@ use crate::limits::{
 use crate::methods::Lane;
 use crate::wire::{WireCheckItem, value_bool, value_i64, value_str};
 use std::collections::HashMap;
-use zbus::zvariant::OwnedValue;
+use zbus::wire::OwnedVariant;
 
-pub type Dict = HashMap<String, OwnedValue>;
+pub type Dict = HashMap<String, OwnedVariant>;
 
 pub fn location(id: &str) -> Result<String, Fail> {
     let ok = !id.is_empty()
@@ -101,7 +101,7 @@ pub fn token(s: &str, max: usize) -> Result<String, Fail> {
     if ok { Ok(s.to_owned()) } else { Err(Fail::args("Argument is not a valid name")) }
 }
 
-fn int_option(key: &str, v: &OwnedValue, min: i64, max: i64) -> Result<i64, Fail> {
+fn int_option(key: &str, v: &OwnedVariant, min: i64, max: i64) -> Result<i64, Fail> {
     let n = value_i64(v).ok_or_else(|| Fail::args(&format!("Option \"{key}\" must be an integer")))?;
     if n < min || n > max {
         return Err(Fail::args(&format!("Option \"{key}\" is out of range")));
@@ -109,7 +109,7 @@ fn int_option(key: &str, v: &OwnedValue, min: i64, max: i64) -> Result<i64, Fail
     Ok(n)
 }
 
-fn bool_option(key: &str, v: &OwnedValue) -> Result<bool, Fail> {
+fn bool_option(key: &str, v: &OwnedVariant) -> Result<bool, Fail> {
     value_bool(v).ok_or_else(|| Fail::args(&format!("Option \"{key}\" must be a boolean")))
 }
 
@@ -192,7 +192,7 @@ impl Default for TransferOpts {
     }
 }
 
-fn disposition(key: &str, v: &OwnedValue) -> Result<Disposition, Fail> {
+fn disposition(key: &str, v: &OwnedVariant) -> Result<Disposition, Fail> {
     match value_str(v).as_deref() {
         Some("create") => Ok(Disposition::Create),
         Some("truncate") => Ok(Disposition::Truncate),
@@ -253,7 +253,7 @@ mod tests {
     use crate::wire::OptsBuilder;
 
     fn dict(o: OptsBuilder) -> Dict {
-        o.build().into_iter().map(|(k, v)| (k, OwnedValue::try_from(v).unwrap())).collect()
+        o.build().into_iter().map(|(k, v)| (k, OwnedVariant::try_from(v).unwrap())).collect()
     }
 
     #[test]

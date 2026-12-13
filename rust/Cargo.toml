@@ -2,11 +2,7 @@
 [workspace]
 resolver = "3"
 members = ["netvfs-accounts", "netvfs-bridge-proto", "netvfs-bridge", "netvfs-vfs", "netvfs-sftp", "netvfs-smb", "netvfs-tls", "netvfs-webdav", "netvfs-ftps", "netvfs-backend", "netvfs-faults"]
-exclude = ["fuzz", "vendor"]
-
-[patch.crates-io]
-ssh-key = { path = "vendor/ssh-key" }
-picky-asn1-der = { path = "vendor/picky-asn1-der" }
+exclude = ["fuzz"]
 
 [workspace.package]
 version = "2.0.2"

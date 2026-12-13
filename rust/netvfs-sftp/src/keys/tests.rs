@@ -272,7 +272,8 @@ fn keys_too_costly_to_open_are_refused_before_the_passphrase() {
     let bcrypt = |rounds| refusal(import(&with_bcrypt_rounds("ed25519-openssh-enc", rounds), b""));
     assert_eq!(bcrypt(MAX_BCRYPT_ROUNDS), auth(PROTECTED));
     assert_eq!(bcrypt(MAX_BCRYPT_ROUNDS + 1), unsupported(TOO_COSTLY));
-    assert_eq!(bcrypt(u32::MAX), unsupported(TOO_COSTLY));
+    assert_eq!(bcrypt(1 << 20), unsupported(TOO_COSTLY));
+    assert_eq!(bcrypt(u32::MAX), unsupported(UNUSABLE));
     let pbkdf2 = |iterations| {
         let file = with_pbes2("ecdsa256-pkcs8-enc", |p| {
             let pbes2::Kdf::Pbkdf2(kdf) = &mut p.kdf else { panic!("not PBKDF2") };

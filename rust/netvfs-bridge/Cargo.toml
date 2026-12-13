@@ -19,7 +19,7 @@ netvfs-vfs = { path = "../netvfs-vfs" }
 netvfs-bridge-proto = { path = "../netvfs-bridge-proto" }
 libc = "0.2"
 zeroize = "1"
-zbus = { version = "5", default-features = false, features = ["tokio", "p2p", "bus-impl"] }
+zbus = { version = "6.6", default-features = false, features = ["tokio", "p2p", "bus-impl"] }
 tokio = { version = "1", features = ["rt", "net", "sync", "time", "signal", "macros"] }
 futures-lite = { version = "2", default-features = false, features = ["std"] }
 

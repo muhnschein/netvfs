@@ -10,12 +10,12 @@ use crate::testutil::TempDir;
 use netvfs_bridge_proto::errors::{INVALID_ARGS, UNKNOWN_METHOD};
 use zbus::export::serde::Serialize;
 use zbus::message::{Builder, Flags};
-use zbus::zvariant::DynamicType;
+use zbus::wire::DynamicType;
 
 fn call(path: &str, interface: Option<&str>, member: &str) -> Builder<'static> {
-    let mut builder = Message::method_call(path.to_owned(), member.to_owned()).unwrap();
+    let mut builder = Message::method_call(path.to_owned(), member.to_owned());
     if let Some(interface) = interface {
-        builder = builder.interface(interface.to_owned()).unwrap();
+        builder = builder.interface(interface.to_owned());
     }
     builder
 }
@@ -44,7 +44,7 @@ fn error(msg: &Message, state: &mut State) -> (String, String) {
         |_| {
             reply
                 .body()
-                .deserialize::<(String, std::collections::HashMap<String, zbus::zvariant::OwnedValue>)>()
+                .deserialize::<(String, std::collections::HashMap<String, zbus::wire::OwnedVariant>)>()
                 .unwrap()
                 .0
         },
@@ -170,8 +170,7 @@ fn hello_must_come_first() {
 #[test]
 fn no_reply_expected_and_other_types() {
     let mut state = fresh();
-    let quiet =
-        |builder: Builder<'static>| builder.with_flags(Flags::NoReplyExpected).unwrap().build(&()).unwrap();
+    let quiet = |builder: Builder<'static>| builder.with_flags(Flags::NO_REPLY_EXPECTED).build(&()).unwrap();
     assert!(matches!(classify(&quiet(call("/", Some(PEER), "Ping")), &mut state), Action::Ignore));
     assert!(matches!(classify(&quiet(call("/x", Some(INTERFACE), "Hello")), &mut state), Action::Ignore));
     assert!(matches!(classify(&quiet(call(OBJECT_PATH, None, "Introspect")), &mut state), Action::Ignore));
@@ -180,17 +179,16 @@ fn no_reply_expected_and_other_types() {
         Action::Ignore
     ));
     let quiet_hello = call(OBJECT_PATH, Some(INTERFACE), "Hello")
-        .with_flags(Flags::NoReplyExpected)
-        .unwrap()
+        .with_flags(Flags::NO_REPLY_EXPECTED)
         .build(&("x",))
         .unwrap();
     assert!(matches!(classify(&quiet_hello, &mut state), Action::Forward(..)));
 
-    let signal = Message::signal(OBJECT_PATH, INTERFACE, "Hello").unwrap().build(&("x",)).unwrap();
+    let signal = Message::signal(OBJECT_PATH, INTERFACE, "Hello").build(&("x",)).unwrap();
     assert!(matches!(classify(&signal, &mut fresh()), Action::Ignore));
     let ping = call("/", Some(PEER), "Ping").build(&()).unwrap();
-    let ret = Message::method_return(&ping.header()).unwrap().build(&()).unwrap();
+    let ret = Message::method_return(&ping.header()).build(&()).unwrap();
     assert!(matches!(classify(&ret, &mut fresh()), Action::Ignore));
-    let err = Message::error(&ping.header(), UNKNOWN_METHOD).unwrap().build(&("x",)).unwrap();
+    let err = Message::error(&ping.header(), UNKNOWN_METHOD).build(&("x",)).unwrap();
     assert!(matches!(classify(&err, &mut fresh()), Action::Ignore));
 }

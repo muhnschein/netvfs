@@ -13,7 +13,7 @@ use std::num::NonZeroU32;
 use std::os::unix::net::UnixStream;
 use tokio::sync::mpsc;
 use zbus::message::{Flags, Type};
-use zbus::zvariant::OwnedValue;
+use zbus::wire::OwnedVariant;
 
 const SID: SessionId = SessionId(9);
 
@@ -31,14 +31,11 @@ fn slot() -> Slot {
 
 fn call(member: &str, serial: u32, no_reply: bool) -> Message {
     let mut builder = Message::method_call(OBJECT_PATH, member)
-        .unwrap()
         .interface(INTERFACE)
-        .unwrap()
         .serial(NonZeroU32::new(serial).unwrap())
-        .sender(":1.5")
-        .unwrap();
+        .sender(":1.5");
     if no_reply {
-        builder = builder.with_flags(Flags::NoReplyExpected).unwrap();
+        builder = builder.with_flags(Flags::NO_REPLY_EXPECTED);
     }
     builder.build(&("secret",)).unwrap()
 }
@@ -55,7 +52,7 @@ fn sent(slot: &mut Slot) -> Message {
 
 fn error_of(message: &Message) -> (String, String) {
     assert_eq!(message.message_type(), Type::Error);
-    let (text, _): (String, HashMap<String, OwnedValue>) = message
+    let (text, _): (String, HashMap<String, OwnedVariant>) = message
         .body()
         .deserialize()
         .unwrap_or_else(|_| (message.body().deserialize::<(String,)>().unwrap().0, HashMap::new()));
@@ -78,7 +75,7 @@ fn ok_replies_to_the_call() {
     assert_eq!(message.body().deserialize::<(String,)>().unwrap().0, "granted");
     assert!(slot.rx.try_recv().is_err());
 
-    let plain = Message::method_call(OBJECT_PATH, "Close").unwrap().build(&(1u32,)).unwrap();
+    let plain = Message::method_call(OBJECT_PATH, "Close").build(&(1u32,)).unwrap();
     let reply = ReplyTo::new(&plain, find_method("Close").unwrap(), slot.outbox.clone()).unwrap();
     reply.ok(&Reply::Empty);
     let message = sent(&mut slot);

@@ -12,7 +12,7 @@ use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::time::Duration;
 use tokio::sync::{mpsc, oneshot};
 use zbus::names::OwnedUniqueName;
-use zbus::zvariant::Value;
+use zbus::wire::Variant;
 use zbus::{Connection, Message, MessageStream};
 
 const SERVICE: &str = "org.freedesktop.Notifications";
@@ -181,7 +181,8 @@ impl Actor {
         }
         let summary = format!("{display_name} wants to use your network locations");
         let text = "Tap to choose what it may do on each account";
-        let hints = HashMap::from([("category", Value::from("x-nemo.general")), ("urgency", Value::U8(1))]);
+        let hints =
+            HashMap::from([("category", Variant::from("x-nemo.general")), ("urgency", Variant::U8(1))]);
         let actions: &[&str] = &[DEFAULT, ""];
         let body = (APP_NAME, self.id, "", summary, text, actions, hints, NEVER_EXPIRES);
         let call = bus.call_method(Some(SERVICE), PATH, Some(INTERFACE), "Notify", &body);
@@ -280,10 +281,10 @@ async fn close_left_behind(bus: Option<Connection>, id: u32, shown: PathBuf) {
 
 async fn close_notification(bus: &Connection, id: u32) -> bool {
     let sent = async {
-        let message = Message::method_call(PATH, "CloseNotification")?
-            .destination(SERVICE)?
-            .interface(INTERFACE)?
-            .with_flags(zbus::message::Flags::NoReplyExpected)?
+        let message = Message::method_call(PATH, "CloseNotification")
+            .destination(SERVICE)
+            .interface(INTERFACE)
+            .with_flags(zbus::message::Flags::NO_REPLY_EXPECTED)
             .build(&id)?;
         bus.send(&message).await
     };

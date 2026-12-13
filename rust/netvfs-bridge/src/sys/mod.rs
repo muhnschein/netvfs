@@ -4,12 +4,12 @@
 #[cfg(any(test, feature = "testing"))]
 pub mod child;
 pub mod fd;
-pub mod frame;
 pub mod inotify;
 pub mod listen;
 pub mod lock;
 pub mod malloc;
 pub mod peer;
+pub mod socket;
 
 use std::io;
 

@@ -39,7 +39,7 @@ impl Connection {
     /// # Errors
     /// [`BridgeError::Disconnected`] when the handshake fails.
     pub async fn from_stream(stream: UnixStream) -> Result<Self, BridgeError> {
-        let conn = zbus::connection::Builder::unix_stream(stream).p2p().build().await?;
+        let conn = zbus::connection::Builder::unix_stream(stream.into_std()?).p2p().build().await?;
         let proxy = Bridge1Proxy::builder(&conn).build().await?;
         Ok(Self { conn, proxy })
     }

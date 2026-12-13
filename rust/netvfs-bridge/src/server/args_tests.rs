@@ -4,19 +4,19 @@
 use super::{
     AttributeChanges, Call, CheckItem, CopyOpts, DECODE_MAX_ELEMENTS, Disposition, ErrorName, Lane,
     MAX_CALL_BODY, MAX_ID, MAX_OFFSET, MAX_PATH, MAX_READ, MAX_READ_AHEAD, MAX_TIME_MS, MIN_TIME_MS, Message,
-    Status, TransferOpts, Value, WalkOpts, decode, decoder, is_valid_location_id, is_valid_token, lane_hint,
-    location_id,
+    Status, TransferOpts, Variant, WalkOpts, decode, decoder, is_valid_location_id, is_valid_token,
+    lane_hint, location_id,
 };
 use netvfs_bridge_proto::methods::{INTERFACE, METHODS, OBJECT_PATH};
 use std::collections::HashMap;
 use std::os::fd::AsFd as _;
 use zbus::export::serde::Serialize;
-use zbus::zvariant::{DynamicType, Fd, ObjectPath, Signature};
+use zbus::wire::{DynamicType, Fd, ObjectPath, Signature};
 
 const LOC: &str = "account:1";
 
 pub(crate) fn message<B: Serialize + DynamicType>(member: &str, body: &B) -> Message {
-    Message::method_call(OBJECT_PATH, member).unwrap().interface(INTERFACE).unwrap().build(body).unwrap()
+    Message::method_call(OBJECT_PATH, member).interface(INTERFACE).build(body).unwrap()
 }
 
 fn validate<B: Serialize + DynamicType>(member: &str, body: &B) -> Result<Call, Status> {
@@ -27,9 +27,9 @@ fn error<B: Serialize + DynamicType>(member: &str, body: &B) -> ErrorName {
     validate(member, body).unwrap_err().name
 }
 
-type Map<'a> = HashMap<&'a str, Value<'a>>;
+type Map<'a> = HashMap<&'a str, Variant<'a>>;
 
-fn map<'a>(pairs: &[(&'a str, Value<'a>)]) -> Map<'a> {
+fn map<'a>(pairs: &[(&'a str, Variant<'a>)]) -> Map<'a> {
     pairs.iter().map(|(k, v)| (*k, v.try_clone().unwrap())).collect()
 }
 
@@ -142,7 +142,7 @@ fn search_takes_a_text_and_a_limit() {
         panic!()
     };
     assert_eq!((loc.as_str(), path.as_bytes(), text.as_str(), limit), (LOC, &b"/Docs"[..], "tax 2026", 2000));
-    let limited = |n: i64| validate("Search", &(LOC, p, "x", map(&[("limit", Value::from(n))])));
+    let limited = |n: i64| validate("Search", &(LOC, p, "x", map(&[("limit", Variant::from(n))])));
     assert!(matches!(limited(1).unwrap(), Call::Search { limit: 1, .. }));
     assert!(matches!(limited(2000).unwrap(), Call::Search { limit: 2000, .. }));
     assert_eq!(limited(0).unwrap_err().message, "Option \"limit\" is out of range");
@@ -151,7 +151,7 @@ fn search_takes_a_text_and_a_limit() {
     assert_eq!(message_of(""), "Search needs a text");
     assert_eq!(message_of(&"x".repeat(257)), "Argument 2 is too long");
     assert!(validate("Search", &(LOC, p, "x".repeat(256), none())).is_ok());
-    let unknown = validate("Search", &(LOC, p, "x", map(&[("depth", Value::from(1i64))]))).unwrap_err();
+    let unknown = validate("Search", &(LOC, p, "x", map(&[("depth", Variant::from(1i64))]))).unwrap_err();
     assert_eq!(unknown.message, "Unknown option \"depth\"");
     assert_eq!(error("Search", &(LOC, &b"docs/../etc"[..], "x", none())), ErrorName::InvalidName);
     assert_eq!(validate("Search", &(LOC, p, "x", none())).unwrap().lane(), Lane::Bulk);
@@ -167,19 +167,18 @@ fn signatures_and_counts() {
     assert_eq!(error("Hello", &(ObjectPath::try_from("/x").unwrap(),)), ErrorName::ProtocolError);
     assert_eq!(error("Hello", &(Signature::try_from("s").unwrap(),)), ErrorName::ProtocolError);
     assert_eq!(error("Frobnicate", &()), ErrorName::Unsupported);
-    let nameless = Message::method_call(OBJECT_PATH, "Hello").unwrap().build(&("x",)).unwrap();
+    let nameless = Message::method_call(OBJECT_PATH, "Hello").build(&("x",)).unwrap();
     assert_eq!(decode(&nameless).unwrap().name(), "Hello");
     validate("Stat", &(LOC, b"a".as_slice(), true, "")).unwrap();
     assert_eq!(error("Download", &(LOC, b"a".as_slice(), 5i32, none())), ErrorName::ProtocolError);
     let fd = null_fd();
     let with_fd = message("Download", &(LOC, b"a".as_slice(), Fd::from(fd.as_fd()), none()));
-    let stripped = crate::sys::frame::message_from_frame(
-        with_fd.data().to_vec(),
-        vec![],
-        with_fd.data().context().endian(),
-    )
-    .unwrap();
-    let malformed = decode(&stripped).unwrap_err();
+    assert!(Message::from_parts(with_fd.data().to_vec(), &mut vec![]).is_err());
+    let mut bytes = message("Hello", &("x",)).data().to_vec();
+    let at = bytes.len() - 2;
+    assert_eq!(bytes[at], b'x');
+    bytes[at] = 0xff;
+    let malformed = decode(&Message::from_parts(bytes, &mut vec![]).unwrap()).unwrap_err();
     assert_eq!(malformed.name, ErrorName::ProtocolError);
     assert!(malformed.message.starts_with("Malformed arguments"), "{}", malformed.message);
 }
@@ -250,26 +249,26 @@ fn numbers() {
 fn attribute_options() {
     let p = b"a".as_slice();
     let opts = map(&[
-        ("mode", Value::from(0o644i32)),
-        ("mtimeMs", Value::from(1000i64)),
-        ("atimeMs", Value::from(7u8)),
+        ("mode", Variant::from(0o644i32)),
+        ("mtimeMs", Variant::from(1000i64)),
+        ("atimeMs", Variant::from(7u8)),
     ]);
     let Call::SetAttributes { changes, .. } = validate("SetAttributes", &(LOC, p, opts)).unwrap() else {
         panic!()
     };
     assert_eq!(changes, AttributeChanges { mode: Some(0o644), mtime_ms: Some(1000), atime_ms: Some(7) });
     let refuse =
-        |pairs: &[(&str, Value<'_>)]| validate("SetAttributes", &(LOC, p, map(pairs))).unwrap_err().message;
-    assert_eq!(refuse(&[("mode", Value::from(0o10000i32))]), "Option \"mode\" is out of range");
-    assert_eq!(refuse(&[("mode", Value::from(-1i32))]), "Option \"mode\" is out of range");
-    assert_eq!(refuse(&[("mode", Value::from("644"))]), "Option \"mode\" must be an integer");
-    assert_eq!(refuse(&[("owner", Value::from(1i32))]), "Unknown option \"owner\"");
-    assert_eq!(refuse(&[("mtimeMs", Value::from(MAX_TIME_MS + 1))]), "Option \"mtimeMs\" is out of range");
-    assert_eq!(refuse(&[("atimeMs", Value::from(MIN_TIME_MS - 1))]), "Option \"atimeMs\" is out of range");
+        |pairs: &[(&str, Variant<'_>)]| validate("SetAttributes", &(LOC, p, map(pairs))).unwrap_err().message;
+    assert_eq!(refuse(&[("mode", Variant::from(0o10000i32))]), "Option \"mode\" is out of range");
+    assert_eq!(refuse(&[("mode", Variant::from(-1i32))]), "Option \"mode\" is out of range");
+    assert_eq!(refuse(&[("mode", Variant::from("644"))]), "Option \"mode\" must be an integer");
+    assert_eq!(refuse(&[("owner", Variant::from(1i32))]), "Unknown option \"owner\"");
+    assert_eq!(refuse(&[("mtimeMs", Variant::from(MAX_TIME_MS + 1))]), "Option \"mtimeMs\" is out of range");
+    assert_eq!(refuse(&[("atimeMs", Variant::from(MIN_TIME_MS - 1))]), "Option \"atimeMs\" is out of range");
     let edges = map(&[
-        ("mode", Value::Value(Box::new(Value::Value(Box::new(Value::from(0o7777u16)))))),
-        ("mtimeMs", Value::from(MIN_TIME_MS)),
-        ("atimeMs", Value::from(u64::try_from(MAX_TIME_MS).unwrap())),
+        ("mode", Variant::Variant(Box::new(Variant::Variant(Box::new(Variant::from(0o7777u16)))))),
+        ("mtimeMs", Variant::from(MIN_TIME_MS)),
+        ("atimeMs", Variant::from(u64::try_from(MAX_TIME_MS).unwrap())),
     ]);
     let Call::SetAttributes { changes, .. } = validate("SetAttributes", &(LOC, p, edges)).unwrap() else {
         panic!()
@@ -278,15 +277,18 @@ fn attribute_options() {
         changes,
         AttributeChanges { mode: Some(0o7777), mtime_ms: Some(MIN_TIME_MS), atime_ms: Some(MAX_TIME_MS) }
     );
-    assert_eq!(refuse(&[("mode", Value::from(u64::MAX))]), "Option \"mode\" must be an integer");
-    assert_eq!(refuse(&[("mode", Value::from(true))]), "Option \"mode\" must be an integer");
-    assert_eq!(refuse(&[("mode", Value::from(-1i16))]), "Option \"mode\" is out of range");
-    let small = validate("SetAttributes", &(LOC, p, map(&[("mode", Value::from(0o644i16))]))).unwrap();
+    assert_eq!(refuse(&[("mode", Variant::from(u64::MAX))]), "Option \"mode\" must be an integer");
+    assert_eq!(refuse(&[("mode", Variant::from(true))]), "Option \"mode\" must be an integer");
+    assert_eq!(refuse(&[("mode", Variant::from(-1i16))]), "Option \"mode\" is out of range");
+    let small = validate("SetAttributes", &(LOC, p, map(&[("mode", Variant::from(0o644i16))]))).unwrap();
     assert!(matches!(small, Call::SetAttributes { changes: AttributeChanges { mode: Some(0o644), .. }, .. }));
-    assert_eq!(refuse(&[("zzz", Value::from(1i32)), ("aaa", Value::from(1i32))]), "Unknown option \"aaa\"");
+    assert_eq!(
+        refuse(&[("zzz", Variant::from(1i32)), ("aaa", Variant::from(1i32))]),
+        "Unknown option \"aaa\""
+    );
     let long_key = "k".repeat(300);
     assert_eq!(
-        refuse(&[(long_key.as_str(), Value::from(1i32))]),
+        refuse(&[(long_key.as_str(), Variant::from(1i32))]),
         format!("Unknown option \"{}\"", "k".repeat(256))
     );
 }
@@ -297,12 +299,12 @@ fn transfer_options() {
     let file = null_fd();
     let fd = || Fd::from(file.as_fd());
     let upload = map(&[
-        ("offset", Value::from(10i64)),
-        ("size", Value::from(5i64)),
-        ("disposition", Value::from("resume")),
-        ("createMode", Value::from(0o600i32)),
-        ("lane", Value::from("stream")),
-        ("mtimeMs", Value::from(99i64)),
+        ("offset", Variant::from(10i64)),
+        ("size", Variant::from(5i64)),
+        ("disposition", Variant::from("resume")),
+        ("createMode", Variant::from(0o600i32)),
+        ("lane", Variant::from("stream")),
+        ("mtimeMs", Variant::from(99i64)),
     ]);
     let Call::Upload { opts, lane, .. } = validate("Upload", &(LOC, p, fd(), upload)).unwrap() else {
         panic!()
@@ -319,58 +321,59 @@ fn transfer_options() {
     );
     assert_eq!(lane, Lane::Stream);
     let upload_err =
-        |pairs: &[(&str, Value<'_>)]| validate("Upload", &(LOC, p, fd(), map(pairs))).unwrap_err().message;
-    let download_err =
-        |pairs: &[(&str, Value<'_>)]| validate("Download", &(LOC, p, fd(), map(pairs))).unwrap_err().message;
-    assert_eq!(upload_err(&[("disposition", Value::from("resume"))]), "Resume needs an offset");
+        |pairs: &[(&str, Variant<'_>)]| validate("Upload", &(LOC, p, fd(), map(pairs))).unwrap_err().message;
+    let download_err = |pairs: &[(&str, Variant<'_>)]| {
+        validate("Download", &(LOC, p, fd(), map(pairs))).unwrap_err().message
+    };
+    assert_eq!(upload_err(&[("disposition", Variant::from("resume"))]), "Resume needs an offset");
     assert_eq!(
-        upload_err(&[("disposition", Value::from("append"))]),
+        upload_err(&[("disposition", Variant::from("append"))]),
         "Option \"disposition\" must be create, truncate or resume"
     );
     assert_eq!(
-        upload_err(&[("disposition", Value::from(1i32))]),
+        upload_err(&[("disposition", Variant::from(1i32))]),
         "Option \"disposition\" must be create, truncate or resume"
     );
-    assert_eq!(upload_err(&[("size", Value::from(-2i64))]), "Option \"size\" is out of range");
-    assert_eq!(upload_err(&[("offset", Value::from(-1i64))]), "Option \"offset\" is out of range");
-    assert_eq!(upload_err(&[("offset", Value::from(MAX_OFFSET + 1))]), "Option \"offset\" is out of range");
-    assert_eq!(upload_err(&[("size", Value::from(MAX_OFFSET + 1))]), "Option \"size\" is out of range");
-    assert_eq!(upload_err(&[("lane", Value::from(1i32))]), "Option \"lane\" must be a string");
-    assert_eq!(upload_err(&[("lane", Value::from("fast"))]), "Unknown lane");
+    assert_eq!(upload_err(&[("size", Variant::from(-2i64))]), "Option \"size\" is out of range");
+    assert_eq!(upload_err(&[("offset", Variant::from(-1i64))]), "Option \"offset\" is out of range");
+    assert_eq!(upload_err(&[("offset", Variant::from(MAX_OFFSET + 1))]), "Option \"offset\" is out of range");
+    assert_eq!(upload_err(&[("size", Variant::from(MAX_OFFSET + 1))]), "Option \"size\" is out of range");
+    assert_eq!(upload_err(&[("lane", Variant::from(1i32))]), "Option \"lane\" must be a string");
+    assert_eq!(upload_err(&[("lane", Variant::from("fast"))]), "Unknown lane");
     assert_eq!(
-        upload_err(&[("createMode", Value::from(0o10000i32))]),
+        upload_err(&[("createMode", Variant::from(0o10000i32))]),
         "Option \"createMode\" is out of range"
     );
     assert_eq!(
-        upload_err(&[("mtimeMs", Value::from(MAX_TIME_MS + 1))]),
+        upload_err(&[("mtimeMs", Variant::from(MAX_TIME_MS + 1))]),
         "Option \"mtimeMs\" is out of range"
     );
     let truncate = map(&[
-        ("disposition", Value::from("truncate")),
-        ("size", Value::from(-1i64)),
-        ("lane", Value::from("")),
+        ("disposition", Variant::from("truncate")),
+        ("size", Variant::from(-1i64)),
+        ("lane", Variant::from("")),
     ]);
     let Call::Upload { opts, lane, .. } = validate("Upload", &(LOC, p, fd(), truncate)).unwrap() else {
         panic!()
     };
     assert_eq!((opts.disposition, opts.size, lane), (Disposition::Truncate, -1, Lane::Bulk));
-    let create = map(&[("disposition", Value::from("create"))]);
+    let create = map(&[("disposition", Variant::from("create"))]);
     let Call::Upload { opts, .. } = validate("Upload", &(LOC, p, fd(), create)).unwrap() else { panic!() };
     assert_eq!(opts, TransferOpts::default());
     for key in ["createMode", "disposition", "mtimeMs"] {
-        assert_eq!(download_err(&[(key, Value::from(0o600i32))]), format!("Unknown option \"{key}\""));
+        assert_eq!(download_err(&[(key, Variant::from(0o600i32))]), format!("Unknown option \"{key}\""));
     }
     let Call::Download { opts, lane, .. } = validate(
         "Download",
-        &(LOC, p, fd(), map(&[("offset", Value::from(7u32)), ("size", Value::from(3u8))])),
+        &(LOC, p, fd(), map(&[("offset", Variant::from(7u32)), ("size", Variant::from(3u8))])),
     )
     .unwrap() else {
         panic!()
     };
     assert_eq!((opts.offset, opts.size, lane), (7, 3, Lane::Bulk));
-    assert_eq!(download_err(&[("offset", Value::from(u64::MAX))]), "Option \"offset\" must be an integer");
+    assert_eq!(download_err(&[("offset", Variant::from(u64::MAX))]), "Option \"offset\" must be an integer");
     let Call::Download { lane, .. } =
-        validate("Download", &(LOC, p, fd(), map(&[("lane", Value::from("interactive"))]))).unwrap()
+        validate("Download", &(LOC, p, fd(), map(&[("lane", Variant::from("interactive"))]))).unwrap()
     else {
         panic!()
     };
@@ -381,42 +384,43 @@ fn transfer_options() {
 fn tree_options() {
     let p = b"".as_slice();
     let walk = map(&[
-        ("maxDepth", Value::from(3i32)),
-        ("followSymlinks", Value::from(true)),
-        ("postOrder", Value::from(true)),
+        ("maxDepth", Variant::from(3i32)),
+        ("followSymlinks", Variant::from(true)),
+        ("postOrder", Variant::from(true)),
     ]);
     let Call::Walk { opts, .. } = validate("Walk", &(LOC, p, walk)).unwrap() else { panic!() };
     assert_eq!(opts, WalkOpts { max_depth: 3, follow_symlinks: true, post_order: true });
     let Call::Walk { opts, .. } = validate("Walk", &(LOC, p, none())).unwrap() else { panic!() };
     assert_eq!(opts, WalkOpts::default());
-    let walk_err = |pairs: &[(&str, Value<'_>)]| validate("Walk", &(LOC, p, map(pairs))).unwrap_err().message;
-    assert_eq!(walk_err(&[("maxDepth", Value::from(5000i32))]), "Option \"maxDepth\" is out of range");
-    assert_eq!(walk_err(&[("maxDepth", Value::from(-2i32))]), "Option \"maxDepth\" is out of range");
-    assert!(validate("Walk", &(LOC, p, map(&[("maxDepth", Value::from(4096i32))]))).is_ok());
-    assert!(validate("Walk", &(LOC, p, map(&[("maxDepth", Value::from(-1i32))]))).is_ok());
+    let walk_err =
+        |pairs: &[(&str, Variant<'_>)]| validate("Walk", &(LOC, p, map(pairs))).unwrap_err().message;
+    assert_eq!(walk_err(&[("maxDepth", Variant::from(5000i32))]), "Option \"maxDepth\" is out of range");
+    assert_eq!(walk_err(&[("maxDepth", Variant::from(-2i32))]), "Option \"maxDepth\" is out of range");
+    assert!(validate("Walk", &(LOC, p, map(&[("maxDepth", Variant::from(4096i32))]))).is_ok());
+    assert!(validate("Walk", &(LOC, p, map(&[("maxDepth", Variant::from(-1i32))]))).is_ok());
     assert_eq!(
-        walk_err(&[("followSymlinks", Value::from(1i32))]),
+        walk_err(&[("followSymlinks", Variant::from(1i32))]),
         "Option \"followSymlinks\" must be a boolean"
     );
-    assert_eq!(walk_err(&[("postOrder", Value::from("yes"))]), "Option \"postOrder\" must be a boolean");
-    assert_eq!(walk_err(&[("depth", Value::from(1i32))]), "Unknown option \"depth\"");
+    assert_eq!(walk_err(&[("postOrder", Variant::from("yes"))]), "Option \"postOrder\" must be a boolean");
+    assert_eq!(walk_err(&[("depth", Variant::from(1i32))]), "Unknown option \"depth\"");
 
-    let copy = map(&[("recursive", Value::from(true)), ("replace", Value::from(true))]);
+    let copy = map(&[("recursive", Variant::from(true)), ("replace", Variant::from(true))]);
     let Call::ServerCopy { opts, .. } =
         validate("ServerCopy", &(LOC, b"a".as_slice(), b"b".as_slice(), copy)).unwrap()
     else {
         panic!()
     };
     assert_eq!(opts, CopyOpts { recursive: true, replace: true });
-    let copy_err = |pairs: &[(&str, Value<'_>)]| {
+    let copy_err = |pairs: &[(&str, Variant<'_>)]| {
         validate("ServerCopy", &(LOC, b"a".as_slice(), b"b".as_slice(), map(pairs))).unwrap_err().message
     };
-    assert_eq!(copy_err(&[("recursive", Value::from(1i32))]), "Option \"recursive\" must be a boolean");
-    assert_eq!(copy_err(&[("replace", Value::from(1i32))]), "Option \"replace\" must be a boolean");
-    assert_eq!(copy_err(&[("force", Value::from(true))]), "Unknown option \"force\"");
+    assert_eq!(copy_err(&[("recursive", Variant::from(1i32))]), "Option \"recursive\" must be a boolean");
+    assert_eq!(copy_err(&[("replace", Variant::from(1i32))]), "Option \"replace\" must be a boolean");
+    assert_eq!(copy_err(&[("force", Variant::from(true))]), "Unknown option \"force\"");
     let Call::CopyAcross { loc, dest_loc, dest_path, opts, .. } = validate(
         "CopyAcross",
-        &(LOC, b"a".as_slice(), "account:2", b"b/".as_slice(), map(&[("replace", Value::from(true))])),
+        &(LOC, b"a".as_slice(), "account:2", b"b/".as_slice(), map(&[("replace", Variant::from(true))])),
     )
     .unwrap() else {
         panic!()
@@ -509,7 +513,7 @@ fn identifiers() {
 #[test]
 fn body_size_limit() {
     let p = b"a".as_slice();
-    let bytes = |n: usize| map(&[("mode", Value::from(vec![1u8; n]))]);
+    let bytes = |n: usize| map(&[("mode", Variant::from(vec![1u8; n]))]);
     let at_limit = message("SetAttributes", &(LOC, p, bytes(1)));
     let overhead = at_limit.body().len() - 1;
     let fits = validate("SetAttributes", &(LOC, p, bytes(MAX_CALL_BODY - overhead))).unwrap_err();
@@ -518,18 +522,18 @@ fn body_size_limit() {
     assert_eq!((over.name, over.message.as_str()), (ErrorName::ProtocolError, "Arguments too large"));
 }
 
-fn six_levels() -> Value<'static> {
-    Value::from(vec![vec![vec![vec![vec![vec![1i32]]]]]])
+fn six_levels() -> Variant<'static> {
+    Variant::from(vec![vec![vec![vec![vec![vec![1i32]]]]]])
 }
 
-fn seven_levels() -> Value<'static> {
-    Value::from(vec![vec![vec![vec![vec![vec![vec![1i32]]]]]]])
+fn seven_levels() -> Variant<'static> {
+    Variant::from(vec![vec![vec![vec![vec![vec![vec![1i32]]]]]]])
 }
 
 #[test]
 fn variant_depth_and_element_limits() {
     let p = b"a".as_slice();
-    let opts = |v: Value<'static>| map(&[("mode", v)]);
+    let opts = |v: Variant<'static>| map(&[("mode", v)]);
     assert_eq!(
         validate("SetAttributes", &(LOC, p, opts(six_levels()))).unwrap_err().message,
         "Option \"mode\" must be an integer"
@@ -538,45 +542,45 @@ fn variant_depth_and_element_limits() {
         validate("SetAttributes", &(LOC, p, opts(seven_levels()))).unwrap_err().message,
         "Argument too complex"
     );
-    let mut deep_variant = Value::from(1i32);
+    let mut deep_variant = Variant::from(1i32);
     for _ in 0..7 {
-        deep_variant = Value::Value(Box::new(deep_variant));
+        deep_variant = Variant::Variant(Box::new(deep_variant));
     }
     assert_eq!(
         validate("SetAttributes", &(LOC, p, opts(deep_variant))).unwrap_err().message,
         "Argument too complex"
     );
-    let mut ok_variant = Value::from(0o644i32);
+    let mut ok_variant = Variant::from(0o644i32);
     for _ in 0..5 {
-        ok_variant = Value::Value(Box::new(ok_variant));
+        ok_variant = Variant::Variant(Box::new(ok_variant));
     }
     assert!(validate("SetAttributes", &(LOC, p, opts(ok_variant))).is_ok());
-    let many = Value::from(vec![1i32; DECODE_MAX_ELEMENTS + 1]);
+    let many = Variant::from(vec![1i32; DECODE_MAX_ELEMENTS + 1]);
     assert_eq!(validate("SetAttributes", &(LOC, p, opts(many))).unwrap_err().message, "Argument too complex");
-    let fits = Value::from(vec![1i32; DECODE_MAX_ELEMENTS]);
+    let fits = Variant::from(vec![1i32; DECODE_MAX_ELEMENTS]);
     assert_eq!(
         validate("SetAttributes", &(LOC, p, opts(fits))).unwrap_err().message,
         "Option \"mode\" must be an integer"
     );
-    let bytes = Value::from(vec![1u8; DECODE_MAX_ELEMENTS + 1]);
+    let bytes = Variant::from(vec![1u8; DECODE_MAX_ELEMENTS + 1]);
     assert_eq!(
         validate("SetAttributes", &(LOC, p, opts(bytes))).unwrap_err().message,
         "Option \"mode\" must be an integer"
     );
     let dict: HashMap<String, i32> = (0..=DECODE_MAX_ELEMENTS).map(|i| (i.to_string(), 1)).collect();
     assert_eq!(
-        validate("SetAttributes", &(LOC, p, opts(Value::from(dict)))).unwrap_err().message,
+        validate("SetAttributes", &(LOC, p, opts(Variant::from(dict)))).unwrap_err().message,
         "Argument too complex"
     );
-    let structure = Value::from((1i32, six_levels()));
+    let structure = Variant::from((1i32, six_levels()));
     assert_eq!(
         validate("SetAttributes", &(LOC, p, opts(structure))).unwrap_err().message,
         "Argument too complex"
     );
     let names: Vec<String> = (0..=DECODE_MAX_ELEMENTS).map(|i| i.to_string()).collect();
-    let keys: Map<'_> = names.iter().map(|k| (k.as_str(), Value::from(1i32))).collect();
+    let keys: Map<'_> = names.iter().map(|k| (k.as_str(), Variant::from(1i32))).collect();
     assert_eq!(validate("SetAttributes", &(LOC, p, keys)).unwrap_err().message, "Argument too complex");
-    let keys: Map<'_> = names[1..].iter().map(|k| (k.as_str(), Value::from(1i32))).collect();
+    let keys: Map<'_> = names[1..].iter().map(|k| (k.as_str(), Variant::from(1i32))).collect();
     assert_eq!(keys.len(), DECODE_MAX_ELEMENTS);
     assert!(validate("SetAttributes", &(LOC, p, keys)).unwrap_err().message.starts_with("Unknown option"));
 }

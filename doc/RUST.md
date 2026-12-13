@@ -32,25 +32,22 @@ Rest is C++.
 | `rust/netvfs-faults/` | tests only, never shipped: `lib.rs` TCP proxy that stalls, resets, half-closes or paces connections at byte counts; `matrix.rs` fault cases over any `Backend` (no mutants: runs only from backend crates' tests), `matrix/verdict.rs` what holds for every outcome; `Blackhole`: loopback address that never answers a connect |
 | `src/bridge/rust/rust.pro`, `src/backends/rs/rs.pro` | qmake targets running cargo |
 | `rust/fuzz/` | cargo-fuzz targets (nightly, outside workspace) |
-| `rust/vendor/ssh-key/`, `rust/vendor/picky-asn1-der/` | patched copies, outside workspace |
 
 ## Dependencies
 
 Why each is here; new one → line here.
 
 - `libc`: syscalls. `rusqlite` (system libsqlite3, not bundled): helper's database.
-- `zbus` 5 (`tokio`, `p2p`; bridge also `bus-impl`), `tokio`, `futures-lite` (in zbus's tree): bridge and protocol crate.
+- `zbus` 6 (`tokio`, `p2p`; bridge also `bus-impl`, protocol crate also `proxy`, its `fake` also `service`), `tokio`, `futures-lite` (in zbus's tree): bridge and protocol crate. zbus 6 has no tokio socket: bridge's own halves (`server/stream`, `sys/socket`), bytes and descriptors in one `recvmsg`/`sendmsg`.
 - `serde`: protocol crate. `serde_json`, `sha2`: test-only features (`fake`, `testing`).
 - `zeroize`: secrets.
-- `russh` exactly 0.65.1 (default features off, `ring`, `rsa`): SSH transport; netvfs links no OpenSSL. Pins RustCrypto pre-releases: bump as one unit. `data-encoding`, `pkcs8` (in russh's tree): key files; encrypted PKCS#8 PEM decoded here, parameters checked, same DER to russh's `decode_pkcs8`.
-- `ssh-key` 0.7.0-rc.11 from `rust/vendor/ssh-key`: one line changed, ECDSA private scalar shorter than field size left-padded (OpenSSH stores ~1 in 256 P-256 keys with 31 bytes). `README.netvfs.md` there: checksum, diff.
-- `sspi` 0.23 (default features off): NTLMv2 in SPNEGO, incl. RC4 of NTLM key exchange. No Kerberos.
-- `picky-asn1-der` 0.5.7 from `rust/vendor/picky-asn1-der`: one line changed, `checked_add` on raw DER length so near-`usize::MAX` length is `TruncatedData`. `README.netvfs.md` there.
+- `russh` exactly 0.66.1 (default features off; `ring`, `kex-mlkem`, `key-ecdsa`, `key-rsa`, `key-encryption`, `cipher-aes-gcm`: what `policy.rs` offers and key files need): SSH transport; netvfs links no OpenSSL. Pins RustCrypto pre-releases shared with `sspi`: bump both as one unit. `data-encoding`, `pkcs8` (in russh's tree): key files; encrypted PKCS#8 PEM decoded here, parameters checked, same DER to russh's `decode_pkcs8`.
+- `sspi` 0.24 (default features off): NTLMv2 in SPNEGO, incl. RC4 of NTLM key exchange. No Kerberos. `secrecy` (in its tree): its session key type.
 - `rustls` 0.23 (default features off, `ring`, `std`; TLS 1.2 code not built), `tokio-rustls`, `rustls-webpki` (certificate checks, SPKI): TLS for WebDAV and FTPS. `rustls-native-certs`: system CA store (`/etc/pki`, `SSL_CERT_FILE`). No OpenSSL. `der` 0.8 (in russh's tree): SPKI of a certificate webpki refuses (X.509 v1, unknown critical extension), for its pin; name and expiry of an untrusted certificate, for trust prompt.
 - `hyper` 1 (`client`, `http1`), `hyper-util` (`tokio`), `http`, `http-body`, `http-body-util`, `bytes`, `httpdate`: WebDAV's HTTP/1.1; no HTTP/2, no redirects followed. `quick-xml` 0.42 (`async-tokio`): multistatus parser, reads answer as it arrives (no DTD, own caps).
 - `aes`, `aes-gcm`, `cmac`, `hmac`, `sha2`, `getrandom`: SMB 3.1.1 crypto, only in `netvfs-smb`'s `crypto.rs` (fence: `tools/ci/check-crypto-fence.sh`). `md-5`, `rc4`: one test.
 
-Vendored copies: patched via `[patch.crates-io]` in `rust/Cargo.toml` and `rust/fuzz/Cargo.toml`; outside fmt, clippy, tests, mutants, Sonar, coverage. `rust/deny.toml`: second versions of `syn`, `getrandom`, `sha3`, `base64`, `generic-array`, each with reason.
+`rust/deny.toml`: second versions of `syn`, `getrandom`, each with reason; no advisory ignored. `icu_provider` banned: `idna_adapter` held at 1.1 (plain `cargo update` moves it to 1.2, about 20 ICU crates more), so update with `-p`.
 
 ## Toolchain
 

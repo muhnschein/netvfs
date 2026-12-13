@@ -16,9 +16,7 @@ fuzz_target!(|data: &[u8]| {
     } else {
         (method.input, rest)
     };
-    let Ok(builder) = Message::method_call(OBJECT_PATH, method.name).and_then(|b| b.interface(INTERFACE)) else {
-        return;
-    };
+    let builder = Message::method_call(OBJECT_PATH, method.name).interface(INTERFACE);
     let Ok(message) = (unsafe { builder.build_raw_body(body, signature, Vec::new()) }) else { return };
     let _ = decode(&message);
 });

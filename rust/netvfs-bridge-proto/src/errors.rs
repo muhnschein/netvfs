@@ -6,7 +6,7 @@ use crate::wire::{value_i64, value_str};
 use std::collections::HashMap;
 use std::fmt;
 use zbus::DBusError as _;
-use zbus::zvariant::OwnedValue;
+use zbus::wire::OwnedVariant;
 
 pub use netvfs_vfs::status::{ERROR_PREFIX, ErrorName};
 
@@ -95,7 +95,7 @@ impl BridgeError {
     /// Builds the error of `ListDone` / `JobFinished`, where the error is a
     /// bare name and an empty name means success.
     #[must_use]
-    pub fn from_bare(name: &str, message: &str, extra: &HashMap<String, OwnedValue>) -> Option<Self> {
+    pub fn from_bare(name: &str, message: &str, extra: &HashMap<String, OwnedVariant>) -> Option<Self> {
         if name.is_empty() {
             return None;
         }
@@ -110,7 +110,7 @@ impl BridgeError {
         })
     }
 
-    fn from_method_error(name: &str, desc: Option<String>, extra: &HashMap<String, OwnedValue>) -> Self {
+    fn from_method_error(name: &str, desc: Option<String>, extra: &HashMap<String, OwnedVariant>) -> Self {
         let message = desc.unwrap_or_default();
         match name {
             INVALID_ARGS => Self::InvalidArgs(message),
@@ -134,7 +134,7 @@ impl From<zbus::Error> for BridgeError {
             zbus::Error::MethodError(name, desc, msg) => {
                 let extra = msg
                     .body()
-                    .deserialize_unchecked::<(String, HashMap<String, OwnedValue>)>()
+                    .deserialize_ignore_signature::<(String, HashMap<String, OwnedVariant>)>()
                     .map(|(_, extra)| extra)
                     .unwrap_or_default();
                 Self::from_method_error(name.as_str(), desc, &extra)
@@ -143,9 +143,18 @@ impl From<zbus::Error> for BridgeError {
                 let desc = e.description().map(str::to_owned);
                 Self::from_method_error(e.name().as_str(), desc, &HashMap::new())
             }
-            zbus::Error::Variant(_) | zbus::Error::InvalidReply | zbus::Error::ExcessData => {
-                Self::Protocol(err.to_string())
-            }
+            zbus::Error::IncorrectType
+            | zbus::Error::Utf8(_)
+            | zbus::Error::PaddingNot0(_)
+            | zbus::Error::UnknownFd
+            | zbus::Error::SignatureMismatch(..)
+            | zbus::Error::OutOfBounds
+            | zbus::Error::MaxDepthExceeded(_)
+            | zbus::Error::SignatureParse(_)
+            | zbus::Error::EmptyStructure
+            | zbus::Error::InvalidObjectPath
+            | zbus::Error::InvalidReply
+            | zbus::Error::ExcessData => Self::Protocol(err.to_string()),
             other => Self::Disconnected(other.to_string()),
         }
     }
@@ -160,10 +169,10 @@ impl From<std::io::Error> for BridgeError {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use zbus::zvariant::Value;
+    use zbus::wire::Variant;
 
-    fn extra(pairs: Vec<(&str, Value<'static>)>) -> HashMap<String, OwnedValue> {
-        pairs.into_iter().map(|(k, v)| (k.to_owned(), OwnedValue::try_from(v).unwrap())).collect()
+    fn extra(pairs: Vec<(&str, Variant<'static>)>) -> HashMap<String, OwnedVariant> {
+        pairs.into_iter().map(|(k, v)| (k.to_owned(), OwnedVariant::try_from(v).unwrap())).collect()
     }
 
     #[test]
@@ -172,7 +181,7 @@ mod tests {
         let e = BridgeError::from_bare(
             "RateLimited",
             "slow down",
-            &extra(vec![("detail", Value::from("429")), ("retryAfterMs", Value::from(1500i64))]),
+            &extra(vec![("detail", Variant::from("429")), ("retryAfterMs", Variant::from(1500i64))]),
         )
         .unwrap();
         assert_eq!(e.netvfs_name(), Some("RateLimited"));
@@ -191,8 +200,8 @@ mod tests {
 
     #[test]
     fn negative_retry_is_ignored() {
-        let e =
-            BridgeError::from_bare("Locked", "", &extra(vec![("retryAfterMs", Value::from(-1i64))])).unwrap();
+        let e = BridgeError::from_bare("Locked", "", &extra(vec![("retryAfterMs", Variant::from(-1i64))]))
+            .unwrap();
         assert!(matches!(e, BridgeError::Remote { retry_after_ms: None, .. }));
     }
 

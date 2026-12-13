@@ -59,7 +59,11 @@ fn challenge() -> Vec<u8> {
 }
 
 fn account() -> Account {
-    Account::User { user: "User".into(), domain: "Domain".into(), password: Zeroizing::new("Password".into()) }
+    Account::User {
+        user: "User".into(),
+        domain: "Domain".into(),
+        password: Zeroizing::new("Password".into()),
+    }
 }
 
 fuzz_target!(|data: &[u8]| {

@@ -18,7 +18,7 @@ use std::sync::{Arc, Mutex, PoisonError};
 use std::time::Duration;
 use tokio::sync::Notify;
 use zbus::message::Type as MessageType;
-use zbus::zvariant::{Array, Dict, Signature, Structure, StructureBuilder, Value};
+use zbus::wire::{Array, Dict, Signature, Structure, StructureBuilder, Variant};
 
 const STEP_TIMEOUT: Duration = Duration::from_secs(5);
 /// The one account the sequences run against: provider `fake`, name
@@ -272,16 +272,18 @@ fn number<T: TryFrom<i64>>(t: &str, v: &Json) -> Result<T, String> {
     T::try_from(n).map_err(|_e| format!("{n} does not fit {t}"))
 }
 
-fn encode(t: &str, v: &Json) -> Result<Value<'static>, String> {
+fn encode(t: &str, v: &Json) -> Result<Variant<'static>, String> {
     let mut chars = t.chars();
     Ok(match chars.next() {
-        Some('y') => Value::U8(number(t, v)?),
-        Some('q') => Value::U16(number(t, v)?),
-        Some('u') => Value::U32(number(t, v)?),
-        Some('i') => Value::I32(number(t, v)?),
-        Some('x') => Value::I64(number(t, v)?),
-        Some('b') => Value::Bool(v.as_bool().ok_or_else(|| format!("expected a boolean, got {v}"))?),
-        Some('s') => Value::from(v.as_str().ok_or_else(|| format!("expected a string, got {v}"))?.to_owned()),
+        Some('y') => Variant::U8(number(t, v)?),
+        Some('q') => Variant::U16(number(t, v)?),
+        Some('u') => Variant::U32(number(t, v)?),
+        Some('i') => Variant::I32(number(t, v)?),
+        Some('x') => Variant::I64(number(t, v)?),
+        Some('b') => Variant::Bool(v.as_bool().ok_or_else(|| format!("expected a boolean, got {v}"))?),
+        Some('s') => {
+            Variant::from(v.as_str().ok_or_else(|| format!("expected a string, got {v}"))?.to_owned())
+        }
         Some('a') => encode_array(chars.as_str(), v)?,
         Some('(') => {
             let inner = chars.as_str().strip_suffix(')').ok_or_else(|| format!("bad struct {t}"))?;
@@ -292,15 +294,15 @@ fn encode(t: &str, v: &Json) -> Result<Value<'static>, String> {
             for (ft, item) in fields.iter().zip(items) {
                 b = b.append_field(encode(ft, item)?);
             }
-            Value::Structure(b.build().map_err(|e| e.to_string())?)
+            Variant::Structure(b.build().map_err(|e| e.to_string())?)
         }
         _ => return Err(format!("unsupported type {t}")),
     })
 }
 
-fn encode_array(elem: &str, v: &Json) -> Result<Value<'static>, String> {
+fn encode_array(elem: &str, v: &Json) -> Result<Variant<'static>, String> {
     if elem == "y" {
-        return Ok(Value::from(bytes_of(v)?));
+        return Ok(Variant::from(bytes_of(v)?));
     }
     if elem.starts_with('{') {
         if elem == "{sv}" {
@@ -313,10 +315,10 @@ fn encode_array(elem: &str, v: &Json) -> Result<Value<'static>, String> {
     for item in v.as_array().ok_or_else(|| format!("expected an array, got {v}"))? {
         arr.append(encode(elem, item)?).map_err(|e| e.to_string())?;
     }
-    Ok(Value::Array(arr))
+    Ok(Variant::Array(arr))
 }
 
-fn encode_dict(v: &Json) -> Result<Value<'static>, String> {
+fn encode_dict(v: &Json) -> Result<Variant<'static>, String> {
     let obj = v.as_object().ok_or_else(|| format!("expected an object, got {v}"))?;
     let mut dict = Dict::new(&Signature::Str, &Signature::Variant);
     for (k, item) in obj {
@@ -326,9 +328,10 @@ fn encode_dict(v: &Json) -> Result<Value<'static>, String> {
             Json::String(_) => encode("s", item)?,
             other => return Err(format!("unsupported option value {other}")),
         };
-        dict.append(Value::from(k.clone()), Value::Value(Box::new(inner))).map_err(|e| e.to_string())?;
+        dict.append(Variant::from(k.clone()), Variant::Variant(Box::new(inner)))
+            .map_err(|e| e.to_string())?;
     }
-    Ok(Value::Dict(dict))
+    Ok(Variant::Dict(dict))
 }
 
 fn hex(bytes: &[u8]) -> String {
@@ -339,31 +342,31 @@ fn hex(bytes: &[u8]) -> String {
     out
 }
 
-fn decode(v: &Value<'_>) -> Json {
+fn decode(v: &Variant<'_>) -> Json {
     match v {
-        Value::U8(n) => json!(n),
-        Value::Bool(b) => json!(b),
-        Value::I16(n) => json!(n),
-        Value::U16(n) => json!(n),
-        Value::I32(n) => json!(n),
-        Value::U32(n) => json!(n),
-        Value::I64(n) => json!(n),
-        Value::U64(n) => json!(n),
-        Value::F64(n) => json!(n),
-        Value::Str(s) => json!(s.as_str()),
-        Value::Signature(s) => json!(s.to_string()),
-        Value::ObjectPath(p) => json!(p.as_str()),
-        Value::Value(inner) => decode(inner),
-        Value::Array(a) => {
+        Variant::U8(n) => json!(n),
+        Variant::Bool(b) => json!(b),
+        Variant::I16(n) => json!(n),
+        Variant::U16(n) => json!(n),
+        Variant::I32(n) => json!(n),
+        Variant::U32(n) => json!(n),
+        Variant::I64(n) => json!(n),
+        Variant::U64(n) => json!(n),
+        Variant::F64(n) => json!(n),
+        Variant::Str(s) => json!(s.as_str()),
+        Variant::Signature(s) => json!(s.to_string()),
+        Variant::ObjectPath(p) => json!(p.as_str()),
+        Variant::Variant(inner) => decode(inner),
+        Variant::Array(a) => {
             if *a.element_signature() == Signature::U8 {
                 let bytes: Vec<u8> =
-                    a.iter().filter_map(|b| if let Value::U8(n) = b { Some(*n) } else { None }).collect();
+                    a.iter().filter_map(|b| if let Variant::U8(n) = b { Some(*n) } else { None }).collect();
                 json!({ "hex": hex(&bytes) })
             } else {
                 Json::Array(a.iter().map(decode).collect())
             }
         }
-        Value::Dict(d) => {
+        Variant::Dict(d) => {
             let mut map = serde_json::Map::new();
             for (k, item) in d.iter() {
                 let key = match decode(k) {
@@ -374,8 +377,8 @@ fn decode(v: &Value<'_>) -> Json {
             }
             Json::Object(map)
         }
-        Value::Structure(s) => Json::Array(s.fields().iter().map(decode).collect()),
-        Value::Fd(_) => json!("<fd>"),
+        Variant::Structure(s) => Json::Array(s.fields().iter().map(decode).collect()),
+        Variant::Fd(_) => json!("<fd>"),
     }
 }
 
@@ -386,10 +389,7 @@ fn body_fields(msg: &zbus::Message) -> Result<(String, Vec<Json>), String> {
     }
     let body = msg.body();
     let s: Structure<'_> = body.deserialize().map_err(|e| e.to_string())?;
-    let fields: Vec<Json> = s.fields().iter().map(decode).collect();
-    let one_struct = sig.starts_with('(') && split_types(&sig).is_ok_and(|t| t.len() == 1);
-    let fields = if one_struct { vec![Json::Array(fields)] } else { fields };
-    Ok((sig, fields))
+    Ok((sig, s.fields().iter().map(decode).collect()))
 }
 
 fn normalise(v: &Json) -> Json {
@@ -547,7 +547,7 @@ async fn call_step(
         if types.is_empty() {
             conn.zbus().call_method(None::<&str>, OBJECT_PATH, Some(INTERFACE), call, &()).await
         } else {
-            let body = builder.build().map_err(zbus::Error::Variant)?;
+            let body = builder.build()?;
             conn.zbus().call_method(None::<&str>, OBJECT_PATH, Some(INTERFACE), call, &body).await
         }
     };
@@ -696,13 +696,13 @@ mod tests {
 
     #[test]
     fn encoding_by_signature() {
-        assert_eq!(encode("u", &json!(7)).unwrap(), Value::U32(7));
-        assert_eq!(encode("x", &json!(-7)).unwrap(), Value::I64(-7));
+        assert_eq!(encode("u", &json!(7)).unwrap(), Variant::U32(7));
+        assert_eq!(encode("x", &json!(-7)).unwrap(), Variant::I64(-7));
         encode("u", &json!(-1)).unwrap_err();
         encode("y", &json!(256)).unwrap_err();
         encode("b", &json!("x")).unwrap_err();
-        assert_eq!(encode("ay", &json!({"bytes": "ab"})).unwrap(), Value::from(vec![b'a', b'b']));
-        assert_eq!(encode("ay", &json!({"hex": "00ff"})).unwrap(), Value::from(vec![0u8, 255]));
+        assert_eq!(encode("ay", &json!({"bytes": "ab"})).unwrap(), Variant::from(vec![b'a', b'b']));
+        assert_eq!(encode("ay", &json!({"hex": "00ff"})).unwrap(), Variant::from(vec![0u8, 255]));
         encode("ay", &json!({"hex": "0"})).unwrap_err();
         encode("ay", &json!({"hex": "zz"})).unwrap_err();
         encode("ay", &json!("x")).unwrap_err();

@@ -4,22 +4,22 @@ use super::classify::{
     BLOCK, BLOCK_DEVICES, DRIVE, ENCRYPTED, FILESYSTEM, Interfaces, ManagedObjects, Properties,
 };
 use std::collections::HashMap;
-use zbus::zvariant::{ObjectPath, OwnedObjectPath, OwnedValue, Value};
+use zbus::wire::{ObjectPath, OwnedObjectPath, OwnedVariant, Variant};
 
 pub const CARD: &str = "/org/freedesktop/UDisks2/drives/SD_card_1234";
 pub const EMMC: &str = "/org/freedesktop/UDisks2/drives/eMMC_5678";
 pub const STICK: &str = "/org/freedesktop/UDisks2/drives/SanDisk_Ultra_9";
 pub const UFS: &str = "/org/freedesktop/UDisks2/drives/UFS_4321";
 
-pub fn owned<'a>(v: impl Into<Value<'a>>) -> OwnedValue {
-    OwnedValue::try_from(v.into()).unwrap()
+pub fn owned<'a>(v: impl Into<Variant<'a>>) -> OwnedVariant {
+    OwnedVariant::try_from(v.into()).unwrap()
 }
 
-pub fn object_path(p: &str) -> OwnedValue {
-    OwnedValue::from(ObjectPath::try_from(p).unwrap())
+pub fn object_path(p: &str) -> OwnedVariant {
+    OwnedVariant::from(ObjectPath::try_from(p).unwrap())
 }
 
-pub fn props(pairs: Vec<(&str, OwnedValue)>) -> Properties {
+pub fn props(pairs: Vec<(&str, OwnedVariant)>) -> Properties {
     pairs.into_iter().map(|(k, v)| (k.to_owned(), v)).collect()
 }
 
@@ -82,7 +82,7 @@ pub fn unlock(objects: &mut ManagedObjects, id: &str, clear: &str, label: &str) 
     objects.insert(device(clear), cleartext(id, label));
 }
 
-pub fn set(ifaces: &mut Interfaces, iface: &str, name: &str, value: OwnedValue) {
+pub fn set(ifaces: &mut Interfaces, iface: &str, name: &str, value: OwnedVariant) {
     ifaces.get_mut(iface).unwrap().insert(name.to_owned(), value);
 }
 

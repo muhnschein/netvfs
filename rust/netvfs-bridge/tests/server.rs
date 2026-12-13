@@ -23,10 +23,10 @@ use netvfs_bridge::testing::{
 };
 use netvfs_bridge::testutil::TempDir;
 use netvfs_bridge::{Deps, Services};
+use netvfs_bridge_proto::Fd;
 use netvfs_bridge_proto::limits::{
     MAX_CHECK_ETAG, MAX_CHECK_ITEMS, MAX_HANDLES, MAX_JOBS, MAX_LIST_BATCH, MAX_REQUESTS, POOL_PER_HOST,
 };
-use netvfs_bridge_proto::zvariant::Fd;
 use netvfs_bridge_proto::{
     Connection, ErrorName, Opts, OptsBuilder, Signal, SignalStream, WireCheckItem, WireCheckResult, value_str,
 };
@@ -788,9 +788,7 @@ fn zbus_send_ordering(h: &Harness) {
         let mut stream = zbus::MessageStream::from(z);
         for round in 0..1000 {
             let call = zbus::Message::method_call(netvfs_bridge_proto::OBJECT_PATH, "List")
-                .unwrap()
                 .interface(netvfs_bridge_proto::INTERFACE)
-                .unwrap()
                 .build(&(ACCOUNT_LOC, b"/o".to_vec(), "", 1_u32))
                 .unwrap();
             let serial = call.primary_header().serial_num();
@@ -870,14 +868,14 @@ fn idle_exit(h: &Harness) {
 async fn finished(
     signals: &mut SignalStream,
     job: u32,
-) -> (String, String, std::collections::HashMap<String, zbus::zvariant::OwnedValue>) {
+) -> (String, String, std::collections::HashMap<String, zbus::wire::OwnedVariant>) {
     match wait_signal(signals, WAIT, |s| matches!(s, Signal::JobFinished { job: j, .. } if *j == job)).await {
         Some(Signal::JobFinished { error, message, extra, .. }) => (error, message, extra),
         other => panic!("{other:?}"),
     }
 }
 
-fn count(extra: &std::collections::HashMap<String, zbus::zvariant::OwnedValue>, key: &str) -> i64 {
+fn count(extra: &std::collections::HashMap<String, zbus::wire::OwnedVariant>, key: &str) -> i64 {
     i64::try_from(&extra[key]).unwrap()
 }
 
@@ -1615,7 +1613,7 @@ fn network(h: &Harness) {
 async fn checked(
     signals: &mut SignalStream,
     job: u32,
-) -> (Vec<WireCheckResult>, String, std::collections::HashMap<String, zbus::zvariant::OwnedValue>) {
+) -> (Vec<WireCheckResult>, String, std::collections::HashMap<String, zbus::wire::OwnedVariant>) {
     let mut results = Vec::new();
     loop {
         match wait_signal(signals, WAIT, |s| {
