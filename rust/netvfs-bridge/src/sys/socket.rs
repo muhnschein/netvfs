@@ -183,7 +183,7 @@ mod tests {
         let (a, b) = UnixStream::pair().unwrap();
         let (_read, write) = io::pipe().unwrap();
         send_with_fds(a.as_fd(), b"x", &[write.as_fd(), write.as_fd(), write.as_fd()]).unwrap();
-        let mut control = [0_u64; (size_of::<libc::cmsghdr>() + FD_BYTES).div_ceil(8)];
+        let mut control = [0_u64; 1];
         let error = recv_with_control(b.as_fd(), &mut [0_u8; 8], &mut control).unwrap_err();
         assert_eq!(error.kind(), io::ErrorKind::InvalidData);
     }

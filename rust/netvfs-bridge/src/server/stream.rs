@@ -19,6 +19,15 @@ pub struct SocketRead(Arc<UnixStream>);
 #[derive(Debug)]
 pub struct SocketWrite(Arc<UnixStream>);
 
+fn credentials(stream: &UnixStream) -> io::Result<ConnectionCredentials> {
+    let peer = crate::sys::peer::credentials(stream.as_fd())?;
+    let found = ConnectionCredentials::default().set_unix_user_id(peer.uid);
+    Ok(match u32::try_from(peer.pid) {
+        Ok(pid) if pid != 0 => found.set_process_id(pid),
+        _ => found,
+    })
+}
+
 /// Splits `stream` into the halves zbus takes.
 #[must_use]
 pub fn split(stream: UnixStream) -> (SocketRead, SocketWrite) {
@@ -38,7 +47,7 @@ impl ReadHalf for SocketRead {
     }
 
     async fn peer_credentials(&mut self) -> io::Result<ConnectionCredentials> {
-        ConnectionCredentials::from_socket(self.0.as_ref())
+        credentials(&self.0)
     }
 }
 
@@ -58,7 +67,7 @@ impl WriteHalf for SocketWrite {
     }
 
     async fn peer_credentials(&mut self) -> io::Result<ConnectionCredentials> {
-        ConnectionCredentials::from_socket(self.0.as_ref())
+        credentials(&self.0)
     }
 
     fn can_resume_writes(&self) -> bool {
