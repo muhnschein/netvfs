@@ -22,6 +22,10 @@
 - On Apache 2.4.72 and newer, making a folder or moving one onto the name of an existing file says the name is taken instead of "No such file or folder". ([#291])
 - On nginx, oCIS, rclone and SFTPGo WebDAV servers, an upload that must only create a new file no longer replaces a file with the same name. ([#305])
 
+### Apps using network locations
+
+- An app's access request no longer stays behind in Events when the phone updates or removes netvfs or the user logs out, and one left behind by a crash goes away the next time the app connects. ([#303])
+
 ### FTPS
 
 - On FTPS servers such as Pure-FTPd, copying files and opening folders no longer signs in again each time, so many small files copy much faster. ([#295])
@@ -47,6 +51,7 @@
 [#300]: https://github.com/muhnschein/netvfs/pull/300
 [#301]: https://github.com/muhnschein/netvfs/pull/301
 [#302]: https://github.com/muhnschein/netvfs/pull/302
+[#303]: https://github.com/muhnschein/netvfs/pull/303
 [#304]: https://github.com/muhnschein/netvfs/pull/304
 [#305]: https://github.com/muhnschein/netvfs/pull/305
 [#306]: https://github.com/muhnschein/netvfs/pull/306

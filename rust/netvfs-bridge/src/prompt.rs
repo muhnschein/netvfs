@@ -5,9 +5,12 @@
 
 use futures_lite::StreamExt;
 use std::collections::HashMap;
+use std::future::Future;
+use std::path::{Path, PathBuf};
+use std::pin::Pin;
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::time::Duration;
-use tokio::sync::mpsc;
+use tokio::sync::{mpsc, oneshot};
 use zbus::names::OwnedUniqueName;
 use zbus::zvariant::Value;
 use zbus::{Connection, Message, MessageStream};
@@ -37,6 +40,11 @@ pub trait ConsentPrompt {
     fn withdraw(&mut self);
     /// Whether a question is shown and unanswered.
     fn is_shown(&self) -> bool;
+    /// Withdraws a shown question before the bridge exits; ready once the withdrawal is sent.
+    fn close(&mut self) -> Pin<Box<dyn Future<Output = ()>>> {
+        self.withdraw();
+        Box::pin(std::future::ready(()))
+    }
 }
 
 #[derive(Debug, Default)]
@@ -49,9 +57,10 @@ struct Shared {
 enum Command {
     Show { generation: u64, display_name: String },
     Withdraw { generation: u64 },
+    Close { done: oneshot::Sender<()> },
 }
 
-/// The question as a session-bus notification. Calls run on a task of their own: `show` returns at once and [`is_shown`](ConsentPrompt::is_shown) is true until answered, closed, withdrawn, or unpostable (reports [`PromptEvent::Dismissed`]).
+/// The question as a session-bus notification. Calls run on a task of their own: `show` returns at once and [`is_shown`](ConsentPrompt::is_shown) is true until answered, closed, withdrawn, or unpostable (reports [`PromptEvent::Dismissed`]). The shown notification's id is kept in a file, so a start after a crash closes the one left behind.
 #[derive(Debug)]
 pub struct NotificationPrompt {
     shared: Arc<Mutex<Shared>>,
@@ -59,12 +68,17 @@ pub struct NotificationPrompt {
 }
 
 impl NotificationPrompt {
-    /// Starts the prompt on the current tokio runtime. `bus`: session bus (`None`: every question is dismissed); `events` receives outcomes.
-    pub fn start(bus: Option<Connection>, events: impl Fn(PromptEvent) + Send + 'static) -> Self {
+    /// Starts the prompt on the current tokio runtime. `bus`: session bus (`None`: every question is dismissed); `shown`: file keeping the shown notification's id; `events` receives outcomes.
+    pub fn start(
+        bus: Option<Connection>,
+        shown: PathBuf,
+        events: impl Fn(PromptEvent) + Send + 'static,
+    ) -> Self {
         let shared = Arc::new(Mutex::new(Shared::default()));
         let (commands, receiver) = mpsc::unbounded_channel();
         let actor = Actor {
             bus,
+            shown,
             events: Box::new(events),
             shared: Arc::clone(&shared),
             generation: 0,
@@ -72,7 +86,8 @@ impl NotificationPrompt {
             owner: None,
             signals: None,
         };
-        tokio::spawn(actor.run(receiver));
+        let left_behind = kept_id(&actor.shown);
+        tokio::spawn(actor.run(left_behind, receiver));
         Self { shared, commands }
     }
 
@@ -102,6 +117,15 @@ impl ConsentPrompt for NotificationPrompt {
     fn is_shown(&self) -> bool {
         lock(&self.shared).shown
     }
+
+    fn close(&mut self) -> Pin<Box<dyn Future<Output = ()>>> {
+        self.withdraw();
+        let (done, closed) = oneshot::channel();
+        self.commands.send(Command::Close { done }).ok();
+        Box::pin(async move {
+            drop(tokio::time::timeout(NOTIFY_TIMEOUT, closed).await);
+        })
+    }
 }
 
 impl Drop for NotificationPrompt {
@@ -116,6 +140,7 @@ fn lock(shared: &Mutex<Shared>) -> MutexGuard<'_, Shared> {
 
 struct Actor {
     bus: Option<Connection>,
+    shown: PathBuf,
     events: Box<dyn Fn(PromptEvent) + Send>,
     shared: Arc<Mutex<Shared>>,
     generation: u64,
@@ -125,13 +150,20 @@ struct Actor {
 }
 
 impl Actor {
-    async fn run(mut self, mut commands: mpsc::UnboundedReceiver<Command>) {
+    async fn run(mut self, left_behind: Option<u32>, mut commands: mpsc::UnboundedReceiver<Command>) {
+        if let Some(id) = left_behind {
+            close_left_behind(self.bus.clone(), id, self.shown.clone()).await;
+        }
         loop {
             tokio::select! {
                 biased;
                 command = commands.recv() => match command {
                     Some(Command::Show { generation, display_name }) => self.show(generation, &display_name).await,
                     Some(Command::Withdraw { generation }) => self.withdraw(generation).await,
+                    Some(Command::Close { done }) => {
+                        done.send(()).ok();
+                        break;
+                    }
                     None => break,
                 },
                 message = next_signal(&mut self.signals) => self.on_signal(&message),
@@ -156,6 +188,9 @@ impl Actor {
         match tokio::time::timeout(NOTIFY_TIMEOUT, call).await {
             Ok(Ok(reply)) => match reply.body().deserialize::<u32>() {
                 Ok(id) => {
+                    if id != self.id {
+                        remember(&self.shown, id);
+                    }
                     self.id = id;
                     self.owner = reply.header().sender().map(|name| name.to_owned().into());
                 }
@@ -188,18 +223,10 @@ impl Actor {
     async fn withdraw(&mut self, generation: u64) {
         self.generation = generation;
         let id = std::mem::take(&mut self.id);
-        if let (Some(bus), true) = (&self.bus, id != 0) {
-            let sent = async {
-                let message = Message::method_call(PATH, "CloseNotification")?
-                    .destination(SERVICE)?
-                    .interface(INTERFACE)?
-                    .with_flags(zbus::message::Flags::NoReplyExpected)?
-                    .build(&id)?;
-                bus.send(&message).await
-            };
-            if let Err(e) = sent.await {
-                crate::log::warning(format_args!("Cannot withdraw the consent notification: {e}"));
-            }
+        if let (Some(bus), true) = (&self.bus, id != 0)
+            && close_notification(bus, id).await
+        {
+            forget(&self.shown);
         }
     }
 
@@ -227,8 +254,59 @@ impl Actor {
             _ => return,
         };
         self.id = 0;
+        forget(&self.shown);
         self.finish(event);
     }
+}
+
+fn kept_id(shown: &Path) -> Option<u32> {
+    let text = std::fs::read_to_string(shown).ok()?;
+    match text.trim().parse::<u32>() {
+        Ok(id) if id != 0 => Some(id),
+        _ => {
+            forget(shown);
+            None
+        }
+    }
+}
+
+async fn close_left_behind(bus: Option<Connection>, id: u32, shown: PathBuf) {
+    if let Some(bus) = bus
+        && close_notification(&bus, id).await
+    {
+        forget(&shown);
+    }
+}
+
+async fn close_notification(bus: &Connection, id: u32) -> bool {
+    let sent = async {
+        let message = Message::method_call(PATH, "CloseNotification")?
+            .destination(SERVICE)?
+            .interface(INTERFACE)?
+            .with_flags(zbus::message::Flags::NoReplyExpected)?
+            .build(&id)?;
+        bus.send(&message).await
+    };
+    match sent.await {
+        Ok(()) => true,
+        Err(e) => {
+            crate::log::warning(format_args!("Cannot withdraw the consent notification: {e}"));
+            false
+        }
+    }
+}
+
+fn remember(shown: &Path, id: u32) {
+    let saved = shown.parent().map_or(Ok(()), std::fs::create_dir_all).and_then(|()| {
+        crate::savefile::save(shown, id.to_string().as_bytes(), crate::savefile::Mode::KeepOrDefault)
+    });
+    if let Err(e) = saved {
+        crate::log::warning(format_args!("Cannot keep the consent notification's id: {e}"));
+    }
+}
+
+fn forget(shown: &Path) {
+    std::fs::remove_file(shown).ok();
 }
 
 async fn subscribe(bus: &Connection) -> Option<MessageStream> {

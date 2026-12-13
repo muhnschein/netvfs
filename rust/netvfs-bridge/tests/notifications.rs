@@ -6,11 +6,11 @@
 use futures_lite::StreamExt;
 use netvfs_bridge::consent::{Choice, Consent, ConsentStore, Level, NewAccounts};
 use netvfs_bridge::prompt::{ConsentPrompt, NotificationPrompt, PromptEvent};
-use netvfs_bridge::testing::{BridgeRun, WAIT, wait_signal};
-use netvfs_bridge::testutil::{TestBus, TestChild};
+use netvfs_bridge::testing::{BridgeRun, WAIT, wait_for, wait_signal};
+use netvfs_bridge::testutil::{TempDir, TestBus, TestChild};
 use netvfs_bridge_proto::{Signal, SignalStream};
 use std::collections::HashMap;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 use tokio::sync::mpsc;
@@ -113,22 +113,52 @@ struct Setup {
     prompt: NotificationPrompt,
     client: Connection,
     events: mpsc::UnboundedReceiver<PromptEvent>,
+    shown: PathBuf,
+    _dir: TempDir,
 }
 
-fn start(bus: Option<Connection>) -> (NotificationPrompt, mpsc::UnboundedReceiver<PromptEvent>) {
+fn start_keeping(
+    bus: Option<Connection>,
+    shown: PathBuf,
+) -> (NotificationPrompt, mpsc::UnboundedReceiver<PromptEvent>) {
     let (sender, events) = mpsc::unbounded_channel();
-    let prompt = NotificationPrompt::start(bus, move |event| {
+    let prompt = NotificationPrompt::start(bus, shown, move |event| {
         sender.send(event).ok();
     });
     (prompt, events)
 }
 
-async fn setup() -> Option<Setup> {
+fn start(
+    bus: Option<Connection>,
+    dir: &TempDir,
+) -> (NotificationPrompt, mpsc::UnboundedReceiver<PromptEvent>) {
+    start_keeping(bus, dir.join("cache/notification"))
+}
+
+async fn setup_with(kept: Option<&str>) -> Option<Setup> {
     let bus = TestBus::start()?;
     let fake = Fake::start(&bus).await;
     let client = bus.connect().await;
-    let (prompt, events) = start(Some(client.clone()));
-    Some(Setup { bus, fake, prompt, client, events })
+    let dir = TempDir::new();
+    let shown = dir.join("cache/notification");
+    if let Some(kept) = kept {
+        std::fs::create_dir_all(dir.join("cache")).unwrap();
+        std::fs::write(&shown, kept).unwrap();
+    }
+    let (prompt, events) = start_keeping(Some(client.clone()), shown.clone());
+    Some(Setup { bus, fake, prompt, client, events, shown, _dir: dir })
+}
+
+async fn setup() -> Option<Setup> {
+    setup_with(None).await
+}
+
+fn kept(shown: &Path) -> Option<String> {
+    std::fs::read_to_string(shown).ok()
+}
+
+async fn forgotten(shown: &Path) {
+    assert!(wait_for(WAIT, || !shown.exists()).await, "still kept: {:?}", kept(shown));
 }
 
 async fn next_event(events: &mut mpsc::UnboundedReceiver<PromptEvent>) -> PromptEvent {
@@ -228,6 +258,76 @@ async fn withdraw_closes_the_notification() {
 }
 
 #[tokio::test]
+async fn the_shown_id_is_kept_until_answered_or_withdrawn() {
+    let Some(mut s) = setup().await else { return };
+    s.prompt.show("A");
+    s.fake.notify().await;
+    assert!(wait_for(WAIT, || kept(&s.shown).is_some()).await);
+    assert_eq!(kept(&s.shown).as_deref(), Some("7"));
+    s.prompt.withdraw();
+    assert_eq!(s.fake.close().await, 7);
+    forgotten(&s.shown).await;
+
+    s.prompt.show("A");
+    s.fake.notify().await;
+    assert!(wait_for(WAIT, || kept(&s.shown).is_some()).await);
+    assert_eq!(kept(&s.shown).as_deref(), Some("8"));
+    s.fake.action(8, "default").await;
+    assert_eq!(next_event(&mut s.events).await, PromptEvent::Opened);
+    assert_eq!(kept(&s.shown), None);
+
+    s.prompt.show("A");
+    s.fake.notify().await;
+    assert!(wait_for(WAIT, || kept(&s.shown).is_some()).await);
+    s.fake.closed(9).await;
+    assert_eq!(next_event(&mut s.events).await, PromptEvent::Dismissed);
+    assert_eq!(kept(&s.shown), None);
+}
+
+#[tokio::test]
+async fn a_start_closes_the_notification_left_behind() {
+    let Some(mut s) = setup_with(Some("41\n")).await else { return };
+    assert_eq!(s.fake.close().await, 41);
+    forgotten(&s.shown).await;
+    s.prompt.show("A");
+    assert_eq!(s.fake.notify().await.1, 0);
+}
+
+#[tokio::test]
+async fn an_unreadable_id_left_behind_is_dropped_without_a_call() {
+    for kept in ["seven", "0"] {
+        let Some(mut s) = setup_with(Some(kept)).await else { return };
+        forgotten(&s.shown).await;
+        s.prompt.show("A");
+        assert_eq!(s.fake.next_call().await.header().member().unwrap().as_str(), "Notify", "{kept}");
+    }
+}
+
+#[tokio::test]
+async fn without_a_bus_the_id_left_behind_stays_for_a_later_start() {
+    let dir = TempDir::new();
+    let shown = dir.join("notification");
+    std::fs::write(&shown, "41").unwrap();
+    let (mut prompt, mut events) = start_keeping(None, shown.clone());
+    prompt.show("A");
+    assert_eq!(next_event(&mut events).await, PromptEvent::Dismissed);
+    assert_eq!(kept(&shown).as_deref(), Some("41"));
+}
+
+#[tokio::test]
+async fn close_returns_once_the_withdrawal_is_sent() {
+    let Some(mut s) = setup().await else { return };
+    s.prompt.show("A");
+    s.fake.notify().await;
+    tokio::time::timeout(WAIT, s.prompt.close()).await.unwrap();
+    assert_eq!(kept(&s.shown), None);
+    assert_eq!(s.fake.close().await, 7);
+    let Some(mut idle) = setup().await else { return };
+    tokio::time::timeout(WAIT, idle.prompt.close()).await.unwrap();
+    tokio::time::timeout(Duration::from_millis(300), idle.fake.calls.recv()).await.unwrap_err();
+}
+
+#[tokio::test]
 async fn show_replaces() {
     let Some(mut s) = setup().await else { return };
     s.prompt.show("A");
@@ -285,7 +385,8 @@ async fn failures_dismiss() {
 #[tokio::test]
 async fn no_service() {
     let Some(bus) = TestBus::start() else { return };
-    let (mut prompt, mut events) = start(Some(bus.connect().await));
+    let dir = TempDir::new();
+    let (mut prompt, mut events) = start(Some(bus.connect().await), &dir);
     prompt.show("A");
     assert_eq!(next_event(&mut events).await, PromptEvent::Dismissed);
     assert!(!prompt.is_shown());
@@ -301,7 +402,8 @@ async fn no_service() {
 
 #[tokio::test]
 async fn no_bus() {
-    let (mut prompt, mut events) = start(None);
+    let dir = TempDir::new();
+    let (mut prompt, mut events) = start(None, &dir);
     prompt.show("A");
     assert_eq!(next_event(&mut events).await, PromptEvent::Dismissed);
     assert!(!prompt.is_shown());
@@ -407,4 +509,47 @@ async fn a_closed_notification_leaves_consent_unknown() {
     ConsentStore::new(run.consent_file()).set_consent(&run.consumer, &Consent::all(Choice::Deny)).unwrap();
     assert_eq!(consent_changed(&mut signals).await, "decided");
     assert_eq!(fake.close().await, 8);
+}
+
+fn terminate(child: &mut TestChild) {
+    let pid = child.child().id().to_string();
+    assert!(std::process::Command::new("kill").args(["-TERM", &pid]).status().unwrap().success());
+}
+
+fn kept_by(run: &BridgeRun) -> PathBuf {
+    run.dir.join(&format!("home/.cache/netvfs/bridge/{}/notification", run.consumer))
+}
+
+#[tokio::test]
+async fn sigterm_withdraws_the_request_and_exits() {
+    let Some((_bus, mut fake, run, mut child, client)) = bridge_on_bus().await else { return };
+    client.proxy().request_consent().await.unwrap();
+    fake.notify().await;
+    assert!(wait_for(WAIT, || kept(&kept_by(&run)).is_some()).await);
+    assert_eq!(kept(&kept_by(&run)).as_deref(), Some("7"));
+    terminate(&mut child);
+    assert_eq!(fake.close().await, 7);
+    let mut status = None;
+    let exited = wait_for(WAIT, || {
+        status = child.child().try_wait().unwrap();
+        status.is_some()
+    });
+    assert!(exited.await, "the bridge still runs after SIGTERM\n{}", run.log());
+    assert!(status.unwrap().success(), "{status:?}\n{}", run.log());
+    assert_eq!(kept(&kept_by(&run)), None);
+}
+
+#[tokio::test]
+async fn a_restart_closes_the_request_a_killed_bridge_left_behind() {
+    let Some((_bus, mut fake, mut run, mut child, client)) = bridge_on_bus().await else { return };
+    client.proxy().request_consent().await.unwrap();
+    fake.notify().await;
+    assert!(wait_for(WAIT, || kept(&kept_by(&run)).is_some()).await);
+    child.child().kill().unwrap();
+    child.child().wait().unwrap();
+    drop(client);
+    std::fs::remove_file(&run.socket).unwrap();
+    let _restarted = run.spawn();
+    assert_eq!(fake.close().await, 7);
+    assert!(wait_for(WAIT, || kept(&kept_by(&run)).is_none()).await);
 }
