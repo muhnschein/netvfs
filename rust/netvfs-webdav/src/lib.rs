@@ -3,6 +3,7 @@
 #![forbid(unsafe_code)]
 
 pub mod backend;
+pub mod cookies;
 #[cfg(test)]
 mod fake;
 pub mod http;

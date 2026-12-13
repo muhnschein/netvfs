@@ -8,6 +8,7 @@
 #include <SignOn/Identity>
 #include <SignOn/SessionData>
 
+#include <QtCore/QTimer>
 #include <QtDBus/QDBusConnection>
 
 namespace NetVfs {
@@ -49,7 +50,11 @@ SecretSource::~SecretSource() = default;
 
 SignonSecretSource::SignonSecretSource(QObject *parent)
     : SecretSource(parent)
+    , m_stall(new QTimer(this))
 {
+    m_stall->setSingleShot(true);
+    m_stall->setInterval(DefaultAttemptTimeoutMs);
+    connect(m_stall, &QTimer::timeout, this, &SignonSecretSource::onStalled);
 }
 
 SignonSecretSource::~SignonSecretSource()
@@ -57,15 +62,27 @@ SignonSecretSource::~SignonSecretSource()
     finish();
 }
 
+void SignonSecretSource::setAttemptTimeout(int ms)
+{
+    m_stall->setInterval(ms);
+}
+
 void SignonSecretSource::fetch(quint32 credentialsId)
 {
     finish();
+    m_credentialsId = credentialsId;
+    m_attempt = 0;
     if (credentialsId == 0) {
         noSecret(Result(Error::AuthFailed, QStringLiteral("The account has no stored credentials")));
         return;
     }
+    attempt();
+}
 
-    m_identity = SignOn::Identity::existingIdentity(credentialsId, this);
+void SignonSecretSource::attempt()
+{
+    ++m_attempt;
+    m_identity = SignOn::Identity::existingIdentity(m_credentialsId, this);
     if (!m_identity) {
         noSecret(Result(Error::AuthFailed, QStringLiteral("The stored credentials are missing")));
         return;
@@ -81,7 +98,18 @@ void SignonSecretSource::fetch(quint32 credentialsId)
 
     SignOn::SessionData data;
     data.setUiPolicy(SignOn::NoUserInteractionPolicy);
+    m_stall->start();
     m_session->process(data, QLatin1String(AuthMethod));
+}
+
+void SignonSecretSource::onStalled()
+{
+    qCWarning(lcNetVfsCore) << "Credentials lookup got no answer, attempt" << m_attempt << "of" << Attempts;
+    finish();
+    if (m_attempt < Attempts)
+        attempt();
+    else
+        emit failed(Result(Error::Timeout, QStringLiteral("The credentials service did not answer")));
 }
 
 void SignonSecretSource::onResponse(const SignOn::SessionData &data)
@@ -143,6 +171,7 @@ void SignonSecretSource::lookupDone()
 
 void SignonSecretSource::finish()
 {
+    m_stall->stop();
     if (m_identity) {
         if (m_session)
             m_identity->destroySession(m_session);

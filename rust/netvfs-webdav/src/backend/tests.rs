@@ -1565,6 +1565,68 @@ async fn a_download_stops_when_progress_says_so() {
 }
 
 #[tokio::test]
+async fn a_create_only_upload_never_replaces_on_a_server_that_ignores_if_none_match() {
+    let fake = server(Cert::Trusted).await;
+    fake.with(|s| s.ignore_if_none_match = true);
+    fake.put("/d", Node::Dir);
+    fake.put("/f", file(b"old"));
+    let mut w = signed_in(&fake, "").await;
+    let c = CancelToken::new();
+    let new = WriteOptions { disposition: Disposition::CreateNew, ..WriteOptions::default() };
+    for taken in [&b"/f"[..], b"/d"] {
+        fake.clear_seen();
+        let e = w
+            .upload(taken, &new, &mut Data(b"new".to_vec(), 0, true), &mut Moves::quiet(), &c)
+            .await
+            .unwrap_err();
+        assert_eq!(e.name, ErrorName::AlreadyExists);
+        assert!(fake.seen().iter().all(|s| s.method != Method::PUT));
+    }
+    assert_eq!(fake.get("/f"), Some(file(b"old")));
+    w.upload(b"/d/g", &new, &mut Data(b"new".to_vec(), 0, true), &mut Moves::quiet(), &c).await.unwrap();
+    assert_eq!(fake.get("/d/g"), Some(file(b"new")));
+}
+
+#[tokio::test]
+async fn a_create_only_upload_sends_nothing_when_the_name_check_fails() {
+    let fake = server(Cert::Trusted).await;
+    let mut w = signed_in(&fake, "").await;
+    let c = CancelToken::new();
+    fake.clear_seen();
+    fake.with(|s| {
+        s.canned.push((
+            Method::from_bytes(b"PROPFIND").unwrap(),
+            StatusCode::SERVICE_UNAVAILABLE,
+            vec![],
+            "".into(),
+        ));
+    });
+    let new = WriteOptions { disposition: Disposition::CreateNew, ..WriteOptions::default() };
+    let e =
+        w.upload(b"/f", &new, &mut Data(b"x".to_vec(), 0, true), &mut Moves::quiet(), &c).await.unwrap_err();
+    assert_ne!(e.name, ErrorName::AlreadyExists);
+    assert!(fake.seen().iter().all(|s| s.method != Method::PUT));
+    assert_eq!(fake.get("/f"), None);
+}
+
+#[tokio::test]
+async fn an_upload_the_server_fails_with_500_into_a_missing_folder_is_not_found() {
+    let fake = server(Cert::Trusted).await;
+    fake.put("/d", Node::Dir);
+    let mut w = signed_in(&fake, "").await;
+    let c = CancelToken::new();
+    let replace = WriteOptions { disposition: Disposition::Truncate, ..WriteOptions::default() };
+    for (path, want) in [(&b"/missing/f"[..], ErrorName::NotFound), (b"/d/f", ErrorName::ProtocolError)] {
+        fake.with(|s| s.canned.push((Method::PUT, StatusCode::INTERNAL_SERVER_ERROR, vec![], "".into())));
+        let e = w
+            .upload(path, &replace, &mut Data(b"x".to_vec(), 0, true), &mut Moves::quiet(), &c)
+            .await
+            .unwrap_err();
+        assert_eq!(e.name, want);
+    }
+}
+
+#[tokio::test]
 async fn uploads() {
     let fake = server(Cert::Trusted).await;
     fake.put("/d", Node::Dir);

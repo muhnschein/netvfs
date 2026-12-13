@@ -11,10 +11,14 @@ pub const LISTEN_FDS_START: RawFd = 3;
 static TAKEN: AtomicBool = AtomicBool::new(false);
 
 pub fn take_systemd_socket() -> io::Result<OwnedFd> {
-    if TAKEN.swap(true, Ordering::SeqCst) {
+    take_once(&TAKEN, LISTEN_FDS_START)
+}
+
+fn take_once(taken: &AtomicBool, fd: RawFd) -> io::Result<OwnedFd> {
+    if taken.swap(true, Ordering::SeqCst) {
         return Err(io::Error::new(io::ErrorKind::AlreadyExists, "the systemd socket was already taken"));
     }
-    take_fd(LISTEN_FDS_START)
+    take_fd(fd)
 }
 
 fn take_fd(fd: RawFd) -> io::Result<OwnedFd> {
@@ -52,6 +56,8 @@ mod tests {
     use std::os::fd::{AsRawFd as _, IntoRawFd as _};
     use std::os::unix::net::{UnixDatagram, UnixStream};
 
+    const NEVER_OPEN: RawFd = -1;
+
     #[test]
     fn adopts_only_listening_unix_stream_sockets() {
         let dir = std::env::temp_dir().join(format!("nvb-listen-{}", std::process::id()));
@@ -83,7 +89,7 @@ mod tests {
         let flags = unsafe { libc::fcntl(owned.as_raw_fd(), libc::F_GETFD) };
         assert_eq!(flags & libc::FD_CLOEXEC, libc::FD_CLOEXEC);
         drop(owned);
-        assert!(take_fd(raw).is_err());
+        assert!(take_fd(NEVER_OPEN).is_err());
         let raw = std::fs::File::open("/dev/null").unwrap().into_raw_fd();
         let owned = take_fd(raw).unwrap();
         // SAFETY: test only; descriptor owned by the test.
@@ -93,11 +99,14 @@ mod tests {
 
     #[test]
     fn the_systemd_socket_is_taken_once() {
-        let first = take_systemd_socket();
-        let second = take_systemd_socket();
-        assert_eq!(second.unwrap_err().kind(), io::ErrorKind::AlreadyExists);
-        if let Ok(fd) = first {
-            let _given_back = fd.into_raw_fd();
-        }
+        let taken = AtomicBool::new(false);
+        let raw = std::fs::File::open("/dev/null").unwrap().into_raw_fd();
+        let first = take_once(&taken, raw).unwrap();
+        assert_eq!(first.as_raw_fd(), raw);
+        assert_eq!(take_once(&taken, raw).unwrap_err().kind(), io::ErrorKind::AlreadyExists);
+        assert_eq!(
+            take_once(&AtomicBool::new(false), NEVER_OPEN).unwrap_err().raw_os_error(),
+            Some(libc::EBADF)
+        );
     }
 }

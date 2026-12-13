@@ -43,7 +43,6 @@ fn move_to(fd: RawFd, target: RawFd) -> io::Result<()> {
 #[allow(clippy::assertions_on_result_states, reason = "tests")]
 mod tests {
     use super::*;
-    use std::os::fd::AsFd as _;
     use std::os::unix::net::UnixStream;
     use std::process::{Child, Stdio};
     use std::time::{Duration, Instant};
@@ -65,11 +64,9 @@ mod tests {
         assert!(cloexec(a.as_raw_fd()));
         move_to(a.as_raw_fd(), a.as_raw_fd()).unwrap();
         assert!(!cloexec(a.as_raw_fd()));
-        let closed = a.as_fd().try_clone_to_owned().unwrap();
-        let raw = closed.as_raw_fd();
-        drop(closed);
-        assert!(move_to(raw, raw).is_err());
-        assert!(move_to(raw, c.as_raw_fd()).is_err());
+        let never_open: RawFd = -1;
+        assert!(move_to(never_open, never_open).is_err());
+        assert!(move_to(never_open, c.as_raw_fd()).is_err());
     }
 
     fn ended(child: &mut Child) -> (bool, std::process::ExitStatus) {
