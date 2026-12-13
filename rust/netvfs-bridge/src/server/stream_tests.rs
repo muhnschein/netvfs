@@ -69,9 +69,6 @@ async fn both_halves_pass_descriptors_and_know_the_peer() {
     assert!(read.can_pass_unix_fd());
     assert!(write.can_pass_unix_fd());
     assert!(write.can_resume_writes());
-    let pid = Some(std::process::id());
-    let read = read.peer_credentials().await.unwrap();
-    let write = write.peer_credentials().await.unwrap();
-    assert_eq!((read.unix_user_id(), read.process_id()), (me, pid));
-    assert_eq!((write.unix_user_id(), write.process_id()), (me, pid));
+    assert_eq!(read.peer_credentials().await.unwrap().unix_user_id(), me);
+    assert_eq!(write.peer_credentials().await.unwrap().unix_user_id(), me);
 }

@@ -21,11 +21,7 @@ pub struct SocketWrite(Arc<UnixStream>);
 
 fn credentials(stream: &UnixStream) -> io::Result<ConnectionCredentials> {
     let peer = crate::sys::peer::credentials(stream.as_fd())?;
-    let found = ConnectionCredentials::default().set_unix_user_id(peer.uid);
-    Ok(match u32::try_from(peer.pid) {
-        Ok(pid) if pid != 0 => found.set_process_id(pid),
-        _ => found,
-    })
+    Ok(ConnectionCredentials::default().set_unix_user_id(peer.uid))
 }
 
 /// Splits `stream` into the halves zbus takes.
