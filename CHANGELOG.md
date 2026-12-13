@@ -34,6 +34,10 @@
 
 - Canceling a transfer on a connection that stopped answering ends at once instead of after a second. ([#293])
 
+### Command line
+
+- Copying a folder with `cp -r` copies everything it can, then says how many pipes, sockets or links that don't lead to a file it skipped, and ends with an error instead of reporting success. ([#301])
+
 [#291]: https://github.com/muhnschein/netvfs/pull/291
 [#293]: https://github.com/muhnschein/netvfs/pull/293
 [#294]: https://github.com/muhnschein/netvfs/pull/294
@@ -41,6 +45,7 @@
 [#296]: https://github.com/muhnschein/netvfs/pull/296
 [#298]: https://github.com/muhnschein/netvfs/pull/298
 [#300]: https://github.com/muhnschein/netvfs/pull/300
+[#301]: https://github.com/muhnschein/netvfs/pull/301
 [#302]: https://github.com/muhnschein/netvfs/pull/302
 [#304]: https://github.com/muhnschein/netvfs/pull/304
 [#305]: https://github.com/muhnschein/netvfs/pull/305

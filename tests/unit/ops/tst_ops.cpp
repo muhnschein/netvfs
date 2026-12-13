@@ -947,8 +947,6 @@ private slots:
         be->addDir(QStringLiteral("src/e"));
         be->addFile(QStringLiteral("src/top.txt"), "top");
         be->addSymlink(QStringLiteral("src/lnk"), QStringLiteral("top.txt"));
-        be->addSymlink(QStringLiteral("src/dlnk"), QStringLiteral("d1"));
-        be->addSymlink(QStringLiteral("src/dangling"), QStringLiteral("nowhere"));
     }
 
     void copyAcrossRecursive()
@@ -973,6 +971,62 @@ private slots:
         QCOMPARE(destination.node(QStringLiteral("dst/copy/e")).type, EntryType::Directory);
         QCOMPARE(progress.lastDone, qint64(3 + 70000 + 3 + 3));
         QCOMPARE(progress.lastTotal, qint64(-1));
+    }
+
+    void copyAcrossRecursiveCopiesTheRestAndCountsWhatItSkipped()
+    {
+        MemoryBackend source;
+        MemoryBackend destination;
+        makeCopyTree(&source);
+        source.addSpecial(QStringLiteral("src/0-fifo"));
+        source.addSpecial(QStringLiteral("src/d1/socket"));
+        source.addSymlink(QStringLiteral("src/dlnk"), QStringLiteral("d1"));
+        source.addSymlink(QStringLiteral("src/dangling"), QStringLiteral("nowhere"));
+        source.addSymlink(QStringLiteral("src/to-fifo"), QStringLiteral("0-fifo"));
+        destination.addDir(QStringLiteral("dst"));
+        CopyAcrossOptions options;
+        options.recursive = true;
+        const Result r = copyAcross(&source, QStringLiteral("src"), &destination, QStringLiteral("dst/copy"), options);
+        QCOMPARE(r.error(), Error::Unsupported);
+        QCOMPARE(r.message(),
+                 QStringLiteral("5 items were skipped: special files or links that do not lead to a file"));
+        QCOMPARE(destination.paths(), QStringList({ QStringLiteral("dst"), QStringLiteral("dst/copy"),
+                                                    QStringLiteral("dst/copy/d1"), QStringLiteral("dst/copy/d1/a.txt"),
+                                                    QStringLiteral("dst/copy/d1/b.bin"), QStringLiteral("dst/copy/e"),
+                                                    QStringLiteral("dst/copy/lnk"), QStringLiteral("dst/copy/top.txt") }));
+    }
+
+    void copyAcrossRecursiveNamesASingleSkippedItem()
+    {
+        MemoryBackend source;
+        MemoryBackend destination;
+        source.addDir(QStringLiteral("src"));
+        source.addSpecial(QStringLiteral("src/fifo"));
+        source.addFile(QStringLiteral("src/z.txt"), "z");
+        CopyAcrossOptions options;
+        options.recursive = true;
+        const Result r = copyAcross(&source, QStringLiteral("src"), &destination, QStringLiteral("copy"), options);
+        QCOMPARE(r.error(), Error::Unsupported);
+        QCOMPARE(r.message(),
+                 QStringLiteral("1 item was skipped: a special file or a link that does not lead to a file"));
+        QCOMPARE(destination.fileData(QStringLiteral("copy/z.txt")), QByteArray("z"));
+    }
+
+    void copyAcrossRecursiveFailureBeatsSkippedCount()
+    {
+        MemoryBackend source;
+        MemoryBackend destination;
+        makeCopyTree(&source);
+        source.addSpecial(QStringLiteral("src/0-fifo"));
+        destination.addDir(QStringLiteral("dst"));
+        source.intercept = [](const QString &op, const QString &path) {
+            return op == QLatin1String("download") && path == QLatin1String("src/top.txt")
+                ? Result(Error::PermissionDenied) : Result::success();
+        };
+        CopyAcrossOptions options;
+        options.recursive = true;
+        QCOMPARE(copyAcross(&source, QStringLiteral("src"), &destination, QStringLiteral("dst/copy"), options).error(),
+                 Error::PermissionDenied);
     }
 
     void copyAcrossRecursiveModes()

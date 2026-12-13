@@ -27,6 +27,7 @@ public:
     void addFile(const QString &path, const QByteArray &data);
     void addGenerated(const QString &path, qint64 size);
     void addSymlink(const QString &path, const QString &target);
+    void addSpecial(const QString &path);
     bool exists(const QString &path) const;
     Node node(const QString &path) const;
     QByteArray fileData(const QString &path) const;
