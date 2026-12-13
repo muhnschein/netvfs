@@ -26,6 +26,10 @@
 
 - On FTPS servers such as Pure-FTPd, copying files and opening folders no longer signs in again each time, so many small files copy much faster. ([#295])
 
+### WebDAV and FTPS
+
+- A server that cuts the connection while Lautta connects to it says it can't be reached, as SFTP servers already did, instead of saying the connection was lost. ([#304])
+
 ### FTPS and SMB
 
 - Canceling a transfer on a connection that stopped answering ends at once instead of after a second. ([#293])
@@ -38,6 +42,7 @@
 [#298]: https://github.com/muhnschein/netvfs/pull/298
 [#300]: https://github.com/muhnschein/netvfs/pull/300
 [#302]: https://github.com/muhnschein/netvfs/pull/302
+[#304]: https://github.com/muhnschein/netvfs/pull/304
 [#305]: https://github.com/muhnschein/netvfs/pull/305
 [#306]: https://github.com/muhnschein/netvfs/pull/306
 
