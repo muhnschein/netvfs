@@ -481,3 +481,25 @@ fn credentials_go_only_where_the_pin_matches() {
     assert!(refuses_credentials(Some(&right), None));
     assert_eq!(identity_changed().name, ErrorName::ServerIdentityChanged);
 }
+
+#[test]
+fn a_connection_lost_while_connecting_is_unreachable_and_other_failures_stay() {
+    let lost = Status::new(ErrorName::ConnectionLost, "The TLS handshake failed").with_detail("reset");
+    let s = connecting(lost);
+    assert_eq!(
+        (s.name, s.message.as_str(), s.detail.as_str()),
+        (
+            ErrorName::NetworkUnreachable,
+            "The server closed the connection",
+            "The TLS handshake failed: reset"
+        )
+    );
+    let bare = connecting(Status::new(ErrorName::ConnectionLost, "gone"));
+    assert_eq!((bare.name, bare.detail.as_str()), (ErrorName::NetworkUnreachable, "gone"));
+    for other in
+        [ErrorName::Timeout, ErrorName::SecurityPolicy, ErrorName::Canceled, ErrorName::ProtocolError]
+    {
+        let s = Status::new(other, "x").with_detail("y");
+        assert_eq!(connecting(s.clone()), s);
+    }
+}

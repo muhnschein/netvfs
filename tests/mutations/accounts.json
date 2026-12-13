@@ -523,5 +523,40 @@
     "search": "QVariantMap Helpers::updateSettings(const QVariantMap &paramsMap) const\n{\n    const ConnectionParams params = paramsFromVariant(paramsMap);\n    QVariantMap global;\n",
     "replace": "QVariantMap Helpers::updateSettings(const QVariantMap &paramsMap) const\n{\n    const ConnectionParams params = paramsFromVariant(paramsMap);\n    QVariantMap global;\n    global.insert(str(Keys::Username), params.username);\n",
     "test": "build/tests/unit/qml/helpers/tst_qmlhelpers"
+  },
+  {
+    "name": "stalled credentials lookup never retried",
+    "file": "src/core/secretsource.cpp",
+    "search": "    if (m_attempt < Attempts)\n        attempt();",
+    "replace": "    if (false)\n        attempt();",
+    "test": "build/tests/unit/signon/tst_signon"
+  },
+  {
+    "name": "stalled credentials lookup gets one attempt too many",
+    "file": "src/core/secretsource.cpp",
+    "search": "    if (m_attempt < Attempts)",
+    "replace": "    if (m_attempt <= Attempts)",
+    "test": "build/tests/unit/signon/tst_signon"
+  },
+  {
+    "name": "stalled credentials lookup never fails",
+    "file": "src/core/secretsource.cpp",
+    "search": "    else\n        emit failed(Result(Error::Timeout, QStringLiteral(\"The credentials service did not answer\")));",
+    "replace": "",
+    "test": "build/tests/unit/signon/tst_signon"
+  },
+  {
+    "name": "credentials lookup without stall timer",
+    "file": "src/core/secretsource.cpp",
+    "search": "    m_stall->start();\n",
+    "replace": "",
+    "test": "build/tests/unit/signon/tst_signon"
+  },
+  {
+    "name": "answered credentials lookup keeps its stall timer",
+    "file": "src/core/secretsource.cpp",
+    "search": "    m_stall->stop();\n",
+    "replace": "",
+    "test": "build/tests/unit/signon/tst_signon"
   }
 ]

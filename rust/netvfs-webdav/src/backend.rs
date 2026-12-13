@@ -274,6 +274,14 @@ impl Dav {
         }
     }
 
+    pub(crate) async fn exists(&self, path: &[u8]) -> Result<bool, Status> {
+        match self.props(path).await {
+            Ok(_) => Ok(true),
+            Err(e) if e.name == ErrorName::NotFound => Ok(false),
+            Err(e) => Err(e),
+        }
+    }
+
     async fn props(&self, path: &[u8]) -> Result<Props, Status> {
         let decoded = self.base.resolve(path, false)?;
         let mut first = None;
@@ -567,7 +575,7 @@ impl Dav {
         self.explain(path, e).await
     }
 
-    async fn explain(&self, path: &[u8], e: Status) -> Status {
+    pub(crate) async fn explain(&self, path: &[u8], e: Status) -> Status {
         if !unresolved(&e) {
             return e;
         }
@@ -699,7 +707,7 @@ impl Backend for Webdav {
         let settings = Settings::of(params)?;
         let tls = Tls::new(&settings.target.host, &[ALPN], &self.anchors)?;
         let mut http = Http::new(tls, settings.target.clone())?;
-        cancel.guard(http.open()).await?;
+        cancel.guard(http.open()).await.map_err(netvfs_tls::connecting)?;
         let identity = http.tls().settle(settings.pin.is_some());
         let mismatch = netvfs_tls::refuses_credentials(settings.pin.as_deref(), http.tls().seen().as_ref());
         self.state = State::Connected(Box::new(Connected { http, settings, mismatch }));

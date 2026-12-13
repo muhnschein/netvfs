@@ -116,6 +116,13 @@ void MemoryBackend::addSymlink(const QString &path, const QString &target)
     m_nodes[keyOf(path)] = node;
 }
 
+void MemoryBackend::addSpecial(const QString &path)
+{
+    Node node;
+    node.type = EntryType::Special;
+    m_nodes[keyOf(path)] = node;
+}
+
 bool MemoryBackend::exists(const QString &path) const
 {
     return m_nodes.count(keyOf(path)) > 0;

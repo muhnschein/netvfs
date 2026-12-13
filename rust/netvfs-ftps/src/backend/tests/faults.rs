@@ -47,8 +47,8 @@ async fn a_canceled_call_ends_while_the_server_is_silent() {
             "Connect: Canceled",
             "SignIn: Canceled",
             "List: Canceled, then Ok",
-            "Read: Canceled (cut), then ConnectionLost",
-            "Write: Canceled (cut), then Ok",
+            "Read: Canceled, then Ok",
+            "Write: Canceled, then Ok",
             "Rename: Canceled, then Ok",
         ]
     );
@@ -59,7 +59,7 @@ async fn a_reset_connection_is_reported_as_lost() {
     assert_eq!(
         rows(Trouble::Reset).await,
         [
-            "Connect: ConnectionLost",
+            "Connect: NetworkUnreachable",
             "SignIn: ConnectionLost",
             "List: ConnectionLost, then ConnectionLost",
             "Read: ConnectionLost, then ConnectionLost",
@@ -74,7 +74,7 @@ async fn a_stream_that_ends_early_is_reported_as_lost() {
     assert_eq!(
         rows(Trouble::HalfClose).await,
         [
-            "Connect: ConnectionLost",
+            "Connect: NetworkUnreachable",
             "SignIn: ConnectionLost",
             "List: ConnectionLost, then ConnectionLost",
             "Read: ConnectionLost, then Ok",

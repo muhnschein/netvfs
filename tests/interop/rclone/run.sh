@@ -105,8 +105,7 @@ cat > "$work/conformance.json" <<JSON
     "skip": {
       "makeDir": "rclone answers MKCOL on an existing folder with success",
       "renameFiles": "rclone answers 403, not 409, when the target's folder is missing",
-      "namesNormalization": "rclone's local storage keeps one of two names that differ only in Unicode normalization",
-      "uploadDownload": "rclone ignores If-None-Match on PUT: a create-only upload replaces a file"
+      "namesNormalization": "rclone's local storage keeps one of two names that differ only in Unicode normalization"
     } },
   { "name": "rclone-sftp", "provider": "sftp", "host": "127.0.0.1", "port": $sftp, "user": "alice",
     "options": { "host_key": "$sftp_pin" },
