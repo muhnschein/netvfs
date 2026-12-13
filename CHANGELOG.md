@@ -13,6 +13,7 @@
 ### SMB
 
 - Pipes and sockets on a share show as special files, and opening one says it can't be opened instead of showing a raw error code. ([#294])
+- A network drop while signing in is reported as a lost connection, not as a server that doesn't meet the security settings. ([#302])
 
 ### WebDAV and Nextcloud
 
@@ -36,6 +37,7 @@
 [#296]: https://github.com/muhnschein/netvfs/pull/296
 [#298]: https://github.com/muhnschein/netvfs/pull/298
 [#300]: https://github.com/muhnschein/netvfs/pull/300
+[#302]: https://github.com/muhnschein/netvfs/pull/302
 [#305]: https://github.com/muhnschein/netvfs/pull/305
 [#306]: https://github.com/muhnschein/netvfs/pull/306
 

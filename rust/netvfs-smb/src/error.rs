@@ -7,7 +7,7 @@ use netvfs_vfs::{ErrorName, Status};
 
 use crate::status::{NtStatus, status_for, with_context};
 
-/// "The server closed the connection" during sign-in.
+/// The server closed the connection before answering NEGOTIATE.
 pub const SERVER_CLOSED: &str =
     "the server closed the connection; it may not support SMB 3.1.1, signing or encryption";
 /// A refusal during sign-in that is about neither the credentials nor the
@@ -35,6 +35,8 @@ pub enum Error {
     Policy(String),
     /// The connection is gone; the text says why.
     Lost(String),
+    /// The connection ended before the server answered NEGOTIATE, as old or strict servers end it.
+    HungUp(String),
     /// The server could not be reached.
     Unreachable(String),
     /// A request or the connect did not finish in time.
@@ -52,6 +54,7 @@ impl fmt::Display for Error {
             Self::Protocol(m) => write!(f, "protocol error: {m}"),
             Self::Policy(m) => write!(f, "security policy: {m}"),
             Self::Lost(m) => write!(f, "connection lost: {m}"),
+            Self::HungUp(m) => write!(f, "connection closed before NEGOTIATE was answered: {m}"),
             Self::Unreachable(m) => write!(f, "unreachable: {m}"),
             Self::Timeout => f.write_str("the server did not answer in time"),
             Self::Canceled => f.write_str("canceled"),
@@ -114,10 +117,8 @@ impl Error {
                 Status::new(ErrorName::ProtocolError, with_context(context, &m)).with_detail(m)
             }
             Self::Policy(m) => Status::new(ErrorName::SecurityPolicy, m),
-            Self::Lost(m) => match phase {
-                Phase::Setup => Status::new(ErrorName::SecurityPolicy, SERVER_CLOSED).with_detail(m),
-                Phase::Established => Status::new(ErrorName::ConnectionLost, CONNECTION_LOST).with_detail(m),
-            },
+            Self::Lost(m) => Status::new(ErrorName::ConnectionLost, CONNECTION_LOST).with_detail(m),
+            Self::HungUp(m) => Status::new(ErrorName::SecurityPolicy, SERVER_CLOSED).with_detail(m),
             Self::Unreachable(m) => {
                 Status::new(ErrorName::NetworkUnreachable, with_context("Cannot connect to the server", &m))
             }
@@ -170,7 +171,17 @@ mod tests {
             (ErrorName::ConnectionLost, CONNECTION_LOST, "reset")
         );
         let s = Error::Lost("eof".into()).status("", Phase::Setup);
-        assert_eq!((s.name, s.message.as_str()), (ErrorName::SecurityPolicy, SERVER_CLOSED));
+        assert_eq!(
+            (s.name, s.message.as_str(), s.detail.as_str()),
+            (ErrorName::ConnectionLost, CONNECTION_LOST, "eof")
+        );
+        for phase in [Phase::Setup, Phase::Established] {
+            let s = Error::HungUp("eof".into()).status("", phase);
+            assert_eq!(
+                (s.name, s.message.as_str(), s.detail.as_str()),
+                (ErrorName::SecurityPolicy, SERVER_CLOSED, "eof")
+            );
+        }
         let s = Error::Timeout.status("stat", Phase::Established);
         assert_eq!(
             (s.name, s.message.as_str()),

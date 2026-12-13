@@ -420,7 +420,7 @@ async fn dropped_connections() {
     assert_eq!(smb.keep_alive(&CancelToken::new()).await.unwrap_err().name, ErrorName::ConnectionLost);
     assert_eq!(smb.keep_alive(&CancelToken::new()).await.unwrap_err().name, ErrorName::ConnectionLost);
     let e = servers.backend("proxy", 4456, &share("backup")).await.unwrap_err();
-    assert_eq!(e.name, ErrorName::SecurityPolicy);
+    assert_eq!(e.name, ErrorName::ConnectionLost);
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
