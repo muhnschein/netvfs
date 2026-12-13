@@ -128,8 +128,7 @@ cat > "$work/conformance.json" <<JSON
     "baseDir": "conformance-webdav", "hostPath": "$work/data/conformance-webdav",
     "skip": {
       "statAndLstat": "SFTPGo answers 405, not 404, for a path below a file",
-      "renameFiles": "SFTPGo answers 403, not 409, when the target's folder is missing",
-      "uploadDownload": "SFTPGo ignores If-None-Match on PUT: a create-only upload replaces a file"
+      "renameFiles": "SFTPGo answers 403, not 409, when the target's folder is missing"
     } }
 ] }
 JSON

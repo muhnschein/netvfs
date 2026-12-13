@@ -9,6 +9,12 @@ pub fn lock_exclusive_nonblocking(fd: BorrowedFd<'_>) -> io::Result<()> {
     if rc == 0 { Ok(()) } else { Err(io::Error::last_os_error()) }
 }
 
+#[cfg(test)]
+pub fn unlock(fd: BorrowedFd<'_>) {
+    // SAFETY: flock takes a live descriptor and flags; no pointers.
+    assert_eq!(unsafe { libc::flock(fd.as_raw_fd(), libc::LOCK_UN) }, 0);
+}
+
 #[must_use]
 pub fn process_exists(pid: i32) -> bool {
     if pid <= 0 {
@@ -34,8 +40,9 @@ mod tests {
         let second = std::fs::File::open(&path).unwrap();
         lock_exclusive_nonblocking(first.as_fd()).unwrap();
         assert_eq!(lock_exclusive_nonblocking(second.as_fd()).unwrap_err().kind(), io::ErrorKind::WouldBlock);
-        drop(first);
+        unlock(first.as_fd());
         lock_exclusive_nonblocking(second.as_fd()).unwrap();
+        drop(first);
         std::fs::remove_file(&path).unwrap();
     }
 

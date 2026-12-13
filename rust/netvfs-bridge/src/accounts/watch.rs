@@ -84,6 +84,15 @@ mod tests {
         tokio::time::timeout(wait, changes.next()).await.is_ok()
     }
 
+    async fn collected(changes: &mut AccountChanges) {
+        let end = std::time::Instant::now().checked_add(Duration::from_secs(5)).unwrap();
+        while changes.due.is_none() {
+            assert!(std::time::Instant::now() < end, "no signal collected");
+            assert!(futures_lite::future::poll_once(changes.next()).await.is_none());
+            tokio::task::yield_now().await;
+        }
+    }
+
     #[tokio::test]
     async fn change_signal_debounced() {
         let Some(bus) = TestBus::start() else { return };
@@ -104,12 +113,11 @@ mod tests {
         assert!(changed_within(&mut changes, Duration::from_secs(5)).await);
 
         emit(&writer, "/", INTERFACE, MEMBER).await;
-        assert!(!changed_within(&mut changes, Duration::from_millis(50)).await);
-        assert!(changes.due.is_some());
+        collected(&mut changes).await;
         assert!(changed_within(&mut changes, Duration::from_secs(5)).await);
 
         emit(&writer, "/", INTERFACE, MEMBER).await;
-        assert!(!changed_within(&mut changes, Duration::from_millis(50)).await);
+        collected(&mut changes).await;
         drop(bus);
         assert!(changed_within(&mut changes, Duration::from_secs(5)).await);
         assert!(!changed_within(&mut changes, QUIET).await);

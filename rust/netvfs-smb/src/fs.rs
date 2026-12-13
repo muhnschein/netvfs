@@ -95,9 +95,8 @@ impl Info {
         }
         match self.reparse_tag {
             Some(reparse::MOUNT_POINT) => (EntryType::Symlink, EntryType::Directory),
-            Some(tag) if tag & reparse::NAME_SURROGATE == 0 && !reparse::SPECIAL_FILES.contains(&tag) => {
-                (plain, EntryType::Unknown)
-            }
+            Some(tag) if reparse::SPECIAL_FILES.contains(&tag) => (EntryType::Special, EntryType::Unknown),
+            Some(tag) if tag & reparse::NAME_SURROGATE == 0 => (plain, EntryType::Unknown),
             _ => (EntryType::Symlink, EntryType::Unknown),
         }
     }
@@ -137,12 +136,15 @@ fn local(name: ErrorName, message: &str) -> Error {
     Error::Local(Status::new(name, message))
 }
 
-/// The entry at `path` (CREATE for attributes, CLOSE), what a link there points to; a reparse point with its tag (a second chain with QUERY_INFO FileAttributeTagInformation; tag withheld: none).
+/// The entry at `path` (CREATE for attributes, CLOSE), what a link there points to; a reparse point with its tag (a second chain with QUERY_INFO FileAttributeTagInformation; tag withheld: none). A reparse point the server can't follow, such as a special file, is described itself.
 ///
 /// # Errors
 /// The server's refusal, the connection's failures.
 pub async fn stat(conn: &Conn, target: Target, path: &[u16], cancel: &CancelToken) -> Result<Info> {
-    stat_opened(conn, target, path, 0, cancel).await
+    match stat_opened(conn, target, path, 0, cancel).await {
+        Err(Error::Status(NtStatus::IO_REPARSE_TAG_NOT_HANDLED)) => lstat(conn, target, path, cancel).await,
+        other => other,
+    }
 }
 
 /// The entry at `path` itself, a link rather than what it points to (FILE_OPEN_REPARSE_POINT), with its tag.

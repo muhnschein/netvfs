@@ -8,15 +8,18 @@
     clippy::print_stderr
 )]
 
+use http::{HeaderName, HeaderValue, Method};
 use netvfs_tls::Anchors;
 use netvfs_vfs::{
     Backend, CancelToken, Capability, Credentials, Disposition, Entry, EntryType, ErrorName, ListOptions,
     ListSink, Params, Progress, ReadHandle, RenameMode, Source, Status, Value, WriteOptions, Zeroizing,
 };
 use netvfs_webdav::backend::Webdav;
+use netvfs_webdav::http::{ALPN, Http, Req, STALE_AFTER, Target};
 use rustls::RootCertStore;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicU32, Ordering};
+use std::time::Duration;
 
 const HOME: &str = "/remote.php/dav/files/alice";
 
@@ -292,6 +295,51 @@ async fn an_app_password_signs_in_and_a_wrong_one_is_auth_failed() {
     let wrong = format!("{app}x");
     let e = s.sign_in("alice", &wrong, HOME).await.map(drop).unwrap_err();
     assert_eq!(e.name, ErrorName::AuthFailed, "{e:?}");
+}
+
+async fn ocs(s: &Server, method: Method, path: &str, secret: &str) -> (u16, String) {
+    let tls =
+        netvfs_tls::Client::new("127.0.0.1", &[ALPN], &Anchors::Custom(Arc::new(RootCertStore::empty())))
+            .unwrap();
+    let target = Target {
+        host: "127.0.0.1".to_owned(),
+        port: u16::try_from(s.port).unwrap(),
+        connect_timeout: Duration::from_secs(20),
+        request_timeout: Duration::from_mins(1),
+        stale_after: STALE_AFTER,
+    };
+    let mut http = Http::new(tls, target).unwrap();
+    let basic = data_encoding::BASE64.encode(format!("alice:{secret}").as_bytes());
+    http.set_auth(HeaderValue::from_str(&format!("Basic {basic}")).unwrap());
+    let req = Req::new(method, path.as_bytes().to_vec())
+        .header(HeaderName::from_static("ocs-apirequest"), HeaderValue::from_static("true"))
+        .header(http::header::ACCEPT, HeaderValue::from_static("application/json"));
+    let (head, mut body) = http.send(req).await.unwrap().into_parts();
+    let mut text = Vec::new();
+    while let Some(chunk) = http.chunk(&mut body).await.unwrap() {
+        text.extend_from_slice(&chunk);
+    }
+    (head.status.as_u16(), String::from_utf8(text).unwrap())
+}
+
+#[tokio::test]
+async fn an_app_password_revoked_while_signed_in_is_auth_failed_at_once() {
+    let Some(s) = server() else { return };
+    let (code, text) = ocs(&s, Method::GET, "/ocs/v2.php/core/getapppassword", &s.password).await;
+    assert_eq!(code, 200, "{text}");
+    let app = text.split("\"apppassword\":\"").nth(1).and_then(|t| t.split('"').next()).unwrap().to_owned();
+    let mut w = s.sign_in("alice", &app, HOME).await.unwrap();
+    let dir = unique("revoked");
+    folders(&mut w, std::slice::from_ref(&dir)).await;
+    for _ in 0..3 {
+        assert_eq!(w.stat(dir.as_bytes(), true, &c()).await.unwrap().kind, EntryType::Directory);
+    }
+    let (code, text) = ocs(&s, Method::DELETE, "/ocs/v2.php/core/apppassword", &app).await;
+    assert_eq!(code, 200, "{text}");
+    for _ in 0..2 {
+        let e = w.stat(dir.as_bytes(), true, &c()).await.unwrap_err();
+        assert_eq!(e.name, ErrorName::AuthFailed, "{e:?}");
+    }
 }
 
 #[tokio::test]

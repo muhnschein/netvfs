@@ -8,6 +8,10 @@
 #include <QtCore/QObject>
 #include <QtCore/QPointer>
 
+QT_BEGIN_NAMESPACE
+class QTimer;
+QT_END_NAMESPACE
+
 namespace SignOn {
 class Identity;
 class AuthSession;
@@ -40,17 +44,24 @@ private:
 };
 
 // signond implementation: password method, NoUserInteractionPolicy. Missing identity or empty
-// secret is AuthFailed unless optional. A signond outage fails in both cases.
+// secret is AuthFailed unless optional. A signond outage fails in both cases. An attempt without
+// answer within the attempt timeout starts over; after Attempts of them the lookup fails with Timeout.
 class NETVFS_EXPORT SignonSecretSource : public SecretSource
 {
     Q_OBJECT
 public:
+    static constexpr int Attempts = 3;
+    static constexpr int DefaultAttemptTimeoutMs = 10000;
+
     explicit SignonSecretSource(QObject *parent = nullptr);
     ~SignonSecretSource() override;
 
     void fetch(quint32 credentialsId) override;
+    void setAttemptTimeout(int ms);
 
 private:
+    void attempt();
+    void onStalled();
     void onResponse(const SignOn::SessionData &data);
     void onError(const SignOn::Error &error);
     void lookupDone();
@@ -59,6 +70,9 @@ private:
 
     SignOn::Identity *m_identity = nullptr;
     QPointer<SignOn::AuthSession> m_session;
+    QTimer *m_stall = nullptr;
+    quint32 m_credentialsId = 0;
+    int m_attempt = 0;
 };
 
 NETVFS_EXPORT Result secretErrorFromSignon(int signonErrorType);
