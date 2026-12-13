@@ -25,7 +25,12 @@
 
 - On FTPS servers such as Pure-FTPd, copying files and opening folders no longer signs in again each time, so many small files copy much faster. ([#295])
 
+### FTPS and SMB
+
+- Canceling a transfer on a connection that stopped answering ends at once instead of after a second. ([#293])
+
 [#291]: https://github.com/muhnschein/netvfs/pull/291
+[#293]: https://github.com/muhnschein/netvfs/pull/293
 [#294]: https://github.com/muhnschein/netvfs/pull/294
 [#295]: https://github.com/muhnschein/netvfs/pull/295
 [#296]: https://github.com/muhnschein/netvfs/pull/296
