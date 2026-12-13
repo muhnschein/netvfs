@@ -11,7 +11,7 @@ use tokio::net::TcpStream;
 use crate::auth::{Account, Authenticator, Step};
 use crate::conn::{Conn, Element, Response, Target};
 use crate::crypto::{Cipher, PreauthHash, TRANSFORM_HEADER_LEN, derive_session_keys};
-use crate::error::{Result, policy, protocol};
+use crate::error::{Error, Result, policy, protocol};
 use crate::msg::Command;
 use crate::msg::negotiate::{NegotiateResponse, security_mode};
 use crate::msg::session::{
@@ -97,7 +97,10 @@ pub async fn sign_in(
 
 async fn negotiate(conn: &Conn, profile: Profile, cancel: &CancelToken) -> Result<(Negotiated, PreauthHash)> {
     let offer = Offer::new(profile.signs(), CIPHERS.to_vec())?;
-    let (resp, sent) = conn.call_raw(Element::new(Command::Negotiate, offer.request()?), cancel).await?;
+    let (resp, sent) = conn
+        .call_raw(Element::new(Command::Negotiate, offer.request()?), cancel)
+        .await
+        .map_err(|e| if let Error::Lost(m) = e { Error::HungUp(m) } else { e })?;
     if resp.status() == NtStatus::NOT_SUPPORTED {
         return Err(policy(NO_SMB311));
     }

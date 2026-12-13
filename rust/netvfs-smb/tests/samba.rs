@@ -420,7 +420,7 @@ async fn dropped_connections() {
     assert_eq!(smb.keep_alive(&CancelToken::new()).await.unwrap_err().name, ErrorName::ConnectionLost);
     assert_eq!(smb.keep_alive(&CancelToken::new()).await.unwrap_err().name, ErrorName::ConnectionLost);
     let e = servers.backend("proxy", 4456, &share("backup")).await.unwrap_err();
-    assert_eq!(e.name, ErrorName::SecurityPolicy);
+    assert_eq!(e.name, ErrorName::ConnectionLost);
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
@@ -535,6 +535,31 @@ async fn a_read_only_share() {
     let mut smb = servers.backend("strict", 445, &share("readonly")).await.unwrap();
     assert_eq!(put(&mut smb, "new.txt", b"x").await.unwrap_err().name, ErrorName::PermissionDenied);
     assert_eq!(get(&mut smb, "existing.txt").await.unwrap(), b"read-only share\n");
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn fifos_and_sockets_are_special_files_that_refuse_to_open() {
+    let Some(servers) = Servers::get() else { return };
+    let mut smb = servers.backend("current", 445, &share("readonly")).await.unwrap();
+    let mut names = Names::default();
+    smb.list(b"special", ListOptions::default(), &mut names, &CancelToken::new()).await.unwrap();
+    let mut kinds: Vec<(String, EntryType)> =
+        names.0.iter().map(|e| (String::from_utf8(e.name.clone()).unwrap(), e.kind)).collect();
+    kinds.sort_by(|a, b| a.0.cmp(&b.0));
+    assert_eq!(
+        kinds,
+        [
+            ("fifo".to_owned(), EntryType::Special),
+            ("plain.txt".to_owned(), EntryType::File),
+            ("socket".to_owned(), EntryType::Special)
+        ]
+    );
+    for name in ["special/fifo", "special/socket"] {
+        assert_eq!(stat(&mut smb, name).await.unwrap().kind, EntryType::Special, "{name}");
+        let e = get(&mut smb, name).await.unwrap_err();
+        assert_eq!(e.name, ErrorName::Unsupported, "{name}: {}", e.message);
+    }
+    assert_eq!(get(&mut smb, "special/plain.txt").await.unwrap(), b"plain\n");
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]

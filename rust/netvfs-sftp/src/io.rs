@@ -5,7 +5,7 @@
 //! or at commit.
 
 use crate::client::{Client, Field, Pending, ok};
-use crate::errors::{Failure, invalid_range};
+use crate::errors::{Failure, invalid_range, not_a_regular_file};
 use crate::paths::display;
 use crate::proto::{Attrs, FX_EOF, FXF_CREAT, FXF_EXCL, FXF_READ, FXF_TRUNC, FXF_WRITE, Reply};
 use crate::remote::{Extensions, MODE_BITS, WINDOW, check_time, entry_from, set_times, write_failure};
@@ -102,31 +102,28 @@ pub async fn open_for_write(
     checked
 }
 
-/// Opens `remote` for reading; its size, refusing a folder.
+/// Opens `remote` for reading; its size. Refuses a folder, FIFO, socket or device before sending `OPEN`.
 ///
 /// # Errors
-/// `IsADirectory`; as the server reports it.
+/// `IsADirectory`; `Unsupported` for a FIFO, socket or device; as the server reports it.
 pub async fn open_for_read(
     client: &Client,
     remote: &[u8],
     cancel: &CancelToken,
 ) -> Result<(Vec<u8>, Option<u64>), Status> {
+    let attrs = client.stat(remote, true, cancel).await.map_err(|f| f.status(&display(remote)))?;
+    match entry_from(&attrs, b"").kind {
+        EntryType::Directory => {
+            return Err(Status::new(ErrorName::IsADirectory, format!("{} is a folder", display(remote))));
+        }
+        EntryType::Special => return Err(not_a_regular_file(&display(remote))),
+        EntryType::Unknown | EntryType::File | EntryType::Symlink => {}
+    }
     let handle = client
         .open(remote, FXF_READ, &Attrs::default(), cancel)
         .await
         .map_err(|f| f.status(&display(remote)))?;
-    match client.fstat(&handle, cancel).await {
-        Ok(attrs) if entry_from(&attrs, b"").kind == EntryType::Directory => {
-            client.close_detached(&handle);
-            Err(Status::new(ErrorName::IsADirectory, format!("{} is a folder", display(remote))))
-        }
-        Ok(attrs) => Ok((handle, attrs.size)),
-        Err(Failure::Local(s)) => {
-            client.close_detached(&handle);
-            Err(s)
-        }
-        Err(Failure::Server(_)) => Ok((handle, None)),
-    }
+    Ok((handle, attrs.size))
 }
 
 fn read_fully(source: &mut dyn Source, buf: &mut [u8]) -> Result<usize, Status> {

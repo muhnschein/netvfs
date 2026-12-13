@@ -402,7 +402,7 @@ impl Smb {
         let open = Open { conn: s.conn().clone(), tree, file_id: created.file_id };
         let writer = SmbWrite::new(open, place.path, position, options.mtime_ms, s.write_chunk);
         if options.disposition == Disposition::Resume && created.end_of_file != options.resume_offset {
-            writer.abort().await;
+            writer.abandon(cancel).await;
             return Err(Status::new(
                 ErrorName::ProtocolError,
                 format!(
@@ -786,7 +786,7 @@ impl Backend for Smb {
         match result {
             Ok(()) => writer.commit(cancel).await,
             Err(e) => {
-                writer.abort().await;
+                writer.abandon(cancel).await;
                 Err(e)
             }
         }

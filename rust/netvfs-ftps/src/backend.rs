@@ -86,6 +86,7 @@ pub struct Ftp {
     session: Session,
     login: Login,
     mfmt: bool,
+    issues_tickets: bool,
 }
 
 #[derive(Debug)]
@@ -97,7 +98,7 @@ struct Login {
 
 impl Ftp {
     async fn ensure_ticket(&mut self) -> Result<(), Status> {
-        if self.session.tls().tickets() > 0 {
+        if !self.issues_tickets || self.session.tls().tickets() > 0 {
             return Ok(());
         }
         let mut fresh = Session::open(self.session.tls().clone(), self.login.target.clone()).await?;
@@ -290,13 +291,19 @@ impl Ftp {
                 break Some(Status::canceled());
             }
         };
-        if let Some(e) = stopped {
-            drop(self.session.close_data(data).await);
-            drop(self.session.finish("Uploading").await);
-            return Err(e);
-        }
-        self.session.close_data(data).await?;
-        self.session.finish("Uploading").await?;
+        self.session.close_later(data);
+        let session = &mut self.session;
+        cancel
+            .guard(async {
+                if let Some(e) = stopped {
+                    drop(session.close_left().await);
+                    drop(session.finish("Uploading").await);
+                    return Err(e);
+                }
+                session.close_left().await?;
+                session.finish("Uploading").await
+            })
+            .await?;
         match options.mtime_ms.and_then(mlsx::time_value) {
             Some(time) if self.mfmt => {
                 let mut line = b"MFMT ".to_vec();
@@ -359,11 +366,21 @@ impl Ftp {
             }
         };
         if let Some(e) = stopped {
-            self.session.abort(data).await?;
+            if cancel.is_canceled() {
+                self.session.abort_later(data);
+            } else {
+                self.session.abort(data).await?;
+            }
             return e.map_or(Ok(()), Err);
         }
-        drop(self.session.close_data(data).await);
-        self.session.finish("Downloading").await.map(drop)
+        self.session.close_later(data);
+        let session = &mut self.session;
+        cancel
+            .guard(async {
+                drop(session.close_left().await);
+                session.finish("Downloading").await.map(drop)
+            })
+            .await
     }
 }
 
@@ -526,7 +543,8 @@ impl Backend for Ftps {
             user,
             secret: Zeroizing::new(credentials.secret.to_vec()),
         };
-        self.state = State::Ready(Box::new(Ftp { session: connected.session, login, mfmt }));
+        let issues_tickets = connected.session.tls().tickets() > 0;
+        self.state = State::Ready(Box::new(Ftp { session: connected.session, login, mfmt, issues_tickets }));
         Ok(())
     }
 

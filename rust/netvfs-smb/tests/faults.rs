@@ -111,7 +111,7 @@ async fn a_canceled_call_ends_while_the_server_is_silent() {
             "SignIn: Canceled",
             "List: Canceled, then Ok",
             "Read: Canceled, then Ok",
-            "Write: Canceled (cut), then Ok",
+            "Write: Canceled, then Ok",
             "Rename: Canceled, then Ok",
         ]
     );
