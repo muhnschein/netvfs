@@ -6,7 +6,6 @@ use std::os::fd::{AsRawFd as _, BorrowedFd, FromRawFd as _, OwnedFd, RawFd};
 
 const SCM_MAX_FD: usize = 253;
 const FD_BYTES: usize = size_of::<RawFd>();
-const CONTROL_WORDS: usize = (size_of::<libc::cmsghdr>() + SCM_MAX_FD * FD_BYTES).div_ceil(8);
 
 fn control_len(fds: usize) -> io::Result<u32> {
     let data = u32::try_from(fds.saturating_mul(FD_BYTES)).map_err(|_e| too_many())?;
@@ -14,12 +13,17 @@ fn control_len(fds: usize) -> io::Result<u32> {
     Ok(unsafe { libc::CMSG_SPACE(data) })
 }
 
+fn control_buffer(fds: usize) -> io::Result<Vec<u64>> {
+    let bytes = usize::try_from(control_len(fds)?).map_err(|_e| too_many())?;
+    Ok(vec![0; bytes.div_ceil(size_of::<u64>())])
+}
+
 fn too_many() -> io::Error {
     io::Error::new(io::ErrorKind::InvalidInput, "too many file descriptors")
 }
 
 pub fn recv_with_fds(socket: BorrowedFd<'_>, buf: &mut [u8]) -> io::Result<(usize, Vec<OwnedFd>)> {
-    recv_with_control(socket, buf, &mut [0_u64; CONTROL_WORDS])
+    recv_with_control(socket, buf, &mut control_buffer(SCM_MAX_FD)?)
 }
 
 fn recv_with_control(
@@ -69,7 +73,7 @@ pub fn send_with_fds(socket: BorrowedFd<'_>, data: &[u8], fds: &[BorrowedFd<'_>]
     if fds.len() > SCM_MAX_FD {
         return Err(too_many());
     }
-    let mut control = [0_u64; CONTROL_WORDS];
+    let mut control: Vec<u64>;
     let mut iov = libc::iovec { iov_base: data.as_ptr().cast_mut().cast(), iov_len: data.len() };
     // SAFETY: all-zero is a valid `msghdr`.
     let mut msg: libc::msghdr = unsafe { std::mem::zeroed() };
@@ -77,6 +81,7 @@ pub fn send_with_fds(socket: BorrowedFd<'_>, data: &[u8], fds: &[BorrowedFd<'_>]
     msg.msg_iovlen = 1;
     if !fds.is_empty() {
         let space = usize::try_from(control_len(fds.len())?).map_err(|_e| too_many())?;
+        control = control_buffer(fds.len())?;
         msg.msg_control = control.as_mut_ptr().cast();
         msg.msg_controllen = space;
         // SAFETY: `msg` announces `space` bytes of `control`, enough for one header with `fds.len()` descriptors.

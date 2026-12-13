@@ -499,8 +499,8 @@
   {
     "name": "XB-20 mounted with a question to the user",
     "file": "rust/netvfs-bridge/src/drives/udisks.rs",
-    "search": "(\"auth.no_user_interaction\", Value::from(true))",
-    "replace": "(\"auth.no_user_interaction\", Value::from(false))",
+    "search": "(\"auth.no_user_interaction\", Variant::from(true))",
+    "replace": "(\"auth.no_user_interaction\", Variant::from(false))",
     "test": "cd rust && cargo test --locked -q -p netvfs-bridge --lib drives::udisks"
   },
   {
