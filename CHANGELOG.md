@@ -13,6 +13,7 @@
 ### SMB
 
 - Pipes and sockets on a share show as special files, and opening one says it can't be opened instead of showing a raw error code. ([#294])
+- A network drop while signing in is reported as a lost connection, not as a server that doesn't meet the security settings. ([#302])
 
 ### WebDAV and Nextcloud
 
@@ -25,17 +26,28 @@
 
 - On FTPS servers such as Pure-FTPd, copying files and opening folders no longer signs in again each time, so many small files copy much faster. ([#295])
 
+### WebDAV and FTPS
+
+- A server that cuts the connection while Lautta connects to it says it can't be reached, as SFTP servers already did, instead of saying the connection was lost. ([#304])
+
+### FTPS and SMB
+
+- Canceling a transfer on a connection that stopped answering ends at once instead of after a second. ([#293])
+
 ### Command line
 
 - Copying a folder with `cp -r` copies everything it can, then says how many pipes, sockets or links that don't lead to a file it skipped, and ends with an error instead of reporting success. ([#301])
 
 [#291]: https://github.com/muhnschein/netvfs/pull/291
+[#293]: https://github.com/muhnschein/netvfs/pull/293
 [#294]: https://github.com/muhnschein/netvfs/pull/294
 [#295]: https://github.com/muhnschein/netvfs/pull/295
 [#296]: https://github.com/muhnschein/netvfs/pull/296
 [#298]: https://github.com/muhnschein/netvfs/pull/298
 [#300]: https://github.com/muhnschein/netvfs/pull/300
 [#301]: https://github.com/muhnschein/netvfs/pull/301
+[#302]: https://github.com/muhnschein/netvfs/pull/302
+[#304]: https://github.com/muhnschein/netvfs/pull/304
 [#305]: https://github.com/muhnschein/netvfs/pull/305
 [#306]: https://github.com/muhnschein/netvfs/pull/306
 

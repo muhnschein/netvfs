@@ -677,7 +677,7 @@ private slots:
         backend->disconnect();
 
         const Result r = signIn(backend.get(), viaProxy(4456, true), credentials());
-        QCOMPARE(r.error(), Error::SecurityPolicy);
+        QCOMPARE(r.error(), Error::ConnectionLost);
     }
 
     void nonAsciiFolder()

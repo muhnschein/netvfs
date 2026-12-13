@@ -52,7 +52,7 @@ async fn a_reset_connection_is_reported_as_lost() {
     assert_eq!(
         rows(Trouble::Reset).await,
         [
-            "Connect: ConnectionLost",
+            "Connect: NetworkUnreachable",
             "SignIn: ConnectionLost",
             "List: ConnectionLost, then Ok",
             "Read: ConnectionLost, then Ok",
@@ -67,7 +67,7 @@ async fn a_stream_that_ends_early_is_reported_as_lost() {
     assert_eq!(
         rows(Trouble::HalfClose).await,
         [
-            "Connect: ConnectionLost",
+            "Connect: NetworkUnreachable",
             "SignIn: ConnectionLost",
             "List: ConnectionLost, then Ok",
             "Read: ConnectionLost, then Ok",

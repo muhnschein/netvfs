@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: LGPL-2.1-or-later
 use std::future::Future;
 use std::pin::{Pin, pin};
-use std::task::{Context, Waker};
+use std::task::{Context, Poll, Waker};
 use std::time::Duration;
 
 use super::*;
@@ -458,7 +458,6 @@ async fn a_failed_write_fails_every_later_call() {
     assert_eq!(e.name, ErrorName::NoSpace);
     assert_eq!(h.write(b"x", &c).await.unwrap_err(), e);
     assert_eq!(h.position(), u64::try_from(MAX_IN_FLIGHT).unwrap());
-    c.cancel();
     let mut commit = pin!(h.commit(&c));
     assert!(!done_now(commit.as_mut()));
     let close = expect_close(&mut peer).await;
@@ -516,5 +515,26 @@ async fn abort_waits_for_the_close_and_drop_closes_without_flushing() {
     abort.await;
     let h = SmbWrite::new(open_of(&conn), vec![u16::from(b'f')], 0, None, 1000);
     drop(h);
+    expect_close(&mut peer).await;
+}
+
+#[tokio::test]
+async fn a_canceled_commit_or_abandon_sends_the_close_without_waiting() {
+    let (conn, mut peer) = started().await;
+    let c = CancelToken::new();
+    let mut cx = Context::from_waker(Waker::noop());
+    let mut h = SmbWrite::new(open_of(&conn), vec![u16::from(b'f')], 0, Some(MS), 1000);
+    h.write(&content(0, 1500), &c).await.unwrap();
+    c.cancel();
+    let Poll::Ready(r) = pin!(h.commit(&c)).poll(&mut cx) else { panic!("the commit waits") };
+    assert_eq!(r.unwrap_err().name, ErrorName::Canceled);
+    let (write, _) = next(&mut peer).await;
+    assert_eq!(write.command(), Command::Write);
+    expect_close(&mut peer).await;
+    let mut h = SmbWrite::new(open_of(&conn), vec![u16::from(b'f')], 0, Some(MS), 1000);
+    h.write(&content(0, 1500), &CancelToken::new()).await.unwrap();
+    let Poll::Ready(()) = pin!(h.abandon(&c)).poll(&mut cx) else { panic!("the abandon waits") };
+    let (write, _) = next(&mut peer).await;
+    assert_eq!(write.command(), Command::Write);
     expect_close(&mut peer).await;
 }
