@@ -554,9 +554,11 @@ impl<B: Backend> PoolSet<B> {
         self.pools.iter().all(Pool::is_idle)
     }
 
-    /// Takes a slot on `host` for work outside the pools (a copy job).
+    /// Takes a slot on `host` for work outside the pools (a copy job), closing an idle pooled
+    /// connection to `host` first when every slot is taken.
     pub fn try_acquire_host(&mut self, host: &str) -> bool {
         self.hosts.try_acquire(host, 1)
+            || (self.evict_idle(host, usize::MAX) && self.hosts.try_acquire(host, 1))
     }
 
     /// Gives back a slot taken with [`PoolSet::try_acquire_host`].

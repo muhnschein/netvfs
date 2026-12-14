@@ -203,6 +203,8 @@ fn run_copy<B: Backend>(
 mod tests {
     use super::*;
     use crate::locations::mock::{Mock, MockConn, spec, status, task};
+    use crate::locations::worker::Turn;
+    use netvfs_bridge_proto::Lane;
     use std::sync::mpsc;
     use std::time::{Duration, Instant};
 
@@ -233,6 +235,34 @@ mod tests {
             tx.send((src.id, dst.id, std::thread::current().name().map(str::to_owned))).unwrap();
             result
         })
+    }
+
+    #[test]
+    fn an_idle_pooled_connection_makes_room_for_a_copy() {
+        let (mock, mut pools, mut jobs, mut rx) = jobs(1);
+        let (tx, seen) = mpsc::channel();
+        pools.add(spec("a", "h"));
+        let (ran, ran_rx) = mpsc::channel();
+        pools.submit(
+            "a",
+            Lane::Interactive,
+            task(),
+            Box::new(move |_: Turn<'_, Mock>| {
+                ran.send(()).unwrap();
+                Ok(())
+            }),
+        );
+        ran_rx.recv_timeout(Duration::from_secs(10)).unwrap();
+        let deadline = Instant::now() + Duration::from_secs(10);
+        while !pools.get("a").unwrap().is_idle() {
+            assert!(Instant::now() < deadline, "pool a stayed busy");
+            std::thread::sleep(Duration::from_millis(2));
+        }
+        let id = jobs.start(&mut pools, spec("b", "h"), spec("c", "i"), task(), body(&tx, Ok(())));
+        assert!(id.is_ok(), "{id:?}");
+        assert_eq!(seen.recv_timeout(Duration::from_secs(10)).unwrap().0, 2);
+        assert_eq!(done(&mut rx).1, Ok(()));
+        mock.wait_for("free 1", 1);
     }
 
     #[test]
