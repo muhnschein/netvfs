@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: LGPL-2.1-or-later
-//! Confinement parts applied to a fresh probe process (src/bin/probe.rs), and the helper's own run.
+#![allow(missing_docs)]
 #![cfg(feature = "probe")]
 #![allow(clippy::unwrap_used)]
 #![allow(unsafe_code)]

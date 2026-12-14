@@ -1,18 +1,3 @@
-# LeakSanitizer suppressions for third-party libraries only.
-# libaccounts-glib keeps the contents of provider/service XML files it reads
-# (g_file_get_contents inside the library) without freeing them.
 leak:libaccounts-glib.so
-# Qt 5 (qthread_unix.cpp): a QThread's QThreadData, allocated in the QThread
-# constructor, is released by the thread's pthread TLS destructor. When the
-# process exits right after QThread::wait() returned (QtTest's WatchDog at
-# the end of qRun, QThreadPool threads at shutdown), that destructor may not
-# have run yet, so LSan reports the 120-byte QThreadData under CPU load.
-# Only allocations made inside QThread's constructor match; a QThread object
-# leaked by netvfs code is allocated by that code and still reported.
 leak:QThread::QThread
-# Qt 5.15 offscreen platform plugin: the QScreen it adds at startup is never
-# removed at exit, so it and the connections QQuickWindow makes to it leak
-# in every GUI test under QT_QPA_PLATFORM=offscreen (a bare QGuiApplication
-# shows it). Only allocations made from inside the plugin match; objects
-# hanging off that screen are reported as indirect and go with it.
 leak:libqoffscreen.so

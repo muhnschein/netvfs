@@ -30,7 +30,6 @@ docker run --rm -v "$work:/home/mersdk/src" "$SDK_IMAGE" bash -euc "
     sb2 make install INSTALL_ROOT=~/src/build/icons-root
     sb2 -m sdk-install -R cp -r ~/src/build/icons-root/usr/share/themes /usr/share/
     cd ~/src
-    # Provider descriptors, so the account dialogs render their fields.
     QT_QPA_PLATFORM=minimal NETVFS_PROVIDERS_DIR=~/src/accounts/descriptors sb2 build/tests/qmltarget/qmlcheck/qmlcheck --create \
         -I ~/src/tests/qmltarget/stubs -I ~/src/build/qml src/qml/*.qml accounts/ui/*.qml \
         tests/qmltarget/selftest/*.qml

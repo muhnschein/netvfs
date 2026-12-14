@@ -300,6 +300,7 @@ private:
                   bool statvfs = true)
     {
         QVERIFY(b);
+        exec(server, QStringLiteral("rm -rf \"$P\""), { QStringLiteral("P=") + diskDir });
         Result r = b->makePath(dir);
         QVERIFY2(r.ok(), qPrintable(r.toString()));
         const QString target = Paths::join(dir, QStringLiteral("backup.tar"));

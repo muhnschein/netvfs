@@ -80,16 +80,18 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           persist-credentials: false
-      - run: ./tools/ci/apt-install.sh gdb
+      - run: ./tools/ci/apt-install.sh gdb rpm
       - run: ./tools/ci/apt-install-selftest.sh
       - run: ./tools/ci/changes-selftest.sh
       - run: ./tools/ci/codeql-query-tests-selftest.sh
       - run: ./tools/ci/mutation-lists-selftest.sh
+      - run: ./tools/ci/mutation-check-selftest.sh
       - run: ./tools/ci/mutation-group-selftest.sh
       - run: ./tools/ci/mutation-proof-selftest.sh
       - run: ./tools/ci/rust-fuzz-selftest.sh
       - run: ./tools/ci/core-backtraces-selftest.sh
       - run: ./tools/ci/verify-rpm-selftest.sh
+      - run: ./tools/ci/compare-rpms-selftest.sh
       - run: ./tools/ci/rust-mutants-selftest.sh
       - run: ./tools/ci/interop-run-selftest.sh
       - run: make check-comments

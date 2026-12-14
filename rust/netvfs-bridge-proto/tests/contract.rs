@@ -1,7 +1,5 @@
 // SPDX-License-Identifier: LGPL-2.1-or-later
-//! The shared contract: the crate's copy of the introspection XML equals the contract copy, the
-//! method table and signals match the XML, and the golden sequences replay against the fake bridge.
-#![allow(clippy::unwrap_used, clippy::panic)]
+#![allow(missing_docs, clippy::unwrap_used, clippy::panic)]
 
 use netvfs_bridge_proto::methods::{ENTRY_SIGNATURE, INTROSPECTION_XML};
 use netvfs_bridge_proto::{INTERFACE, METHODS, SIGNALS};

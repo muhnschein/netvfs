@@ -643,8 +643,11 @@ void tst_BridgeAccounts::helperLinks()
     QCOMPARE(readelf.exitCode(), 0);
     QStringList needed;
     const QRegularExpression library(QStringLiteral("\\(NEEDED\\)\\s+Shared library: \\[([^]]+)\\]"));
-    for (auto it = library.globalMatch(QString::fromLatin1(readelf.readAllStandardOutput())); it.hasNext();)
-        needed << it.next().captured(1);
+    for (auto it = library.globalMatch(QString::fromLatin1(readelf.readAllStandardOutput())); it.hasNext();) {
+        const QString name = it.next().captured(1);
+        if (!name.startsWith(QLatin1String("ld-linux")))
+            needed << name;
+    }
     needed.sort();
     QCOMPARE(needed, QStringList({ QStringLiteral("libc.so.6"), QStringLiteral("libgcc_s.so.1"),
                                    QStringLiteral("libsqlite3.so.0") }));

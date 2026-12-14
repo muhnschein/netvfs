@@ -51,6 +51,10 @@
 - Copying a folder with `cp -r` copies everything it can, then says how many pipes, sockets or links that don't lead to a file it skipped, and ends with an error instead of reporting success. ([#301])
 - `mv --replace` from a file to the same file reached through a linked folder no longer deletes it. ([#351])
 
+### Checking a package
+
+- `tools/verify-rpm.sh` says DIFFERENT when a package's install scripts, triggers, dependencies or file capabilities differ from the rebuild, instead of calling it SAME FILES. ([#353])
+
 [#291]: https://github.com/muhnschein/netvfs/pull/291
 [#293]: https://github.com/muhnschein/netvfs/pull/293
 [#294]: https://github.com/muhnschein/netvfs/pull/294
@@ -66,6 +70,7 @@
 [#306]: https://github.com/muhnschein/netvfs/pull/306
 [#351]: https://github.com/muhnschein/netvfs/pull/351
 [#352]: https://github.com/muhnschein/netvfs/pull/352
+[#353]: https://github.com/muhnschein/netvfs/pull/353
 
 ## 2.0.2 - 2026-12-06
 
