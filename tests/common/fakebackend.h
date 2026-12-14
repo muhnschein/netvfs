@@ -10,6 +10,8 @@
 
 #include <atomic>
 
+class QThread;
+
 namespace NetVfs {
 namespace Test {
 class Q_DECL_EXPORT FakeServer
@@ -49,6 +51,7 @@ public:
 
     QHash<QString, Node> nodes;
     QStringList log;
+    QThread *uploadThread = nullptr;
     int liveBackends = 0;
     int restarts = 0;
     ConnectionParams lastParams;

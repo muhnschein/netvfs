@@ -7,6 +7,19 @@ use crate::fake::{self, Peer, SESSION_ID, chain, error, four, interim, pair, ses
 use crate::msg::file::{Create, attributes, disposition};
 
 const T: Duration = Duration::from_secs(5);
+const HANG_GUARD: Duration = Duration::from_secs(10);
+
+async fn until(conn: &Conn, what: &str, done: impl Fn(&State) -> bool) {
+    let deadline = std::time::Instant::now().checked_add(HANG_GUARD).unwrap();
+    loop {
+        let reached = done(&conn.0.lock());
+        if reached {
+            return;
+        }
+        assert!(std::time::Instant::now() < deadline, "{what}");
+        tokio::time::sleep(Duration::from_millis(1)).await;
+    }
+}
 
 async fn started() -> (Conn, Peer) {
     let (client, peer) = pair().await;
@@ -181,7 +194,7 @@ async fn a_signed_response_must_name_the_session() {
     assert!(matches!(r, Err(Error::Lost(ref m)) if m.contains("another session")), "{r:?}");
 }
 
-#[tokio::test]
+#[tokio::test(start_paused = true)]
 async fn interim_responses_may_be_unsigned_and_extend_the_deadline() {
     let (client, mut peer) = pair().await;
     let conn = Conn::start(client, Duration::from_millis(300));
@@ -193,9 +206,13 @@ async fn interim_responses_may_be_unsigned_and_extend_the_deadline() {
     let c = CancelToken::new();
     let (r, ()) = tokio::join!(conn.call(Target::SESSION, echo(), &c), async {
         let req = peer.recv_one().await;
+        let mid = req.header.message_id;
+        let interims = |n| move |st: &State| st.pending.get(&mid).is_some_and(|p| p.interims == n);
         peer.send(&[interim(&req, 77, 2)], false).await;
+        until(&conn, "the first interim never arrived", interims(1)).await;
         tokio::time::sleep(Duration::from_millis(200)).await;
         peer.send(&[interim(&req, 77, 0)], false).await;
+        until(&conn, "the second interim never arrived", interims(2)).await;
         tokio::time::sleep(Duration::from_millis(200)).await;
         let mut msg = fake::response(&req, NtStatus::SUCCESS, &four(), 1);
         msg[16..20].copy_from_slice(&(flags::SERVER_TO_REDIR | flags::ASYNC_COMMAND).to_le_bytes());
@@ -432,7 +449,7 @@ async fn requests_wait_for_credits() {
     let first = conn.send(Target::SESSION, vec![echo()], &c).await.unwrap();
     let (r, ()) = tokio::join!(conn.call(Target::SESSION, echo(), &c), async {
         let req = peer.recv_one().await;
-        tokio::time::sleep(Duration::from_millis(50)).await;
+        assert_eq!(conn.0.lock().next_mid, 1, "a request went out without a credit");
         let mut msg = fake::response(&req, NtStatus::SUCCESS, &four(), 1);
         peer.sign(&mut msg);
         peer.send(&[msg], false).await;
@@ -489,7 +506,10 @@ async fn cancel_of_an_async_request_names_its_async_id() {
     let (r, ()) = tokio::join!(conn.call(Target::SESSION, echo(), &c), async {
         let req = peer.recv_one().await;
         peer.send(&[interim(&req, 0x1234, 1)], true).await;
-        tokio::time::sleep(Duration::from_millis(50)).await;
+        until(&conn, "the interim never arrived", |st| {
+            st.pending.values().any(|p| p.async_id == Some(0x1234))
+        })
+        .await;
         canceler.cancel();
         let cancel = peer.recv_one().await;
         assert!(cancel.encrypted);
@@ -537,7 +557,8 @@ async fn an_abandoned_create_is_closed() {
     let mut msg = fake::response(&req, NtStatus::SUCCESS, &body, 1);
     peer.sign(&mut msg);
     peer.send(&[msg], false).await;
-    tokio::time::sleep(Duration::from_millis(100)).await;
+    let mid = req.header.message_id;
+    until(&conn, "the response never arrived", |st| !st.pending.contains_key(&mid)).await;
     drop(tickets);
     assert_eq!(peer.recv_one().await.command(), Command::Close);
 }

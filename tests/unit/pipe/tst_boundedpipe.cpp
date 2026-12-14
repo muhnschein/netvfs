@@ -28,19 +28,28 @@ bool waitFor(const std::atomic<bool> &flag, int ms)
     return flag;
 }
 
-struct Writer {
+constexpr unsigned long NothingHappensMs = 100;
+
+struct Side {
+    BoundedPipe *pipe = nullptr;
+    std::atomic<bool> started { false };
     std::atomic<bool> done { false };
     qint64 result = 0;
     std::thread thread;
-    ~Writer()
+    ~Side()
     {
+        if (pipe)
+            pipe->cancel();
         if (thread.joinable())
             thread.join();
     }
 };
 
+using Writer = Side;
+
 void startWriter(Writer *writer, BoundedPipe *pipe, const QByteArray &data, quint32 seed, int maxPiece)
 {
+    writer->pipe = pipe;
     writer->thread = std::thread([writer, pipe, data, seed, maxPiece] {
         std::mt19937 generator(seed);
         qint64 offset = 0;
@@ -144,7 +153,8 @@ private slots:
         const QByteArray data = patternBytes(64, 1);
         Writer writer;
         startWriter(&writer, &pipe, data, 3, 64);
-        QThread::msleep(150);
+        QTRY_COMPARE(pipe.buffered(), qint64(8));
+        QThread::msleep(NothingHappensMs);
         QVERIFY(!writer.done);
         QCOMPARE(pipe.buffered(), qint64(8));
 
@@ -164,17 +174,20 @@ private slots:
     void readBlocksUntilWrite()
     {
         BoundedPipe pipe(32);
-        std::atomic<bool> done { false };
         QByteArray got;
-        std::thread reader([&] {
+        Side reader;
+        reader.pipe = &pipe;
+        reader.thread = std::thread([&] {
+            reader.started = true;
             got = pipe.reader()->read(100);
-            done = true;
+            reader.done = true;
         });
-        QThread::msleep(100);
-        QVERIFY(!done);
+        QVERIFY(waitFor(reader.started, 5000));
+        QThread::msleep(NothingHappensMs);
+        QVERIFY(!reader.done);
         pipe.writer()->write("hello", 5);
-        QVERIFY(waitFor(done, 5000));
-        reader.join();
+        QVERIFY(waitFor(reader.done, 5000));
+        reader.thread.join();
         QCOMPARE(got, QByteArray("hello"));
         pipe.writer()->close();
         QVERIFY(pipe.reader()->read(100).isEmpty());
@@ -186,7 +199,8 @@ private slots:
         const QByteArray data = patternBytes(100, 5);
         Writer writer;
         startWriter(&writer, &pipe, data, 1, 100);
-        QThread::msleep(100);
+        QTRY_COMPARE(pipe.buffered(), qint64(4));
+        QThread::msleep(NothingHappensMs);
         QVERIFY(!writer.done);
         QCOMPARE(pipe.buffered(), qint64(4));
 
@@ -207,19 +221,21 @@ private slots:
     void failWakesBlockedReader()
     {
         BoundedPipe pipe(16);
-        std::atomic<bool> done { false };
-        qint64 result = 0;
-        std::thread reader([&] {
+        Side reader;
+        reader.pipe = &pipe;
+        reader.thread = std::thread([&] {
+            reader.started = true;
             QByteArray buffer(8, Qt::Uninitialized);
-            result = pipe.reader()->read(buffer.data(), buffer.size());
-            done = true;
+            reader.result = pipe.reader()->read(buffer.data(), buffer.size());
+            reader.done = true;
         });
-        QThread::msleep(100);
-        QVERIFY(!done);
+        QVERIFY(waitFor(reader.started, 5000));
+        QThread::msleep(NothingHappensMs);
+        QVERIFY(!reader.done);
         pipe.fail(Result(Error::ConnectionLost, QStringLiteral("gone")));
-        QVERIFY(waitFor(done, 2000));
-        reader.join();
-        QCOMPARE(result, qint64(-1));
+        QVERIFY(waitFor(reader.done, 2000));
+        reader.thread.join();
+        QCOMPARE(reader.result, qint64(-1));
         QCOMPARE(pipe.result().error(), Error::ConnectionLost);
     }
 
@@ -260,7 +276,8 @@ private slots:
         BoundedPipe pipe(4);
         Writer writer;
         startWriter(&writer, &pipe, patternBytes(100, 9), 2, 100);
-        QThread::msleep(100);
+        QTRY_COMPARE(pipe.buffered(), qint64(4));
+        QThread::msleep(NothingHappensMs);
         QVERIFY(!writer.done);
         pipe.reader()->close();
         QVERIFY(waitFor(writer.done, 2000));
