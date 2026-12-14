@@ -137,7 +137,7 @@ mod fake {
 
     #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
     async fn fake_replays() {
-        let ran = replay::replay_dir(&contract_dir()).await.unwrap();
+        let ran = replay::replay_dir(&replay::contract_dir()).await.unwrap();
         let on_disk = std::fs::read_dir(contract_dir())
             .unwrap()
             .filter(|e| e.as_ref().is_ok_and(|e| e.path().extension().is_some_and(|x| x == "json")))

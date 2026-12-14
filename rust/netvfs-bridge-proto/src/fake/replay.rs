@@ -13,7 +13,7 @@ use crate::methods::{INTERFACE, OBJECT_PATH, find_method, find_signal};
 use futures_lite::StreamExt as _;
 use serde_json::{Value as Json, json};
 use std::collections::{HashMap, VecDeque};
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, PoisonError};
 use std::time::Duration;
 use tokio::sync::Notify;
@@ -24,6 +24,12 @@ const STEP_TIMEOUT: Duration = Duration::from_secs(5);
 /// The one account the sequences run against: provider `fake`, name
 /// `Fake 1`, host `fake.example`.
 pub const ACCOUNT: &str = "account:1";
+
+/// The contract directory of the netvfs tree this crate is built from.
+#[must_use]
+pub fn contract_dir() -> PathBuf {
+    Path::new(env!("CARGO_MANIFEST_DIR")).join("../../tests/bridge/contract")
+}
 
 /// A parsed sequence file.
 #[derive(Debug)]

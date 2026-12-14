@@ -250,6 +250,18 @@ async fn features_and_the_storage_handoff_need_no_consent() {
 }
 
 #[tokio::test]
+async fn a_bridge_without_features_has_no_get_features_method() {
+    let fake = fake_with_account().await;
+    fake.set_features(None);
+    let conn = fake.connect().await.unwrap();
+    hello(&conn).await;
+    let e = BridgeError::from(conn.proxy().get_features().await.unwrap_err());
+    assert!(matches!(e, BridgeError::UnknownMethod(_)), "{e:?}");
+    let e = BridgeError::from(conn.proxy().open_storage_settings().await.unwrap_err());
+    assert_eq!(e.netvfs_name(), Some("Unsupported"));
+}
+
+#[tokio::test]
 async fn drives_are_listed_mounted_and_unmounted_without_consent() {
     use netvfs_bridge_proto::fake::FakeDrive;
     use netvfs_bridge_proto::{drive_info, value_i64, value_str};
