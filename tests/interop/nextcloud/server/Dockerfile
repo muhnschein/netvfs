@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: LGPL-2.1-or-later
-ARG VERSION=35.0.3
+ARG VERSION=35.0.4
 FROM mirror.gcr.io/library/nextcloud:${VERSION}-apache
 RUN a2enmod ssl >/dev/null \
     && a2ensite default-ssl >/dev/null \
