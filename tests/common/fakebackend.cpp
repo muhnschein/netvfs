@@ -81,6 +81,7 @@ void FakeServer::reset()
     reportSizeMismatch = false;
     nodes.clear();
     log.clear();
+    uploadThread = nullptr;
     lastParams = ConnectionParams();
     m_nextLinkGroup = 1;
 }
@@ -948,6 +949,7 @@ Result FakeBackend::upload(QIODevice *source, const QString &path, const UploadO
             return r;
         delay = m_server->chunkDelayMs;
         failAfter = m_server->failUploadAfterBytes;
+        m_server->uploadThread = QThread::currentThread();
     }
     const qint64 base = options.write.disposition == WriteOptions::Disposition::Resume ? options.write.resumeOffset : 0;
     const qint64 total = base + source->size();

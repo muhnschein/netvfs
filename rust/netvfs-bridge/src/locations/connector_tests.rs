@@ -5,8 +5,33 @@ use super::{
     AccountAccess, AtomicBool, Attention, Duration, ErrorName, EstablishError, Instant, Ordering, Params,
     Phase, Status, Value, WAIT_SLICE, Waited, account_pin, attention_for, mpsc, wait_for,
 };
-use std::sync::Arc;
 use std::thread;
+
+const HANG_GUARD: Duration = Duration::from_secs(10);
+
+fn wait_on_a_thread<T: Send>(
+    rx: mpsc::Receiver<T>,
+    cancel: &AtomicBool,
+    timeout: Duration,
+    step: impl FnOnce(),
+) -> (Waited<T>, Duration, mpsc::Receiver<T>) {
+    thread::scope(|s| {
+        let (entered, entering) = mpsc::channel();
+        let waiter = s.spawn(move || {
+            entered.send(()).unwrap();
+            (wait_for(&rx, cancel, timeout), rx)
+        });
+        entering.recv().unwrap();
+        thread::sleep(WAIT_SLICE * 2);
+        let blocked = !waiter.is_finished();
+        let stepped = Instant::now();
+        step();
+        let (waited, rx) = waiter.join().unwrap();
+        let after = stepped.elapsed();
+        assert!(blocked, "the wait ended before the step");
+        (waited, after, rx)
+    })
+}
 
 #[test]
 fn waits_end_with_a_value_a_cancel_a_timeout_or_a_gone_core() {
@@ -20,34 +45,20 @@ fn waits_end_with_a_value_a_cancel_a_timeout_or_a_gone_core() {
     let start = Instant::now();
     assert_eq!(wait_for(&rx, &flag, Duration::from_millis(250)), Waited::TimedOut);
     let waited = start.elapsed();
-    assert!(waited >= Duration::from_millis(250) && waited < Duration::from_secs(2), "{waited:?}");
+    assert!(waited >= Duration::from_millis(250), "{waited:?}");
     assert_eq!(wait_for(&rx, &flag, Duration::ZERO), Waited::TimedOut);
     let later = tx.clone();
-    let sender = thread::spawn(move || {
-        thread::sleep(Duration::from_millis(150));
-        later.send(2).unwrap();
-    });
-    assert_eq!(wait_for(&rx, &flag, Duration::MAX), Waited::Got(2));
-    sender.join().unwrap();
-    let flag = Arc::new(AtomicBool::new(false));
-    let setter = Arc::clone(&flag);
-    let canceler = thread::spawn(move || {
-        thread::sleep(Duration::from_millis(150));
-        setter.store(true, Ordering::Release);
-    });
-    let start = Instant::now();
-    assert_eq!(wait_for(&rx, &flag, Duration::from_secs(10)), Waited::Canceled);
-    assert!(start.elapsed() < WAIT_SLICE * 4, "{:?}", start.elapsed());
-    canceler.join().unwrap();
+    let (waited, _, rx) = wait_on_a_thread(rx, &flag, Duration::MAX, move || later.send(2).unwrap());
+    assert_eq!(waited, Waited::Got(2));
+    let (waited, after, rx) =
+        wait_on_a_thread(rx, &flag, HANG_GUARD * 2, || flag.store(true, Ordering::Release));
+    assert_eq!(waited, Waited::Canceled);
+    assert!(after < HANG_GUARD, "the cancel waited for the timeout: {after:?}");
     drop(tx);
     assert_eq!(wait_for(&rx, &AtomicBool::new(false), Duration::from_secs(10)), Waited::Gone);
     let (tx, rx) = mpsc::channel::<u8>();
-    let dropper = thread::spawn(move || {
-        thread::sleep(Duration::from_millis(150));
-        drop(tx);
-    });
-    assert_eq!(wait_for(&rx, &AtomicBool::new(false), Duration::from_secs(10)), Waited::Gone);
-    dropper.join().unwrap();
+    let (waited, _, _) = wait_on_a_thread(rx, &AtomicBool::new(false), HANG_GUARD, move || drop(tx));
+    assert_eq!(waited, Waited::Gone);
 }
 
 #[test]

@@ -41,6 +41,7 @@ struct Session {
     tree: Store,
     open: AtomicBool,
     stall: Stall,
+    stalled_mark: Option<String>,
     panic_on: Option<String>,
 }
 
@@ -64,11 +65,16 @@ impl Session {
     async fn enter(&self, call: &str, cancel: &CancelToken) -> Result<(), Status> {
         self.check()?;
         self.hook(call);
+        if self.stall != Stall::No
+            && let Some(mark) = &self.stalled_mark
+        {
+            self.tree().make_dir(mark.as_bytes(), false).ok();
+        }
         match self.stall {
             Stall::No => Ok(()),
             Stall::UntilCancel => {
                 cancel.canceled().await;
-                Err(Status::canceled())
+                Err(Status::canceled().with_detail("stalled"))
             }
             Stall::Forever => std::future::pending().await,
         }
@@ -106,6 +112,7 @@ impl Mem {
             tree: store(params.option("store").as_deref().unwrap_or("default")),
             open: AtomicBool::new(true),
             stall,
+            stalled_mark: params.option("stalled_mark"),
             panic_on: params.option("panic"),
         };
         session.hook("connect");
