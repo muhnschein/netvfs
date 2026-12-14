@@ -23,6 +23,7 @@ pub enum Node {
     File { data: Vec<u8>, mtime_ms: i64, mode: i32 },
     Dir { mtime_ms: i64, mode: i32 },
     Link { target: Vec<u8> },
+    Special { mtime_ms: i64, mode: i32 },
 }
 
 impl Node {
@@ -31,6 +32,7 @@ impl Node {
             Self::File { .. } => 1,
             Self::Dir { .. } => 2,
             Self::Link { .. } => 3,
+            Self::Special { .. } => 4,
         }
     }
 }
@@ -166,6 +168,11 @@ impl Tree {
         self.nodes.insert(path.to_vec(), Node::Link { target: target.to_vec() });
     }
 
+    pub fn put_special(&mut self, path: &[u8]) {
+        self.put_dirs(&parent_of(path));
+        self.nodes.insert(path.to_vec(), Node::Special { mtime_ms: self.now_ms, mode: 0o644 });
+    }
+
     fn resolve(&self, path: &[u8]) -> TResult<Vec<u8>> {
         let mut cur = path.to_vec();
         for _ in 0..16 {
@@ -200,6 +207,11 @@ impl Tree {
                     e.etag = self.deep_etag(path);
                 }
             }
+            Node::Special { mtime_ms, mode } => {
+                e.size = 0;
+                e.mtime_ms = *mtime_ms;
+                e.mode = *mode;
+            }
             Node::Link { target } => {
                 e.size = i64::try_from(target.len()).unwrap_or(i64::MAX);
                 match self.resolve(path).ok().and_then(|p| self.nodes.get(&p)) {
@@ -218,7 +230,7 @@ impl Tree {
             hash.update([0, node.kind()]);
             let (size, mtime_ms) = match node {
                 Node::File { data, mtime_ms, .. } => (data.len(), *mtime_ms),
-                Node::Dir { mtime_ms, .. } => (0, *mtime_ms),
+                Node::Dir { mtime_ms, .. } | Node::Special { mtime_ms, .. } => (0, *mtime_ms),
                 Node::Link { target } => (target.len(), 0),
             };
             hash.update(size.to_le_bytes());
@@ -345,7 +357,7 @@ impl Tree {
                 (Node::Dir { .. }, true) if self.nodes.keys().any(|p| is_under(p, to)) => {
                     return err(ErrorName::DirectoryNotEmpty, "Destination folder is not empty");
                 }
-                (Node::File { .. } | Node::Link { .. }, true) => {
+                (Node::File { .. } | Node::Link { .. } | Node::Special { .. }, true) => {
                     return err(ErrorName::NotADirectory, "Destination is not a folder");
                 }
                 _ => {}
@@ -368,7 +380,11 @@ impl Tree {
         match self.nodes.get_mut(path) {
             None => err(ErrorName::NotFound, "No such file or folder"),
             Some(Node::Link { .. }) => err(ErrorName::Unsupported, "Cannot change a link"),
-            Some(Node::File { mtime_ms: m, mode: md, .. } | Node::Dir { mtime_ms: m, mode: md }) => {
+            Some(
+                Node::File { mtime_ms: m, mode: md, .. }
+                | Node::Dir { mtime_ms: m, mode: md }
+                | Node::Special { mtime_ms: m, mode: md },
+            ) => {
                 if let Some(v) = mode {
                     *md = v;
                 }
@@ -501,6 +517,9 @@ impl Tree {
         match self.nodes.get(&real) {
             Some(Node::File { data, .. }) => Ok(data),
             Some(Node::Dir { .. }) => err(ErrorName::IsADirectory, "Is a directory"),
+            Some(Node::Special { .. }) => {
+                err(ErrorName::Unsupported, "A special file, which can't be opened")
+            }
             _ => err(ErrorName::NotFound, "No such file"),
         }
     }

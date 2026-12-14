@@ -993,10 +993,10 @@ fn handles(h: &Harness) {
         let (handle, size) = p.open_read(ACCOUNT_LOC, b"/v.bin", "stream").await.unwrap();
         assert_eq!(size, 10);
         assert_eq!(probe.counters().await.unwrap().handles, 1);
-        assert_eq!(p.read(handle, 3, 4).await.unwrap(), b"3456");
+        assert_eq!(p.read(handle, 3, 4).await.unwrap().0, b"3456");
         p.read_ahead(handle, 0, 100).await.unwrap();
-        assert_eq!(p.read(handle, 8, 1 << 20).await.unwrap(), b"89");
-        assert_eq!(p.read(handle, 10, 5).await.unwrap(), b"");
+        assert_eq!(p.read(handle, 8, 1 << 20).await.unwrap().0, b"89");
+        assert_eq!(p.read(handle, 10, 5).await.unwrap().0, b"");
         assert_eq!(
             error_name(&p.read(handle, 0, (1 << 20) + 1).await).as_deref(),
             Some("org.freedesktop.DBus.Error.InvalidArgs")
@@ -1348,7 +1348,7 @@ fn reads_run_once_more_when_a_reused_connection_is_lost(h: &Harness) {
         assert_eq!(listed(&mut signals, request).await, (2, String::new()));
         fake.fail_op("openRead", ErrorName::ConnectionLost);
         let (handle, size) = p.open_read(ACCOUNT_LOC, b"/r/a.txt", "interactive").await.unwrap();
-        assert_eq!((size, p.read(handle, 0, 3).await.unwrap()), (3, b"abc".to_vec()));
+        assert_eq!((size, p.read(handle, 0, 3).await.unwrap().0), (3, b"abc".to_vec()));
         fake.fail_op("lstat", ErrorName::ConnectionLost);
         let job = p.check(ACCOUNT_LOC, &[folder(b"/r", b"", -1)], "interactive").await.unwrap();
         let (results, error, _) = checked(&mut signals, job).await;

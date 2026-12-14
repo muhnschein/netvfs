@@ -242,7 +242,7 @@ async fn features_and_the_storage_handoff_need_no_consent() {
     );
     conn.proxy().open_storage_settings().await.unwrap();
     assert_eq!(fake.handoffs(), ["storage"]);
-    fake.set_features(&[]);
+    fake.set_features(Some(&[]));
     assert_eq!(conn.proxy().get_features().await.unwrap(), Vec::<String>::new());
     let e = BridgeError::from(conn.proxy().open_storage_settings().await.unwrap_err());
     assert_eq!(e.netvfs_name(), Some("Unsupported"));
@@ -317,4 +317,125 @@ async fn call_bodies_stop_at_the_bridge_limits() {
     assert_eq!(message(p.check("account:1", &over_cap, "").await.unwrap_err()), "Arguments too large");
     let long = vec![b'a'; MAX_CALL_BODY];
     assert_eq!(message(p.stat("account:1", &long, true, "").await.unwrap_err()), "Arguments too large");
+}
+
+#[tokio::test]
+async fn a_locked_drive_lists_as_luks_with_its_uuid_and_refuses_to_mount() {
+    use netvfs_bridge_proto::fake::FakeDrive;
+    use netvfs_bridge_proto::{drive_info, value_bool, value_str};
+    let fake = fake_with_account().await;
+    let conn = fake.connect().await.unwrap();
+    hello(&conn).await;
+    fake.set_drives(vec![
+        FakeDrive::new("mmcblk1p2", "", "sd", 32).with_uuid("5c1e0a4f").locked(),
+        FakeDrive::new("sda1", "STICK", "usb", 8).mounted(b"/media/STICK"),
+    ])
+    .await;
+    let drives = conn.proxy().list_drives().await.unwrap();
+    let text = |i: usize, key: &str| drives[i].info.get(key).and_then(|v| value_str(v));
+    assert_eq!(text(0, drive_info::FS_TYPE).as_deref(), Some("crypto_LUKS"));
+    assert_eq!(text(0, drive_info::UUID).as_deref(), Some("5c1e0a4f"));
+    assert_eq!(drives[0].info.get(drive_info::LOCKED).and_then(|v| value_bool(v)), Some(true));
+    assert_eq!(text(1, drive_info::FS_TYPE).as_deref(), Some("vfat"));
+    assert!(
+        !drives[1].info.contains_key(drive_info::UUID) && !drives[1].info.contains_key(drive_info::LOCKED)
+    );
+    assert_eq!(drives[1].mount_point, b"/media/STICK");
+
+    let e = BridgeError::from(conn.proxy().mount("mmcblk1p2").await.unwrap_err());
+    assert_eq!(
+        (e.netvfs_name(), e.to_string().ends_with("The drive is locked")),
+        (Some("Unsupported"), true)
+    );
+    assert_eq!(fake.drives()[0].mount_point, b"");
+}
+
+#[tokio::test]
+async fn drives_mount_by_label_then_uuid_then_id_and_their_folder_follows_under_a_mount_root() {
+    use netvfs_bridge_proto::fake::FakeDrive;
+    let fake = fake_with_account().await;
+    let conn = fake.connect().await.unwrap();
+    hello(&conn).await;
+    fake.set_drives(vec![
+        FakeDrive::new("mmcblk1p1", "CARD", "sd", 64).with_uuid("1111-AAAA"),
+        FakeDrive::new("sda1", "", "usb", 8).with_uuid("1234-ABCD"),
+        FakeDrive::new("sdb1", "", "usb", 8),
+    ])
+    .await;
+    assert_eq!(conn.proxy().mount("sda1").await.unwrap(), b"/run/media/user/1234-ABCD");
+    conn.proxy().unmount("sda1").await.unwrap();
+
+    let dir = TempDir::new("mount-root");
+    let root = dir.0.join("media");
+    fake.set_mount_root(Some(&root));
+    for (id, name) in [("mmcblk1p1", "CARD"), ("sda1", "1234-ABCD"), ("sdb1", "sdb1")] {
+        let point = conn.proxy().mount(id).await.unwrap();
+        assert_eq!(point, root.join(name).as_os_str().as_encoded_bytes(), "{id}");
+        assert!(root.join(name).is_dir(), "{id}");
+    }
+    conn.proxy().unmount("sda1").await.unwrap();
+    assert!(!root.join("1234-ABCD").exists());
+    assert!(root.join("CARD").is_dir() && root.join("sdb1").is_dir());
+}
+
+#[tokio::test]
+async fn without_the_drives_feature_drive_calls_are_unknown_methods() {
+    use netvfs_bridge_proto::fake::FakeDrive;
+    let fake = fake_with_account().await;
+    let conn = fake.connect().await.unwrap();
+    hello(&conn).await;
+    fake.set_drives(vec![FakeDrive::new("sda1", "STICK", "usb", 8)]).await;
+    fake.set_features(Some(&["network"]));
+    let unknown = |r: zbus::Error| matches!(BridgeError::from(r), BridgeError::UnknownMethod(_));
+    assert!(unknown(conn.proxy().list_drives().await.unwrap_err()));
+    assert!(unknown(conn.proxy().mount("sda1").await.unwrap_err()));
+    assert!(unknown(conn.proxy().unmount("sda1").await.unwrap_err()));
+    assert_eq!(fake.drives()[0].mount_point, b"");
+    assert_eq!(fake.calls_of("ListDrives").len(), 1);
+    fake.set_features(None);
+    assert!(unknown(conn.proxy().list_drives().await.unwrap_err()));
+    fake.set_features(Some(&["drives"]));
+    assert_eq!(conn.proxy().list_drives().await.unwrap().len(), 1);
+}
+
+#[tokio::test]
+async fn a_path_with_a_leading_slash_is_another_entry_than_one_without() {
+    let fake = fake_with_account().await;
+    fake.put_file("account:1", b"x", b"relative");
+    fake.put_file("account:1", b"/x", b"abs");
+    let conn = fake.connect().await.unwrap();
+    hello(&conn).await;
+    let size = async |path: &[u8]| conn.proxy().stat("account:1", path, true, "").await.unwrap().size;
+    assert_eq!((size(b"x").await, size(b"/x").await), (8, 3));
+    conn.proxy().remove_file("account:1", b"/x").await.unwrap();
+    assert_eq!(size(b"x").await, 8);
+    let e = BridgeError::from(conn.proxy().stat("account:1", b"/x", true, "").await.unwrap_err());
+    assert_eq!(e.netvfs_name(), Some("NotFound"));
+}
+
+#[tokio::test]
+async fn a_location_list_answers_with_the_locations_as_they_were_when_the_call_came() {
+    let fake = fake_with_account().await;
+    let conn = fake.connect().await.unwrap();
+    hello(&conn).await;
+    assert_eq!(fake.location_replies(), 0);
+    fake.set_latency(Duration::from_secs(2));
+    let late = tokio::spawn({
+        let proxy = conn.proxy().clone();
+        async move { proxy.list_locations().await.unwrap() }
+    });
+    tokio::time::timeout(Duration::from_secs(10), async {
+        while fake.calls_of("ListLocations").is_empty() {
+            tokio::task::yield_now().await;
+        }
+    })
+    .await
+    .expect("ListLocations never came");
+    fake.add_account(2, "fake", "Fake 2", "other.example").await;
+    let ids: Vec<String> = late.await.unwrap().into_iter().map(|l| l.id).collect();
+    assert_eq!(ids, ["account:1"]);
+    assert_eq!(fake.location_replies(), 1);
+    fake.set_latency(Duration::ZERO);
+    assert_eq!(conn.proxy().list_locations().await.unwrap().len(), 2);
+    assert_eq!(fake.location_replies(), 2);
 }

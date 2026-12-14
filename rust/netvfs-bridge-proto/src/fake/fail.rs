@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: LGPL-2.1-or-later
 
 use super::tree::TreeError;
-use crate::errors::{ERROR_PREFIX, ErrorName, INVALID_ARGS};
+use crate::errors::{ERROR_PREFIX, ErrorName, INVALID_ARGS, UNKNOWN_METHOD};
 use std::collections::HashMap;
 use zbus::DBusError;
 use zbus::message::{Header, Message};
@@ -33,6 +33,15 @@ impl Fail {
         Self {
             full: INVALID_ARGS.to_owned(),
             message: message.to_owned(),
+            detail: None,
+            retry_after_ms: None,
+        }
+    }
+
+    pub fn unknown_method(method: &str) -> Self {
+        Self {
+            full: UNKNOWN_METHOD.to_owned(),
+            message: format!("No such method \"{method}\""),
             detail: None,
             retry_after_ms: None,
         }
