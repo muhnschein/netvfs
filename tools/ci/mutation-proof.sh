@@ -15,7 +15,7 @@ rust/.cargo/mutants.toml"
 code_and_built_in_docs() {
     git diff "$base" HEAD -- . ':!*.md' && git diff "$base" HEAD -- 'vendor/*.md' 'rust/vendor/*.md'
 }
-if ! change=$(code_and_built_in_docs | git patch-id --stable) || [ -z "$change" ]; then
+if ! change=$(code_and_built_in_docs | git patch-id --verbatim) || [ -z "$change" ]; then
     echo "mutation-proof: change unreadable; nothing remembered" >&2
     echo key=
     exit 0
