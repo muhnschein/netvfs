@@ -5,7 +5,7 @@ use crate::errors::{ERROR_PREFIX, ErrorName, INVALID_ARGS};
 use std::collections::HashMap;
 use zbus::DBusError;
 use zbus::message::{Header, Message};
-use zbus::zvariant::Value;
+use zbus::wire::Variant;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Fail {
@@ -52,13 +52,13 @@ impl Fail {
         &self.message
     }
 
-    pub fn extra(&self) -> HashMap<String, Value<'static>> {
+    pub fn extra(&self) -> HashMap<String, Variant<'static>> {
         let mut extra = HashMap::new();
         if let Some(d) = &self.detail {
-            extra.insert("detail".to_owned(), Value::from(d.clone()));
+            extra.insert("detail".to_owned(), Variant::from(d.clone()));
         }
         if let Some(r) = self.retry_after_ms {
-            extra.insert("retryAfterMs".to_owned(), Value::from(i64::try_from(r).unwrap_or(i64::MAX)));
+            extra.insert("retryAfterMs".to_owned(), Variant::from(i64::try_from(r).unwrap_or(i64::MAX)));
         }
         extra
     }
@@ -72,7 +72,7 @@ impl From<TreeError> for Fail {
 
 impl DBusError for Fail {
     fn create_reply(&self, msg: &Header<'_>) -> zbus::Result<Message> {
-        let builder = Message::error(msg, self.name())?;
+        let builder = Message::error(msg, self.name());
         let extra = self.extra();
         if extra.is_empty() {
             builder.build(&(self.message.as_str(),))

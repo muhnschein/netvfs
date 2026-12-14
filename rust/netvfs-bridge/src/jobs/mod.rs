@@ -19,10 +19,10 @@ use crate::status::Status;
 use std::collections::HashMap;
 use std::sync::Arc;
 use std::sync::atomic::AtomicBool;
-use zbus::zvariant::OwnedValue;
+use zbus::wire::OwnedVariant;
 
 /// The `extra` of `JobFinished`.
-pub type Extra = HashMap<String, OwnedValue>;
+pub type Extra = HashMap<String, OwnedVariant>;
 
 /// How a job ended.
 #[derive(Debug, PartialEq)]
@@ -90,8 +90,8 @@ pub fn settle(result: Result<(), Status>, canceled: bool) -> Result<(), Status> 
     }
 }
 
-fn count(n: i64) -> OwnedValue {
-    OwnedValue::from(n)
+fn count(n: i64) -> OwnedVariant {
+    OwnedVariant::from(n)
 }
 
 #[cfg(test)]

@@ -23,6 +23,6 @@ pub use methods::{INTERFACE, Lane, METHODS, MethodInfo, OBJECT_PATH, SIGNALS};
 pub use proxy::Bridge1Proxy;
 pub use signals::Signal;
 pub use wire::*;
-pub use zbus::zvariant;
+pub use zbus::Fd;
 /// Result of a proxy call, so that users need not depend on zbus.
 pub type ProxyResult<T> = zbus::Result<T>;

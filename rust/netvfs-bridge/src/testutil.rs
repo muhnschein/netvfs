@@ -214,11 +214,7 @@ impl TestBus {
 
     /// A new connection to the bus.
     pub async fn connect(&self) -> zbus::Connection {
-        zbus::connection::Builder::address(self.address())
-            .expect("bus address")
-            .build()
-            .await
-            .expect("bus connection")
+        zbus::connection::Builder::address(self.address()).build().await.expect("bus connection")
     }
 }
 

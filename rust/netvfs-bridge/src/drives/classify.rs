@@ -7,7 +7,7 @@ use netvfs_bridge_proto::{
     WireDrive, drive_info, value_bool, value_bytes, value_i64, value_str, value_strings,
 };
 use std::collections::HashMap;
-use zbus::zvariant::{OwnedObjectPath, OwnedValue, Str, Value};
+use zbus::wire::{OwnedObjectPath, OwnedVariant, Str, Variant};
 
 /// Block device interface.
 pub const BLOCK: &str = "org.freedesktop.UDisks2.Block";
@@ -21,7 +21,7 @@ pub const ENCRYPTED: &str = "org.freedesktop.UDisks2.Encrypted";
 pub const BLOCK_DEVICES: &str = "/org/freedesktop/UDisks2/block_devices/";
 
 /// Properties of one interface.
-pub type Properties = HashMap<String, OwnedValue>;
+pub type Properties = HashMap<String, OwnedVariant>;
 /// Interfaces of one object.
 pub type Interfaces = HashMap<String, Properties>;
 /// What `GetManagedObjects` answers.
@@ -84,9 +84,9 @@ impl Drive {
     pub fn wire(&self) -> WireDrive {
         let mut info = HashMap::from([
             (drive_info::KIND.to_owned(), owned_text(self.kind.as_str())),
-            (drive_info::SIZE.to_owned(), OwnedValue::from(self.size)),
+            (drive_info::SIZE.to_owned(), OwnedVariant::from(self.size)),
             (drive_info::FS_TYPE.to_owned(), owned_text(&self.fs_type)),
-            (drive_info::READ_ONLY.to_owned(), OwnedValue::from(self.read_only)),
+            (drive_info::READ_ONLY.to_owned(), OwnedVariant::from(self.read_only)),
         ]);
         for (key, text) in [(drive_info::UUID, &self.uuid), (drive_info::MODEL, &self.model)] {
             if !text.is_empty() {
@@ -94,7 +94,7 @@ impl Drive {
             }
         }
         if self.locked {
-            info.insert(drive_info::LOCKED.to_owned(), OwnedValue::from(true));
+            info.insert(drive_info::LOCKED.to_owned(), OwnedVariant::from(true));
         }
         WireDrive {
             id: self.id.clone(),
@@ -177,8 +177,8 @@ fn kind(drive: &Properties) -> Option<Kind> {
     media.iter().any(|m| m.starts_with("flash_sd")).then_some(Kind::Sd)
 }
 
-fn owned_text(s: &str) -> OwnedValue {
-    OwnedValue::from(Str::from(s.to_owned()))
+fn owned_text(s: &str) -> OwnedVariant {
+    OwnedVariant::from(Str::from(s.to_owned()))
 }
 
 fn text(props: &Properties, name: &str) -> String {
@@ -191,13 +191,13 @@ fn flag(props: &Properties, name: &str) -> bool {
 
 fn object<'a>(props: &'a Properties, name: &str) -> Option<&'a str> {
     match props.get(name).map(|v| &**v) {
-        Some(Value::ObjectPath(p)) if p.as_str() != "/" => Some(p.as_str()),
+        Some(Variant::ObjectPath(p)) if p.as_str() != "/" => Some(p.as_str()),
         _ => None,
     }
 }
 
-fn mount_points(value: &Value<'_>) -> Option<Vec<Vec<u8>>> {
-    let Value::Array(points) = value else { return None };
+fn mount_points(value: &Variant<'_>) -> Option<Vec<Vec<u8>>> {
+    let Variant::Array(points) = value else { return None };
     points
         .iter()
         .map(|p| {

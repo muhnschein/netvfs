@@ -7,16 +7,11 @@ targets = ["aarch64-unknown-linux-gnu", "x86_64-unknown-linux-gnu"]
 [advisories]
 version = 2
 yanked = "deny"
-ignore = [
-    { id = "RUSTSEC-2023-0071", reason = "no RSA private-key operation: RSA user keys refused, sspi limited to NTLM" },
-    { id = "RUSTSEC-2026-0370", reason = "zvariant is part of zbus 5; zbus 6 folds it in" },
-    { id = "RUSTSEC-2026-0371", reason = "zbus_names is part of zbus 5; zbus 6 folds it in" },
-    { id = "RUSTSEC-2026-0372", reason = "zvariant_derive is part of zbus 5; zbus 6 folds it in" },
-]
+ignore = []
 
 [licenses]
 version = 2
-allow = ["Apache-2.0", "BSD-2-Clause", "BSD-3-Clause", "MIT"]
+allow = ["Apache-2.0", "BSD-3-Clause", "MIT"]
 confidence-threshold = 0.9
 exceptions = [
     { crate = "unicode-ident", allow = ["Unicode-3.0"] },
@@ -24,6 +19,7 @@ exceptions = [
     { crate = "untrusted", allow = ["ISC"] },
     { crate = "rustls-webpki", allow = ["ISC"] },
     { crate = "idna_mapping", allow = ["Unicode-3.0"] },
+    { crate = "unicode-normalization", allow = ["Unicode-3.0"] },
 ]
 
 [licenses.private]
@@ -33,11 +29,13 @@ ignore = true
 multiple-versions = "deny"
 wildcards = "deny"
 allow-wildcard-paths = true
+deny = [
+    { crate = "icu_provider", reason = "idna_adapter 1.1 keeps url's IDNA without ICU; 1.2 adds about 20 ICU crates" },
+]
 skip = [
-    { crate = "syn@2", reason = "enumflags2_derive and tracing-attributes are still on syn 2" },
+    { crate = "syn@2", reason = "zeroize_derive, curve25519-dalek-derive and other proc macros are still on syn 2" },
     { crate = "getrandom@0.2", reason = "ring 0.17 has no release on getrandom 0.3 or later" },
-    { crate = "getrandom@0.3", reason = "sspi 0.23 depends on getrandom 0.3 directly" },
-    { crate = "generic-array@0.14", reason = "crypto-mac 0.11 (sspi) has no release on generic-array 1" },
+    { crate = "getrandom@0.3", reason = "sspi 0.24 depends on getrandom 0.3 directly" },
 ]
 
 [sources]

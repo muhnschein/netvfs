@@ -131,7 +131,9 @@ async fn accepted_peers_are_numbered() {
     let mut clients = Vec::new();
     for n in 1..=3 {
         let stream = UnixStream::connect(&path).await.unwrap();
-        clients.push(zbus::connection::Builder::unix_stream(stream).p2p().build().await.unwrap());
+        clients.push(
+            zbus::connection::Builder::unix_stream(stream.into_std().unwrap()).p2p().build().await.unwrap(),
+        );
         assert!(matches!(next(&mut seen).await, Seen::Accepted(SessionId(sid), _) if sid == n));
     }
     drop(clients.remove(1));

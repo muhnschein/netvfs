@@ -12,7 +12,7 @@
 use netvfs_bridge::consent::{Choice, Consent, Level};
 use netvfs_bridge::testing::{BridgeRun, WAIT, block_on, wait_signal};
 use netvfs_bridge::testutil::TestChild;
-use netvfs_bridge_proto::zvariant::Fd;
+use netvfs_bridge_proto::Fd;
 use netvfs_bridge_proto::{BridgeError, Connection, Opts, Signal, SignalStream, value_bytes};
 use netvfs_faults::{Action, Fault, Pace, Proxy, Side};
 use std::ffi::OsStr;

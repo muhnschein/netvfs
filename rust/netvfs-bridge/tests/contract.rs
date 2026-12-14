@@ -59,9 +59,7 @@ fn introspection_verbatim_and_ping() {
         }
         let other = z.call_method(None::<&str>, "/other", None::<&str>, "Introspect", &()).await;
         match other {
-            Err(zbus::Error::MethodError(name, _, _)) => {
-                assert_eq!(name.as_str(), "org.freedesktop.DBus.Error.UnknownMethod");
-            }
+            Err(zbus::Error::FDO(e)) => assert!(matches!(*e, zbus::fdo::Error::UnknownMethod(_)), "{e:?}"),
             other => panic!("{other:?}"),
         }
         c.close().await;

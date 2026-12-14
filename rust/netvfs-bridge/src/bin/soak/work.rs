@@ -4,7 +4,7 @@ use crate::bridge::CONSUMER;
 use crate::data::{Checker, Compared, Stream};
 use crate::deadline::Deadline;
 use crate::router::{Key, Next, Router};
-use netvfs_bridge_proto::zvariant::Fd;
+use netvfs_bridge_proto::Fd;
 use netvfs_bridge_proto::{
     BridgeError, Connection, Opts, Signal, WireLocation, value_bytes, value_i64, value_str,
 };
@@ -590,7 +590,7 @@ fn read_then_hold(
 mod tests {
     use super::*;
     use std::collections::HashMap;
-    use zbus::zvariant::{OwnedValue, Value};
+    use zbus::wire::{OwnedVariant, Variant};
 
     fn remote(name: &str, retry_after_ms: Option<u64>) -> BridgeError {
         BridgeError::Remote {
@@ -699,7 +699,7 @@ mod tests {
             info: info.clone(),
         };
         assert_eq!(start_path(&location), b"");
-        info.insert("path".to_owned(), OwnedValue::try_from(Value::from(b"/home/a".to_vec())).unwrap());
+        info.insert("path".to_owned(), OwnedVariant::try_from(Variant::from(b"/home/a".to_vec())).unwrap());
         location.info = info;
         assert_eq!(start_path(&location), b"/home/a");
     }

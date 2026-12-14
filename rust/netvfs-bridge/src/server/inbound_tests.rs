@@ -4,20 +4,15 @@
 use super::{
     Endian, FrameSize, LimitedRead, MAX_MESSAGE_BYTES, MAX_MESSAGE_FDS, Message, ReadHalf, frame_size, io,
 };
+use crate::server::stream::{SocketWrite, split};
 use netvfs_bridge_proto::methods::{INTERFACE, OBJECT_PATH};
 use std::os::fd::AsFd as _;
 use tokio::net::UnixStream;
-use tokio::net::unix::OwnedWriteHalf;
 use zbus::connection::socket::WriteHalf;
-use zbus::zvariant::Fd;
+use zbus::wire::Fd;
 
 fn call_with_bytes(n: usize) -> Message {
-    Message::method_call(OBJECT_PATH, "Upload")
-        .unwrap()
-        .interface(INTERFACE)
-        .unwrap()
-        .build(&(vec![7u8; n],))
-        .unwrap()
+    Message::method_call(OBJECT_PATH, "Upload").interface(INTERFACE).build(&(vec![7u8; n],)).unwrap()
 }
 
 fn message_of(total: usize) -> Message {
@@ -27,10 +22,10 @@ fn message_of(total: usize) -> Message {
     message
 }
 
-fn reader() -> (LimitedRead, OwnedWriteHalf, UnixStream) {
+fn reader() -> (LimitedRead, SocketWrite, UnixStream) {
     let (ours, theirs) = UnixStream::pair().unwrap();
-    let (read, _write) = ours.into_split();
-    let (_, write) = theirs.into_split();
+    let (read, _write) = split(ours);
+    let (_, write) = split(theirs);
     let (spare, _) = UnixStream::pair().unwrap();
     (LimitedRead::new(Box::new(read)), write, spare)
 }
@@ -81,7 +76,7 @@ fn delegates_descriptor_support() {
 async fn delegates_to_the_stream() {
     let (mut reader, _write, _spare) = reader();
     assert!(reader.can_pass_unix_fd());
-    assert_eq!(reader.auth_mechanism(), zbus::AuthMechanism::External);
+    assert_eq!(reader.auth_mechanism(), zbus::connection::AuthMechanism::External);
     let credentials = reader.peer_credentials().await.unwrap();
     assert_eq!(credentials.unix_user_id(), Some(crate::sys::peer::effective_uid()));
     assert!(format!("{reader:?}").starts_with("LimitedRead"));
@@ -127,11 +122,11 @@ async fn refuses_too_many_descriptors() {
     let (mut reader, mut write, _spare) = reader();
     let file = std::fs::File::open("/dev/null").unwrap();
     let fd = || Fd::from(file.as_fd());
-    let two = Message::method_call(OBJECT_PATH, "Upload").unwrap().build(&(fd(), fd())).unwrap();
+    let two = Message::method_call(OBJECT_PATH, "Upload").build(&(fd(), fd())).unwrap();
     write.send_message(&two).await.unwrap();
     let got = receive(&mut reader, &mut Vec::new()).await.unwrap();
     assert_eq!(got.data().fds().len(), MAX_MESSAGE_FDS);
-    let three = Message::method_call(OBJECT_PATH, "Upload").unwrap().build(&(fd(), fd(), fd())).unwrap();
+    let three = Message::method_call(OBJECT_PATH, "Upload").build(&(fd(), fd(), fd())).unwrap();
     write.send_message(&three).await.unwrap();
     let error = receive(&mut reader, &mut Vec::new()).await.unwrap_err();
     assert!(error.to_string().contains("too many descriptors"), "{error}");
@@ -154,7 +149,7 @@ async fn continues_from_the_handshake_bytes() {
 
     let file = std::fs::File::open("/dev/null").unwrap();
     let mut fds = vec![file.as_fd().try_clone_to_owned().unwrap()];
-    let third = call_with_bytes(1);
+    let third = Message::method_call(OBJECT_PATH, "Upload").build(&(Fd::from(file.as_fd()),)).unwrap();
     let mut carried = third.data().to_vec();
     let got = reader.receive_message(0, &mut carried, &mut fds).await.unwrap();
     assert_eq!(got.data().fds().len(), 1);
@@ -183,7 +178,7 @@ async fn refuses_garbage_and_end_of_stream() {
     drop(write);
     let error = receive(&mut reader, &mut Vec::new()).await.unwrap_err();
     assert!(
-        matches!(&error, zbus::Error::InputOutput(e) if e.kind() == io::ErrorKind::BrokenPipe),
+        matches!(&error, zbus::Error::InputOutput(e) if e.kind() == io::ErrorKind::UnexpectedEof),
         "{error:?}"
     );
 }

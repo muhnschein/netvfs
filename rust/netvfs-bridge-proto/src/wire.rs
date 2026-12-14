@@ -3,7 +3,7 @@
 
 use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
-use zbus::zvariant::{OwnedValue, Type, Value};
+use zbus::wire::{OwnedVariant, Type, Variant};
 
 /// Entry kinds (`type` and `targetType` of an entry).
 pub mod entry_kind {
@@ -126,7 +126,7 @@ pub struct WireLocation {
     /// Display name.
     pub name: String,
     /// More facts (`kind`, `host`, `path`, `attention`, `state`, …).
-    pub info: HashMap<String, OwnedValue>,
+    pub info: HashMap<String, OwnedVariant>,
 }
 
 /// `(sssq)`: a discovered server.
@@ -153,7 +153,7 @@ pub struct WireDrive {
     /// Where it is mounted, empty when it is not.
     pub mount_point: Vec<u8>,
     /// More facts ([`drive_info`]).
-    pub info: HashMap<String, OwnedValue>,
+    pub info: HashMap<String, OwnedVariant>,
 }
 
 /// Info keys of a [`WireDrive`].
@@ -235,7 +235,7 @@ pub struct WireCheckResult {
 }
 
 /// An `a{sv}` argument built from plain Rust values.
-pub type Opts = HashMap<String, Value<'static>>;
+pub type Opts = HashMap<String, Variant<'static>>;
 
 /// Builder for option dictionaries (`opts`, `changes`).
 #[derive(Debug, Default)]
@@ -251,28 +251,28 @@ impl OptsBuilder {
     /// A boolean.
     #[must_use]
     pub fn bool(mut self, key: &str, v: bool) -> Self {
-        self.0.insert(key.to_owned(), Value::from(v));
+        self.0.insert(key.to_owned(), Variant::from(v));
         self
     }
 
     /// An integer (`x`).
     #[must_use]
     pub fn int(mut self, key: &str, v: i64) -> Self {
-        self.0.insert(key.to_owned(), Value::from(v));
+        self.0.insert(key.to_owned(), Variant::from(v));
         self
     }
 
     /// A string.
     #[must_use]
     pub fn str(mut self, key: &str, v: &str) -> Self {
-        self.0.insert(key.to_owned(), Value::from(v.to_owned()));
+        self.0.insert(key.to_owned(), Variant::from(v.to_owned()));
         self
     }
 
     /// A byte array (`ay`), as `info.path` carries a path.
     #[must_use]
     pub fn bytes(mut self, key: &str, v: &[u8]) -> Self {
-        self.0.insert(key.to_owned(), Value::from(v.to_vec()));
+        self.0.insert(key.to_owned(), Variant::from(v.to_vec()));
         self
     }
 
@@ -285,52 +285,52 @@ impl OptsBuilder {
     /// The dictionary as the bridge sends it (`a{sv}` with owned values), for
     /// building server-side messages and test fixtures.
     #[must_use]
-    pub fn build_owned(self) -> HashMap<String, OwnedValue> {
-        self.0.into_iter().filter_map(|(k, v)| OwnedValue::try_from(v).ok().map(|o| (k, o))).collect()
+    pub fn build_owned(self) -> HashMap<String, OwnedVariant> {
+        self.0.into_iter().filter_map(|(k, v)| OwnedVariant::try_from(v).ok().map(|o| (k, o))).collect()
     }
 }
 
 /// Reads a string out of an `a{sv}` value.
 #[must_use]
-pub fn value_str(v: &Value<'_>) -> Option<String> {
+pub fn value_str(v: &Variant<'_>) -> Option<String> {
     match v {
-        Value::Str(s) => Some(s.as_str().to_owned()),
+        Variant::Str(s) => Some(s.as_str().to_owned()),
         _ => None,
     }
 }
 
 /// Reads any integer out of an `a{sv}` value.
 #[must_use]
-pub fn value_i64(v: &Value<'_>) -> Option<i64> {
+pub fn value_i64(v: &Variant<'_>) -> Option<i64> {
     match v {
-        Value::U8(n) => Some(i64::from(*n)),
-        Value::I16(n) => Some(i64::from(*n)),
-        Value::U16(n) => Some(i64::from(*n)),
-        Value::I32(n) => Some(i64::from(*n)),
-        Value::U32(n) => Some(i64::from(*n)),
-        Value::I64(n) => Some(*n),
-        Value::U64(n) => i64::try_from(*n).ok(),
+        Variant::U8(n) => Some(i64::from(*n)),
+        Variant::I16(n) => Some(i64::from(*n)),
+        Variant::U16(n) => Some(i64::from(*n)),
+        Variant::I32(n) => Some(i64::from(*n)),
+        Variant::U32(n) => Some(i64::from(*n)),
+        Variant::I64(n) => Some(*n),
+        Variant::U64(n) => i64::try_from(*n).ok(),
         _ => None,
     }
 }
 
 /// Reads a boolean out of an `a{sv}` value.
 #[must_use]
-pub fn value_bool(v: &Value<'_>) -> Option<bool> {
+pub fn value_bool(v: &Variant<'_>) -> Option<bool> {
     match v {
-        Value::Bool(b) => Some(*b),
+        Variant::Bool(b) => Some(*b),
         _ => None,
     }
 }
 
 /// Reads a byte array out of an `a{sv}` value (`ay`, as `info.path`).
 #[must_use]
-pub fn value_bytes(v: &Value<'_>) -> Option<Vec<u8>> {
+pub fn value_bytes(v: &Variant<'_>) -> Option<Vec<u8>> {
     match v {
-        Value::Array(a) => a
+        Variant::Array(a) => a
             .iter()
             .map(|item| match item {
-                Value::U8(b) => Some(*b),
+                Variant::U8(b) => Some(*b),
                 _ => None,
             })
             .collect(),
@@ -340,12 +340,12 @@ pub fn value_bytes(v: &Value<'_>) -> Option<Vec<u8>> {
 
 /// Reads an array of strings out of an `a{sv}` value.
 #[must_use]
-pub fn value_strings(v: &Value<'_>) -> Option<Vec<String>> {
+pub fn value_strings(v: &Variant<'_>) -> Option<Vec<String>> {
     match v {
-        Value::Array(a) => a
+        Variant::Array(a) => a
             .iter()
             .map(|item| match item {
-                Value::Str(s) => Some(s.as_str().to_owned()),
+                Variant::Str(s) => Some(s.as_str().to_owned()),
                 _ => None,
             })
             .collect(),
@@ -434,14 +434,14 @@ mod tests {
 
     #[test]
     fn value_i64_reads_every_integer_type() {
-        assert_eq!(value_i64(&Value::from(7u8)), Some(7));
-        assert_eq!(value_i64(&Value::from(-3i16)), Some(-3));
-        assert_eq!(value_i64(&Value::from(7u16)), Some(7));
-        assert_eq!(value_i64(&Value::from(-4i32)), Some(-4));
-        assert_eq!(value_i64(&Value::from(4_000_000_000u32)), Some(4_000_000_000));
-        assert_eq!(value_i64(&Value::from(-5i64)), Some(-5));
-        assert_eq!(value_i64(&Value::from(9u64)), Some(9));
-        assert_eq!(value_i64(&Value::from("9")), None);
+        assert_eq!(value_i64(&Variant::from(7u8)), Some(7));
+        assert_eq!(value_i64(&Variant::from(-3i16)), Some(-3));
+        assert_eq!(value_i64(&Variant::from(7u16)), Some(7));
+        assert_eq!(value_i64(&Variant::from(-4i32)), Some(-4));
+        assert_eq!(value_i64(&Variant::from(4_000_000_000u32)), Some(4_000_000_000));
+        assert_eq!(value_i64(&Variant::from(-5i64)), Some(-5));
+        assert_eq!(value_i64(&Variant::from(9u64)), Some(9));
+        assert_eq!(value_i64(&Variant::from("9")), None);
     }
 
     #[test]
@@ -456,13 +456,13 @@ mod tests {
 
     #[test]
     fn value_helpers_decode_arrays_and_reject_other_types() {
-        let s = Value::from("x");
+        let s = Variant::from("x");
         assert_eq!(value_bool(&s), None);
         assert_eq!(value_strings(&s), None);
         assert_eq!(value_bytes(&s), None);
-        assert_eq!(value_bytes(&Value::from(vec![1u8, 2])), Some(vec![1, 2]));
-        assert_eq!(value_strings(&Value::from(vec!["a".to_owned()])), Some(vec!["a".to_owned()]));
-        assert_eq!(value_i64(&Value::from(7u16)), Some(7));
-        assert_eq!(value_i64(&Value::from(u64::MAX)), None);
+        assert_eq!(value_bytes(&Variant::from(vec![1u8, 2])), Some(vec![1, 2]));
+        assert_eq!(value_strings(&Variant::from(vec!["a".to_owned()])), Some(vec!["a".to_owned()]));
+        assert_eq!(value_i64(&Variant::from(7u16)), Some(7));
+        assert_eq!(value_i64(&Variant::from(u64::MAX)), None);
     }
 }

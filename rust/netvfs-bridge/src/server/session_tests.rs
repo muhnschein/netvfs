@@ -12,10 +12,11 @@ use std::os::fd::AsFd as _;
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::time::Instant;
 use tokio::sync::mpsc::UnboundedReceiver;
+use zbus::DBusError as _;
 use zbus::Message;
 use zbus::export::serde::Serialize;
 use zbus::message::Type;
-use zbus::zvariant::{DynamicType, Fd};
+use zbus::wire::{DynamicType, Fd};
 
 const SID: SessionId = SessionId(1);
 const WAIT: Duration = Duration::from_secs(5);
@@ -27,7 +28,7 @@ fn start(sink: EventSink) -> (UnixStream, tokio::task::JoinHandle<()>) {
 }
 
 async fn zbus_client(stream: UnixStream) -> zbus::Connection {
-    zbus::connection::Builder::unix_stream(stream).p2p().build().await.unwrap()
+    zbus::connection::Builder::unix_stream(stream.into_std().unwrap()).p2p().build().await.unwrap()
 }
 
 async fn next(seen: &mut UnboundedReceiver<Seen>) -> Seen {
@@ -54,7 +55,7 @@ async fn closed(seen: &mut UnboundedReceiver<Seen>) {
 }
 
 fn bridge_call<B: Serialize + DynamicType>(member: &str, body: &B) -> Message {
-    Message::method_call(OBJECT_PATH, member).unwrap().interface(INTERFACE).unwrap().build(body).unwrap()
+    Message::method_call(OBJECT_PATH, member).interface(INTERFACE).build(body).unwrap()
 }
 
 fn hello() -> Message {
@@ -76,6 +77,7 @@ async fn call<B: Serialize + DynamicType>(
 fn method_error(result: zbus::Result<Message>) -> (String, String) {
     match result {
         Err(zbus::Error::MethodError(name, text, _)) => (name.to_string(), text.unwrap_or_default()),
+        Err(zbus::Error::FDO(e)) => (e.name().to_string(), e.description().unwrap_or_default().to_owned()),
         other => panic!("expected an error reply, got {other:?}"),
     }
 }
@@ -165,7 +167,7 @@ async fn descriptors_reach_the_core() {
     let path = dir.path().join("data");
     std::fs::write(&path, b"twelve bytes").unwrap();
     let file = std::fs::File::open(&path).unwrap();
-    let opts = std::collections::HashMap::<&str, zbus::zvariant::Value<'_>>::new();
+    let opts = std::collections::HashMap::<&str, zbus::wire::Variant<'_>>::new();
     let body = ("account:1", b"/up".as_slice(), Fd::from(file.as_fd()), opts);
     let reply = call(&client, OBJECT_PATH, INTERFACE, "Upload", &body).await.unwrap();
     assert_eq!(reply.body().deserialize::<(u32,)>().unwrap().0, 12);
@@ -194,7 +196,7 @@ async fn unread_replies_throttle_the_reader() {
     let mut client = RawClient::authenticate(stream).await;
     client.begin_with(&[&hello()]).await;
     let outbox = accepted(&mut seen).await;
-    let ping = Message::method_call("/", "Ping").unwrap().interface("org.freedesktop.DBus.Peer").unwrap();
+    let ping = Message::method_call("/", "Ping").interface("org.freedesktop.DBus.Peer");
     let ping = ping.build(&()).unwrap();
     let count = 50_000;
     let flood: Vec<u8> = std::iter::repeat_n(&ping.data()[..], count).flatten().copied().collect();

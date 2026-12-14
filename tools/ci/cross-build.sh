@@ -22,6 +22,10 @@ cd "$root/rust"
 rustup target add "$triple" > /dev/null
 if [ "$mode" = test ]; then
     "$qemu" --version | head -n 1
+    if [ "$(id -G | wc -w)" -gt 1 ]; then
+        CARGO_TARGET_AARCH64_UNKNOWN_LINUX_GNU_RUNNER="sudo -n --preserve-env setpriv --reuid=$(id -u) \
+--regid=$(id -g) --clear-groups $CARGO_TARGET_AARCH64_UNKNOWN_LINUX_GNU_RUNNER"
+    fi
     flow=server::session::tests::flow_control_bounded
     cargo test --locked --workspace --target "$triple" -- --skip sandbox \
         --skip accounts::helper::tests::failures_list_nothing \

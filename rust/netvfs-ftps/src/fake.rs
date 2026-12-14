@@ -100,6 +100,7 @@ fn config(cert: Cert) -> Arc<ServerConfig> {
         Cert::Trusted => (LEAF, LEAF_KEY),
         Cert::SelfSigned => (SELF, SELF_KEY),
     };
+    #[allow(deprecated, reason = "same ring provider as netvfs-tls")]
     let config = ServerConfig::builder_with_provider(Arc::new(rustls::crypto::ring::default_provider()))
         .with_protocol_versions(&[&rustls::version::TLS13])
         .unwrap()

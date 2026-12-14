@@ -21,8 +21,8 @@ use zbus::ObjectServer;
 use zbus::fdo;
 use zbus::message::Header;
 use zbus::names::{InterfaceName, MemberName};
-use zbus::object_server::{DispatchResult2, Interface, SignalEmitter};
-use zbus::zvariant::{OwnedFd, OwnedValue, Value};
+use zbus::object_server::{DispatchResult, Interface, SignalEmitter};
+use zbus::wire::{OwnedFd, OwnedVariant, Variant};
 
 pub(super) struct Checked(Iface);
 
@@ -49,7 +49,7 @@ impl Interface for Checked {
         connection: &zbus::Connection,
         header: Option<&Header<'_>>,
         emitter: &SignalEmitter<'_>,
-    ) -> Option<fdo::Result<OwnedValue>> {
+    ) -> Option<Result<OwnedVariant, zbus::BoxDBusError>> {
         self.0.get(property_name, server, connection, header, emitter).await
     }
 
@@ -59,19 +59,19 @@ impl Interface for Checked {
         connection: &zbus::Connection,
         header: Option<&Header<'_>>,
         emitter: &SignalEmitter<'_>,
-    ) -> fdo::Result<HashMap<String, OwnedValue>> {
+    ) -> fdo::Result<HashMap<String, OwnedVariant>> {
         self.0.get_all(server, connection, header, emitter).await
     }
 
     async fn set_mut(
         &mut self,
         property_name: &str,
-        value: &Value<'_>,
+        value: &Variant<'_>,
         server: &ObjectServer,
         connection: &zbus::Connection,
         header: Option<&Header<'_>>,
         emitter: &SignalEmitter<'_>,
-    ) -> Option<fdo::Result<()>> {
+    ) -> Option<Result<(), zbus::BoxDBusError>> {
         self.0.set_mut(property_name, value, server, connection, header, emitter).await
     }
 
@@ -81,12 +81,12 @@ impl Interface for Checked {
         connection: &'call zbus::Connection,
         msg: &'call zbus::Message,
         name: MemberName<'call>,
-    ) -> DispatchResult2<'call> {
+    ) -> DispatchResult<'call> {
         let wanted = find_method(name.as_str()).map(|m| m.input);
         let given = msg.body().signature().to_string_no_parens();
         if wanted.is_some_and(|w| w != given) {
             let message = format!("{} takes ({})", name.as_str(), wanted.unwrap_or_default());
-            return DispatchResult2::new_async(connection, msg, async move {
+            return DispatchResult::new_async(connection, msg, async move {
                 Err::<(), Fail>(Fail::args(&message))
             });
         }
@@ -99,7 +99,7 @@ impl Interface for Checked {
         connection: &'call zbus::Connection,
         msg: &'call zbus::Message,
         name: MemberName<'call>,
-    ) -> DispatchResult2<'call> {
+    ) -> DispatchResult<'call> {
         self.0.call_mut(server, connection, msg, name)
     }
 
@@ -745,7 +745,7 @@ impl Iface {
         job: u32,
         error: String,
         message: String,
-        extra: HashMap<String, OwnedValue>,
+        extra: HashMap<String, OwnedVariant>,
     ) -> zbus::Result<()>;
 }
 

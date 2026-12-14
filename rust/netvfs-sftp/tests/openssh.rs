@@ -3,6 +3,7 @@
     missing_docs,
     clippy::unwrap_used,
     clippy::expect_used,
+    clippy::large_futures,
     clippy::panic,
     clippy::indexing_slicing,
     clippy::too_many_lines,

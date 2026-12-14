@@ -3,7 +3,9 @@
 
 use libfuzzer_sys::fuzz_target;
 use netvfs_smb::names::valid_share_name;
-use netvfs_smb::rpc::{MAX_REMARK, MAX_SHARES, MAX_STUB, Reassembly, ShareInfo, check_bind_ack, decode_share_enum};
+use netvfs_smb::rpc::{
+    MAX_REMARK, MAX_SHARES, MAX_STUB, Reassembly, ShareInfo, check_bind_ack, decode_share_enum,
+};
 
 fn check(shares: &[ShareInfo]) {
     assert!(shares.len() <= MAX_SHARES);
