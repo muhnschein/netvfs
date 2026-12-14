@@ -115,6 +115,8 @@ pub struct Fake {
     gate: Arc<tokio::sync::watch::Sender<bool>>,
 }
 
+const REQUESTS_UNTIL_HANGUP: usize = 10_000;
+
 pub const ALL_EXTENSIONS: [(&str, &str); 7] = [
     ("posix-rename@openssh.com", "1"),
     ("statvfs@openssh.com", "2"),
@@ -425,6 +427,9 @@ fn one_name(id: u32, name: &[u8]) -> Vec<u8> {
 }
 
 fn put_at(data: &mut Vec<u8>, offset: usize, chunk: &[u8]) {
+    if chunk.is_empty() {
+        return;
+    }
     if data.len() < offset + chunk.len() {
         data.resize(offset + chunk.len(), 0);
     }
@@ -544,6 +549,9 @@ impl State {
             return (Answer::Bytes(out), None);
         }
         let id = r.u32().unwrap();
+        if self.log.len() >= REQUESTS_UNTIL_HANGUP {
+            return (Answer::Hangup, None);
+        }
         let logged = log_entry(kind, id, body);
         let rule = self.rules.iter_mut().position(|rule| {
             rule.kind == kind
@@ -895,8 +903,12 @@ impl State {
                 let (src, _) = self.data_mut(&rh)?;
                 let end = if len == 0 { src.len() } else { (roff + len).min(src.len()) };
                 let chunk = src.get(roff..end).unwrap_or_default().to_vec();
+                let short = len != 0 && chunk.len() < len;
                 let (dst, _) = self.data_mut(&wh)?;
                 put_at(dst, woff, &chunk);
+                if short {
+                    return Err(EOF);
+                }
                 Ok(ok(id))
             }
             _ => Err(UNSUPPORTED),
