@@ -8,15 +8,15 @@
 
 ### SFTP
 
-- Copying a big file within one server no longer fails after a minute, and a copy that was cut off no longer blocks the next copy to the same name. ([#PRNUM])
+- Copying a big file within one server no longer fails after a minute, and a copy that was cut off no longer blocks the next copy to the same name. ([#352])
 - Opening a named pipe, socket or device on the server now fails at once with a clear message, instead of holding up the account's other files for a minute or, for a device, reading without end. ([#298])
 
 ### SMB
 
 - Pipes and sockets on a share show as special files, and opening one says it can't be opened instead of showing a raw error code. ([#294])
 - A network drop while signing in is reported as a lost connection, not as a server that doesn't meet the security settings. ([#302])
-- An empty Windows drive opens as an empty folder instead of showing an error. ([#PRNUM])
-- Deleting a read-only file, or changing anything on a read-only file system, says you don't have permission instead of showing a raw error code. ([#PRNUM])
+- An empty Windows drive opens as an empty folder instead of showing an error. ([#352])
+- Deleting a read-only file, or changing anything on a read-only file system, says you don't have permission instead of showing a raw error code. ([#352])
 
 ### WebDAV and Nextcloud
 
@@ -32,7 +32,7 @@
 ### FTPS
 
 - On FTPS servers such as Pure-FTPd, copying files and opening folders no longer signs in again each time, so many small files copy much faster. ([#295])
-- A wrong port or a server that never answers fails after 15 seconds instead of a minute. ([#PRNUM])
+- A wrong port or a server that never answers fails after 15 seconds instead of a minute. ([#352])
 
 ### WebDAV and FTPS
 
@@ -59,6 +59,7 @@
 [#304]: https://github.com/muhnschein/netvfs/pull/304
 [#305]: https://github.com/muhnschein/netvfs/pull/305
 [#306]: https://github.com/muhnschein/netvfs/pull/306
+[#352]: https://github.com/muhnschein/netvfs/pull/352
 
 ## 2.0.2 - 2026-12-06
 
