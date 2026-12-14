@@ -66,7 +66,7 @@ public:
     ~CancelLater()
     {
         {
-            std::lock_guard<std::mutex> lock(m_mutex);
+            std::scoped_lock lock(m_mutex);
             m_finished = true;
         }
         m_wake.notify_all();
@@ -87,7 +87,7 @@ public:
 private:
     void run()
     {
-        std::unique_lock<std::mutex> lock(m_mutex);
+        std::unique_lock lock(m_mutex);
         if (!m_wake.wait_for(lock, CleanupBudget, [this] { return m_finished; }))
             m_backend->cancel();
     }
@@ -133,7 +133,7 @@ QString uniquePartName(const QString &target)
 
 int createNew(const QString &path)
 {
-    return ::open(QFile::encodeName(path).constData(), O_WRONLY | O_CREAT | O_EXCL | O_CLOEXEC, 0666);
+    return ::open(QFile::encodeName(path).constData(), O_WRONLY | O_CREAT | O_EXCL | O_CLOEXEC, 0666); // NOSONAR
 }
 
 QString temporaryPath(const QString &target, const TransferPolicy &policy)

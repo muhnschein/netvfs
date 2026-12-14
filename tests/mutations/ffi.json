@@ -191,8 +191,22 @@
   {
     "name": "#330 bridge FFI drops the same-place flag",
     "file": "src/bridge/ffi/ops.cpp",
-    "search": "        options.samePlace = samePlace != 0;\n",
+    "search": "    options.samePlace = opts->same_place != 0;\n",
     "replace": "",
     "test": "cd rust && NETVFS_BRIDGE_FFI=$PWD/../build/lib/netvfs/libnetvfs-bridge-ffi.so NETVFS_BRIDGE_FFI_FAKE=$PWD/../build/lib/libnetvfs-bridge-ffi-fake.so NETVFS_BACKEND_PATH=$PWD/../build/lib/netvfs/test-backends NETVFS_RS_LIB=$PWD/../build/rust-target/rs-test/libnetvfs_rs.so cargo test --locked -q -p netvfs-bridge --features testing --test ffi"
+  },
+  {
+    "name": "bridge FFI copy options drop recursive",
+    "file": "src/bridge/ffi/ops.cpp",
+    "search": "    options.recursive = opts->recursive != 0;\n",
+    "replace": "",
+    "test": "build/tests/bridge/ffi/tst_bridgeffi"
+  },
+  {
+    "name": "bridge FFI copy options drop replace",
+    "file": "src/bridge/ffi/ops.cpp",
+    "search": "    options.mode = opts->replace ? RenameMode::Replace : RenameMode::NoReplace;\n",
+    "replace": "",
+    "test": "build/tests/bridge/ffi/tst_bridgeffi"
   }
 ]

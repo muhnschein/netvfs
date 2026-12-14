@@ -1063,16 +1063,21 @@ void tst_BridgeFfi::copyAcrossTwoConns()
     QVERIFY(source && destination);
     Progressed progressed;
     const nvb_progress progress = progressed.progress();
-    const ErrorPtr copied(t->copy_across(source.get(), lit("/src/big"), destination.get(), lit("/dst/big"), 0, 0, 0,
+    const nvb_copy_opts once { 0, 0, 0 };
+    const nvb_copy_opts replacing { 0, 1, 0 };
+    const nvb_copy_opts tree { 1, 0, 0 };
+    const ErrorPtr copied(t->copy_across(source.get(), lit("/src/big"), destination.get(), lit("/dst/big"), &once,
                                          &progress));
     QVERIFY2(!copied, qPrintable(nameOf(copied)));
     QCOMPARE(toBytes(Owned<nvb_blob>(f->file_data(lit("/dst/big")))->data), data);
     QVERIFY(!progressed.updates.isEmpty());
-    QCOMPARE(nameOf(ErrorPtr(t->copy_across(source.get(), lit("/src/big"), destination.get(), lit("/dst/big"), 0,
-                                            0, 0, nullptr))),
+    QCOMPARE(nameOf(ErrorPtr(t->copy_across(source.get(), lit("/src/big"), destination.get(), lit("/dst/big"),
+                                            nullptr, nullptr))),
              QStringLiteral("AlreadyExists"));
-    QVERIFY(!ErrorPtr(t->copy_across(source.get(), lit("/src/tree"), destination.get(), lit("/dst/tree"), 1, 0,
-                                     0, nullptr)));
+    QVERIFY(!ErrorPtr(t->copy_across(source.get(), lit("/src/big"), destination.get(), lit("/dst/big"), &replacing,
+                                     nullptr)));
+    QVERIFY(!ErrorPtr(t->copy_across(source.get(), lit("/src/tree"), destination.get(), lit("/dst/tree"), &tree,
+                                     nullptr)));
     QCOMPARE(f->exists(lit("/dst/tree/a")), 1);
 }
 

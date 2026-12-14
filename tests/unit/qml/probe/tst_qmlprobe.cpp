@@ -23,6 +23,7 @@ using NetVfs::Test::FakeBackend;
 using NetVfs::Test::FakeServer;
 using NetVfsUi::Helpers;
 using NetVfsUi::NetVfsProbe;
+using NetVfsUi::StoredAccounts;
 
 namespace {
 const QByteArray KeyBlob("\x00\x00\x00\x0bssh-ed25519 server-key", 26);
@@ -425,7 +426,7 @@ private slots:
         QCOMPARE(probe.state(), NetVfsProbe::State::Idle);
     }
 
-    void storedConfigurationReadsWhatAnUpdateSaved()
+    void storedAccountsReadWhatAnUpdateSaved()
     {
         const int accountId = createAccount(pinOf(KeyBlob));
         {
@@ -436,7 +437,8 @@ private slots:
             QVERIFY(account->syncAndBlock());
         }
         Helpers helpers;
-        QVariantMap stored = helpers.storedConfiguration(accountId);
+        StoredAccounts accounts;
+        QVariantMap stored = accounts.configuration(accountId);
         QCOMPARE(stored.value(QStringLiteral("netvfs/fake/host_key")).toString(), pinOf(KeyBlob));
         QCOMPARE(helpers.attentionState(stored), QStringLiteral("server-identity-changed"));
 
@@ -446,11 +448,11 @@ private slots:
         account->setValue(QStringLiteral("netvfs/fake/host_key"), pinOf(OtherBlob));
         account->remove(QStringLiteral("netvfs/attention"));
         QVERIFY(account->syncAndBlock());
-        stored = helpers.storedConfiguration(accountId);
+        stored = accounts.configuration(accountId);
         QCOMPARE(stored.value(QStringLiteral("netvfs/fake/host_key")).toString(), pinOf(OtherBlob));
         QCOMPARE(stored.value(QStringLiteral("netvfs/host")).toString(), QStringLiteral("server.example"));
         QCOMPARE(helpers.attentionState(stored), QString());
-        QVERIFY(helpers.storedConfiguration(accountId + 1000).isEmpty());
+        QVERIFY(accounts.configuration(accountId + 1000).isEmpty());
     }
 
     void verifyAccountWithStoredSecret()

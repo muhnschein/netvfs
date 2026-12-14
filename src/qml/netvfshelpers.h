@@ -39,6 +39,17 @@ public:
     Q_INVOKABLE QString cleanBackupsPath(const QString &provider, const QString &path) const;
 };
 
+class StoredAccounts : public QObject
+{
+    Q_OBJECT
+    Q_DISABLE_COPY(StoredAccounts)
+
+public:
+    explicit StoredAccounts(QObject *parent = nullptr);
+
+    Q_INVOKABLE QVariantMap configuration(int accountId) const;
+};
+
 class Helpers : public QObject
 {
     Q_OBJECT
@@ -79,7 +90,6 @@ public:
     Q_INVOKABLE QVariantMap credentialsLabelSettings(const QVariantMap &params) const;
     Q_INVOKABLE QVariantMap updateSettings(const QVariantMap &params) const;
 
-    Q_INVOKABLE QVariantMap storedConfiguration(int accountId) const;
     Q_INVOKABLE QString attentionState(const QVariantMap &configuration) const;
     Q_INVOKABLE QString attentionText(const QString &state) const;
 

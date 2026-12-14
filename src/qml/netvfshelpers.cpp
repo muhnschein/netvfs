@@ -504,7 +504,12 @@ QVariantMap Helpers::updateSettings(const QVariantMap &paramsMap) const
     return result;
 }
 
-QVariantMap Helpers::storedConfiguration(int accountId) const
+StoredAccounts::StoredAccounts(QObject *parent)
+    : QObject(parent)
+{
+}
+
+QVariantMap StoredAccounts::configuration(int accountId) const
 {
     Accounts::Manager manager;
     QVariantMap values;

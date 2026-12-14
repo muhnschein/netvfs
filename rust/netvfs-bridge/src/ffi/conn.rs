@@ -6,9 +6,9 @@ use super::marshal::{self, Params, ParamsBuf};
 use super::raw::{
     NVB_DISPOSITION_CREATE_NEW, NVB_DISPOSITION_RESUME, NVB_DISPOSITION_TRUNCATE, NVB_PHASE_AUTHENTICATE,
     NVB_PHASE_CONNECT, NVB_PHASE_CREDENTIALS, NVB_PHASE_DONE, NVB_PHASE_IDENTITY, NVB_SECRET_BYTES,
-    NVB_SECRET_NONE, NVB_SECRET_SIGNON, NvbAttributes, NvbBlob, NvbBytes, NvbCapabilities, NvbConn, NvbEntry,
-    NvbError, NvbEstablishHooks, NvbHandle, NvbIdentityFn, NvbIo, NvbProgress, NvbPromptFn, NvbSecret,
-    NvbSpace, NvbUploadOpts, NvbWalkOpts,
+    NVB_SECRET_NONE, NVB_SECRET_SIGNON, NvbAttributes, NvbBlob, NvbBytes, NvbCapabilities, NvbConn,
+    NvbCopyOpts, NvbEntry, NvbError, NvbEstablishHooks, NvbHandle, NvbIdentityFn, NvbIo, NvbProgress,
+    NvbPromptFn, NvbSecret, NvbSpace, NvbUploadOpts, NvbWalkOpts,
 };
 use crate::Status;
 use netvfs_bridge_proto::{WireCapabilities, WireEntry};
@@ -786,16 +786,19 @@ impl Conn {
         let mut progress = ProgressArg::new(progress);
         let raw_progress = progress.raw();
         let (source_path, destination_path) = (NvbBytes::of(source_path), NvbBytes::of(destination_path));
-        // SAFETY: both connections belong to this thread (`&mut` makes them two); paths and progress live across the call.
+        let opts = NvbCopyOpts {
+            recursive: u8::from(recursive),
+            replace: u8::from(replace),
+            same_place: u8::from(same_place),
+        };
+        // SAFETY: both connections belong to this thread (`&mut` makes them two); paths, options and progress live across the call.
         let error = unsafe {
             (self.ffi().t.copy_across)(
                 source,
                 source_path,
                 target,
                 destination_path,
-                i32::from(recursive),
-                i32::from(replace),
-                i32::from(same_place),
+                &raw const opts,
                 opt_ptr(raw_progress.as_ref()),
             )
         };

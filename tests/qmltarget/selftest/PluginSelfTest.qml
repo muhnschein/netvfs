@@ -42,6 +42,7 @@ Item {
         check(NetVfsInput.defaultPort("sftp") === 22 && NetVfsInput.portValue("2222") === 2222, "NetVfsInput")
         check(NetVfsInput.backupsPathProblem("smb", "a:b") !== "", "NetVfsInput Windows-invalid name")
         check(NetVfsHelpers.credentialsApplication === "netvfs", "NetVfsHelpers")
+        check(Object.keys(NetVfsAccounts.configuration(-1)).length === 0, "NetVfsAccounts")
         check(NetVfsProviders.providers().length === 4, "NetVfsProviders.providers")
         check(NetVfsProviders.offersService("webdav", "backup") && NetVfsProviders.offersService("ftps", "backup"),
               "NetVfsProviders.offersService webdav ftps")

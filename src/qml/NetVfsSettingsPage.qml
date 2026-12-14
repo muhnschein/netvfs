@@ -183,7 +183,7 @@ Page {
             return
         }
         _updating = false
-        _readStored(NetVfsHelpers.storedConfiguration(agent.accountId))
+        _readStored(NetVfsAccounts.configuration(agent.accountId))
     }
 
     function _testService() {

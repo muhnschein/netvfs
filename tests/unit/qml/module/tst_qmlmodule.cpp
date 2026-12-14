@@ -269,7 +269,7 @@ private slots:
         QVERIFY(code.contains(QStringLiteral("_updating = true\n        credentialsUpdater.pushCredentialsUpdatePage(")));
         QVERIFY(code.contains(QStringLiteral(
             "if (status === PageStatus.Active) {\n            _backFromUpdate()")));
-        QVERIFY(code.contains(QStringLiteral("_readStored(NetVfsHelpers.storedConfiguration(agent.accountId))")));
+        QVERIFY(code.contains(QStringLiteral("_readStored(NetVfsAccounts.configuration(agent.accountId))")));
     }
 
     void qmllintAccepts_data()

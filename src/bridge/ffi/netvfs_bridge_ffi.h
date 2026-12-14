@@ -171,6 +171,12 @@ typedef struct nvb_walk_opts {
     uint8_t stop_on_list_error;
 } nvb_walk_opts;
 
+typedef struct nvb_copy_opts {
+    uint8_t recursive;
+    uint8_t replace;
+    uint8_t same_place;
+} nvb_copy_opts;
+
 typedef int (*nvb_walk_visit_fn)(void *ctx, nvb_bytes path, const nvb_entry *entry);
 
 typedef struct nvb_progress {
@@ -272,8 +278,7 @@ typedef struct nvb_ffi {
                        nvb_walk_visit_fn visit, void *ctx);
     nvb_error *(*copy_across)(nvb_conn *source, nvb_bytes source_path,
                               nvb_conn *destination, nvb_bytes destination_path,
-                              int32_t recursive, int32_t replace, int32_t same_place,
-                              const nvb_progress *progress);
+                              const nvb_copy_opts *opts, const nvb_progress *progress);
 
     nvb_discovery *(*discovery_new)(const nvb_discovery_hooks *hooks);
     int32_t (*discovery_set_running)(nvb_discovery *d, int32_t on);

@@ -450,7 +450,7 @@
   {
     "name": "#333 re-read uses the settings page's cached account values",
     "file": "src/qml/NetVfsSettingsPage.qml",
-    "search": "_readStored(NetVfsHelpers.storedConfiguration(agent.accountId))",
+    "search": "_readStored(NetVfsAccounts.configuration(agent.accountId))",
     "replace": "_readStored(account.configurationValues(\"\"))",
     "test": "build/tests/unit/qml/module/tst_qmlmodule"
   },

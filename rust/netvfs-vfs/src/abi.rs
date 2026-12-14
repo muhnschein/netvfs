@@ -343,6 +343,18 @@ pub struct NvbWalkOpts {
     pub stop_on_list_error: u8,
 }
 
+/// `nvb_copy_opts`.
+#[repr(C)]
+#[derive(Debug, Clone, Copy)]
+pub struct NvbCopyOpts {
+    /// Copy a folder with all it holds.
+    pub recursive: u8,
+    /// Replace an existing destination.
+    pub replace: u8,
+    /// Both connections reach the same files.
+    pub same_place: u8,
+}
+
 /// `nvb_progress`.
 #[repr(C)]
 #[derive(Debug, Clone, Copy)]
@@ -505,6 +517,15 @@ mod layout {
                 offset_of!(NvbWalkOpts, stop_on_list_error)
             ),
             (4, 5, 6)
+        );
+        assert_eq!((size_of::<NvbCopyOpts>(), align_of::<NvbCopyOpts>()), (3, 1));
+        assert_eq!(
+            (
+                offset_of!(NvbCopyOpts, recursive),
+                offset_of!(NvbCopyOpts, replace),
+                offset_of!(NvbCopyOpts, same_place)
+            ),
+            (0, 1, 2)
         );
         assert_eq!(size_of::<NvbProgress>(), 24);
         assert_eq!(size_of::<NvbIo>(), 40);
