@@ -19,15 +19,19 @@ trap 'rm -rf "$work"' EXIT
 status=0
 
 build() {
-    local into=$1 preamble=$2 sections=$3 attr=$4 host=${5:-one} post=${6:-true} trigger=${7:-true}
+    local into=$1 preamble="" sections="" attr="" host=one post=true trigger=true filetrigger=true \
+        requires="Requires: bash" release=1 setting=%config
+    shift
+    [[ $# -eq 0 ]] || local "$@"
     mkdir -p "$into"
     cat >"$work/tiny.spec" <<SPEC
 Name: tiny
 Version: 1
-Release: 1
+Release: $release
 Summary: tiny
 License: MIT
 BuildArch: noarch
+$requires
 $preamble
 %description
 tiny
@@ -41,11 +45,13 @@ echo setting >%{buildroot}/etc/tiny.conf
 $post
 %triggerin -- bash
 $trigger
+%filetriggerin -- /usr/share
+$filetrigger
 $sections
 %files
 $attr /usr/bin/tiny
 %caps(cap_net_raw=ep) /usr/bin/helper
-%config /etc/tiny.conf
+$setting /etc/tiny.conf
 SPEC
     rm -rf "$work/top"
     if ! rpmbuild -bb --quiet --define "_topdir $work/top" --define "_buildhost $host" \
@@ -57,13 +63,13 @@ SPEC
     cp "$work"/top/RPMS/noarch/*.rpm "$into/"
 }
 
-build "$work/rebuilt" "" "" ""
+build "$work/rebuilt"
 
 compares() {
     local want_code=$1 want=$2 why=$3 got code
-    got=$(sh "$script" "$work/rebuilt" "$work/copy/tiny-1-1.noarch.rpm" 2>&1)
+    got=$(sh "$script" "$work/rebuilt" "$work"/copy/*.rpm 2>&1)
     code=$?
-    if [[ $code -eq $want_code && "$got" == "tiny-1-1.noarch.rpm: $want"* ]]; then
+    if [[ $code -eq $want_code && "$got" == "tiny-1-"*".noarch.rpm: $want"* ]]; then
         echo "selftest: ok   $why"
     else
         echo "selftest: FAIL $why -- exit $code, printed:" >&2
@@ -77,28 +83,68 @@ mkdir -p "$work/copy"
 cp "$work"/rebuilt/*.rpm "$work/copy/"
 compares 0 "VERIFIED" "the same file is verified"
 
-build "$work/copy" "" "" "" two
+build "$work/copy" host=two
 compares 1 "SAME FILES" "only the build host differs: same files"
 
-build "$work/copy" "" "%preun
-touch /tmp/x" ""
+build "$work/copy" sections="%preun
+touch /tmp/x"
 compares 2 "DIFFERENT" "an added install script is different"
 
-build "$work/copy" "" "" "" one "touch /tmp/x"
+build "$work/copy" post="touch /tmp/x"
 compares 2 "DIFFERENT" "a changed install script is different"
 
-build "$work/copy" "" "" "" one true "touch /tmp/x"
+build "$work/copy" trigger="touch /tmp/x"
 compares 2 "DIFFERENT" "a changed trigger is different"
 
-for kind in Requires Provides Obsoletes Conflicts Recommends Suggests Supplements Enhances; do
-    build "$work/copy" "$kind: other" "" ""
+build "$work/copy" filetrigger="touch /tmp/x"
+compares 2 "DIFFERENT" "a changed file trigger is different"
+
+for kind in Provides Obsoletes Conflicts Recommends Suggests Supplements Enhances; do
+    build "$work/copy" preamble="$kind: other"
     compares 2 "DIFFERENT" "an added $kind is different"
 done
 
-build "$work/copy" "" "" "%caps(cap_setuid=ep)"
+build "$work/copy" requires="Requires: bash other"
+compares 2 "DIFFERENT" "an added Requires is different"
+
+build "$work/copy" requires="Requires(pre): bash"
+compares 2 "DIFFERENT" "a Requires needed before install is different"
+
+build "$work/copy" release=2
+compares 2 "DIFFERENT" "another release is different"
+
+build "$work/copy" attr="%caps(cap_setuid=ep)"
 compares 2 "DIFFERENT" "an added file capability is different"
 
-build "$work/copy" "" "" "%config"
+build "$work/copy" attr="%config"
 compares 2 "DIFFERENT" "one more file marked %config is different"
+
+build "$work/copy" attr="%verify(not md5)"
+compares 2 "DIFFERENT" "a file not verified by checksum is different"
+
+build "$work/copy" attr="%attr(4755,root,root)"
+compares 2 "DIFFERENT" "a setuid file is different"
+
+real_rpm=$(command -v rpm)
+mkdir "$work/bin"
+for query in FILELINKTOS FILEVERIFYFLAGS REQUIREFLAGS --filetriggers; do
+    cat >"$work/bin/rpm" <<SHIM
+#!/bin/sh
+case "\$*" in *$query*) exit 1 ;; esac
+exec "$real_rpm" "\$@"
+SHIM
+    chmod +x "$work/bin/rpm"
+    build "$work/copy" host=two
+    got=$(PATH="$work/bin:$PATH" sh "$script" "$work/rebuilt" "$work"/copy/*.rpm 2>&1)
+    code=$?
+    if [[ $code -eq 3 && "$got" == *"can't unpack or read it"* ]]; then
+        echo "selftest: ok   rpm failing on $query: couldn't compare"
+    else
+        echo "selftest: FAIL rpm failing on $query -- exit $code, printed:" >&2
+        echo "$got" >&2
+        status=1
+    fi
+    rm -rf "$work/copy"
+done
 
 exit "$status"

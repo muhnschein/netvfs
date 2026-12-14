@@ -24,8 +24,8 @@ clone under `~/.cache/netvfs-verify`, never in your tree: ~5 GB, checks for
 | Result | Exit | Meaning |
 |---|---|---|
 | `VERIFIED` | 0 | Same file as the rebuild. |
-| `SAME FILES` | 1 | Every file, mode, owner, link, file capability and flag (`%config`, `%ghost`) inside matches, and so do install scripts, triggers and dependencies; rest of package header differs (build time, file dates, host, signature, description). Expected for RPMs built before reproducible builds. |
-| `DIFFERENT` | 2 | Files, install scripts or dependencies differ. Please open an issue with the output. |
+| `SAME FILES` | 1 | Version, every file, mode, owner, link, file capability and flag (`%config`, `%ghost`, `%verify`) match, and so do install scripts, triggers, file triggers and dependencies (with install phase); rest of package header differs (build time, file dates, host, signature, description). Expected for RPMs built before reproducible builds. |
+| `DIFFERENT` | 2 | Version, files, install scripts or dependencies differ. Please open an issue with the output. |
 | | 3 | Couldn't check (no Docker, no such commit, build failed). |
 
 Rebuild once, compare later: `--save <dir>` keeps the rebuilt RPMs (no
