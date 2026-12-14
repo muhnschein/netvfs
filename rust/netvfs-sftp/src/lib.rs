@@ -3,6 +3,7 @@
 #![forbid(unsafe_code)]
 
 pub mod auth;
+pub mod authorized_keys;
 pub mod backend;
 pub mod client;
 pub mod errors;

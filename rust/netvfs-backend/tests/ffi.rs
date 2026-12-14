@@ -1518,3 +1518,14 @@ fn null_connections_and_handles() {
     drop(c);
     assert_no_leaks();
 }
+
+#[test]
+fn authorized_keys_has_answers_present_absent_or_not_a_key_line() {
+    let line = b"ssh-ed25519 AAAAC3Nza sailfish-backup";
+    let file = b"ssh-rsa AAAAB3 other\nno-pty ssh-ed25519 AAAAC3Nza old";
+    assert_eq!(unsafe { (t().authorized_keys_has)(b(file), b(line)) }, 1);
+    assert_eq!(unsafe { (t().authorized_keys_has)(b(b"ssh-rsa AAAAB3 other"), b(line)) }, 0);
+    assert_eq!(unsafe { (t().authorized_keys_has)(NvbBytes::EMPTY, b(line)) }, 0);
+    assert_eq!(unsafe { (t().authorized_keys_has)(b(file), b(b"garbage")) }, -1);
+    assert_eq!(unsafe { (t().authorized_keys_has)(b(file), NvbBytes::EMPTY) }, -1);
+}

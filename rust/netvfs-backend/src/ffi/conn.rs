@@ -708,3 +708,13 @@ pub unsafe extern "C" fn key_describe(private_key: NvbBytes, out_key: *mut *mut 
     // SAFETY: contract.
     unsafe { give_key(out_key, || netvfs_sftp::keys::describe(private_key)) }
 }
+
+pub unsafe extern "C" fn authorized_keys_has(file: NvbBytes, line: NvbBytes) -> i32 {
+    // SAFETY: contract.
+    let (file, line) = unsafe { (slice(file), slice(line)) };
+    match catch_unwind(|| netvfs_sftp::authorized_keys::contains(file, line)) {
+        Ok(Some(true)) => 1,
+        Ok(Some(false)) => 0,
+        Ok(None) | Err(_) => -1,
+    }
+}

@@ -270,6 +270,9 @@ pub struct NvrTable {
     pub alive: unsafe extern "C" fn(*mut NvrConn) -> i32,
     /// `NetVfs::Dns::decode`: one mDNS packet; on success the sink gets it once, on failure `ProtocolError`.
     pub dns_decode: unsafe extern "C" fn(NvbBytes, Option<NvrDnsSinkFn>, *mut c_void) -> *mut NvbError,
+    /// `NetVfs::installAuthorizedKey`: 1 when a line of the file holds the key of the line, 0 when none does, -1 when
+    /// the line is not one key line.
+    pub authorized_keys_has: unsafe extern "C" fn(NvbBytes, NvbBytes) -> i32,
 }
 
 /// `nvr_get_fn`.
@@ -309,9 +312,9 @@ mod layout {
 
     #[test]
     fn table() {
-        assert_eq!((size_of::<NvrTable>(), align_of::<NvrTable>()), (328, 8));
+        assert_eq!((size_of::<NvrTable>(), align_of::<NvrTable>()), (336, 8));
         assert_eq!((offset_of!(NvrTable, search), offset_of!(NvrTable, alive)), (304, 312));
-        assert_eq!(offset_of!(NvrTable, dns_decode), 320);
+        assert_eq!((offset_of!(NvrTable, dns_decode), offset_of!(NvrTable, authorized_keys_has)), (320, 328));
         assert_eq!((offset_of!(NvrTable, reply_set), offset_of!(NvrTable, conn_new)), (8, 16));
         assert_eq!((offset_of!(NvrTable, connect), offset_of!(NvrTable, keep_alive)), (48, 80));
         assert_eq!((offset_of!(NvrTable, stat), offset_of!(NvrTable, space_info)), (88, 184));
