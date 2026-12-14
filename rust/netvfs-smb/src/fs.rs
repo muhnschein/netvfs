@@ -409,6 +409,9 @@ pub async fn list(
     };
     let _open = Opened { conn, target, file_id: dir.file_id };
     let first = responses.into_iter().nth(1).ok_or_else(|| crate::error::protocol("short chain"))?;
+    if first.status() == NtStatus::NO_SUCH_FILE {
+        return Ok(());
+    }
     deliver(conn, target, &dir.file_id, first, batch.max(1), sink, cancel).await
 }
 

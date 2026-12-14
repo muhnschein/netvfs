@@ -77,6 +77,8 @@ statuses! {
     DISK_FULL = 0xC000_007F,
     /// STATUS_INSUFFICIENT_RESOURCES.
     INSUFFICIENT_RESOURCES = 0xC000_009A,
+    /// STATUS_MEDIA_WRITE_PROTECTED (a read-only file system).
+    MEDIA_WRITE_PROTECTED = 0xC000_00A2,
     /// STATUS_FILE_IS_A_DIRECTORY.
     FILE_IS_A_DIRECTORY = 0xC000_00BA,
     /// STATUS_NOT_SUPPORTED.
@@ -95,6 +97,8 @@ statuses! {
     NOT_A_DIRECTORY = 0xC000_0103,
     /// STATUS_CANCELLED.
     CANCELLED = 0xC000_0120,
+    /// STATUS_CANNOT_DELETE (a read-only file).
+    CANNOT_DELETE = 0xC000_0121,
     /// STATUS_FILE_CLOSED.
     FILE_CLOSED = 0xC000_0128,
     /// STATUS_ACCOUNT_EXPIRED.
@@ -140,7 +144,7 @@ impl fmt::Debug for NtStatus {
 /// Detail for DFS statuses.
 pub const DFS_DETAIL: &str = "DFS referral";
 
-const TABLE: [(NtStatus, ErrorName, &str); 27] = [
+const TABLE: [(NtStatus, ErrorName, &str); 29] = [
     (NtStatus::LOGON_FAILURE, ErrorName::AuthFailed, "the server rejected the user name or password"),
     (NtStatus::WRONG_PASSWORD, ErrorName::AuthFailed, "the server rejected the password"),
     (NtStatus::NO_SUCH_USER, ErrorName::AuthFailed, "the server does not know this user"),
@@ -153,6 +157,8 @@ const TABLE: [(NtStatus, ErrorName, &str); 27] = [
     (NtStatus::PASSWORD_MUST_CHANGE, ErrorName::AuthFailed, "the password must be changed"),
     (NtStatus::BAD_NETWORK_NAME, ErrorName::NotFound, "share not found"),
     (NtStatus::ACCESS_DENIED, ErrorName::PermissionDenied, "access denied"),
+    (NtStatus::CANNOT_DELETE, ErrorName::PermissionDenied, "the file is read-only"),
+    (NtStatus::MEDIA_WRITE_PROTECTED, ErrorName::PermissionDenied, "the share is read-only"),
     (NtStatus::OBJECT_NAME_NOT_FOUND, ErrorName::NotFound, "no such file or folder"),
     (NtStatus::OBJECT_PATH_NOT_FOUND, ErrorName::NotFound, "no such folder"),
     (NtStatus::OBJECT_NAME_COLLISION, ErrorName::AlreadyExists, "the name already exists"),
@@ -236,6 +242,8 @@ mod tests {
             (NtStatus::PASSWORD_MUST_CHANGE, ErrorName::AuthFailed),
             (NtStatus::BAD_NETWORK_NAME, ErrorName::NotFound),
             (NtStatus::ACCESS_DENIED, ErrorName::PermissionDenied),
+            (NtStatus::CANNOT_DELETE, ErrorName::PermissionDenied),
+            (NtStatus::MEDIA_WRITE_PROTECTED, ErrorName::PermissionDenied),
             (NtStatus::OBJECT_NAME_NOT_FOUND, ErrorName::NotFound),
             (NtStatus::OBJECT_PATH_NOT_FOUND, ErrorName::NotFound),
             (NtStatus::OBJECT_NAME_COLLISION, ErrorName::AlreadyExists),
@@ -271,6 +279,12 @@ mod tests {
         assert_eq!(s.detail, "NT status 0xc000006d (STATUS_LOGON_FAILURE)");
         let s = status_for(NtStatus::BAD_NETWORK_NAME, "");
         assert_eq!(s.message, "share not found (NT status 0xc00000cc)");
+        let s = status_for(NtStatus(0xC000_0121), "remove");
+        assert_eq!(s.message, "remove: the file is read-only (NT status 0xc0000121)");
+        assert_eq!(s.detail, "NT status 0xc0000121 (STATUS_CANNOT_DELETE)");
+        let s = status_for(NtStatus(0xC000_00A2), "write");
+        assert_eq!(s.message, "write: the share is read-only (NT status 0xc00000a2)");
+        assert_eq!(s.detail, "NT status 0xc00000a2 (STATUS_MEDIA_WRITE_PROTECTED)");
         let s = status_for(NtStatus(0xC000_0001), "stat");
         assert_eq!(s.message, "stat: NT status 0xc0000001 (Unknown)");
         assert_eq!(s.detail, "NT status 0xc0000001 (Unknown)");
