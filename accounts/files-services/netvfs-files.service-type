@@ -1,6 +1,5 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!-- SPDX-License-Identifier: LGPL-2.1-or-later -->
-<!-- Type of the <provider>-files services. -->
 <service-type id="netvfs-files">
     <name>Files</name>
     <icon>image://theme/icon-m-folder</icon>

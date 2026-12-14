@@ -478,8 +478,8 @@
   {
     "name": "XB-20 an unlocked LUKS device listed as locked too",
     "file": "rust/netvfs-bridge/src/drives/classify.rs",
-    "search": "\"CleartextDevice\").is_none()",
-    "replace": "\"CleartextDevice\").is_none() || true",
+    "search": "object(ifaces.get(ENCRYPTED)?, \"CleartextDevice\").is_none().then(",
+    "replace": "(object(ifaces.get(ENCRYPTED)?, \"CleartextDevice\").is_none() || true).then(",
     "test": "cd rust && cargo test --locked -q -p netvfs-bridge --lib drives::classify"
   },
   {

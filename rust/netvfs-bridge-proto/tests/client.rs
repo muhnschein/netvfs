@@ -1,7 +1,5 @@
 // SPDX-License-Identifier: LGPL-2.1-or-later
-//! Client side of the protocol against the fake: errors with details, malformed calls, ordered
-//! signals, disconnects, secret handling.
-#![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
+#![allow(missing_docs, clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 #![cfg(feature = "fake")]
 
 use futures_lite::StreamExt as _;

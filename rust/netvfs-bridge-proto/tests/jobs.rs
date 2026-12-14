@@ -1,7 +1,5 @@
 // SPDX-License-Identifier: LGPL-2.1-or-later
-//! Jobs and signals of the fake (`Walk`, `CopyAcross`, cancellation, discovery) follow the
-//! contract.
-#![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
+#![allow(missing_docs, clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 #![cfg(feature = "fake")]
 
 use futures_lite::StreamExt as _;
