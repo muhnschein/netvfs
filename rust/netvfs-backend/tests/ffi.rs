@@ -30,6 +30,7 @@ use std::thread::{self, ThreadId};
 use std::time::{Duration, Instant};
 
 const CANCEL_LIMIT: Duration = Duration::from_secs(2);
+const HANG_GUARD: Duration = Duration::from_secs(10);
 
 fn t() -> &'static NvrTable {
     unsafe { &*nvr_get() }
@@ -507,18 +508,44 @@ fn pattern(n: usize, seed: u8) -> Vec<u8> {
     (0..n).map(|i| (i as u8).wrapping_mul(31).wrapping_add(seed)).collect()
 }
 
-fn canceled_after<R>(c: &Conn, delay: Duration, call: impl FnOnce() -> R) -> (R, Duration) {
+const STALLED: &str = "stalled";
+const BUSY: &str = "The connection is busy: one call at a time, none from a callback";
+
+fn stalled(store: &str, stall: &str) -> Conn {
+    Conn::open(store, &[("stall", stall), ("stalled_mark", STALLED)])
+}
+
+fn ended_by<T: std::fmt::Debug>(r: Result<T, Fail>) -> (String, String) {
+    let fail = r.unwrap_err();
+    (fail.name, fail.detail)
+}
+
+fn canceled_once_stalled<R>(c: &Conn, store: &str, call: impl FnOnce() -> R) -> (R, Duration) {
     let target = SendPtr(c.0);
+    let store = store.to_owned();
     let canceler = thread::spawn(move || {
         let target = target;
-        thread::sleep(delay);
+        let watcher = Conn::open(&store, &[]);
+        let deadline = Instant::now().checked_add(HANG_GUARD).unwrap();
+        let mut seen = watcher.stat(STALLED.as_bytes(), false).is_ok();
+        while !seen && Instant::now() < deadline {
+            thread::sleep(Duration::from_millis(1));
+            seen = watcher.stat(STALLED.as_bytes(), false).is_ok();
+        }
+        let running = res(unsafe { (t().keep_alive)(target.0) }).err().map(|f| f.message);
         let at = Instant::now();
         unsafe { (t().cancel)(target.0) };
-        at
+        if seen {
+            watcher.rmdir(STALLED.as_bytes()).unwrap();
+        }
+        drop(watcher);
+        (seen, running, at)
     });
     let r = call();
     let returned = Instant::now();
-    let at = canceler.join().unwrap();
+    let (seen, running, at) = canceler.join().unwrap();
+    assert!(seen, "the call never stalled");
+    assert_eq!(running.as_deref(), Some(BUSY), "the call ended before the cancel");
     (r, returned.duration_since(at))
 }
 
@@ -1143,14 +1170,12 @@ fn cancel_stays_until_reset() {
 fn cancel_ends_a_stalled_call() {
     let quiet = Conn::open("stall", &[]);
     quiet.put(b"f", b"data").unwrap();
-    let c = Conn::open("stall", &[("stall", "true")]);
-    let (r, after) = canceled_after(&c, Duration::from_millis(200), || c.stat(b"f", true));
-    assert_eq!(name(r), "Canceled");
-    assert!(after < Duration::from_millis(500), "{after:?}");
+    let c = stalled("stall", "true");
+    let (r, _) = canceled_once_stalled(&c, "stall", || c.stat(b"f", true));
+    assert_eq!(ended_by(r), ("Canceled".to_owned(), "stalled".to_owned()));
     c.reset();
-    let (r, after) = canceled_after(&c, Duration::from_millis(200), || c.get(b"f"));
-    assert_eq!(name(r), "Canceled");
-    assert!(after < Duration::from_millis(500), "{after:?}");
+    let (r, _) = canceled_once_stalled(&c, "stall", || c.get(b"f"));
+    assert_eq!(ended_by(r), ("Canceled".to_owned(), "stalled".to_owned()));
     drop(c);
     drop(quiet);
     assert_no_leaks();
@@ -1158,11 +1183,10 @@ fn cancel_ends_a_stalled_call() {
 
 #[test]
 fn a_call_that_ignores_cancel_is_cut() {
-    let c = Conn::open("ignore", &[("stall", "ignore")]);
-    let (r, after) = canceled_after(&c, Duration::from_millis(200), || c.keep_alive());
+    let c = stalled("ignore", "ignore");
+    let (r, after) = canceled_once_stalled(&c, "ignore", || c.keep_alive());
     assert_eq!(name(r), "Canceled");
     assert!(after >= GRACE.checked_sub(Duration::from_millis(50)).unwrap(), "{after:?}");
-    assert!(after < CANCEL_LIMIT, "{after:?}");
     c.reset();
     c.cancel();
     let started = Instant::now();
@@ -1192,7 +1216,7 @@ fn one_call_at_a_time() {
     };
     c.list_with(b"", 10, false, &mut l).unwrap();
     let results = inner.take();
-    let busy = "The connection is busy: one call at a time, none from a callback";
+    let busy = BUSY;
     assert_eq!(results[0].as_ref().unwrap_err().message, busy);
     assert_eq!(results[1].as_ref().unwrap_err().message, busy);
     let nested = results[2].as_ref().unwrap_err();

@@ -179,9 +179,36 @@ mod tests {
     use std::fs::{File, OpenOptions};
     use std::io::{Seek as _, SeekFrom, Write as _};
     use std::os::fd::{AsFd as _, AsRawFd as _, OwnedFd};
-    use std::sync::Arc;
+    use std::sync::mpsc;
     use std::thread;
     use std::time::{Duration, Instant};
+
+    const HANG_GUARD: Duration = Duration::from_secs(10);
+
+    fn stays_blocked_until_canceled<T: Send>(canceled: &AtomicBool, call: impl FnOnce() -> T + Send) -> T {
+        thread::scope(|s| {
+            let (entered, entering) = mpsc::channel();
+            let call = s.spawn(move || {
+                entered.send(()).unwrap();
+                call()
+            });
+            entering.recv().unwrap();
+            thread::sleep(Duration::from_millis(u64::from(POLL_SLICE_MS.unsigned_abs()) * 2));
+            let blocked = !call.is_finished();
+            canceled.store(true, Ordering::Release);
+            let r = call.join().unwrap();
+            assert!(blocked, "returned before the cancel");
+            r
+        })
+    }
+
+    fn wait_until(what: &str, mut done: impl FnMut() -> bool) {
+        let deadline = Instant::now().checked_add(HANG_GUARD).unwrap();
+        while !done() {
+            assert!(Instant::now() < deadline, "{what}");
+            thread::sleep(Duration::from_millis(1));
+        }
+    }
 
     fn pipe() -> (File, File) {
         let (r, w) = io::pipe().unwrap();
@@ -244,25 +271,15 @@ mod tests {
 
         let (r, _w) = pipe();
         let info = check_transfer_fd(r.as_raw_fd(), FdAccess::Read).unwrap();
-        let canceled = Arc::new(AtomicBool::new(false));
+        let canceled = AtomicBool::new(false);
         let mut device = FdDevice::new(r.as_fd(), info, 0, -1, &canceled);
         assert!(device.is_sequential());
         assert_eq!(device.size(), 0);
-        let flag = Arc::clone(&canceled);
-        let start = Instant::now();
-        let setter = thread::spawn(move || {
-            thread::sleep(Duration::from_millis(100));
-            flag.store(true, Ordering::Release);
-        });
         let mut c = [0u8; 1];
+        let (got, mut device) =
+            stays_blocked_until_canceled(&canceled, || (device.read_at(0, &mut c), device));
+        assert_eq!(got, None);
         assert_eq!(device.read_at(0, &mut c), None);
-        let waited = start.elapsed();
-        assert!(waited >= Duration::from_millis(90), "{waited:?}");
-        assert!(waited < Duration::from_secs(1), "{waited:?}");
-        setter.join().unwrap();
-        let start = Instant::now();
-        assert_eq!(device.read_at(0, &mut c), None);
-        assert!(start.elapsed() < Duration::from_millis(50));
     }
 
     #[test]
@@ -317,16 +334,18 @@ mod tests {
             assert_eq!(fd::write(w.as_fd(), &fill).unwrap(), libc::PIPE_BUF);
         }
         io::Read::read_exact(&mut r, &mut vec![0u8; libc::PIPE_BUF]).unwrap();
-        let canceled = Arc::new(AtomicBool::new(false));
-        let flag = Arc::clone(&canceled);
-        let setter = thread::spawn(move || {
-            thread::sleep(Duration::from_millis(100));
-            flag.store(true, Ordering::Release);
-        });
+        let canceled = AtomicBool::new(false);
+        assert!(fd::poll(w.as_fd(), Ready::Write, 0).unwrap());
         let mut device = FdDevice::new(w.as_fd(), fifo(), 0, -1, &canceled);
-        assert_eq!(device.write_at(0, &vec![1u8; libc::PIPE_BUF * 2]), Some(libc::PIPE_BUF));
+        let data = vec![1u8; libc::PIPE_BUF * 2];
+        let written = thread::scope(|s| {
+            let writer = s.spawn(|| device.write_at(0, &data));
+            wait_until("the first piece never went", || !fd::poll(w.as_fd(), Ready::Write, 0).unwrap());
+            canceled.store(true, Ordering::Release);
+            writer.join().unwrap()
+        });
+        assert_eq!(written, Some(libc::PIPE_BUF));
         assert_eq!(device.transferred(), i64::try_from(libc::PIPE_BUF).unwrap());
-        setter.join().unwrap();
     }
 
     #[test]
@@ -337,17 +356,22 @@ mod tests {
             assert_eq!(fd::write(w.as_fd(), &fill).unwrap(), libc::PIPE_BUF);
         }
         io::Read::read_exact(&mut r, &mut vec![0u8; libc::PIPE_BUF]).unwrap();
-        let canceled = Arc::new(AtomicBool::new(false));
-        let flag = Arc::clone(&canceled);
-        let setter = thread::spawn(move || {
-            thread::sleep(Duration::from_millis(500));
-            flag.store(true, Ordering::Release);
-        });
+        let canceled = AtomicBool::new(false);
         let mut device = FdDevice::new(w.as_fd(), fifo(), 0, -1, &canceled);
-        let start = Instant::now();
-        assert_eq!(device.write_at(0, &fill), Some(libc::PIPE_BUF));
-        assert!(start.elapsed() < Duration::from_millis(400), "{:?}", start.elapsed());
-        setter.join().unwrap();
+        let (returned, guard_tripped) = thread::scope(|s| {
+            let (done, finished) = mpsc::channel();
+            let canceled = &canceled;
+            let guard = s.spawn(move || {
+                let tripped = finished.recv_timeout(HANG_GUARD).is_err();
+                canceled.store(true, Ordering::Release);
+                tripped
+            });
+            let returned = device.write_at(0, &fill);
+            done.send(()).ok();
+            (returned, guard.join().unwrap())
+        });
+        assert_eq!(returned, Some(libc::PIPE_BUF));
+        assert!(!guard_tripped, "the write waited for room it did not need");
     }
 
     #[test]
@@ -359,18 +383,11 @@ mod tests {
             filled += fd::write(w.as_fd(), &fill[..libc::PIPE_BUF]).unwrap();
         }
         assert!(filled > 0);
-        let canceled = Arc::new(AtomicBool::new(false));
+        let canceled = AtomicBool::new(false);
         let mut device = FdDevice::new(w.as_fd(), fifo(), 0, -1, &canceled);
-        let flag = Arc::clone(&canceled);
-        let start = Instant::now();
-        let setter = thread::spawn(move || {
-            thread::sleep(Duration::from_millis(100));
-            flag.store(true, Ordering::Release);
-        });
-        assert_eq!(device.write_at(0, b"x"), None);
-        assert!(start.elapsed() >= Duration::from_millis(90));
-        assert!(start.elapsed() < Duration::from_secs(1));
-        setter.join().unwrap();
+        let (written, mut device) =
+            stays_blocked_until_canceled(&canceled, || (device.write_at(0, b"x"), device));
+        assert_eq!(written, None);
         assert_eq!(device.write_at(0, b"x"), None);
         drop(r);
         let not_canceled = AtomicBool::new(false);

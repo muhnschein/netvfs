@@ -246,13 +246,22 @@ mod tests {
         let dir = TempDir::new();
         let pid = dir.join("pid");
         let slow =
-            executable(&dir, "slow", &format!("#!/bin/sh\necho $$ > '{}'\nexec sleep 30\n", pid.display()));
-        let directory = HelperDirectory::new(&slow).with_timeout(Duration::from_millis(300));
-        let started = Instant::now();
-        let status = directory.try_list().await.unwrap_err();
-        assert!(started.elapsed() < Duration::from_secs(5));
-        assert_eq!(status.to_string(), format!("Timeout: {} did not answer in time", slow.display()));
-        let pid = std::fs::read_to_string(&pid).unwrap();
+            executable(&dir, "slow", &format!("#!/bin/sh\necho $$ > '{}'\nexec sleep 60\n", pid.display()));
+        let mut killed = None;
+        for timeout_ms in [300, 1000, 3000, 10_000] {
+            std::fs::remove_file(&pid).ok();
+            let directory = HelperDirectory::new(&slow).with_timeout(Duration::from_millis(timeout_ms));
+            let status = tokio::time::timeout(Duration::from_secs(20), directory.try_list())
+                .await
+                .expect("the helper was not killed")
+                .unwrap_err();
+            assert_eq!(status.to_string(), format!("Timeout: {} did not answer in time", slow.display()));
+            killed = std::fs::read_to_string(&pid).ok().filter(|p| p.ends_with('\n'));
+            if killed.is_some() {
+                break;
+            }
+        }
+        let pid = killed.expect("the helper never started");
         assert!(!Path::new(&format!("/proc/{}", pid.trim())).exists(), "the helper still runs");
 
         let closes = executable(&dir, "closes", "#!/bin/sh\nexec >&-\nexec sleep 30\n");

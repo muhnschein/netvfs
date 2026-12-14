@@ -656,12 +656,12 @@ async fn read_handle_reads_ahead_while_sequential() {
     for at in (12..60).step_by(4) {
         assert_eq!(read(&mut h, at, 4).await.unwrap(), content[at as usize..at as usize + 4]);
     }
-    tokio::time::sleep(Duration::from_millis(20)).await;
-    let offsets = read_offsets(&fake);
-    assert_eq!(offsets.last(), Some(&(56 + 15 * 4)));
-    let mut unique = offsets.clone();
-    unique.dedup();
-    assert_eq!(unique, offsets, "each chunk is asked for once");
+    eventually(|| read_offsets(&fake).len() >= 30).await;
+    assert_eq!(
+        read_offsets(&fake),
+        (0..=56 + 15 * 4).step_by(4).collect::<Vec<u64>>(),
+        "each chunk is asked for once"
+    );
     fake.take_log();
     assert_eq!(read(&mut h, 150, 4).await.unwrap(), content[150..154]);
     assert_eq!(read_offsets(&fake), [150]);

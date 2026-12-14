@@ -1298,12 +1298,17 @@ void tst_BridgeFfi::postAndQuit()
     Posted posted;
     posted.quitWith = 7;
     int32_t queued = -1;
-    std::thread worker([&posted, &queued]() {
-        std::this_thread::sleep_for(std::chrono::milliseconds(50));
-        queued = t->post(Posted::fn, &posted);
+    std::thread worker;
+    QTimer::singleShot(0, [&worker, &posted, &queued]() {
+        worker = std::thread([&posted, &queued]() {
+            queued = t->post(Posted::fn, &posted);
+            if (queued != 1)
+                t->quit(-1);
+        });
     });
-    QCOMPARE(t->run(), 7);
+    const int32_t exitCode = t->run();
     worker.join();
+    QCOMPARE(exitCode, 7);
     QCOMPARE(queued, 1);
     QCOMPARE(posted.runs.load(), 1);
     QCOMPARE(posted.thread, QThread::currentThread());
