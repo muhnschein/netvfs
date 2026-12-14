@@ -44,8 +44,8 @@
   {
     "name": "restore writes final name directly",
     "file": "src/core/transfer.cpp",
-    "search": "    const QString part = partName(localPath);\n    QFile file(part);",
-    "replace": "    const QString part = localPath;\n    QFile file(part);",
+    "search": "    QString part = partName(localPath);\n    int fd = createNew(part);",
+    "replace": "    QString part = localPath;\n    int fd = createNew(part);",
     "test": "build/tests/unit/transfer/tst_transfer"
   },
   {
