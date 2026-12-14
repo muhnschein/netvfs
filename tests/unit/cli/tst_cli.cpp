@@ -520,6 +520,8 @@ private slots:
         server->capabilities.flags.insert(Capability::ServerCopy);
         QCOMPARE(run({ S("cp"), S("-r"), S("src"), S("src/sub/inner") }), code(Error::InvalidName));
         QVERIFY(!server->log.contains(S("copy:src->src/sub/inner")));
+        QCOMPARE(run({ S("cp"), S("-r"), S("src"), S("src") }), code(Error::InvalidName));
+        QVERIFY(!server->log.contains(S("copy:src->src")));
         QCOMPARE(run({ S("cp"), S("-r"), S("src"), S("src2") }), 0);
         QCOMPARE(server->fileData(S("src2/sub/g")), QByteArray("more"));
     }
