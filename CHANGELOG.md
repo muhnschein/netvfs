@@ -29,8 +29,8 @@
 ### Apps using network locations
 
 - An app's access request no longer stays behind in Events when the phone updates or removes netvfs or the user logs out, and one left behind by a crash goes away the next time the app connects. ([#303])
-- An app that connects just as netvfs is about to close after a quiet spell is no longer cut off while it signs in. ([#PRNUM])
-- Checking many folders with long names for changes no longer fails with "Arguments too large": one check may now carry up to 1 MiB. ([#PRNUM])
+- An app that connects just as netvfs is about to close after a quiet spell is no longer cut off while it signs in. ([#361])
+- Checking many folders with long names for changes no longer fails with "Arguments too large": one check may now carry up to 1 MiB. ([#361])
 
 ### FTPS
 
@@ -63,6 +63,7 @@
 [#305]: https://github.com/muhnschein/netvfs/pull/305
 [#306]: https://github.com/muhnschein/netvfs/pull/306
 [#351]: https://github.com/muhnschein/netvfs/pull/351
+[#361]: https://github.com/muhnschein/netvfs/pull/361
 
 ## 2.0.2 - 2026-12-06
 
