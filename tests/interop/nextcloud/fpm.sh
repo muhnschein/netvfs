@@ -4,7 +4,7 @@ set -eu
 
 here=$(cd "$(dirname "$0")" && pwd)
 build=$(cd "$1" && pwd)
-version=${NETVFS_NEXTCLOUD_FPM_VERSION:-35.0.3}
+version=${NETVFS_NEXTCLOUD_FPM_VERSION:-35.0.4}
 work=$(mktemp -d)
 fpm="netvfs-nextcloud-fpm-$$"
 web="netvfs-nextcloud-httpd-$$"
