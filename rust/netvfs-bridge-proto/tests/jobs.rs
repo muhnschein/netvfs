@@ -7,6 +7,7 @@
 use futures_lite::StreamExt as _;
 use netvfs_bridge_proto::Fd;
 use netvfs_bridge_proto::fake::FakeBridge;
+use netvfs_bridge_proto::limits::{MAX_HANDLES, MAX_JOBS, MAX_REQUESTS, RETRY_AFTER_MS};
 use netvfs_bridge_proto::{
     BridgeError, Connection, Opts, OptsBuilder, Signal, SignalStream, WireCheckItem, WireCheckResult,
     WireNearby, value_i64, value_str,
@@ -199,8 +200,10 @@ async fn check_refuses_what_the_bridge_refuses() {
     assert_eq!(name.netvfs_name(), Some("InvalidName"));
     let gone = BridgeError::from(p.check("account:9", &[known(b"t", b"", -1)], "").await.unwrap_err());
     assert_eq!(gone.netvfs_name(), Some("NotFound"));
-    let job = p.check("account:1", &vec![known(b"t", &[b'e'; 1024], 0); 1024], "").await.unwrap();
+    let job = p.check("account:1", &vec![known(b"t", &[b'e'; 900], 0); 1024], "").await.unwrap();
     assert_eq!(checked(&mut signals, job).await.1, "");
+    let job = p.check("account:1", &[known(b"t", &[b'e'; 1024], 0)], "").await.unwrap();
+    assert_eq!(checked(&mut signals, job).await.1, "", "the longest etag");
 
     fake.put_file("account:2", b"in/file", b"f");
     fake.put_file("account:2", b"in/sub/file", b"f");
@@ -507,4 +510,115 @@ async fn add_only_keeps_what_the_app_added() {
     let walk = p.walk("account:1", b"in", &OptsBuilder::new().build()).await.unwrap();
     let (paths, error, _) = finish(&mut signals, walk).await;
     assert_eq!((paths, error.as_str()), (vec![b"in/sub".to_vec()], ""));
+}
+
+async fn until(what: &str, mut done: impl FnMut() -> bool) {
+    tokio::time::timeout(Duration::from_secs(10), async {
+        while !done() {
+            tokio::time::sleep(Duration::from_millis(1)).await;
+        }
+    })
+    .await
+    .unwrap_or_else(|_| panic!("{what} never happened"));
+}
+
+fn too_many(e: zbus::Error) -> (String, Option<u64>) {
+    match BridgeError::from(e) {
+        BridgeError::Remote { name, retry_after_ms, .. } => (name, retry_after_ms),
+        other => panic!("{other:?}"),
+    }
+}
+
+fn refusal<T: std::fmt::Debug>(r: zbus::Result<T>) -> String {
+    match BridgeError::from(r.unwrap_err()) {
+        BridgeError::Remote { name, message, retry_after_ms: Some(RETRY_AFTER_MS), .. }
+            if name == "org.netvfs.Error.TooManyConnections" =>
+        {
+            message
+        }
+        other => panic!("{other:?}"),
+    }
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_ninth_job_is_refused_until_one_of_eight_ends() {
+    let (fake, conn, mut signals) = setup().await;
+    let mut writers = Vec::new();
+    let mut jobs = Vec::new();
+    for n in 0..MAX_JOBS {
+        let (reader, writer) = std::io::pipe().unwrap();
+        let path = format!("up{n}");
+        jobs.push(
+            conn.proxy()
+                .upload("account:1", path.as_bytes(), Fd::from(reader.as_fd()), &OptsBuilder::new().build())
+                .await
+                .unwrap(),
+        );
+        writers.push(writer);
+    }
+    assert_eq!(fake.running_jobs(), MAX_JOBS);
+    let (reader, writer) = std::io::pipe().unwrap();
+    let no_opts = OptsBuilder::new().build();
+    let over = conn.proxy().upload("account:1", b"over", Fd::from(reader.as_fd()), &no_opts).await;
+    let (name, retry) = too_many(over.unwrap_err());
+    assert_eq!((name.as_str(), retry), ("org.netvfs.Error.TooManyConnections", Some(RETRY_AFTER_MS)));
+    let check = [WireCheckItem { path: b"up0".to_vec(), etag: Vec::new(), mtime_ms: -1 }];
+    let (name, _) = too_many(conn.proxy().check("account:1", &check, "").await.unwrap_err());
+    assert_eq!(name, "org.netvfs.Error.TooManyConnections");
+    let p = conn.proxy();
+    let jobs_full = "Too many running jobs";
+    assert_eq!(refusal(p.download("account:1", b"up0", Fd::from(writer.as_fd()), &no_opts).await), jobs_full);
+    assert_eq!(refusal(p.copy_across("account:1", b"up0", "account:2", b"c", &no_opts).await), jobs_full);
+    assert_eq!(refusal(p.remove_tree("account:1", b"up0").await), jobs_full);
+    assert_eq!(refusal(p.walk("account:1", b"", &no_opts).await), jobs_full);
+    assert_eq!(refusal(p.search("account:1", b"", "up", &no_opts).await), jobs_full);
+    drop(writers.remove(0));
+    let (_, error, _) = finish(&mut signals, jobs[0]).await;
+    assert_eq!(error, "");
+    let walk = conn.proxy().walk("account:1", b"", &OptsBuilder::new().build()).await.unwrap();
+    let (_, error, _) = finish(&mut signals, walk).await;
+    assert_eq!(error, "");
+    drop(writers);
+    until("all jobs ending", || fake.running_jobs() == 0).await;
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_request_beyond_64_in_flight_is_refused() {
+    let (fake, conn, signals) = setup().await;
+    drop(signals);
+    fake.put_file("account:1", b"f", b"x");
+    fake.hold_calls(true);
+    let mut pending = Vec::new();
+    for _ in 0..MAX_REQUESTS {
+        let proxy = conn.proxy().clone();
+        pending.push(tokio::spawn(async move { proxy.stat("account:1", b"f", true, "").await }));
+    }
+    until("64 requests in flight", || fake.active_requests() == MAX_REQUESTS).await;
+    let refused = ("org.netvfs.Error.TooManyConnections".to_owned(), Some(RETRY_AFTER_MS));
+    assert_eq!(too_many(conn.proxy().stat("account:1", b"f", true, "").await.unwrap_err()), refused);
+    assert_eq!(too_many(conn.proxy().list("account:1", b"", "", 0).await.unwrap_err()), refused, "List");
+    fake.hold_calls(false);
+    for p in pending {
+        p.await.unwrap().unwrap();
+    }
+    assert_eq!(fake.active_requests(), 0);
+    conn.proxy().stat("account:1", b"f", true, "").await.unwrap();
+    conn.proxy().list("account:1", b"", "", 0).await.unwrap();
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn open_files_stop_at_16_for_all_clients_and_free_when_one_leaves() {
+    let (fake, conn, signals) = setup().await;
+    drop(signals);
+    fake.put_file("account:1", b"f", b"x");
+    for _ in 0..MAX_HANDLES {
+        conn.proxy().open_read("account:1", b"f", "").await.unwrap();
+    }
+    let other = fake.connect().await.unwrap();
+    other.proxy().hello("other").await.unwrap();
+    assert_eq!(refusal(other.proxy().open_read("account:1", b"f", "").await), "Too many open files");
+    assert_eq!(fake.session_count(), 2);
+    drop(conn);
+    until("the first client is gone", || fake.session_count() == 1).await;
+    other.proxy().open_read("account:1", b"f", "").await.unwrap();
 }

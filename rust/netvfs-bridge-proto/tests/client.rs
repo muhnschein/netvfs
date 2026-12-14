@@ -6,7 +6,8 @@
 
 use futures_lite::StreamExt as _;
 use netvfs_bridge_proto::fake::{Failure, FakeBridge};
-use netvfs_bridge_proto::{BridgeError, OptsBuilder, Signal, SignalStream, connect};
+use netvfs_bridge_proto::limits::{MAX_CALL_BODY, MAX_CHECK_ITEMS};
+use netvfs_bridge_proto::{BridgeError, OptsBuilder, Signal, SignalStream, WireCheckItem, connect};
 use std::time::Duration;
 
 struct TempDir(std::path::PathBuf);
@@ -298,4 +299,24 @@ async fn changed(signals: &mut SignalStream) -> bool {
     })
     .await
     .unwrap_or(false)
+}
+
+#[tokio::test]
+async fn call_bodies_stop_at_the_bridge_limits() {
+    let fake = fake_with_account().await;
+    let conn = fake.connect().await.unwrap();
+    hello(&conn).await;
+    let p = conn.proxy();
+    let message = |e: zbus::Error| match BridgeError::from(e) {
+        BridgeError::InvalidArgs(message) => message,
+        other => panic!("{other:?}"),
+    };
+    let path = [b"/".as_slice(), &[b'a'; 999]].concat();
+    let item = |etag: &[u8]| WireCheckItem { path: path.clone(), etag: etag.to_vec(), mtime_ms: -1 };
+    let near_cap = vec![item(b""); MAX_CHECK_ITEMS];
+    p.check("account:1", &near_cap, "").await.expect("1024 folders with 1000-byte paths");
+    let over_cap = vec![item(&[b'e'; 16]); MAX_CHECK_ITEMS];
+    assert_eq!(message(p.check("account:1", &over_cap, "").await.unwrap_err()), "Arguments too large");
+    let long = vec![b'a'; MAX_CALL_BODY];
+    assert_eq!(message(p.stat("account:1", &long, true, "").await.unwrap_err()), "Arguments too large");
 }
