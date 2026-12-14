@@ -240,8 +240,8 @@
   {
     "name": "dot-dot ignored in link text",
     "file": "src/core/ops.cpp",
-    "search": "            current = resolveTarget(current, part);\n            continue;",
-    "replace": "            continue;",
+    "search": "            continue;\n        if (part == QLatin1String(\"..\")) {\n            current = resolveTarget(current, part);\n            continue;",
+    "replace": "            continue;\n        if (part == QLatin1String(\"..\")) {\n            continue;",
     "test": "build/tests/unit/ops/tst_ops"
   },
   {
