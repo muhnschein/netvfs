@@ -1,5 +1,9 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: LGPL-2.1-or-later
+import contextlib
+import io
+import os
+import tempfile
 import unittest
 
 import no_comments as nc
@@ -149,6 +153,10 @@ class Hash(unittest.TestCase):
     def test_escaped_quote_in_hash_string(self):
         self.assertEqual(found("a.toml", 'a = "x\\" # no" # yes\n'), ["# yes"])
 
+    def test_comment_inside_multiline_shell_string_found(self):
+        text = 'bash -c "\n    a\n    # why\n    b # tail\n"\necho "#!/bin/sh\n#!/bin/sh"\n'
+        self.assertEqual(found("a.sh", text), ["# why"])
+
     def test_shell_escaped_quote(self):
         self.assertEqual(found("a.sh", "echo \\' # x\n"), ["# x"])
 
@@ -167,6 +175,14 @@ class Hash(unittest.TestCase):
         self.assertEqual(found("a.pro", "QT += core # why\nX = $$Y\n"), ["# why"])
         self.assertEqual(found("t/Dockerfile.distro", "# why\nRUN a\n"), ["# why"])
         self.assertEqual(found(".qmake.conf", "A = 1 # why\n"), ["# why"])
+
+    def test_sanitizer_suppressions_and_service_types(self):
+        self.assertEqual(found("tools/sanitizer/x.supp", "# why\nleak:x\n"), ["# why"])
+        self.assertEqual(found("a/x.service-type", "<!-- why -->\n<a/>\n"), ["<!-- why -->"])
+        self.assertEqual(found("src/qml/qmldir", "# why\nmodule a\n"), ["# why"])
+        self.assertEqual(found(".gitmodules", "# why\n[submodule]\n"), ["# why"])
+        self.assertEqual(found("t/x.qlref", "# why\nX.ql\n"), ["# why"])
+        self.assertEqual(found("tests/fuzz/dict/x.dict", '# why\n"a"\n'), ['# why'])
 
     def test_full_line_formats(self):
         self.assertEqual(found("x.spec", "Name: a\n# note\nURL: b#c\n"), ["# note"])
@@ -226,9 +242,65 @@ class Scope(unittest.TestCase):
         self.assertIn("src/core/backend.h", nc.public_headers())
         self.assertNotIn("src/core/statemutex.h", nc.public_headers())
 
-    def test_unknown_formats_unchecked(self):
+    def test_data_formats_unchecked(self):
         self.assertIsNone(nc.language("doc/README.md"))
         self.assertIsNone(nc.language("a.json"))
+        self.assertFalse(nc.unknown_kind("a.json"))
+        self.assertFalse(nc.unknown_kind("LICENSE"))
+        self.assertFalse(nc.checked("rust/fuzz/seeds/dns_message/bad-counts"))
+
+    def test_unknown_kind_reported(self):
+        self.assertTrue(nc.unknown_kind("tools/x.newkind"))
+        self.assertTrue(nc.unknown_kind("tools/noextension"))
+        self.assertFalse(nc.unknown_kind("tools/x.sh"))
+
+    def test_every_tracked_file_has_a_known_kind(self):
+        self.assertEqual([p for p in nc.tracked() if nc.unknown_kind(p)], [])
+
+    def test_translations_checked(self):
+        self.assertTrue(nc.checked("translations/translations.pro"))
+
+
+class Spdx(unittest.TestCase):
+    def test_missing_licence_line_found(self):
+        self.assertTrue(nc.missing_spdx("x.sh", "#!/bin/sh\necho\n"))
+        self.assertTrue(nc.missing_spdx("x.py", "import os\n"))
+        self.assertTrue(nc.missing_spdx("x.rs", "fn f() {}\n// SPDX-License-Identifier: MIT\n"))
+        self.assertTrue(nc.missing_spdx("Makefile", ""))
+        self.assertTrue(nc.missing_spdx("A.qml", "import QtQuick 2.6\n"))
+        self.assertTrue(nc.missing_spdx("x.cpp", "int a;\n"))
+
+    def test_licence_line_first_or_after_shebang(self):
+        self.assertFalse(nc.missing_spdx("x.sh", "#!/bin/sh\n# SPDX-License-Identifier: MIT\necho\n"))
+        self.assertFalse(nc.missing_spdx("x.rs", "// SPDX-License-Identifier: MIT\nfn f() {}\n"))
+        self.assertFalse(nc.missing_spdx("x.map", "/* SPDX-License-Identifier: MIT */\n"))
+        self.assertFalse(nc.missing_spdx("A.qml", "// SPDX-License-Identifier: MIT\n"))
+
+    def test_only_source_kinds_need_it(self):
+        self.assertFalse(nc.missing_spdx("w.yml", "a: b\n"))
+        self.assertFalse(nc.missing_spdx("x.xml", "<a/>\n"))
+        self.assertFalse(nc.missing_spdx("x.spec", "Name: a\n"))
+
+    def test_report_counts_missing_licence_and_unknown_kind(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            script, unknown = os.path.join(tmp, "x.sh"), os.path.join(tmp, "x.newkind")
+            with open(script, "w", encoding="utf-8") as f:
+                f.write("#!/bin/sh\n# why\necho\n")
+            with open(unknown, "w", encoding="utf-8") as f:
+                f.write("a\n")
+            with contextlib.redirect_stdout(io.StringIO()) as out:
+                self.assertEqual(nc.report(script), 2)
+                self.assertEqual(nc.report(unknown), 1)
+        self.assertIn("x.sh:1: no SPDX-License-Identifier line", out.getvalue())
+        self.assertIn("x.newkind: unknown kind of file", out.getvalue())
+
+    def test_every_tracked_source_file_has_one(self):
+        missing = []
+        for path in [p for p in nc.tracked() if nc.language(p)]:
+            with open(path, encoding="utf-8") as f:
+                if nc.missing_spdx(path, f.read()):
+                    missing.append(path)
+        self.assertEqual(missing, [])
 
 
 if __name__ == "__main__":
