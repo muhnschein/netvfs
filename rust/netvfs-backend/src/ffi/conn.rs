@@ -463,15 +463,19 @@ pub unsafe extern "C" fn open_read(
     })
 }
 
-unsafe fn read_slot<'a>(
-    h: *mut NvrRead,
-) -> Result<(&'a mut ReadSlot, MutexGuard<'a, State>, CancelToken), Status> {
-    // SAFETY: contract; slot's connection outlives it, and its state is held, so this is the only reference.
-    unsafe {
-        let slot = h.cast::<ReadSlot>().as_mut().ok_or_else(|| bad("read handle"))?;
-        let (state, cancel) = (*slot.conn).enter()?;
-        Ok((slot, state, cancel))
+type Entered<'a, H> = (&'a mut H, MutexGuard<'a, State>, CancelToken);
+
+unsafe fn read_slot<'a>(h: *mut NvrRead) -> Result<Entered<'a, Box<dyn DynRead>>, Status> {
+    let p = h.cast::<ReadSlot>();
+    if p.is_null() {
+        return Err(bad("read handle"));
     }
+    // SAFETY: contract: `p` is a live slot; `conn` never changes after `open_read`, so this read races with nothing.
+    let conn = unsafe { ptr::addr_of!((*p).conn).read() };
+    // SAFETY: contract: the slot's connection outlives it.
+    let (state, cancel) = unsafe { (*conn).enter()? };
+    // SAFETY: the connection's state is held, so no other call uses the handle: this is the only reference.
+    Ok((unsafe { &mut *ptr::addr_of_mut!((*p).handle) }, state, cancel))
 }
 
 pub unsafe extern "C" fn read(
@@ -483,7 +487,7 @@ pub unsafe extern "C" fn read(
 ) -> *mut NvbError {
     status(|| {
         // SAFETY: contract.
-        let (slot, _state, cancel) = unsafe { read_slot(h)? };
+        let (handle, _state, cancel) = unsafe { read_slot(h)? };
         // SAFETY: contract.
         let len = unsafe { len.as_mut() }.ok_or_else(|| bad("length pointer"))?;
         *len = 0;
@@ -496,7 +500,6 @@ pub unsafe extern "C" fn read(
             // SAFETY: contract.
             unsafe { std::slice::from_raw_parts_mut(buf, cap) }
         };
-        let handle = &mut slot.handle;
         *len = run(&cancel, async {
             let mut filled = 0usize;
             while let Some(rest) = buf.get_mut(filled..).filter(|rest| !rest.is_empty()) {
@@ -520,10 +523,10 @@ pub unsafe extern "C" fn read_ahead(h: *mut NvrRead, offset: i64, bytes: i64) {
     quietly(|| {
         // SAFETY: contract.
         let handle = unsafe { read_slot(h) };
-        if let (Ok((slot, _state, _)), Ok(offset), Ok(bytes)) =
+        if let (Ok((handle, _state, _)), Ok(offset), Ok(bytes)) =
             (handle, u64::try_from(offset), u64::try_from(bytes))
         {
-            slot.handle.read_ahead(offset, bytes);
+            handle.read_ahead(offset, bytes);
         }
     });
 }
@@ -573,27 +576,29 @@ pub unsafe extern "C" fn open_write(
     })
 }
 
-unsafe fn write_slot<'a>(
-    h: *mut NvrWrite,
-) -> Result<(&'a mut WriteSlot, MutexGuard<'a, State>, CancelToken), Status> {
-    // SAFETY: as for `read_slot`.
-    unsafe {
-        let slot = h.cast::<WriteSlot>().as_mut().ok_or_else(|| bad("write handle"))?;
-        let (state, cancel) = (*slot.conn).enter()?;
-        Ok((slot, state, cancel))
+unsafe fn write_slot<'a>(h: *mut NvrWrite) -> Result<Entered<'a, Box<dyn DynWrite>>, Status> {
+    let p = h.cast::<WriteSlot>();
+    if p.is_null() {
+        return Err(bad("write handle"));
     }
+    // SAFETY: contract: `p` is a live slot; `conn` never changes after `open_write`, so this read races with nothing.
+    let conn = unsafe { ptr::addr_of!((*p).conn).read() };
+    // SAFETY: contract: the slot's connection outlives it.
+    let (state, cancel) = unsafe { (*conn).enter()? };
+    // SAFETY: the connection's state is held, so no other call uses the handle: this is the only reference.
+    Ok((unsafe { &mut *ptr::addr_of_mut!((*p).handle) }, state, cancel))
 }
 
 pub unsafe extern "C" fn write(h: *mut NvrWrite, data: *const u8, len: usize) -> *mut NvbError {
     status(|| {
         // SAFETY: contract.
-        let (slot, _state, cancel) = unsafe { write_slot(h)? };
+        let (handle, _state, cancel) = unsafe { write_slot(h)? };
         if data.is_null() && len > 0 {
             return Err(bad("data"));
         }
         // SAFETY: contract.
         let data = unsafe { slice(NvbBytes { ptr: data, len }) };
-        run(&cancel, slot.handle.write(data, &cancel))
+        run(&cancel, handle.write(data, &cancel))
     })
 }
 
@@ -601,7 +606,7 @@ pub unsafe extern "C" fn position(h: *const NvrWrite) -> i64 {
     catch_unwind(AssertUnwindSafe(|| {
         // SAFETY: contract; handle unchanged.
         unsafe { write_slot(h.cast_mut()) }
-            .map_or(-1, |(slot, _, _)| i64::try_from(slot.handle.position()).unwrap_or(i64::MAX))
+            .map_or(-1, |(handle, _state, _cancel)| i64::try_from(handle.position()).unwrap_or(i64::MAX))
     }))
     .unwrap_or(-1)
 }

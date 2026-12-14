@@ -41,6 +41,7 @@ struct Session {
     tree: Store,
     open: AtomicBool,
     stall: Stall,
+    stall_call: Option<String>,
     panic_on: Option<String>,
 }
 
@@ -64,7 +65,8 @@ impl Session {
     async fn enter(&self, call: &str, cancel: &CancelToken) -> Result<(), Status> {
         self.check()?;
         self.hook(call);
-        match self.stall {
+        let stall = if self.stall_call.as_deref() == Some(call) { Stall::UntilCancel } else { self.stall };
+        match stall {
             Stall::No => Ok(()),
             Stall::UntilCancel => {
                 cancel.canceled().await;
@@ -106,6 +108,7 @@ impl Mem {
             tree: store(params.option("store").as_deref().unwrap_or("default")),
             open: AtomicBool::new(true),
             stall,
+            stall_call: params.option("stall-call"),
             panic_on: params.option("panic"),
         };
         session.hook("connect");

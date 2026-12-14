@@ -82,6 +82,7 @@ No SDK target ships rustc 1.95: RPM job builds Rust with host cargo against SDK'
 - Every result one `malloc`ed block freed (key material wiped) by table's `free`; `catch_unwind` around every function; nothing unwinds into C.
 - One tokio runtime per process, workers `nvr-io-0`, `nvr-io-1`. Table functions `block_on` on caller's thread; callbacks run there before return.
 - One call per connection at a time, any thread; overlap or call from own callback → Internal "The connection is busy: one call at a time, none from a callback".
+- Busy `read_close`, `commit`, `abort` keep their handle, busy `conn_free` frees nothing. Holds only when freeing call is the refused one: one that runs first frees memory under the other. Caller's rule: freeing call never overlaps another call on its handle or connection.
 - `cancel` from any thread trips `CancelToken`; call missing it dropped 1 s later (`GRACE`) → Canceled, so 2 s cancel bound holds. Teardown runs with token tripped; `reset_cancel` clears.
 - Shim: C++ callback exceptions stay in C++ (Internal "A callback of the Rust backend failed"); capabilities fixed after `authenticate`.
 
