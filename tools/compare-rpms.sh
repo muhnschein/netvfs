@@ -22,8 +22,15 @@ inside() {
     mkdir "$dir"
     rpm2cpio "$file" | (cd "$dir" && cpio -idm --quiet) || return 1
     (cd "$dir" && find . -type f -exec sha256sum {} + | sort -k 2) > "$dir.sums"
-    rpm -qp --qf '[%{FILEMODES:perms} %{FILEUSERNAME}:%{FILEGROUPNAME} %{FILENAMES} %{FILELINKTOS}\n]' "$file" |
-        sort -k 3 > "$dir.meta"
+    {
+        rpm -qp --qf '[%{FILEMODES:perms} %{FILEUSERNAME}:%{FILEGROUPNAME} %{FILENAMES} %{FILELINKTOS}\n]' "$file" |
+            sort -k 3
+        rpm -qp --qf '[caps=%{FILECAPS} flags=%{FILEFLAGS:fflags} %{FILENAMES}\n]' "$file" | sort -k 3
+        rpm -qp --scripts --triggers "$file"
+        for kind in requires provides obsoletes conflicts recommends suggests supplements enhances; do
+            rpm -qp "--$kind" "$file" | sed "s/^/$kind: /"
+        done
+    } > "$dir.meta"
 }
 
 n=0
@@ -51,7 +58,7 @@ for copy in "$@"; do
         echo "$label: can't unpack it or the rebuild's $name"
         result 3
     elif cmp -s "$tmp/$n.copy.sums" "$tmp/$n.ours.sums" && cmp -s "$tmp/$n.copy.meta" "$tmp/$n.ours.meta"; then
-        echo "$label: SAME FILES: every file, mode, owner and link inside matches;" \
+        echo "$label: SAME FILES: every file, mode, owner, link, install script and dependency matches;" \
              "packaging differs (build time, file dates, host or signature)"
         result 1
     else
