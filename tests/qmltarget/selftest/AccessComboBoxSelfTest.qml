@@ -25,6 +25,6 @@ Item {
         box.currentIndex = 1
         stored = "full"
         stored = "ask"
-        check(box.currentIndex === 0, "stored level shown again after a failed save")
+        check(box.currentIndex === 0 && box.value === box.text("ask"), "stored level shown again after a failed save")
     }
 }

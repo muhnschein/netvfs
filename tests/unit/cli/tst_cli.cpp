@@ -539,6 +539,9 @@ private slots:
         QVERIFY(QFile::link(S("../a"), dir.filePath(S("sub/up"))));
         QCOMPARE(runLocal(root, { S("cp"), S("-r"), S("sub/up"), S("a/z") }), code(Error::InvalidName));
         QVERIFY(!QFileInfo::exists(dir.filePath(S("a/z"))));
+        QVERIFY(QFile::link(S("loop"), dir.filePath(S("loop"))));
+        QVERIFY(runLocal(root, { S("cp"), S("-r"), S("a"), S("loop/x") }) != 0);
+        QVERIFY(QFileInfo::exists(dir.filePath(S("a/f"))));
 
         const QString url = S("file://") + root;
         QVERIFY(QFile::link(dir.filePath(S("a")), dir.filePath(S("absolute"))));

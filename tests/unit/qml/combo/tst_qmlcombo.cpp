@@ -32,6 +32,7 @@ const QByteArray StoredLevel = QByteArrayLiteral(
         "    id: root\n"
         "    property string stored: \"ask\"\n"
         "    property string picked\n"
+        "    property string kept: \"ask\"\n"
         "    readonly property int shown: box.currentIndex\n"
         "    function pick(index) {\n"
         "        box.currentIndex = index\n"
@@ -40,7 +41,11 @@ const QByteArray StoredLevel = QByteArrayLiteral(
         "        id: box\n"
         "        withAsk: true\n"
         "        choice: root.stored\n"
-        "        onChosen: root.picked = picked\n"
+        "        onChosen: {\n"
+        "            root.picked = picked\n"
+        "            root.stored = picked\n"
+        "            root.stored = root.kept\n"
+        "        }\n"
         "    }\n"
         "}\n");
 
@@ -79,13 +84,15 @@ private slots:
 
         QVERIFY(QMetaObject::invokeMethod(page.get(), "pick", Q_ARG(QVariant, 1)));
         QCOMPARE(page->property("picked").toString(), QStringLiteral("full"));
-        page->setProperty("stored", QStringLiteral("full"));
-        QCOMPARE(page->property("shown").toInt(), 1);
-        page->setProperty("stored", QStringLiteral("ask"));
         QCOMPARE(page->property("shown").toInt(), 0);
         page->setProperty("stored", QStringLiteral("read"));
         QCOMPARE(page->property("shown").toInt(), 3);
         QCOMPARE(page->property("picked").toString(), QStringLiteral("full"));
+
+        page->setProperty("kept", QStringLiteral("read-add"));
+        QVERIFY(QMetaObject::invokeMethod(page.get(), "pick", Q_ARG(QVariant, 2)));
+        QCOMPARE(page->property("picked").toString(), QStringLiteral("read-add"));
+        QCOMPARE(page->property("shown").toInt(), 2);
     }
 };
 

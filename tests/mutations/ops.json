@@ -320,5 +320,19 @@
     "search": "    const QString prefix = folder.endsWith(QLatin1Char('/')) ? folder : folder + QLatin1Char('/');\n    return path.startsWith(prefix);\n}\n\nResult copyTree(",
     "replace": "    const QString prefix = folder.endsWith(QLatin1Char('/')) ? folder : folder + QLatin1Char('/');\n    return path == prefix;\n}\n\nResult copyTree(",
     "test": "build/tests/unit/cli/tst_cli"
+  },
+  {
+    "name": "#330 link hops not limited",
+    "file": "src/core/ops.cpp",
+    "search": "        if (*hops > 0 && backend->lstat(candidate, &entry).ok()",
+    "replace": "        if (backend->lstat(candidate, &entry).ok()",
+    "test": "build/tests/unit/cli/tst_cli"
+  },
+  {
+    "name": "#330 link hops never counted",
+    "file": "src/core/ops.cpp",
+    "search": "            --*hops;\n            current = resolvedPath(",
+    "replace": "            current = resolvedPath(",
+    "test": "build/tests/unit/cli/tst_cli"
   }
 ]

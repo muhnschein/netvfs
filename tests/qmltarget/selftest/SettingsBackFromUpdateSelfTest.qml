@@ -8,6 +8,7 @@ Item {
 
         property int accountId
         property bool delayDeletion
+        property string accountsHeaderText
     }
 
     NetVfsSettingsPage {
@@ -27,16 +28,19 @@ Item {
         page._params = NetVfsHelpers.makeParams("sftp", "nas", "", "u",
                                                 { "host_key": "ssh-ed25519 old", "public_key": "ssh-ed25519 old" })
         page._attention = "server-identity-changed"
-        page._testState = "failed"
         page._loaded = true
         page._backFromUpdate()
-        check(page._attention === "server-identity-changed" && page._testState === "failed",
-              "stored state kept without an update")
-        page._updating = true
+        check(page._attention === "server-identity-changed", "stored state kept without an update")
+        page._testState = "failed"
+        page._testText = "The server presented a different key"
+        page._updateCredentials()
+        check(page._testState === "" && page._testText === "", "old test result left while updating")
         page._backFromUpdate()
         check(page._attention === "", "attention after the update")
         check(page._option("host_key") === "" && page._option("public_key") === "", "server key after the update")
-        check(page._testState === "", "test result after the update")
         check(!page._updating, "update flag after the update")
+        page._attention = "auth-failed"
+        page._backFromUpdate()
+        check(page._attention === "auth-failed", "stored state read again without a new update")
     }
 }

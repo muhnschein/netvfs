@@ -168,6 +168,12 @@ Page {
 
     function _updateCredentials() {
         save(false)
+        probe.cancel()
+        _testAfterSave = false
+        _testState = ""
+        _testText = ""
+        _testDetail = ""
+        _testOffersUpdate = false
         _updating = true
         credentialsUpdater.pushCredentialsUpdatePage(agent.accountId)
     }
@@ -178,12 +184,6 @@ Page {
         }
         _updating = false
         _readStored(NetVfsHelpers.storedConfiguration(agent.accountId))
-        if (_testState !== "running") {
-            _testState = ""
-            _testText = ""
-            _testDetail = ""
-            _testOffersUpdate = false
-        }
     }
 
     function _testService() {
