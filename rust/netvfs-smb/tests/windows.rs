@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: LGPL-2.1-or-later
-//! netvfs-smb against Windows's own SMB server (the `windows-smb` job of .github/workflows/ci.yml: a local account and a share on the runner, reached over loopback, real SMB 3.1.1). The job sets `NETVFS_INTEROP_SMB_WINDOWS` (the address), `..._USER`, `..._PASSWORD` and `..._SHARE`; without them every test passes at once, saying so.
 #![allow(
+    missing_docs,
     clippy::unwrap_used,
     clippy::panic,
     clippy::indexing_slicing,

@@ -3,6 +3,7 @@
 import contextlib
 import io
 import os
+import subprocess
 import tempfile
 import unittest
 
@@ -45,6 +46,11 @@ class Rust(unittest.TestCase):
             "/// Attr.\n#[derive(Debug)]\npub struct B;\n//! Inner.\n"
         )
         self.assertEqual(found("a.rs", text), ["/// Private.", "/// Private fn.", "/// Crate."])
+
+    def test_inner_doc_in_integration_test_found(self):
+        self.assertEqual(found("rust/c/tests/t.rs", "//! why\nfn f() {}\n"), ["//! why"])
+        self.assertEqual(found("rust/c/tests/common/mod.rs", "//! why\nfn f() {}\n"), ["//! why"])
+        self.assertEqual(found("rust/c/src/tests.rs", "//! Unit tests.\nfn f() {}\n"), [])
 
     def test_plain_comment_above_pub_item_found(self):
         self.assertEqual(found("a.rs", "// why\npub fn f() {}\n"), ["// why"])
@@ -255,7 +261,22 @@ class Scope(unittest.TestCase):
         self.assertFalse(nc.unknown_kind("tools/x.sh"))
 
     def test_every_tracked_file_has_a_known_kind(self):
-        self.assertEqual([p for p in nc.tracked() if nc.unknown_kind(p)], [])
+        files = subprocess.run(["git", "ls-files", "-z"], capture_output=True, check=True).stdout.decode()
+        paths = [p for p in files.split("\0") if p and nc.checked(p)]
+        self.assertEqual(set(nc.tracked()), set(paths))
+        self.assertEqual([p for p in paths if nc.unknown_kind(p)], [])
+
+    def test_data_files_neither_reported_nor_rewritten(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            data = os.path.join(tmp, "x.png")
+            with open(data, "wb") as f:
+                f.write(b"\x89PNG\xff# x\n")
+            with contextlib.redirect_stdout(io.StringIO()) as out:
+                self.assertEqual(nc.report(data), 0)
+            nc.fix(data)
+            with open(data, "rb") as f:
+                self.assertEqual(f.read(), b"\x89PNG\xff# x\n")
+        self.assertEqual(out.getvalue(), "")
 
     def test_translations_checked(self):
         self.assertTrue(nc.checked("translations/translations.pro"))
@@ -275,6 +296,7 @@ class Spdx(unittest.TestCase):
         self.assertFalse(nc.missing_spdx("x.rs", "// SPDX-License-Identifier: MIT\nfn f() {}\n"))
         self.assertFalse(nc.missing_spdx("x.map", "/* SPDX-License-Identifier: MIT */\n"))
         self.assertFalse(nc.missing_spdx("A.qml", "// SPDX-License-Identifier: MIT\n"))
+        self.assertFalse(nc.missing_spdx("x.rs", "// SPDX-License-Identifier: MIT OR Apache-2.0\n"))
 
     def test_only_source_kinds_need_it(self):
         self.assertFalse(nc.missing_spdx("w.yml", "a: b\n"))

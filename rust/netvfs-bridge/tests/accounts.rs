@@ -1,7 +1,5 @@
 // SPDX-License-Identifier: LGPL-2.1-or-later
-//! Account directory against netvfs-accounts-fake, a real process.
-
-#![allow(clippy::unwrap_used, clippy::unwrap_in_result, clippy::indexing_slicing)]
+#![allow(missing_docs, clippy::unwrap_used, clippy::unwrap_in_result, clippy::indexing_slicing)]
 
 use netvfs_bridge::accounts::helper::HelperDirectory;
 use netvfs_bridge::accounts::{AccountDirectory, Attention, Value};

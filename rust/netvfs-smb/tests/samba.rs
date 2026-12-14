@@ -1,8 +1,6 @@
 // SPDX-License-Identifier: LGPL-2.1-or-later
-//! netvfs-smb against the Samba containers of tests/interop/smb: `tests/interop/smb/run.sh` starts them and sets `NETVFS_INTEROP_SMB_*` (one address per server, the proxy, the password); without those every test passes at once, saying so. cargo-mutants runs these in its interop mode next to the unit tests.
-//!
-//! Servers and what they show: tests/interop/smb/server/conf; proxy ports: run.sh (flipproxy.py).
 #![allow(
+    missing_docs,
     clippy::unwrap_used,
     clippy::panic,
     clippy::indexing_slicing,

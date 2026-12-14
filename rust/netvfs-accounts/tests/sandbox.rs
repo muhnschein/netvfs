@@ -1,7 +1,6 @@
 // SPDX-License-Identifier: LGPL-2.1-or-later
-//! Confinement parts applied to a fresh probe process (src/bin/probe.rs), and the helper's own run.
 #![cfg(feature = "probe")]
-#![allow(clippy::unwrap_used)]
+#![allow(missing_docs, clippy::unwrap_used)]
 #![allow(unsafe_code)]
 
 use std::path::{Path, PathBuf};

@@ -31,6 +31,7 @@ EXTENSIONS = {
 DATA_EXTENSIONS = (".json", ".md", ".svg", ".png", ".lock", ".txt", ".expected")
 DATA_NAMES = {"LICENSE"}
 SPDX_LANGUAGES = {"rust", "js", "cpp", "sh", "py", "make"}
+INTEGRATION_TEST = re.compile(r"^rust/[^/]+/tests/")
 PUBLIC_API_XML = ("tests/bridge/contract/org.netvfs.Bridge1.xml", "rust/netvfs-bridge-proto/org.netvfs.Bridge1.xml")
 
 SPDX = re.compile(r"^(//|#|/\*|<!--) SPDX-License-Identifier: [\w.+-]+( OR [\w.+-]+)*( \*/| -->)?$")
@@ -52,12 +53,12 @@ def allowed(path, text, start, end):
         return True
     lang = language(path)
     if lang == "rust":
-        return rust_api_or_safety(text, start, end)
+        return rust_api_or_safety(text, start, end, not INTEGRATION_TEST.match(path))
     return (lang == "cpp" and path in public_headers()) or (lang == "xml" and path in PUBLIC_API_XML)
 
 
-def rust_api_or_safety(text, start, end):
-    if text.startswith("//!", start) or in_match(SAFETY_COMMENT, text, start):
+def rust_api_or_safety(text, start, end, inner_docs):
+    if (inner_docs and text.startswith("//!", start)) or in_match(SAFETY_COMMENT, text, start):
         return True
     return in_match(RUST_DOC, text, start) and api_item_follows(text, end)
 
