@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: LGPL-2.1-or-later
+#include <QtCore/QElapsedTimer>
 #include <QtGui/QGuiApplication>
 #include <QtQml/QQmlComponent>
 #include <QtQml/QQmlEngine>
@@ -25,6 +26,18 @@ Options parse(const QStringList &args)
             options.files << args.at(i);
     }
     return options;
+}
+
+bool finished(QObject *object)
+{
+    const char done[] = "selfTestDone";
+    if (object->metaObject()->indexOfProperty(done) < 0)
+        return true;
+    QElapsedTimer waited;
+    waited.start();
+    while (!object->property(done).toBool() && waited.elapsed() < 10000)
+        QCoreApplication::processEvents(QEventLoop::AllEvents, 50);
+    return object->property(done).toBool();
 }
 
 int ownWarnings(const QList<QQmlError> &warnings)
@@ -63,6 +76,11 @@ bool check(const Options &options, const QString &file)
         if (!object) {
             for (const QQmlError &error : component.errors())
                 std::printf("ERROR   %s\n", qPrintable(error.toString()));
+            return false;
+        }
+        if (!finished(object.get())) {
+            std::printf("ERROR   self-test did not finish\n");
+            ownWarnings(warnings);
             return false;
         }
     }

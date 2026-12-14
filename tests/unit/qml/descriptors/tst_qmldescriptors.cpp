@@ -810,6 +810,27 @@ private slots:
         QCOMPARE(changed.count(), 0);
     }
 
+    void anUnsavedLevelIsNeitherShownNorWrittenLater()
+    {
+        QTemporaryDir dir;
+        const QString stored = dir.filePath(QString(250, QLatin1Char('b')));
+        writeFile(stored, "[Consent]\nlautta=read\n");
+        NetVfsUi::AccessModel model;
+        model.setStorePath(stored);
+        model.setConsumerId(QStringLiteral("lautta"));
+        QCOMPARE(model.newAccounts(), QStringLiteral("read"));
+
+        QVERIFY(!model.setNewAccounts(QStringLiteral("full")));
+        QVERIFY(model.saveFailed());
+        QCOMPARE(model.newAccounts(), QStringLiteral("read"));
+        QVERIFY(!model.setNewAccounts(QStringLiteral("add")));
+        QVERIFY(model.saveFailed());
+        QCOMPARE(model.newAccounts(), QStringLiteral("read"));
+        model.reload();
+        QCOMPARE(model.newAccounts(), QStringLiteral("read"));
+        QCOMPARE(ConsentStore(stored).consent(QStringLiteral("lautta")).newAccounts, QStringLiteral("read"));
+    }
+
     void changingNewAccountsKeepsInheritingAccountsAtTheirLevel()
     {
         const QString path = configDir.filePath(QStringLiteral("pin/bridge.conf"));

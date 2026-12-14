@@ -420,6 +420,20 @@
     "test": "dbus-run-session -- build/tests/unit/qml/descriptors/tst_qmldescriptors"
   },
   {
+    "name": "#334 consent written through the store file's own settings",
+    "file": "src/core/consentstore.cpp",
+    "search": "!writeConsent(copy->fileName(), id, consent)",
+    "replace": "!writeConsent(m_path, id, consent)",
+    "test": "dbus-run-session -- build/tests/unit/qml/descriptors/tst_qmldescriptors"
+  },
+  {
+    "name": "#334 failed replace of the store file reported as saved",
+    "file": "src/core/consentstore.cpp",
+    "search": "|| !replaceWith(m_path, copy->fileName())) {",
+    "replace": "|| (replaceWith(m_path, copy->fileName()), false)) {",
+    "test": "dbus-run-session -- build/tests/unit/qml/descriptors/tst_qmldescriptors"
+  },
+  {
     "name": "certificate prompt loses the certificate name",
     "file": "src/qml/netvfshelpers.cpp",
     "search": "    if (!identity.certificateName.isEmpty())\n",

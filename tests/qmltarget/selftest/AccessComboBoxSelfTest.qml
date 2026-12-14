@@ -6,13 +6,8 @@ Item {
     id: root
 
     property string stored: "ask"
-
-    AccessComboBox {
-        id: box
-
-        withAsk: true
-        choice: root.stored
-    }
+    property bool selfTestDone
+    property string picked
 
     function check(ok, what) {
         if (!ok) {
@@ -20,11 +15,38 @@ Item {
         }
     }
 
-    Component.onCompleted: {
+    function run() {
         check(box.currentIndex === 0, "stored level shown")
         box.currentIndex = 1
-        stored = "full"
-        stored = "ask"
+        check(picked === "full", "pick reported")
         check(box.currentIndex === 0 && box.value === box.text("ask"), "stored level shown again after a failed save")
+        selfTestDone = true
+    }
+
+    AccessComboBox {
+        id: box
+
+        withAsk: true
+        choice: root.stored
+        onChosen: {
+            root.picked = picked
+            root.stored = picked
+            root.stored = "ask"
+        }
+        onValueChanged: {
+            if (value !== "" && !loaded.started) {
+                loaded.started = true
+                loaded.start()
+            }
+        }
+    }
+
+    Timer {
+        id: loaded
+
+        property bool started
+
+        interval: 0
+        onTriggered: root.run()
     }
 }
