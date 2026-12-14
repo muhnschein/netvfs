@@ -259,10 +259,24 @@
     "test": "dbus-run-session -- build/tests/unit/qml/descriptors/tst_qmldescriptors"
   },
   {
-    "name": "save error stays after reload",
+    "name": "#334 save error cleared by a reload",
     "file": "src/qml/accessmodel.cpp",
-    "search": "    m_saveFailed = false;\n    endResetModel();",
-    "replace": "    endResetModel();",
+    "search": "        m_consent.newAccounts = QStringLiteral(\"ask\");\n    endResetModel();",
+    "replace": "        m_consent.newAccounts = QStringLiteral(\"ask\");\n    m_saveFailed = false;\n    endResetModel();",
+    "test": "dbus-run-session -- build/tests/unit/qml/descriptors/tst_qmldescriptors"
+  },
+  {
+    "name": "#334 save error kept for another app",
+    "file": "src/qml/accessmodel.cpp",
+    "search": "    m_consumer.id = id;\n    m_saveFailed = false;\n",
+    "replace": "    m_consumer.id = id;\n",
+    "test": "dbus-run-session -- build/tests/unit/qml/descriptors/tst_qmldescriptors"
+  },
+  {
+    "name": "#334 save error kept for another store",
+    "file": "src/qml/accessmodel.cpp",
+    "search": "    m_storePath = path;\n    m_saveFailed = false;\n",
+    "replace": "    m_storePath = path;\n",
     "test": "dbus-run-session -- build/tests/unit/qml/descriptors/tst_qmldescriptors"
   },
   {

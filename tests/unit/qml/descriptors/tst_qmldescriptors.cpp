@@ -796,7 +796,7 @@ private slots:
         QVERIFY(model.saveFailed());
         QCOMPARE(model.newAccounts(), QStringLiteral("ask"));
         model.reload();
-        QVERIFY(!model.saveFailed());
+        QVERIFY(model.saveFailed());
 
         QVERIFY(!model.setNewAccounts(QStringLiteral("full")));
         QVERIFY(QFile::remove(dirAsFile));
@@ -810,7 +810,7 @@ private slots:
         QCOMPARE(changed.count(), 0);
     }
 
-    void anUnsavedLevelIsNeitherShownNorWrittenLater()
+    void anUnsavedLevelIsNeitherShownNorWrittenLaterAndStaysReported()
     {
         QTemporaryDir dir;
         const QString stored = dir.filePath(QString(250, QLatin1Char('b')));
@@ -827,8 +827,16 @@ private slots:
         QVERIFY(model.saveFailed());
         QCOMPARE(model.newAccounts(), QStringLiteral("read"));
         model.reload();
+        QVERIFY(model.saveFailed());
         QCOMPARE(model.newAccounts(), QStringLiteral("read"));
         QCOMPARE(ConsentStore(stored).consent(QStringLiteral("lautta")).newAccounts, QStringLiteral("read"));
+
+        model.setConsumerId(QStringLiteral("other"));
+        QVERIFY(!model.saveFailed());
+        model.setConsumerId(QStringLiteral("lautta"));
+        QVERIFY(!model.setNewAccounts(QStringLiteral("full")));
+        model.setStorePath(dir.filePath(QStringLiteral("bridge.conf")));
+        QVERIFY(!model.saveFailed());
     }
 
     void changingNewAccountsKeepsInheritingAccountsAtTheirLevel()

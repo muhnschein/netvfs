@@ -34,7 +34,7 @@
 
 ### Apps using network locations
 
-- When a change to an app's access can't be saved, the page goes back to the levels in effect, as the message under it says, and the unsaved level is no longer written out later. ([#357])
+- When a change to an app's access can't be saved, the page goes back to the levels in effect and says so, also after the *New accounts* list closes, and the unsaved level is no longer written out later. ([#357])
 - An app's access request no longer stays behind in Events when the phone updates or removes netvfs or the user logs out, and one left behind by a crash goes away the next time the app connects. ([#303])
 
 ### FTPS
