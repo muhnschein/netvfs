@@ -5,9 +5,13 @@
 ### All servers
 
 - Opening a password account, a backup or *Test connection* no longer waits forever when the phone's sign-in service was just restarting: the password is asked for again, and after about 30 seconds without an answer you get an error. ([#300])
+- Cancelling a copy or a folder listing that waits behind other work on the same server now stops it at once, instead of after the work ahead of it ends. ([#351])
+- Copying between two locations no longer fails with "Too many connections" while idle connections hold the server's slots: one idle connection is closed to make room. ([#351])
+- Reading from or closing a file whose connection was dropped now says the connection was closed, instead of signing in to the server again for nothing. ([#351])
 
 ### SFTP
 
+- Listing a folder no longer hangs for good when the server answers with an empty list reply. ([#351])
 - Opening a named pipe, socket or device on the server now fails at once with a clear message, instead of holding up the account's other files for a minute or, for a device, reading without end. ([#298])
 
 ### SMB
@@ -41,6 +45,7 @@
 ### Command line
 
 - Copying a folder with `cp -r` copies everything it can, then says how many pipes, sockets or links that don't lead to a file it skipped, and ends with an error instead of reporting success. ([#301])
+- `mv --replace` from a file to the same file reached through a linked folder no longer deletes it. ([#351])
 
 [#291]: https://github.com/muhnschein/netvfs/pull/291
 [#293]: https://github.com/muhnschein/netvfs/pull/293
@@ -55,6 +60,7 @@
 [#304]: https://github.com/muhnschein/netvfs/pull/304
 [#305]: https://github.com/muhnschein/netvfs/pull/305
 [#306]: https://github.com/muhnschein/netvfs/pull/306
+[#351]: https://github.com/muhnschein/netvfs/pull/351
 
 ## 2.0.2 - 2026-12-06
 
