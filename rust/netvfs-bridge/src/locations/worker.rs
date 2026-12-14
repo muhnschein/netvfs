@@ -354,7 +354,8 @@ impl<B: Backend> Worker<B> {
     }
 
     /// Cancels the running item's backend call if its cancel flag is set (after the core set flags),
-    /// and ends each queued item whose flag is set with `Canceled` on the calling thread.
+    /// and ends each queued item whose flag is set with `Canceled` on the calling thread, raising
+    /// the idle signal when that empties the queue.
     pub fn kick(&self) {
         let mut state = self.shared.lock();
         if state.current.as_ref().is_some_and(|c| c.load(Ordering::Acquire))
@@ -365,7 +366,7 @@ impl<B: Backend> Worker<B> {
         let (gone, kept): (VecDeque<_>, VecDeque<_>) =
             std::mem::take(&mut state.queue).into_iter().partition(|item| item.task.canceled());
         state.queue = kept;
-        let idle = !gone.is_empty() && !state.running && state.queue.is_empty();
+        let idle = !gone.is_empty() && state.queue.is_empty();
         drop(state);
         for item in gone {
             drop((item.work)(Turn::failed(canceled())));

@@ -260,6 +260,7 @@ mod tests {
         }
         let id = jobs.start(&mut pools, spec("b", "h"), spec("c", "i"), task(), body(&tx, Ok(())));
         assert!(id.is_ok(), "{id:?}");
+        assert!(!pools.try_acquire_host(&spec("b", "h").host_key()), "the copy holds the only slot of h");
         assert_eq!(seen.recv_timeout(Duration::from_secs(10)).unwrap().0, 2);
         assert_eq!(done(&mut rx).1, Ok(()));
         mock.wait_for("free 1", 1);

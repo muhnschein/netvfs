@@ -695,3 +695,34 @@ fn a_canceled_item_waiting_behind_another_ends_at_once() {
     assert_eq!(load, 2, "the running item and the one not canceled stay");
     assert_eq!(recv(&krx), Seen::Conn(1));
 }
+
+#[test]
+fn kick_raises_the_idle_signal_only_when_it_empties_the_queue() {
+    let mock = Mock::new();
+    let idle = StateSignal::default();
+    let w =
+        Worker::start(Arc::clone(&mock), spec("account:1", "h"), Lane::Bulk, Arc::default(), idle.clone())
+            .unwrap();
+    let (tx, rx) = mpsc::channel();
+    let (go, wait) = mpsc::channel();
+    w.post(task(), blocking(&tx, wait, Ok(())));
+    assert_eq!(recv(&rx), Seen::Conn(1));
+    let (first, second) = (task(), task());
+    let (first_flag, second_flag) = (Arc::clone(&first.cancel), Arc::clone(&second.cancel));
+    let (qtx, qrx) = mpsc::channel();
+    w.post(first, reporting(&qtx, Ok(())));
+    w.post(second, reporting(&qtx, Ok(())));
+    w.kick();
+    assert!(!idle.take(), "nothing was canceled");
+    first_flag.store(true, Ordering::Release);
+    w.kick();
+    assert!(!idle.take(), "one item is still queued");
+    second_flag.store(true, Ordering::Release);
+    w.kick();
+    assert!(idle.take(), "the queue is empty now");
+    w.kick();
+    assert!(!idle.take(), "nothing more was canceled");
+    let ended = (qrx.try_recv(), qrx.try_recv());
+    go.send(()).unwrap();
+    assert_eq!(ended, (Ok(Seen::Pending(ErrorName::Canceled)), Ok(Seen::Pending(ErrorName::Canceled))));
+}
