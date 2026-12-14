@@ -173,5 +173,26 @@
     "search": "    return m_state == State::SignedIn;",
     "replace": "    return true;",
     "test": "timeout 300 build/tests/conformance/tst_conformance"
+  },
+  {
+    "name": "local: rename onto the same file ignores the shared folder",
+    "file": "src/backends/local/localbackend.cpp",
+    "search": "    if (sameFolder(from, to)\n        &&",
+    "replace": "    if (false\n        &&",
+    "test": "timeout 300 build/tests/unit/cli/tst_cli moveOntoTheSameFileThroughALinkedFolderKeepsIt"
+  },
+  {
+    "name": "local: rename onto the same file takes any two folders as one",
+    "file": "src/backends/local/localbackend.cpp",
+    "search": "&& statAt(AT_FDCWD, parentOf(to), true, &toFolder) == 0 && fromFolder.sameFile(toFolder);",
+    "replace": "&& statAt(AT_FDCWD, parentOf(to), true, &toFolder) == 0;",
+    "test": "timeout 300 build/tests/unit/cli/tst_cli moveOntoTheSameFileThroughALinkedFolderKeepsIt"
+  },
+  {
+    "name": "local: rename onto the same file ignores the names in a shared folder",
+    "file": "src/backends/local/localbackend.cpp",
+    "search": "Names::decode(lastComponent(to)), Qt::CaseInsensitive) == 0)",
+    "replace": "Names::decode(lastComponent(to)), Qt::CaseInsensitive) != 0)",
+    "test": "timeout 300 build/tests/unit/cli/tst_cli moveOntoTheSameFileThroughALinkedFolderKeepsIt"
   }
 ]

@@ -898,6 +898,42 @@ private slots:
     }
 
 
+    void moveOntoTheSameFileThroughALinkedFolderKeepsIt()
+    {
+        if (!localPluginAvailable())
+            QSKIP("libnetvfs-local.so is not built");
+        QTemporaryDir dir;
+        const QString root = dir.path();
+        QVERIFY(QDir(root).mkdir(S("real")));
+        QVERIFY(QFile::link(dir.filePath(S("real")), dir.filePath(S("alias"))));
+        QFile only(dir.filePath(S("real/f")));
+        QVERIFY(only.open(QIODevice::WriteOnly));
+        only.write("only copy");
+        only.close();
+        QCOMPARE(runLocal(root, { S("mv"), S("--replace"), S("real/f"), S("alias/f") }), 0);
+        QVERIFY(only.open(QIODevice::ReadOnly));
+        QCOMPARE(only.readAll(), QByteArray("only copy"));
+        only.close();
+        QCOMPARE(runLocal(root, { S("mv"), S("real/f"), S("alias/f") }), 0);
+        QVERIFY(QFileInfo::exists(dir.filePath(S("real/f"))));
+
+        QVERIFY(::link(QFile::encodeName(dir.filePath(S("real/f"))).constData(),
+                       QFile::encodeName(dir.filePath(S("real/g"))).constData())
+                == 0);
+        QCOMPARE(runLocal(root, { S("mv"), S("real/g"), S("alias/f") }), code(Error::AlreadyExists));
+        QCOMPARE(runLocal(root, { S("mv"), S("--replace"), S("real/g"), S("alias/f") }), 0);
+        QVERIFY(!QFileInfo::exists(dir.filePath(S("real/g"))));
+        QVERIFY(QFileInfo::exists(dir.filePath(S("real/f"))));
+
+        QVERIFY(QDir(root).mkdir(S("other")));
+        QVERIFY(::link(QFile::encodeName(dir.filePath(S("real/f"))).constData(),
+                       QFile::encodeName(dir.filePath(S("other/f"))).constData())
+                == 0);
+        QCOMPARE(runLocal(root, { S("mv"), S("--replace"), S("other/f"), S("alias/f") }), 0);
+        QVERIFY(!QFileInfo::exists(dir.filePath(S("other/f"))));
+        QVERIFY(QFileInfo::exists(dir.filePath(S("real/f"))));
+    }
+
     void localEndToEnd()
     {
         if (!localPluginAvailable())
