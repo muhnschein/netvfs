@@ -161,7 +161,7 @@ pub struct NvrTable {
     pub reply_set: unsafe extern "C" fn(*mut NvbReply, *const NvbBytes, usize),
     /// A connection of a provider.
     pub conn_new: unsafe extern "C" fn(NvbBytes, *mut *mut NvrConn) -> *mut NvbError,
-    /// Frees the handles left, disconnects and frees the connection.
+    /// Frees the handles left, disconnects and frees the connection; frees nothing while the connection is busy.
     pub conn_free: unsafe extern "C" fn(*mut NvrConn),
     /// `Backend::cancel`; any thread.
     pub cancel: unsafe extern "C" fn(*mut NvrConn),
@@ -217,7 +217,7 @@ pub struct NvrTable {
     pub read: unsafe extern "C" fn(*mut NvrRead, i64, *mut u8, usize, *mut usize) -> *mut NvbError,
     /// `ReadHandle::readAhead`.
     pub read_ahead: unsafe extern "C" fn(*mut NvrRead, i64, i64),
-    /// `ReadHandle::close`; always frees.
+    /// `ReadHandle::close`; frees unless the connection is busy (`conn_free` frees the rest).
     pub read_close: unsafe extern "C" fn(*mut NvrRead) -> *mut NvbError,
     /// `Backend::openWrite`.
     pub open_write: unsafe extern "C" fn(
@@ -230,9 +230,9 @@ pub struct NvrTable {
     pub write: unsafe extern "C" fn(*mut NvrWrite, *const u8, usize) -> *mut NvbError,
     /// `WriteHandle::position`.
     pub position: unsafe extern "C" fn(*const NvrWrite) -> i64,
-    /// `WriteHandle::commit`; always frees.
+    /// `WriteHandle::commit`; frees unless the connection is busy (`conn_free` frees the rest).
     pub commit: unsafe extern "C" fn(*mut NvrWrite) -> *mut NvbError,
-    /// `WriteHandle::abort`; always frees.
+    /// `WriteHandle::abort`; frees unless the connection is busy (`conn_free` frees the rest).
     pub abort: unsafe extern "C" fn(*mut NvrWrite),
     /// `Backend::upload` from the local side `io`.
     pub upload: unsafe extern "C" fn(
@@ -286,41 +286,126 @@ mod layout {
 
     #[test]
     fn data_types() {
-        assert_eq!(size_of::<NvrCredentials>(), 48);
-        assert_eq!((offset_of!(NvrCredentials, secret), offset_of!(NvrCredentials, domain)), (16, 32));
-        assert_eq!((size_of::<NvrPrompter>(), offset_of!(NvrPrompter, prompt)), (16, 8));
-        assert_eq!(size_of::<NvrWriteOpts>(), 40);
-        assert_eq!((offset_of!(NvrWriteOpts, create_mode), offset_of!(NvrWriteOpts, resume_offset)), (4, 8));
-        assert_eq!((offset_of!(NvrWriteOpts, expected_size), offset_of!(NvrWriteOpts, has_mtime)), (16, 24));
-        assert_eq!(offset_of!(NvrWriteOpts, mtime_ms), 32);
-        assert_eq!(size_of::<NvrKey>(), 64);
-        assert_eq!((offset_of!(NvrKey, algorithm), offset_of!(NvrKey, public_line)), (16, 32));
-        assert_eq!(offset_of!(NvrKey, fingerprint), 48);
+        assert_eq!((size_of::<NvrCredentials>(), align_of::<NvrCredentials>()), (48, 8));
+        assert_eq!(
+            [
+                offset_of!(NvrCredentials, user),
+                offset_of!(NvrCredentials, secret),
+                offset_of!(NvrCredentials, domain)
+            ],
+            [0, 16, 32]
+        );
+        assert_eq!((size_of::<NvrPrompter>(), align_of::<NvrPrompter>()), (16, 8));
+        assert_eq!([offset_of!(NvrPrompter, ctx), offset_of!(NvrPrompter, prompt)], [0, 8]);
+        assert_eq!((size_of::<NvrWriteOpts>(), align_of::<NvrWriteOpts>()), (40, 8));
+        assert_eq!(
+            [
+                offset_of!(NvrWriteOpts, disposition),
+                offset_of!(NvrWriteOpts, create_mode),
+                offset_of!(NvrWriteOpts, resume_offset),
+                offset_of!(NvrWriteOpts, expected_size),
+                offset_of!(NvrWriteOpts, has_mtime),
+                offset_of!(NvrWriteOpts, mtime_ms)
+            ],
+            [0, 4, 8, 16, 24, 32]
+        );
+        assert_eq!((size_of::<NvrKey>(), align_of::<NvrKey>()), (64, 8));
+        assert_eq!(
+            [
+                offset_of!(NvrKey, private_key),
+                offset_of!(NvrKey, algorithm),
+                offset_of!(NvrKey, public_line),
+                offset_of!(NvrKey, fingerprint)
+            ],
+            [0, 16, 32, 48]
+        );
         assert_eq!((size_of::<NvrDnsRecord>(), align_of::<NvrDnsRecord>()), (104, 8));
-        assert_eq!((offset_of!(NvrDnsRecord, target), offset_of!(NvrDnsRecord, data)), (16, 32));
-        assert_eq!((offset_of!(NvrDnsRecord, txt), offset_of!(NvrDnsRecord, n_txt)), (48, 56));
-        assert_eq!((offset_of!(NvrDnsRecord, ttl), offset_of!(NvrDnsRecord, section)), (64, 68));
-        assert_eq!((offset_of!(NvrDnsRecord, rtype), offset_of!(NvrDnsRecord, class)), (70, 72));
-        assert_eq!((offset_of!(NvrDnsRecord, priority), offset_of!(NvrDnsRecord, weight)), (74, 76));
-        assert_eq!((offset_of!(NvrDnsRecord, port), offset_of!(NvrDnsRecord, address)), (78, 80));
-        assert_eq!(offset_of!(NvrDnsRecord, top_bit), 96);
-        assert_eq!(size_of::<NvrDnsMessage>(), 24);
-        assert_eq!((offset_of!(NvrDnsMessage, n_records), offset_of!(NvrDnsMessage, id)), (8, 16));
-        assert_eq!(offset_of!(NvrDnsMessage, flags), 18);
+        assert_eq!(
+            [
+                offset_of!(NvrDnsRecord, name),
+                offset_of!(NvrDnsRecord, target),
+                offset_of!(NvrDnsRecord, data),
+                offset_of!(NvrDnsRecord, txt),
+                offset_of!(NvrDnsRecord, n_txt),
+                offset_of!(NvrDnsRecord, ttl),
+                offset_of!(NvrDnsRecord, section),
+                offset_of!(NvrDnsRecord, rtype),
+                offset_of!(NvrDnsRecord, class),
+                offset_of!(NvrDnsRecord, priority),
+                offset_of!(NvrDnsRecord, weight),
+                offset_of!(NvrDnsRecord, port),
+                offset_of!(NvrDnsRecord, address),
+                offset_of!(NvrDnsRecord, top_bit)
+            ],
+            [0, 16, 32, 48, 56, 64, 68, 70, 72, 74, 76, 78, 80, 96]
+        );
+        assert_eq!((size_of::<NvrDnsMessage>(), align_of::<NvrDnsMessage>()), (24, 8));
+        assert_eq!(
+            [
+                offset_of!(NvrDnsMessage, records),
+                offset_of!(NvrDnsMessage, n_records),
+                offset_of!(NvrDnsMessage, id),
+                offset_of!(NvrDnsMessage, flags)
+            ],
+            [0, 8, 16, 18]
+        );
         assert_eq!((NVR_DNS_QUESTION, NVR_DNS_ANSWER, NVR_DNS_AUTHORITY, NVR_DNS_ADDITIONAL), (0, 1, 2, 3));
     }
 
     #[test]
     fn table() {
         assert_eq!((size_of::<NvrTable>(), align_of::<NvrTable>()), (336, 8));
-        assert_eq!((offset_of!(NvrTable, search), offset_of!(NvrTable, alive)), (304, 312));
-        assert_eq!((offset_of!(NvrTable, dns_decode), offset_of!(NvrTable, authorized_keys_has)), (320, 328));
-        assert_eq!((offset_of!(NvrTable, reply_set), offset_of!(NvrTable, conn_new)), (8, 16));
-        assert_eq!((offset_of!(NvrTable, connect), offset_of!(NvrTable, keep_alive)), (48, 80));
-        assert_eq!((offset_of!(NvrTable, stat), offset_of!(NvrTable, space_info)), (88, 184));
-        assert_eq!((offset_of!(NvrTable, open_read), offset_of!(NvrTable, abort)), (192, 256));
-        assert_eq!((offset_of!(NvrTable, upload), offset_of!(NvrTable, download)), (264, 272));
-        assert_eq!((offset_of!(NvrTable, key_generate), offset_of!(NvrTable, key_describe)), (280, 296));
+        assert_eq!(
+            [
+                offset_of!(NvrTable, free),
+                offset_of!(NvrTable, reply_set),
+                offset_of!(NvrTable, conn_new),
+                offset_of!(NvrTable, conn_free),
+                offset_of!(NvrTable, cancel),
+                offset_of!(NvrTable, reset_cancel),
+                offset_of!(NvrTable, connect),
+                offset_of!(NvrTable, authenticate),
+                offset_of!(NvrTable, capabilities),
+                offset_of!(NvrTable, disconnect),
+                offset_of!(NvrTable, keep_alive),
+                offset_of!(NvrTable, stat),
+                offset_of!(NvrTable, list),
+                offset_of!(NvrTable, make_dir),
+                offset_of!(NvrTable, remove_file),
+                offset_of!(NvrTable, remove_dir),
+                offset_of!(NvrTable, rename),
+                offset_of!(NvrTable, set_attributes),
+                offset_of!(NvrTable, read_link),
+                offset_of!(NvrTable, make_symlink),
+                offset_of!(NvrTable, make_hardlink),
+                offset_of!(NvrTable, copy),
+                offset_of!(NvrTable, checksum),
+                offset_of!(NvrTable, space_info),
+                offset_of!(NvrTable, open_read),
+                offset_of!(NvrTable, read),
+                offset_of!(NvrTable, read_ahead),
+                offset_of!(NvrTable, read_close),
+                offset_of!(NvrTable, open_write),
+                offset_of!(NvrTable, write),
+                offset_of!(NvrTable, position),
+                offset_of!(NvrTable, commit),
+                offset_of!(NvrTable, abort),
+                offset_of!(NvrTable, upload),
+                offset_of!(NvrTable, download),
+                offset_of!(NvrTable, key_generate),
+                offset_of!(NvrTable, key_import),
+                offset_of!(NvrTable, key_describe),
+                offset_of!(NvrTable, search),
+                offset_of!(NvrTable, alive),
+                offset_of!(NvrTable, dns_decode),
+                offset_of!(NvrTable, authorized_keys_has)
+            ],
+            [
+                0, 8, 16, 24, 32, 40, 48, 56, 64, 72, 80, 88, 96, 104, 112, 120, 128, 136, 144, 152, 160,
+                168, 176, 184, 192, 200, 208, 216, 224, 232, 240, 248, 256, 264, 272, 280, 288, 296, 304,
+                312, 320, 328
+            ]
+        );
     }
 
     #[test]

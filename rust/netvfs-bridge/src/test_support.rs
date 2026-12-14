@@ -136,6 +136,7 @@ pub fn wire_entry() -> netvfs_bridge_proto::WireEntry {
 
 #[derive(Debug)]
 pub enum Seen {
+    Dropped,
     Accepted(crate::server::SessionId, crate::server::Outbox),
     Call(crate::server::SessionId, &'static str),
     Closed(crate::server::SessionId),
@@ -147,6 +148,8 @@ pub fn stub_core() -> (crate::server::EventSink, tokio::sync::mpsc::UnboundedRec
     let (tx, rx) = tokio::sync::mpsc::unbounded_channel();
     let sink = EventSink::new(move |event| {
         let seen = match event {
+            Event::Connecting => return,
+            Event::Dropped => Seen::Dropped,
             Event::Accepted { sid, outbox } => Seen::Accepted(sid, outbox),
             Event::Closed { sid } => Seen::Closed(sid),
             Event::Refused { reason } => Seen::Refused(reason),

@@ -18,6 +18,7 @@ use crate::connect::Connection;
 use crate::errors::BridgeError;
 use crate::methods::OBJECT_PATH;
 use crate::wire::{WireCapabilities, WireLocation, WireNearby};
+use futures_lite::StreamExt as _;
 use state::{Shared, State};
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
@@ -104,7 +105,13 @@ impl FakeBridge {
             .serve_at(OBJECT_PATH, iface::Checked::new(Arc::clone(&self.shared), Arc::clone(&session)))
             .build()
             .await?;
+        let mut messages = zbus::MessageStream::from(&conn);
         session.set_conn(conn);
+        let shared = Arc::clone(&self.shared);
+        tokio::spawn(async move {
+            while let Some(Ok(_)) = messages.next().await {}
+            shared.end_session(&session);
+        });
         Ok(())
     }
 
@@ -319,6 +326,11 @@ impl FakeBridge {
         self.shared.with(|s| s.trees.get(loc).is_some_and(|t| t.node(path).is_some()))
     }
 
+    /// While `held`, calls that take a request slot (not `List` or jobs) wait before they answer, holding it.
+    pub fn hold_calls(&self, held: bool) {
+        self.shared.with(|s| s.hold.send_replace(held));
+    }
+
     /// Every call takes at least `latency` (virtual time under a paused clock).
     pub fn set_latency(&self, latency: Duration) {
         self.shared.with(|s| s.latency = latency);
@@ -418,6 +430,18 @@ impl FakeBridge {
     #[must_use]
     pub fn open_handles(&self) -> usize {
         self.shared.sessions_snapshot().iter().map(|s| s.open_handles()).sum()
+    }
+
+    /// Jobs running in all sessions, as the bridge counts them against `MAX_JOBS`.
+    #[must_use]
+    pub fn running_jobs(&self) -> usize {
+        self.shared.with(|s| s.jobs)
+    }
+
+    /// Requests in flight in all sessions (calls and listings), as the bridge counts them against `MAX_REQUESTS`.
+    #[must_use]
+    pub fn active_requests(&self) -> usize {
+        self.shared.with(|s| s.requests)
     }
 }
 

@@ -227,6 +227,8 @@ async fn system_services(ffi: Ffi, helper: PathBuf, shown: PathBuf, link: CoreLi
 pub struct Counters {
     /// Connected sessions.
     pub sessions: usize,
+    /// Connections in their peer check or handshake.
+    pub connecting: usize,
     /// Requests in flight.
     pub requests: usize,
     /// Calls, `List` requests and jobs the sessions still track (their cancel flags and reply slots).
@@ -439,6 +441,7 @@ pub(crate) struct Core {
     states: StateReport,
     state_signal: StateSignal,
     sessions: BTreeMap<SessionId, Session>,
+    connecting: usize,
     idle_deadline: Option<Instant>,
     consent_watched: Rc<Cell<bool>>,
     maintenance_deadline: Option<Instant>,
@@ -484,8 +487,8 @@ pub(crate) async fn run(config: Config, deps: Deps) -> ExitCode {
     let accounts = core.accounts.list().await;
     core.set_accounts(&accounts);
     core.run(&mut rx).await;
-    core.prompt.close().await;
     accepting.abort();
+    core.prompt.close().await;
     drop(core);
     ExitCode::SUCCESS
 }
@@ -561,6 +564,7 @@ impl Core {
             states: StateReport::default(),
             state_signal,
             sessions: BTreeMap::new(),
+            connecting: 0,
             idle_deadline: None,
             maintenance_deadline: None,
             quiet: true,
@@ -642,6 +646,7 @@ impl Core {
     fn counters(&self) -> Counters {
         Counters {
             sessions: self.sessions.len(),
+            connecting: self.connecting,
             requests: self.quota.active_requests(),
             ops: self.sessions.values().map(|s| s.ops.len()).sum(),
             handles: self.quota.open_handles(),
@@ -657,6 +662,7 @@ impl Core {
 
     fn is_idle(&self) -> bool {
         self.sessions.is_empty()
+            && self.connecting == 0
             && self.quota.running_jobs() == 0
             && self.quota.active_requests() == 0
             && self.copy_jobs.is_idle()
@@ -699,7 +705,10 @@ impl Core {
 
     fn on_server(&mut self, event: server::Event) {
         match event {
+            server::Event::Connecting => self.connecting = self.connecting.saturating_add(1),
+            server::Event::Dropped => self.connecting = self.connecting.saturating_sub(1),
             server::Event::Accepted { sid, outbox } => {
+                self.connecting = self.connecting.saturating_sub(1);
                 crate::log::debug(format_args!("Client {sid} connected"));
                 self.sessions.insert(sid, Session::new(outbox));
             }
@@ -710,6 +719,7 @@ impl Core {
                 crate::log::debug(format_args!("Client {sid} disconnected"));
             }
             server::Event::Refused { reason } => {
+                self.connecting = self.connecting.saturating_sub(1);
                 crate::log::warning(format_args!("Refused a connection: {}", reason.message));
             }
         }

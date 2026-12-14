@@ -238,6 +238,8 @@ pub struct AccountsState {
     pub attention: Vec<(i32, Attention, String)>,
     /// `files` never answers.
     pub hang: bool,
+    /// `list` answers once this has a permit.
+    pub list_gate: Option<Arc<tokio::sync::Semaphore>>,
 }
 
 /// An [`AccountDirectory`] in memory.
@@ -272,7 +274,14 @@ impl FakeAccounts {
 
 impl AccountDirectory for FakeAccounts {
     fn list(&self) -> impl Future<Output = Vec<AccountLocation>> {
-        std::future::ready(self.state().accounts.clone())
+        let this = self.clone();
+        async move {
+            let gate = this.state().list_gate.clone();
+            if let Some(gate) = gate {
+                drop(gate.acquire().await);
+            }
+            this.state().accounts.clone()
+        }
     }
 
     async fn files(&self, id: i32) -> Result<FilesAccess, Status> {
@@ -540,6 +549,8 @@ pub struct Setup {
     pub handoff_conf: Option<String>,
     /// `files` never answers (`HangingAccounts`).
     pub hang_accounts: bool,
+    /// The core starts only on [`Fixture::release_start`]; the socket accepts before.
+    pub hold_start: bool,
     /// Pooled connections without work are closed after this (at the
     /// core's next maintenance).
     pub connection_idle: Duration,
@@ -555,6 +566,7 @@ impl Default for Setup {
             executable: None,
             handoff_conf: None,
             hang_accounts: false,
+            hold_start: false,
             connection_idle: crate::locations::pool::CONNECTION_IDLE,
             accounts: None,
         }
@@ -604,6 +616,7 @@ impl Fixture {
         let accounts = FakeAccounts::default();
         accounts.state().accounts = setup.accounts.unwrap_or_else(|| vec![FakeAccounts::fake_account(1)]);
         accounts.state().hang = setup.hang_accounts;
+        accounts.state().list_gate = setup.hold_start.then(|| Arc::new(tokio::sync::Semaphore::new(0)));
         let (prompt, nearby, launcher, drives, network) = (
             FakePrompt::default(),
             FakeNearby::default(),
@@ -659,6 +672,13 @@ impl Fixture {
             network,
             link,
             bridge: Some(bridge),
+        }
+    }
+
+    /// The held core starts ([`Setup::hold_start`]).
+    pub fn release_start(&self) {
+        if let Some(gate) = &self.accounts.state().list_gate {
+            gate.add_permits(1);
         }
     }
 
@@ -731,6 +751,7 @@ impl Fixture {
 
     /// Stops the bridge: its exit code.
     pub fn stop(&mut self) -> Option<ExitCode> {
+        self.release_start();
         let _stopping = self.link.shutdown();
         self.bridge.take().and_then(|b| b.join().ok())
     }

@@ -208,5 +208,12 @@
     "search": "    options.mode = opts->replace ? RenameMode::Replace : RenameMode::NoReplace;\n",
     "replace": "",
     "test": "build/tests/bridge/ffi/tst_bridgeffi"
+  },
+  {
+    "name": "ffi: nvb_entry ctime_ms and atime_ms swapped in the header",
+    "file": "src/bridge/ffi/netvfs_bridge_ffi.h",
+    "search": "    int64_t ctime_ms;\n    int64_t atime_ms;",
+    "replace": "    int64_t atime_ms;\n    int64_t ctime_ms;",
+    "test": "build/tests/bridge/ffi/tst_bridgeffi"
   }
 ]

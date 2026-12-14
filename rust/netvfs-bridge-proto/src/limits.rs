@@ -32,6 +32,16 @@ pub const MAX_SEARCH_RESULTS: i64 = 2000;
 pub const MAX_CHECK_ITEMS: usize = 1024;
 /// Longest etag of a `Check` item, in bytes.
 pub const MAX_CHECK_ETAG: usize = 1024;
+/// Largest body of a `Check` call, in bytes.
+pub const MAX_CHECK_BODY: usize = 1 << 20;
+/// Largest body of any other call, in bytes.
+pub const MAX_CALL_BODY: usize = 128 << 10;
+
+/// Largest body of a call of `method`, in bytes.
+#[must_use]
+pub fn max_body(method: &str) -> usize {
+    if method == "Check" { MAX_CHECK_BODY } else { MAX_CALL_BODY }
+}
 /// Racy window of `Check`: a modification time this recent never counts as unchanged, in ms.
 pub const CHECK_RACY_MS: i64 = 2000;
 /// Earliest time an option may set: 0001-01-01T00:00:00Z, in ms since the epoch.
@@ -96,6 +106,15 @@ mod tests {
         assert_eq!(MAX_READ_AHEAD, 16_777_216);
         assert_eq!(MAX_OFFSET, 4_611_686_018_427_387_904);
         assert_eq!(FLOW_LIMIT, 4_194_304);
+        assert_eq!(MAX_CHECK_BODY, 1_048_576);
+        assert_eq!(MAX_CALL_BODY, 131_072);
+    }
+
+    #[test]
+    fn only_check_may_send_a_larger_body() {
+        assert_eq!(max_body("Check"), MAX_CHECK_BODY);
+        assert_eq!(max_body("Stat"), MAX_CALL_BODY);
+        assert_eq!(max_body("check"), MAX_CALL_BODY);
     }
 
     #[test]

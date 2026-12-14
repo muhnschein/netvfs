@@ -3,12 +3,12 @@
 use super::DEFAULT_CAPS;
 use super::args::{self, Dict};
 use super::fail::Fail;
-use super::state::{CancelOutcome, Consent, FakeDrive, Session, Shared, State};
+use super::state::{CancelOutcome, Consent, FakeDrive, Quota, Session, Shared, Slot, State};
 use super::transfer::{self, Env};
 use super::tree::{Tree, TreeError};
 use crate::access::{self, After, Level, Op, Verdict};
 use crate::errors::ErrorName;
-use crate::limits::{MAX_HANDLES, MAX_PATH, RETRY_AFTER_MS};
+use crate::limits::{MAX_HANDLES, MAX_PATH, RETRY_AFTER_MS, max_body};
 use crate::methods::{FEATURE_STORAGE_SETTINGS, Lane, OBJECT_PATH, find_method};
 use crate::wire::{
     WireCapabilities, WireCheckItem, WireCheckResult, WireDrive, WireEntry, WireLocation, WireNearby,
@@ -90,6 +90,11 @@ impl Interface for Checked {
                 Err::<(), Fail>(Fail::args(&message))
             });
         }
+        if msg.body().len() > max_body(name.as_str()) {
+            return DispatchResult::new_async(connection, msg, async move {
+                Err::<(), Fail>(Fail::args("Arguments too large"))
+            });
+        }
         self.0.call(server, connection, msg, name)
     }
 
@@ -118,6 +123,16 @@ impl Iface {
         Self { shared, session }
     }
 
+    fn slot(&self, quota: Quota) -> Result<Slot, Fail> {
+        let message = match quota {
+            Quota::Request => "Too many requests",
+            Quota::Job => "Too many running jobs",
+        };
+        self.shared.acquire(quota).ok_or_else(|| {
+            Fail::net(ErrorName::TooManyConnections, message).with_detail(None, Some(RETRY_AFTER_MS))
+        })
+    }
+
     async fn begin(&self, method: &str, lane: Option<Lane>, target: &str) -> Result<(), Fail> {
         let info =
             find_method(method).ok_or_else(|| Fail::net(ErrorName::Internal, "Not in the method table"))?;
@@ -131,10 +146,16 @@ impl Iface {
                 "The user has not decided yet what this app may do",
             ));
         }
-        let (latency, failure) = self.shared.with(|s| (s.latency, s.due_failure(method)));
+        let request = if REQUESTS.contains(&method) { Some(self.slot(Quota::Request)?) } else { None };
+        let (latency, failure, mut hold) =
+            self.shared.with(|s| (s.latency, s.due_failure(method), s.hold.subscribe()));
         if !latency.is_zero() {
             tokio::time::sleep(latency).await;
         }
+        if request.is_some() {
+            drop(hold.wait_for(|held| !held).await);
+        }
+        drop(request);
         match failure {
             Some(f) => Err(Fail::scripted(&f.name, &f.message).with_detail(f.detail, f.retry_after_ms)),
             None => Ok(()),
@@ -205,16 +226,17 @@ impl Iface {
         }
     }
 
-    fn start_job<F, Fut>(&self, ctxt: &SignalEmitter<'_>, work: F) -> u32
+    fn start_job<F, Fut>(&self, ctxt: &SignalEmitter<'_>, quota: Quota, work: F) -> Result<u32, Fail>
     where
         F: FnOnce(Env, u32, Arc<std::sync::atomic::AtomicBool>) -> Fut,
         Fut: Future<Output = ()> + Send + 'static,
     {
+        let slot = self.slot(quota)?;
         let job = self.session.next_id();
-        let cancel = self.session.register_job(job);
+        let cancel = self.session.register_job(job, slot);
         let env = self.env(ctxt);
         tokio::spawn(work(env, job, cancel));
-        job
+        Ok(job)
     }
 }
 
@@ -228,6 +250,28 @@ fn refused(level: Level) -> Fail {
     Fail::net(ErrorName::PermissionDenied, &format!("This app may only {what} in this account"))
         .with_detail(Some(level.as_str().to_owned()), None)
 }
+
+const REQUESTS: [&str; 19] = [
+    "Capabilities",
+    "Stat",
+    "ReadLink",
+    "SpaceInfo",
+    "Checksum",
+    "MakeDir",
+    "RemoveFile",
+    "RemoveDir",
+    "Rename",
+    "SetAttributes",
+    "MakeSymlink",
+    "MakeHardlink",
+    "ServerCopy",
+    "OpenRead",
+    "Read",
+    "ListDrives",
+    "Mount",
+    "Unmount",
+    "GetNetwork",
+];
 
 const fn copy_op(replace: bool) -> Op {
     if replace { Op::Unrestricted } else { Op::Create }
@@ -323,8 +367,9 @@ impl Iface {
             entries.retain(|e| !folders_only || access::is_folder(e.kind, e.target_kind));
             entries
         });
-        Ok(self
-            .start_job(&ctxt, move |env, req, cancel| transfer::run_list(env, req, listing, batch, cancel)))
+        self.start_job(&ctxt, Quota::Request, move |env, req, cancel| {
+            transfer::run_list(env, req, listing, batch, cancel)
+        })
     }
 
     async fn stat(
@@ -463,8 +508,8 @@ impl Iface {
         self.admit(&loc, &path, Op::Read)?;
         let size =
             self.tree(&loc, |t| t.file_data(&path).map(|d| i64::try_from(d.len()).unwrap_or(i64::MAX)))?;
-        if self.session.open_handles() >= MAX_HANDLES {
-            return Err(Fail::net(ErrorName::TooManyConnections, "Too many open handles")
+        if self.shared.sessions_snapshot().iter().map(|s| s.open_handles()).sum::<usize>() >= MAX_HANDLES {
+            return Err(Fail::net(ErrorName::TooManyConnections, "Too many open files")
                 .with_detail(None, Some(RETRY_AFTER_MS)));
         }
         Ok((self.session.add_handle(&loc, &path), size))
@@ -516,9 +561,9 @@ impl Iface {
         self.admit(&loc, &path, op)?;
         let file = transfer::Source::new(std::fs::File::from(std::os::fd::OwnedFd::from(fd)))?;
         self.reach(&loc)?;
-        Ok(self.start_job(&ctxt, move |env, job, cancel| {
+        self.start_job(&ctxt, Quota::Job, move |env, job, cancel| {
             transfer::run_upload(env, job, cancel, (loc, path, call), file, opts)
-        }))
+        })
     }
 
     async fn download(
@@ -536,9 +581,9 @@ impl Iface {
         self.admit(&loc, &path, Op::Read)?;
         let file = transfer::Source::new(std::fs::File::from(std::os::fd::OwnedFd::from(fd)))?;
         self.reach(&loc)?;
-        Ok(self.start_job(&ctxt, move |env, job, cancel| {
+        self.start_job(&ctxt, Quota::Job, move |env, job, cancel| {
             transfer::run_download(env, job, cancel, loc, path, file, opts)
-        }))
+        })
     }
 
     async fn copy_across(
@@ -558,9 +603,9 @@ impl Iface {
         self.begin("CopyAcross", None, &src_loc).await?;
         self.admit(&src_loc, &src, Op::Read)?;
         self.admit(&dst_loc, &dst, copy_op(opts.replace))?;
-        Ok(self.start_job(&ctxt, move |env, job, cancel| {
+        self.start_job(&ctxt, Quota::Job, move |env, job, cancel| {
             transfer::run_copy_across(env, job, cancel, (src_loc, src), (dst_loc, dst), opts)
-        }))
+        })
     }
 
     async fn remove_tree(
@@ -574,8 +619,9 @@ impl Iface {
         self.begin("RemoveTree", None, &loc).await?;
         self.admit(&loc, &path, Op::Unrestricted)?;
         self.reach(&loc)?;
-        Ok(self
-            .start_job(&ctxt, move |env, job, cancel| transfer::run_remove_tree(env, job, cancel, loc, path)))
+        self.start_job(&ctxt, Quota::Job, move |env, job, cancel| {
+            transfer::run_remove_tree(env, job, cancel, loc, path)
+        })
     }
 
     async fn walk(
@@ -591,9 +637,9 @@ impl Iface {
         self.begin("Walk", None, &loc).await?;
         let folders_only = self.admit(&loc, &root, Op::Browse)? == Verdict::FoldersOnly;
         self.reach(&loc)?;
-        Ok(self.start_job(&ctxt, move |env, job, cancel| {
+        self.start_job(&ctxt, Quota::Job, move |env, job, cancel| {
             transfer::run_walk(env, job, cancel, (loc, root, folders_only), opts)
-        }))
+        })
     }
 
     async fn check(
@@ -612,9 +658,9 @@ impl Iface {
             folders_only.push(self.admit(&loc, &item.path, Op::Browse)? == Verdict::FoldersOnly);
         }
         self.reach(&loc)?;
-        Ok(self.start_job(&ctxt, move |env, job, cancel| {
+        self.start_job(&ctxt, Quota::Job, move |env, job, cancel| {
             transfer::run_check(env, job, cancel, loc, (items, folders_only))
-        }))
+        })
     }
 
     async fn cancel(&self, id: u32) -> Result<(), Fail> {
@@ -696,9 +742,9 @@ impl Iface {
         if !offered {
             return Err(Fail::net(ErrorName::Unsupported, "Search is not supported"));
         }
-        Ok(self.start_job(&ctxt, move |env, job, cancel| {
+        self.start_job(&ctxt, Quota::Job, move |env, job, cancel| {
             transfer::run_search(env, job, cancel, (loc, root, folders_only), (text, limit))
-        }))
+        })
     }
 
     async fn get_network(&self) -> Result<String, Fail> {

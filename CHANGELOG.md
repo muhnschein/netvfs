@@ -39,6 +39,8 @@
 
 - When a change to an app's access can't be saved, the page goes back to the levels in effect and says so, also after the *New accounts* list closes, and the unsaved level is no longer written out later. ([#357])
 - An app's access request no longer stays behind in Events when the phone updates or removes netvfs or the user logs out, and one left behind by a crash goes away the next time the app connects. ([#303])
+- An app that connects just as netvfs is about to close after a quiet spell is no longer cut off while it signs in. ([#361])
+- Checking many folders with long names for changes no longer fails with "Arguments too large": one check may now carry up to 1 MiB. ([#361])
 
 ### FTPS
 
@@ -81,6 +83,7 @@
 [#352]: https://github.com/muhnschein/netvfs/pull/352
 [#353]: https://github.com/muhnschein/netvfs/pull/353
 [#357]: https://github.com/muhnschein/netvfs/pull/357
+[#361]: https://github.com/muhnschein/netvfs/pull/361
 
 ## 2.0.2 - 2026-12-06
 

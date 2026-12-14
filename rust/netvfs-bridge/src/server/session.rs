@@ -7,6 +7,7 @@
 use super::dispatch::{self, Action};
 use super::flow::{self, Link};
 use super::inbound::LimitedRead;
+use super::listener::Pending;
 use super::stream;
 use super::{Event, EventSink, ReplyTo, SessionId};
 use futures_lite::StreamExt as _;
@@ -46,8 +47,14 @@ pub async fn handshake(stream: UnixStream) -> zbus::Result<MessageStream> {
         .map_err(|_elapsed| zbus::Error::Handshake("timed out".to_owned()))?
 }
 
-/// Runs a session on a peer-checked connection until it ends.
-pub async fn run(stream: UnixStream, shutdown: StdUnixStream, sid: SessionId, sink: EventSink) {
+/// Runs a session on a peer-checked connection until it ends; `pending` settles as `Accepted` after the handshake.
+pub async fn run(
+    stream: UnixStream,
+    shutdown: StdUnixStream,
+    sid: SessionId,
+    sink: EventSink,
+    pending: Pending,
+) {
     let Ok(mut messages) = handshake(stream).await else {
         return;
     };
@@ -55,7 +62,7 @@ pub async fn run(stream: UnixStream, shutdown: StdUnixStream, sid: SessionId, si
     let link = Arc::new(Link::new(shutdown));
     let (outbox, rx) = flow::outbox(sid, Arc::clone(&link), flow::SESSION_FLOW_LIMIT);
     let writer = tokio::spawn(flow::run_writer(conn, rx, Arc::clone(&link), Arc::clone(outbox.flow())));
-    sink.deliver(Event::Accepted { sid, outbox: outbox.clone() });
+    pending.settle(Event::Accepted { sid, outbox: outbox.clone() });
     let mut state = dispatch::State::default();
     loop {
         link.wait_for_room().await;
