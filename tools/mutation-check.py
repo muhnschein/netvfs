@@ -21,9 +21,13 @@ def run(cmd, env=None):
                           stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
 
 
+def tail(result):
+    print("\n".join(result.stdout.splitlines()[-20:]))
+
+
 def failed(what, result):
     print(f"BASELINE {what}")
-    print("\n".join(result.stdout.splitlines()[-20:]))
+    tail(result)
 
 
 def unmutated_passes(mutations, build_dir, env):
@@ -73,6 +77,7 @@ def main():
             build = run(f"make -C {args.build} -j{os.cpu_count()}", env)
             if build.returncode != 0:
                 print(f"BROKEN   {m['name']}: does not build with the mutation")
+                tail(build)
                 survivors.append(m["name"])
                 continue
             test = run(m["test"], env)

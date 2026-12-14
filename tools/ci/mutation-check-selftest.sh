@@ -33,7 +33,7 @@ checks() {
 checks 0 "a mutation the test catches is killed" "c" "grep -q a $work/source" "KILLED   x" "1/1 mutations killed"
 checks 1 "a mutation the test misses survives" "c" "true" "SURVIVED x" "0/1 mutations killed"
 checks 1 "a mutation that does not build is broken, not killed" "(" "true" \
-    "BROKEN   x: does not build with the mutation" "0/1 mutations killed"
+    "BROKEN   x: does not build with the mutation" "0/1 mutations killed" "Error"
 checks 4 "a test that fails without the mutation stops the check" "c" "false" \
     "BASELINE test fails without any mutation: false"
 echo "(" >"$work/build/broken"
