@@ -671,3 +671,27 @@ fn a_read_canceled_while_lost_is_not_run_again() {
     wait_idle(&w);
     assert_eq!(mock.count("create"), 1);
 }
+
+#[test]
+fn a_canceled_item_waiting_behind_another_ends_at_once() {
+    let mock = Mock::new();
+    let w = worker(&mock);
+    let (tx, rx) = mpsc::channel();
+    let (go, wait) = mpsc::channel();
+    w.post(task(), blocking(&tx, wait, Ok(())));
+    assert_eq!(recv(&rx), Seen::Conn(1));
+    let queued = task();
+    let flag = Arc::clone(&queued.cancel);
+    let (qtx, qrx) = mpsc::channel();
+    w.post(queued, reporting(&qtx, Ok(())));
+    let (ktx, krx) = mpsc::channel();
+    w.post(task(), reporting(&ktx, Ok(())));
+    flag.store(true, Ordering::Release);
+    w.kick();
+    let ended = qrx.recv_timeout(Duration::from_secs(10));
+    let load = w.load();
+    go.send(()).unwrap();
+    assert_eq!(ended, Ok(Seen::Pending(ErrorName::Canceled)));
+    assert_eq!(load, 2, "the running item and the one not canceled stay");
+    assert_eq!(recv(&krx), Seen::Conn(1));
+}

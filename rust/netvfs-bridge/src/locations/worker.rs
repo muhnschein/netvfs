@@ -226,6 +226,13 @@ pub fn drops_connection(result: &Result<(), Status>) -> bool {
 struct Item<B: Backend> {
     task: TaskContext,
     work: Work<B>,
+    on_handle: bool,
+}
+
+/// The failure of work on a handle whose connection is gone.
+#[must_use]
+pub fn handle_gone() -> Status {
+    Status::new(ErrorName::ConnectionLost, "The connection of this handle was closed")
 }
 
 struct State<B: Backend> {
@@ -332,17 +339,39 @@ impl<B: Backend> Worker<B> {
 
     /// Queues `work` for `task`.
     pub fn post(&self, task: TaskContext, work: Work<B>) {
-        self.shared.lock().queue.push_back(Item { task, work });
+        self.enqueue(Item { task, work, on_handle: false });
+    }
+
+    /// Queues `work` on a read handle of this connection: it runs only on the connection the handle
+    /// was opened on, and gets [`handle_gone`] instead of a new connection once that one is gone.
+    pub fn post_on_handle(&self, task: TaskContext, work: Work<B>) {
+        self.enqueue(Item { task, work, on_handle: true });
+    }
+
+    fn enqueue(&self, item: Item<B>) {
+        self.shared.lock().queue.push_back(item);
         self.shared.wake.notify_all();
     }
 
-    /// Cancels the running item's backend call if its cancel flag is set (after the core set flags).
+    /// Cancels the running item's backend call if its cancel flag is set (after the core set flags),
+    /// and ends each queued item whose flag is set with `Canceled` on the calling thread.
     pub fn kick(&self) {
-        let state = self.shared.lock();
+        let mut state = self.shared.lock();
         if state.current.as_ref().is_some_and(|c| c.load(Ordering::Acquire))
             && let Some(cancel) = state.cancel.as_ref()
         {
             self.shared.backend.cancel(cancel);
+        }
+        let (gone, kept): (VecDeque<_>, VecDeque<_>) =
+            std::mem::take(&mut state.queue).into_iter().partition(|item| item.task.canceled());
+        state.queue = kept;
+        let idle = !gone.is_empty() && !state.running && state.queue.is_empty();
+        drop(state);
+        for item in gone {
+            drop((item.work)(Turn::failed(canceled())));
+        }
+        if idle {
+            self.shared.idle.raise();
         }
     }
 
@@ -449,15 +478,29 @@ impl<B: Backend> Local<B> {
         established.map(|()| false)
     }
 
+    fn existing(&mut self, shared: &Shared<B>) -> Result<bool, Status> {
+        let Some(conn) = self.conn.as_mut() else { return Err(handle_gone()) };
+        if shared.backend.alive(conn) {
+            return Ok(true);
+        }
+        self.reset(shared);
+        Err(handle_gone())
+    }
+
     fn turn(
         &mut self,
         (shared, spec, id): (&Shared<B>, &LocationSpec, WorkerId),
-        (task, stopping): (&TaskContext, bool),
+        (task, stopping, on_handle): (&TaskContext, bool, bool),
         work: Work<B>,
         retry: Option<&mut Option<Work<B>>>,
     ) -> (Result<(), Status>, bool) {
-        let ready =
-            if stopping || task.canceled() { Err(canceled()) } else { self.ensure(shared, spec, task) };
+        let ready = if stopping || task.canceled() {
+            Err(canceled())
+        } else if on_handle {
+            self.existing(shared)
+        } else {
+            self.ensure(shared, spec, task)
+        };
         let reused = matches!(ready, Ok(true));
         let established = ready.is_ok();
         let conn = match (ready, self.conn.as_mut()) {
@@ -516,12 +559,17 @@ fn run<B: Backend>(shared: &Shared<B>, spec: &LocationSpec, id: WorkerId) {
             (item, stopping)
         };
         let mut again = None;
-        let first = local.turn((shared, spec, id), (&item.task, stopping), item.work, Some(&mut again));
+        let first = local.turn(
+            (shared, spec, id),
+            (&item.task, stopping, item.on_handle),
+            item.work,
+            Some(&mut again),
+        );
         let outcome = match again {
             Some(work) => {
                 local.reset(shared);
                 let stopping = shared.lock().stopping;
-                local.turn((shared, spec, id), (&item.task, stopping), work, None)
+                local.turn((shared, spec, id), (&item.task, stopping, item.on_handle), work, None)
             }
             None => first,
         };
