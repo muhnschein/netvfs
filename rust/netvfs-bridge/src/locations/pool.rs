@@ -11,7 +11,7 @@
 
 use super::spec::LocationSpec;
 use super::state::{ConnectionState, Phase, StateSignal, StateTracker};
-use super::worker::{Backend, Turn, Work, Worker, WorkerId};
+use super::worker::{Backend, Turn, Work, Worker, WorkerId, handle_gone};
 use super::{TaskContext, canceled};
 use crate::Status;
 use netvfs_bridge_proto::limits::{POOL_PER_HOST, pool_size};
@@ -353,11 +353,8 @@ impl<B: Backend> PoolSet<B> {
     /// Queues `work` on the connection `worker` of location `id` (where its read handles live).
     pub fn submit_to(&mut self, id: &str, worker: WorkerId, task: TaskContext, work: Work<B>) {
         match self.get(id).and_then(|p| p.workers.iter().find(|w| w.id() == worker)) {
-            Some(w) => w.post(task, work),
-            None => drop(work(Turn::failed(Status::new(
-                ErrorName::ConnectionLost,
-                "The connection of this handle was closed",
-            )))),
+            Some(w) => w.post_on_handle(task, work),
+            None => drop(work(Turn::failed(handle_gone()))),
         }
     }
 
@@ -557,9 +554,11 @@ impl<B: Backend> PoolSet<B> {
         self.pools.iter().all(Pool::is_idle)
     }
 
-    /// Takes a slot on `host` for work outside the pools (a copy job).
+    /// Takes a slot on `host` for work outside the pools (a copy job), closing an idle pooled
+    /// connection to `host` first when every slot is taken.
     pub fn try_acquire_host(&mut self, host: &str) -> bool {
         self.hosts.try_acquire(host, 1)
+            || (self.evict_idle(host, usize::MAX) && self.hosts.try_acquire(host, 1))
     }
 
     /// Gives back a slot taken with [`PoolSet::try_acquire_host`].

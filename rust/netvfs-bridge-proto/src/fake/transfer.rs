@@ -4,7 +4,7 @@ use super::args::{CopyOpts, Disposition, TransferOpts, WalkOpts};
 use super::fail::Fail;
 use super::iface::Iface;
 use super::state::{JobFailure, Session, Shared};
-use super::tree::Tree;
+use super::tree::{Tree, below};
 use crate::access::{self, After};
 use crate::errors::ErrorName;
 use crate::limits::MAX_LIST_BATCH;
@@ -402,9 +402,8 @@ pub(super) async fn run_search(
             items.retain(|(_, e)| !folders_only || access::is_folder(e.kind, e.target_kind));
             items.retain(|(_, e)| String::from_utf8_lossy(&e.name).to_lowercase().contains(&needle));
             items.truncate(limit);
-            let below = if root.is_empty() { 0 } else { root.len().saturating_add(1) };
             for (path, _) in &mut items {
-                *path = path.get(below..).unwrap_or_default().to_vec();
+                *path = below(path, &root);
             }
             items
         });

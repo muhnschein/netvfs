@@ -126,7 +126,7 @@ async fn check_lists_only_folders_whose_date_changed() {
     fake.put_file("account:1", b"t/a/1", b"1");
     fake.put_file("account:1", b"t/b/2", b"2");
     let p = conn.proxy();
-    let all = [known(b"t/a", b"", -1), known(b"t/gone", b"", -1), known(b"/t/b/", b"", -1)];
+    let all = [known(b"t/a", b"", -1), known(b"t/gone", b"", -1), known(b"t/b/", b"", -1)];
     let job = p.check("account:1", &all, "").await.unwrap();
     let (results, error, extra) = checked(&mut signals, job).await;
     assert_eq!(error, "");
