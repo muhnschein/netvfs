@@ -186,8 +186,8 @@ bool ConsentStore::setConsent(const QString &id, const AppConsent &consent) cons
     if (!ConsumerInfo::isValidId(id))
         return false;
     QDir().mkpath(QFileInfo(m_path).absolutePath());
-    const std::unique_ptr<QTemporaryFile> copy = copyOf(m_path);
-    if (!copy || !writeConsent(copy->fileName(), id, consent) || !replaceWith(m_path, copy->fileName())) {
+    if (const std::unique_ptr<QTemporaryFile> copy = copyOf(m_path);
+        !copy || !writeConsent(copy->fileName(), id, consent) || !replaceWith(m_path, copy->fileName())) {
         qCWarning(lcNetVfsCore) << "Cannot store what" << id << "may do";
         return false;
     }
