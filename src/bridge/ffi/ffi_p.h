@@ -134,7 +134,7 @@ nvb_error *removeTree(nvb_conn *conn, nvb_bytes path, const nvb_progress *progre
 nvb_error *walk(nvb_conn *conn, nvb_bytes root, const nvb_walk_opts *opts, nvb_walk_visit_fn visit,
                 void *ctx) noexcept;
 nvb_error *copyAcross(nvb_conn *source, nvb_bytes sourcePath, nvb_conn *destination, nvb_bytes destinationPath,
-                      int32_t recursive, int32_t replace, const nvb_progress *progress) noexcept;
+                      const nvb_copy_opts *opts, const nvb_progress *progress) noexcept;
 nvb_discovery *discoveryNew(const nvb_discovery_hooks *hooks) noexcept;
 int32_t discoverySetRunning(nvb_discovery *d, int32_t on) noexcept;
 void discoveryFree(nvb_discovery *d) noexcept;

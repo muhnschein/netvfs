@@ -259,10 +259,24 @@
     "test": "dbus-run-session -- build/tests/unit/qml/descriptors/tst_qmldescriptors"
   },
   {
-    "name": "save error stays after reload",
+    "name": "#334 save error cleared by a reload",
     "file": "src/qml/accessmodel.cpp",
-    "search": "    m_saveFailed = false;\n    endResetModel();",
-    "replace": "    endResetModel();",
+    "search": "        m_consent.newAccounts = QStringLiteral(\"ask\");\n    endResetModel();",
+    "replace": "        m_consent.newAccounts = QStringLiteral(\"ask\");\n    m_saveFailed = false;\n    endResetModel();",
+    "test": "dbus-run-session -- build/tests/unit/qml/descriptors/tst_qmldescriptors"
+  },
+  {
+    "name": "#334 save error kept for another app",
+    "file": "src/qml/accessmodel.cpp",
+    "search": "    m_consumer.id = id;\n    m_saveFailed = false;\n",
+    "replace": "    m_consumer.id = id;\n",
+    "test": "dbus-run-session -- build/tests/unit/qml/descriptors/tst_qmldescriptors"
+  },
+  {
+    "name": "#334 save error kept for another store",
+    "file": "src/qml/accessmodel.cpp",
+    "search": "    m_storePath = path;\n    m_saveFailed = false;\n",
+    "replace": "    m_storePath = path;\n",
     "test": "dbus-run-session -- build/tests/unit/qml/descriptors/tst_qmldescriptors"
   },
   {
@@ -418,5 +432,47 @@
     "search": "        _setup.update(root.accountId, _params, _usingStoredSecret ? \"\" : _secret())\n",
     "replace": "        _busyPage.showBusy(\"Saving\")\n        _setup.update(root.accountId, _params, _usingStoredSecret ? \"\" : _secret())\n",
     "test": "dbus-run-session -- build/tests/unit/qml/module/tst_qmlmodule"
+  },
+  {
+    "name": "#334 New accounts box keeps a level that could not be saved",
+    "file": "src/qml/AccessComboBox.qml",
+    "search": "    onChoiceChanged: currentIndex = choices.indexOf(choice)\n",
+    "replace": "",
+    "test": "build/tests/unit/qml/combo/tst_qmlcombo"
+  },
+  {
+    "name": "#334 showing the stored level again counts as a pick",
+    "file": "src/qml/AccessComboBox.qml",
+    "search": "currentIndex < choices.length && choices[currentIndex] !== choice) {",
+    "replace": "currentIndex < choices.length) {",
+    "test": "build/tests/unit/qml/combo/tst_qmlcombo"
+  },
+  {
+    "name": "#333 settings page not re-read back from Update sign-in details",
+    "file": "src/qml/NetVfsSettingsPage.qml",
+    "search": "        if (status === PageStatus.Active) {\n            _backFromUpdate()\n",
+    "replace": "        if (status === PageStatus.Active) {\n",
+    "test": "build/tests/unit/qml/module/tst_qmlmodule"
+  },
+  {
+    "name": "#333 update flow not remembered",
+    "file": "src/qml/NetVfsSettingsPage.qml",
+    "search": "        _updating = true\n",
+    "replace": "",
+    "test": "build/tests/unit/qml/module/tst_qmlmodule"
+  },
+  {
+    "name": "#333 re-read uses the settings page's cached account values",
+    "file": "src/qml/NetVfsSettingsPage.qml",
+    "search": "_readStored(NetVfsAccounts.configuration(agent.accountId))",
+    "replace": "_readStored(account.configurationValues(\"\"))",
+    "test": "build/tests/unit/qml/module/tst_qmlmodule"
+  },
+  {
+    "name": "#333 stored configuration returns nothing",
+    "file": "src/qml/netvfshelpers.cpp",
+    "search": "        values.insert(key, account->value(key));\n",
+    "replace": "",
+    "test": "dbus-run-session -- build/tests/unit/qml/probe/tst_qmlprobe"
   }
 ]

@@ -524,6 +524,58 @@ private slots:
         QCOMPARE(server->fileData(S("src2/sub/g")), QByteArray("more"));
     }
 
+    void copyIntoItsOwnSubfolderThroughALinkIsRefused()
+    {
+        if (!localPluginAvailable())
+            QSKIP("libnetvfs-local.so is not built");
+        QTemporaryDir dir;
+        const QString root = dir.path();
+        QVERIFY(QDir(root).mkdir(S("a")));
+        QCOMPARE(runLocal(root, { S("touch"), S("a/f") }), 0);
+        QVERIFY(QFile::link(S("a"), dir.filePath(S("alias"))));
+        QCOMPARE(runLocal(root, { S("cp"), S("-r"), S("alias"), S("a/x") }), code(Error::InvalidName));
+        QVERIFY(!QFileInfo::exists(dir.filePath(S("a/x"))));
+        QVERIFY(QDir(root).mkdir(S("sub")));
+        QVERIFY(QFile::link(S("../a"), dir.filePath(S("sub/up"))));
+        QCOMPARE(runLocal(root, { S("cp"), S("-r"), S("sub/up"), S("a/z") }), code(Error::InvalidName));
+        QVERIFY(!QFileInfo::exists(dir.filePath(S("a/z"))));
+        QVERIFY(QFile::link(S("loop"), dir.filePath(S("loop"))));
+        QVERIFY(runLocal(root, { S("cp"), S("-r"), S("a"), S("loop/x") }) != 0);
+        QVERIFY(QFileInfo::exists(dir.filePath(S("a/f"))));
+
+        const QString url = S("file://") + root;
+        QVERIFY(QFile::link(dir.filePath(S("a")), dir.filePath(S("absolute"))));
+        QCOMPARE(runArgs({ S("--url"), url, S("cp"), S("-r"), S("absolute"), S("a/y") }), code(Error::InvalidName));
+        QVERIFY(!QFileInfo::exists(dir.filePath(S("a/y"))));
+        QCOMPARE(runArgs({ S("--url"), url, S("cp"), S("-r"), S("alias"), S("other") }), 0);
+        QVERIFY(QFileInfo::exists(dir.filePath(S("other/f"))));
+    }
+
+    void copyIntoItsOwnSubfolderAtTheSameUrlIsRefused()
+    {
+        if (!localPluginAvailable())
+            QSKIP("libnetvfs-local.so is not built");
+        QTemporaryDir dir;
+        const QString root = dir.path();
+        QVERIFY(QDir(root).mkdir(S("a")));
+        QVERIFY(QDir(root).mkdir(S("b")));
+        const QString url = S("file://") + root;
+        QCOMPARE(runArgs({ S("--url"), url, S("touch"), S("a/f") }), 0);
+        QCOMPARE(runArgs({ S("--url"), url, S("cp"), S("-r"), S("--to-url"), url, S("a"), S("a/x") }),
+                 code(Error::InvalidName));
+        QVERIFY(!QFileInfo::exists(dir.filePath(S("a/x"))));
+        QVERIFY(QFile::link(S("a"), dir.filePath(S("alias"))));
+        QCOMPARE(runArgs({ S("--url"), url, S("cp"), S("-r"), S("--to-url"), url, S("alias"), S("a/x") }),
+                 code(Error::InvalidName));
+        QVERIFY(!QFileInfo::exists(dir.filePath(S("a/x"))));
+        QCOMPARE(runArgs({ S("--url"), url, S("cp"), S("-r"), S("--to-url"), url, S("--to-host-key"), S("k"),
+                           S("a"), S("a/x") }),
+                 code(Error::InvalidName));
+        QVERIFY(!QFileInfo::exists(dir.filePath(S("a/x"))));
+        QCOMPARE(runArgs({ S("--url"), url, S("cp"), S("-r"), S("--to-url"), url + S("/b"), S("a"), S("x") }), 0);
+        QVERIFY(QFileInfo::exists(dir.filePath(S("b/x/f"))));
+    }
+
     void copyToOtherLocation()
     {
         if (!localPluginAvailable())

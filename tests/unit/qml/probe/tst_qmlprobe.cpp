@@ -8,6 +8,7 @@
 #include "secretsource.h"
 #include "../qmltestutil.h"
 
+#include <Accounts/Account>
 #include <Accounts/Manager>
 
 #include <QtCore/QMutexLocker>
@@ -20,7 +21,9 @@ using namespace NetVfs;
 using NetVfs::Test::AccountsFixture;
 using NetVfs::Test::FakeBackend;
 using NetVfs::Test::FakeServer;
+using NetVfsUi::Helpers;
 using NetVfsUi::NetVfsProbe;
+using NetVfsUi::StoredAccounts;
 
 namespace {
 const QByteArray KeyBlob("\x00\x00\x00\x0bssh-ed25519 server-key", 26);
@@ -421,6 +424,35 @@ private slots:
         QCOMPARE(probe.freeBytes(), Q_INT64_C(-1));
         probe.cancel();
         QCOMPARE(probe.state(), NetVfsProbe::State::Idle);
+    }
+
+    void storedAccountsReadWhatAnUpdateSaved()
+    {
+        const int accountId = createAccount(pinOf(KeyBlob));
+        {
+            Accounts::Manager writer;
+            Accounts::Account *account = writer.account(static_cast<Accounts::AccountId>(accountId));
+            QVERIFY(account);
+            account->setValue(QStringLiteral("netvfs/attention"), QStringLiteral("server-identity-changed"));
+            QVERIFY(account->syncAndBlock());
+        }
+        Helpers helpers;
+        StoredAccounts accounts;
+        QVariantMap stored = accounts.configuration(accountId);
+        QCOMPARE(stored.value(QStringLiteral("netvfs/fake/host_key")).toString(), pinOf(KeyBlob));
+        QCOMPARE(helpers.attentionState(stored), QStringLiteral("server-identity-changed"));
+
+        Accounts::Manager updater;
+        Accounts::Account *account = updater.account(static_cast<Accounts::AccountId>(accountId));
+        QVERIFY(account);
+        account->setValue(QStringLiteral("netvfs/fake/host_key"), pinOf(OtherBlob));
+        account->remove(QStringLiteral("netvfs/attention"));
+        QVERIFY(account->syncAndBlock());
+        stored = accounts.configuration(accountId);
+        QCOMPARE(stored.value(QStringLiteral("netvfs/fake/host_key")).toString(), pinOf(OtherBlob));
+        QCOMPARE(stored.value(QStringLiteral("netvfs/host")).toString(), QStringLiteral("server.example"));
+        QCOMPARE(helpers.attentionState(stored), QString());
+        QVERIFY(accounts.configuration(accountId + 1000).isEmpty());
     }
 
     void verifyAccountWithStoredSecret()

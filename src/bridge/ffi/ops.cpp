@@ -40,6 +40,17 @@ Ops::WalkOptions walkOptionsOf(const nvb_walk_opts *opts)
     return options;
 }
 
+Ops::CopyAcrossOptions copyOptionsOf(const nvb_copy_opts *opts)
+{
+    Ops::CopyAcrossOptions options;
+    if (!opts)
+        return options;
+    options.recursive = opts->recursive != 0;
+    options.mode = opts->replace ? RenameMode::Replace : RenameMode::NoReplace;
+    options.samePlace = opts->same_place != 0;
+    return options;
+}
+
 }
 nvb_error *removeTree(nvb_conn *conn, nvb_bytes path, const nvb_progress *progress, int64_t *files,
                       int64_t *dirs) noexcept
@@ -73,14 +84,12 @@ nvb_error *walk(nvb_conn *conn, nvb_bytes root, const nvb_walk_opts *opts, nvb_w
 }
 
 nvb_error *copyAcross(nvb_conn *source, nvb_bytes sourcePath, nvb_conn *destination, nvb_bytes destinationPath,
-                      int32_t recursive, int32_t replace, const nvb_progress *progress) noexcept
+                      const nvb_copy_opts *opts, const nvb_progress *progress) noexcept
 {
-    return guarded([source, sourcePath, destination, destinationPath, recursive, replace, progress]() {
+    return guarded([source, sourcePath, destination, destinationPath, opts, progress]() {
         Backend *from = backendOf(source);
         Backend *to = backendOf(destination);
-        Ops::CopyAcrossOptions options;
-        options.recursive = recursive != 0;
-        options.mode = replace ? RenameMode::Replace : RenameMode::NoReplace;
+        const Ops::CopyAcrossOptions options = copyOptionsOf(opts);
         ProgressAdapter adapter(progress);
         return Ops::copyAcross(from, toPath(sourcePath), to, toPath(destinationPath), options, &adapter);
     });

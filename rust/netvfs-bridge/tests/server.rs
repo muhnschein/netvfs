@@ -1248,6 +1248,12 @@ fn walk_remove_tree_copy_across(h: &Harness) {
             );
         }
         assert!(fake.file_data(b"/t/a/inner/b").is_none());
+        fake.add_symlink(b"/lnk", b"t");
+        for into in [ACCOUNT_LOC, "account:2"] {
+            let job = c.proxy().copy_across(ACCOUNT_LOC, b"/lnk", into, b"/t/a/x", &opts).await.unwrap();
+            assert_eq!(finished(&mut signals, job).await.0, "InvalidName");
+            assert!(!fake.exists(b"/t/a/x"));
+        }
         let job = c.proxy().copy_across(ACCOUNT_LOC, b"/t", "account:3", b"/t", &opts).await.unwrap();
         assert_eq!(finished(&mut signals, job).await.0, "AlreadyExists");
         let file_only = OptsBuilder::new().bool("recursive", false).build();

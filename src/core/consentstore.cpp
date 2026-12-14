@@ -5,10 +5,13 @@
 #include <QtCore/QDir>
 #include <QtCore/QFile>
 #include <QtCore/QFileInfo>
+#include <QtCore/QSaveFile>
 #include <QtCore/QSettings>
 #include <QtCore/QStandardPaths>
+#include <QtCore/QTemporaryFile>
 
 #include <algorithm>
+#include <memory>
 
 namespace NetVfs {
 
@@ -113,14 +116,57 @@ int accountIdOf(const QString &key)
     return ok && id > 0 && QString::number(id) == key ? id : 0;
 }
 
+std::unique_ptr<QTemporaryFile> copyOf(const QString &path)
+{
+    QFile original(path);
+    QByteArray bytes;
+    if (original.exists()) {
+        if (!original.open(QIODevice::ReadOnly))
+            return nullptr;
+        bytes = original.readAll();
+    }
+    auto copy = std::make_unique<QTemporaryFile>(QDir::tempPath() + QStringLiteral("/netvfs-consent-XXXXXX"));
+    if (!copy->open() || copy->write(bytes) != bytes.size() || !copy->flush())
+        return nullptr;
+    return copy;
+}
+
+bool replaceWith(const QString &path, const QString &copyPath)
+{
+    QFile copy(copyPath);
+    if (!copy.open(QIODevice::ReadOnly))
+        return false;
+    const QByteArray bytes = copy.readAll();
+    QSaveFile file(path);
+    return file.open(QIODevice::WriteOnly) && file.write(bytes) == bytes.size() && file.commit();
+}
+
+bool writeConsent(const QString &path, const QString &id, const AppConsent &consent)
+{
+    QSettings settings(path, QSettings::IniFormat);
+    settings.remove(QLatin1String(AccessGroup) + QLatin1Char('/') + id);
+    for (auto it = consent.accounts.cbegin(); it != consent.accounts.cend(); ++it) {
+        if (it.key() > 0 && isChoice(it.value()))
+            settings.setValue(QStringLiteral("%1/%2/%3").arg(QLatin1String(AccessGroup), id).arg(it.key()), it.value());
+    }
+    const QString key = QLatin1String(ConsentGroup) + QLatin1Char('/') + id;
+    if (consent.isDecided())
+        settings.setValue(key, consent.newAccounts);
+    else
+        settings.remove(key);
+    settings.sync();
+    return settings.status() == QSettings::NoError;
+}
+
 }
 
 AppConsent ConsentStore::consent(const QString &id) const
 {
     AppConsent result;
-    if (!ConsumerInfo::isValidId(id))
+    const std::unique_ptr<QTemporaryFile> copy = ConsumerInfo::isValidId(id) ? copyOf(m_path) : nullptr;
+    if (!copy)
         return result;
-    QSettings settings(m_path, QSettings::IniFormat);
+    QSettings settings(copy->fileName(), QSettings::IniFormat);
     if (const QString word = settings.value(QLatin1String(ConsentGroup) + QLatin1Char('/') + id).toString();
         word == QLatin1String("granted"))
         result.newAccounts = QStringLiteral("full");
@@ -140,19 +186,8 @@ bool ConsentStore::setConsent(const QString &id, const AppConsent &consent) cons
     if (!ConsumerInfo::isValidId(id))
         return false;
     QDir().mkpath(QFileInfo(m_path).absolutePath());
-    QSettings settings(m_path, QSettings::IniFormat);
-    settings.remove(QLatin1String(AccessGroup) + QLatin1Char('/') + id);
-    for (auto it = consent.accounts.cbegin(); it != consent.accounts.cend(); ++it) {
-        if (it.key() > 0 && isChoice(it.value()))
-            settings.setValue(QStringLiteral("%1/%2/%3").arg(QLatin1String(AccessGroup), id).arg(it.key()), it.value());
-    }
-    const QString key = QLatin1String(ConsentGroup) + QLatin1Char('/') + id;
-    if (consent.isDecided())
-        settings.setValue(key, consent.newAccounts);
-    else
-        settings.remove(key);
-    settings.sync();
-    if (settings.status() != QSettings::NoError) {
+    if (const std::unique_ptr<QTemporaryFile> copy = copyOf(m_path);
+        !copy || !writeConsent(copy->fileName(), id, consent) || !replaceWith(m_path, copy->fileName())) {
         qCWarning(lcNetVfsCore) << "Cannot store what" << id << "may do";
         return false;
     }

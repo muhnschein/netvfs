@@ -80,6 +80,9 @@ public:
         qmlRegisterSingletonType<NetVfsUi::Helpers>(uri, 1, 0, "NetVfsHelpers", [](QQmlEngine *, QJSEngine *) -> QObject * {
             return std::make_unique<NetVfsUi::Helpers>().release();
         });
+        qmlRegisterSingletonType<NetVfsUi::StoredAccounts>(uri, 1, 0, "NetVfsAccounts", [](QQmlEngine *, QJSEngine *) -> QObject * {
+            return std::make_unique<NetVfsUi::StoredAccounts>().release();
+        });
         qmlRegisterSingletonType<NetVfsUi::InputRules>(uri, 1, 0, "NetVfsInput", [](QQmlEngine *, QJSEngine *) -> QObject * {
             return std::make_unique<NetVfsUi::InputRules>().release();
         });
