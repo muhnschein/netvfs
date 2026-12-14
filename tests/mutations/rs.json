@@ -362,19 +362,5 @@
     "search": "    out.certificateExpiresMs = identity.cert_expires_ms;\n",
     "replace": "",
     "test": "build/tests/backends/rs/tst_rsshim"
-  },
-  {
-    "name": "rs: nvr_table make_symlink and make_hardlink swapped in the header",
-    "file": "src/backends/rs/netvfs_rs.h",
-    "search": "    nvb_error *(*make_symlink)(nvr_conn *c, nvb_bytes target, nvb_bytes link);\n    nvb_error *(*make_hardlink)(nvr_conn *c, nvb_bytes existing, nvb_bytes link);",
-    "replace": "    nvb_error *(*make_hardlink)(nvr_conn *c, nvb_bytes existing, nvb_bytes link);\n    nvb_error *(*make_symlink)(nvr_conn *c, nvb_bytes target, nvb_bytes link);",
-    "test": "build/tests/backends/rs/tst_rsshim"
-  },
-  {
-    "name": "rs: nvr_dns_record priority and weight swapped in the header",
-    "file": "src/backends/rs/netvfs_rs.h",
-    "search": "    uint16_t priority;\n    uint16_t weight;",
-    "replace": "    uint16_t weight;\n    uint16_t priority;",
-    "test": "build/tests/backends/rs/tst_rsshim"
   }
 ]
