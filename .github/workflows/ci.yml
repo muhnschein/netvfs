@@ -85,6 +85,7 @@ jobs:
       - run: ./tools/ci/changes-selftest.sh
       - run: ./tools/ci/codeql-query-tests-selftest.sh
       - run: ./tools/ci/mutation-lists-selftest.sh
+      - run: ./tools/ci/mutation-check-selftest.sh
       - run: ./tools/ci/mutation-group-selftest.sh
       - run: ./tools/ci/mutation-proof-selftest.sh
       - run: ./tools/ci/rust-fuzz-selftest.sh
