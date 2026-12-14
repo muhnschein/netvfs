@@ -153,6 +153,7 @@ pub struct NvbFfi {
         NvbBytes,
         i32,
         i32,
+        i32,
         *const NvbProgress,
     ) -> *mut NvbError,
     /// `Discovery`; Qt thread.

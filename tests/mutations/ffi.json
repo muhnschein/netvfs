@@ -187,5 +187,12 @@
     "search": "    return guardedValue<int32_t>(0, [conn]()",
     "replace": "    return guardedValue<int32_t>(1, [conn]()",
     "test": "build/tests/bridge/ffi/tst_bridgeffi"
+  },
+  {
+    "name": "#330 bridge FFI drops the same-place flag",
+    "file": "src/bridge/ffi/ops.cpp",
+    "search": "        options.samePlace = samePlace != 0;\n",
+    "replace": "",
+    "test": "cd rust && NETVFS_BRIDGE_FFI=$PWD/../build/lib/netvfs/libnetvfs-bridge-ffi.so NETVFS_BRIDGE_FFI_FAKE=$PWD/../build/lib/libnetvfs-bridge-ffi-fake.so NETVFS_BACKEND_PATH=$PWD/../build/lib/netvfs/test-backends NETVFS_RS_LIB=$PWD/../build/rust-target/rs-test/libnetvfs_rs.so cargo test --locked -q -p netvfs-bridge --features testing --test ffi"
   }
 ]

@@ -263,6 +263,15 @@ private slots:
         QVERIFY(code.contains(QStringLiteral("credentialsUpdater.pushCredentialsUpdatePage(agent.accountId)")));
     }
 
+    void settingsRereadTheAccountBackFromTheUpdate()
+    {
+        const QString code = codeOf(SourceDir + QStringLiteral("/src/qml/NetVfsSettingsPage.qml"));
+        QVERIFY(code.contains(QStringLiteral("_updating = true\n        credentialsUpdater.pushCredentialsUpdatePage(")));
+        QVERIFY(code.contains(QStringLiteral(
+            "if (status === PageStatus.Active) {\n            _backFromUpdate()")));
+        QVERIFY(code.contains(QStringLiteral("_readStored(NetVfsHelpers.storedConfiguration(agent.accountId))")));
+    }
+
     void qmllintAccepts_data()
     {
         QTest::addColumn<QString>("file");

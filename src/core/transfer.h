@@ -28,7 +28,8 @@ struct TransferPolicy {
 // "<final>" with policy.commitMode. Without tempName or resume the temporary "<final>.partial" is
 // created new, never replaced: when it exists, "<final>.<random>.partial" is created instead.
 // Temporary removed (best effort) on failure, except canceled or failed resumable upload, which
-// keeps it. `size` -1: unknown, free-space check skipped.
+// keeps it. After a cancel the removal gets 1 s, then is canceled too. `size` -1: unknown,
+// free-space check skipped.
 NETVFS_EXPORT Result upload(Backend *backend, QIODevice *source, qint64 size,
                             const QString &finalPath, Progress *progress = nullptr,
                             const TransferPolicy &policy = TransferPolicy());
@@ -36,8 +37,8 @@ NETVFS_EXPORT Result uploadFile(Backend *backend, const QString &localPath,
                                 const QString &finalPath, Progress *progress = nullptr,
                                 const TransferPolicy &policy = TransferPolicy());
 
-// Download to "<local>.partial", flush, size check, rename to "<local>" (replacing). The .partial is
-// removed on failure.
+// Download to "<local>.partial" created new (taken: "<local>.<random>.partial"), flush, size check,
+// rename to "<local>" (replacing). That temporary is removed on failure.
 NETVFS_EXPORT Result downloadFile(Backend *backend, const QString &remotePath,
                                   const QString &localPath, Progress *progress = nullptr);
 

@@ -9,10 +9,16 @@
 #include <QtCore/QUuid>
 
 #include <cerrno>
+#include <chrono>
+#include <condition_variable>
 #include <cstdio>
 #include <cstring>
 #include <memory>
+#include <mutex>
+#include <system_error>
+#include <thread>
 
+#include <fcntl.h>
 #include <unistd.h>
 
 namespace NetVfs::Transfer {
@@ -49,10 +55,59 @@ void logRemovalFailure(const char *what, const Result &r)
     qCDebug(lcNetVfsCore) << r.message();
 }
 
+constexpr std::chrono::seconds CleanupBudget(1);
+
+class CancelLater
+{
+public:
+    explicit CancelLater(Backend *backend) : m_backend(backend) {}
+    CancelLater(const CancelLater &) = delete;
+    CancelLater &operator=(const CancelLater &) = delete;
+    ~CancelLater()
+    {
+        {
+            std::lock_guard<std::mutex> lock(m_mutex);
+            m_finished = true;
+        }
+        m_wake.notify_all();
+        if (m_thread.joinable())
+            m_thread.join();
+    }
+
+    bool start()
+    {
+        try {
+            m_thread = std::thread([this] { run(); });
+        } catch (const std::system_error &) {
+            return false;
+        }
+        return true;
+    }
+
+private:
+    void run()
+    {
+        std::unique_lock<std::mutex> lock(m_mutex);
+        if (!m_wake.wait_for(lock, CleanupBudget, [this] { return m_finished; }))
+            m_backend->cancel();
+    }
+
+    Backend *m_backend;
+    std::mutex m_mutex;
+    std::condition_variable m_wake;
+    bool m_finished = false;
+    std::thread m_thread;
+};
+
 void removeQuietly(Backend *backend, const QString &path, const Result &cause)
 {
-    if (cause.error() == Error::Canceled)
+    std::unique_ptr<CancelLater> budget;
+    if (cause.error() == Error::Canceled) {
         backend->resetCancel();
+        budget = std::make_unique<CancelLater>(backend);
+        if (!budget->start())
+            return;
+    }
     if (const Result r = backend->removeFile(path); !r.ok() && r.error() != Error::NotFound)
         logRemovalFailure("partial file", r);
 }
@@ -74,6 +129,11 @@ QString uniquePartName(const QString &target)
 {
     const QByteArray tag = QUuid::createUuid().toRfc4122().left(4).toHex();
     return target + QLatin1Char('.') + QString::fromLatin1(tag) + QStringLiteral(".partial");
+}
+
+int createNew(const QString &path)
+{
+    return ::open(QFile::encodeName(path).constData(), O_WRONLY | O_CREAT | O_EXCL | O_CLOEXEC, 0666);
 }
 
 QString temporaryPath(const QString &target, const TransferPolicy &policy)
@@ -291,10 +351,22 @@ Result downloadFile(Backend *backend, const QString &remotePath, const QString &
     if (entry.isDir())
         return Result(Error::IsADirectory, QStringLiteral("%1 is a directory").arg(source));
 
-    const QString part = partName(localPath);
-    QFile file(part);
-    if (!file.open(QIODevice::WriteOnly | QIODevice::Truncate))
+    QString part = partName(localPath);
+    int fd = createNew(part);
+    if (fd < 0 && errno == EEXIST) {
+        part = uniquePartName(localPath);
+        fd = createNew(part);
+    }
+    if (fd < 0) {
+        return Result(Error::PermissionDenied,
+                      QStringLiteral("Cannot write %1: %2").arg(part, QString::fromLocal8Bit(std::strerror(errno))));
+    }
+    QFile file;
+    if (!file.open(fd, QIODevice::WriteOnly, QFileDevice::AutoCloseHandle)) {
+        ::close(fd);
+        QFile::remove(part);
         return Result(Error::PermissionDenied, QStringLiteral("Cannot write %1: %2").arg(part, file.errorString()));
+    }
 
     r = backend->download(source, &file, DownloadOptions(), progress);
     if (r.ok() && (!file.flush() || ::fsync(file.handle()) != 0))

@@ -272,7 +272,7 @@ typedef struct nvb_ffi {
                        nvb_walk_visit_fn visit, void *ctx);
     nvb_error *(*copy_across)(nvb_conn *source, nvb_bytes source_path,
                               nvb_conn *destination, nvb_bytes destination_path,
-                              int32_t recursive, int32_t replace,
+                              int32_t recursive, int32_t replace, int32_t same_place,
                               const nvb_progress *progress);
 
     nvb_discovery *(*discovery_new)(const nvb_discovery_hooks *hooks);

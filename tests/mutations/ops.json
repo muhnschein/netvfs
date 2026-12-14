@@ -278,5 +278,47 @@
     "search": "    if (!visitor.result().ok())\n        return visitor.result();\n    if (r.ok() && visitor.skipped() > 0)",
     "replace": "    if (visitor.skipped() > 0)\n        return skippedResult(visitor.skipped());\n    if (!visitor.result().ok())",
     "test": "timeout 120 build/tests/unit/ops/tst_ops"
+  },
+  {
+    "name": "#330 folder copied into itself at the same place",
+    "file": "src/core/ops.cpp",
+    "search": "    if (options.samePlace\n        && holds(",
+    "replace": "    if (false\n        && holds(",
+    "test": "build/tests/unit/cli/tst_cli"
+  },
+  {
+    "name": "#330 links not resolved before the into-itself check",
+    "file": "src/core/ops.cpp",
+    "search": "            current = resolvedPath(backend, link.startsWith(QLatin1Char('/')) ? link : Paths::join(current, link), hops);",
+    "replace": "            current = candidate;",
+    "test": "build/tests/unit/cli/tst_cli"
+  },
+  {
+    "name": "#330 relative link resolved from the base, not its folder",
+    "file": "src/core/ops.cpp",
+    "search": "link.startsWith(QLatin1Char('/')) ? link : Paths::join(current, link), hops);",
+    "replace": "link, hops);",
+    "test": "build/tests/unit/cli/tst_cli"
+  },
+  {
+    "name": "#330 absolute link joined to its folder",
+    "file": "src/core/ops.cpp",
+    "search": "link.startsWith(QLatin1Char('/')) ? link : Paths::join(current, link), hops);",
+    "replace": "Paths::join(current, link), hops);",
+    "test": "build/tests/unit/cli/tst_cli"
+  },
+  {
+    "name": "#330 '..' in a link target ignored",
+    "file": "src/core/ops.cpp",
+    "search": "        if (part == QLatin1String(\"..\")) {\n            current = resolveTarget(current, part);\n            continue;\n        }\n        const QString candidate = Paths::join(current, part);\n        Entry entry;\n        QString link;",
+    "replace": "        if (part == QLatin1String(\"..\")) {\n            continue;\n        }\n        const QString candidate = Paths::join(current, part);\n        Entry entry;\n        QString link;",
+    "test": "build/tests/unit/cli/tst_cli"
+  },
+  {
+    "name": "#330 destination below the source not seen as inside it",
+    "file": "src/core/ops.cpp",
+    "search": "    const QString prefix = folder.endsWith(QLatin1Char('/')) ? folder : folder + QLatin1Char('/');\n    return path.startsWith(prefix);\n}\n\nResult copyTree(",
+    "replace": "    const QString prefix = folder.endsWith(QLatin1Char('/')) ? folder : folder + QLatin1Char('/');\n    return path == prefix;\n}\n\nResult copyTree(",
+    "test": "build/tests/unit/cli/tst_cli"
   }
 ]

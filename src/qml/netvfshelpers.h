@@ -79,6 +79,7 @@ public:
     Q_INVOKABLE QVariantMap credentialsLabelSettings(const QVariantMap &params) const;
     Q_INVOKABLE QVariantMap updateSettings(const QVariantMap &params) const;
 
+    Q_INVOKABLE QVariantMap storedConfiguration(int accountId) const;
     Q_INVOKABLE QString attentionState(const QVariantMap &configuration) const;
     Q_INVOKABLE QString attentionText(const QString &state) const;
 

@@ -870,15 +870,22 @@ fn copy_across_two_conns(env: &Env) {
     let mut source = connected(env);
     let mut destination = connected(env);
     let mut ticks = Ticks::default();
-    source.copy_across(b"/src/big", &mut destination, b"/dst/big", (false, false), Some(&mut ticks)).unwrap();
+    source
+        .copy_across(b"/src/big", &mut destination, b"/dst/big", (false, false, false), Some(&mut ticks))
+        .unwrap();
     assert_eq!(f.file_data(b"/dst/big").unwrap(), data);
     assert_ne!(ticks.updates.len(), 0);
-    let again = source.copy_across(b"/src/big", &mut destination, b"/dst/big", (false, false), None);
+    let again = source.copy_across(b"/src/big", &mut destination, b"/dst/big", (false, false, false), None);
     assert_eq!(name_of(&again), Some(ErrorName::AlreadyExists));
-    source.copy_across(b"/src/big", &mut destination, b"/dst/big", (false, true), None).unwrap();
-    source.copy_across(b"/src/tree", &mut destination, b"/dst/tree", (true, false), None).unwrap();
+    source.copy_across(b"/src/big", &mut destination, b"/dst/big", (false, true, false), None).unwrap();
+    source.copy_across(b"/src/tree", &mut destination, b"/dst/tree", (true, false, false), None).unwrap();
     assert!(f.exists(b"/dst/tree/a"));
     assert_eq!(source.read_link(b"/src/link").unwrap(), b"big");
+    f.add_symlink(b"/alias", b"src/tree");
+    let into_itself =
+        source.copy_across(b"/alias", &mut destination, b"/src/tree/x", (true, false, true), None);
+    assert_eq!(name_of(&into_itself), Some(ErrorName::InvalidName));
+    assert!(!f.exists(b"/src/tree/x"));
 }
 
 fn url_parse_format(env: &Env) {

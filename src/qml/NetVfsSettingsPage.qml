@@ -14,6 +14,7 @@ Page {
     property bool _loaded
     property bool _saving
     property bool _testAfterSave
+    property bool _updating
     property var _params: ({ "options": {} })
     property string _attention
     property string _storedBackupsPath
@@ -56,14 +57,17 @@ Page {
         return options[key] !== undefined ? String(options[key]) : ""
     }
 
+    function _readStored(values) {
+        _params = NetVfsHelpers.paramsFromConfiguration(provider, values)
+        _attention = NetVfsHelpers.attentionState(values)
+    }
+
     function _load() {
-        var values = account.configurationValues("")
         var backupValues = account.configurationValues(_backupService)
         var filesValues = account.configurationValues(_filesService)
         var storedPath = backupValues[NetVfsHelpers.backupsPathKey]
         var storedRoot = filesValues[NetVfsHelpers.filesRootKey]
-        _params = NetVfsHelpers.paramsFromConfiguration(provider, values)
-        _attention = NetVfsHelpers.attentionState(values)
+        _readStored(account.configurationValues(""))
         _storedBackupsPath = storedPath ? String(storedPath) : NetVfsHelpers.defaultBackupsPath
         _storedFilesRoot = storedRoot ? String(storedRoot) : ""
         _storedBackup = _offersBackup && account.enabled && account.isEnabledWithService(_backupService)
@@ -164,7 +168,22 @@ Page {
 
     function _updateCredentials() {
         save(false)
+        _updating = true
         credentialsUpdater.pushCredentialsUpdatePage(agent.accountId)
+    }
+
+    function _backFromUpdate() {
+        if (!_updating || !_loaded) {
+            return
+        }
+        _updating = false
+        _readStored(NetVfsHelpers.storedConfiguration(agent.accountId))
+        if (_testState !== "running") {
+            _testState = ""
+            _testText = ""
+            _testDetail = ""
+            _testOffersUpdate = false
+        }
     }
 
     function _testService() {
@@ -225,7 +244,9 @@ Page {
     }
 
     onStatusChanged: {
-        if (status !== PageStatus.Active) {
+        if (status === PageStatus.Active) {
+            _backFromUpdate()
+        } else {
             testReveal.cancel()
         }
     }

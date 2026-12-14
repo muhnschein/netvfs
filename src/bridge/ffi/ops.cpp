@@ -73,14 +73,15 @@ nvb_error *walk(nvb_conn *conn, nvb_bytes root, const nvb_walk_opts *opts, nvb_w
 }
 
 nvb_error *copyAcross(nvb_conn *source, nvb_bytes sourcePath, nvb_conn *destination, nvb_bytes destinationPath,
-                      int32_t recursive, int32_t replace, const nvb_progress *progress) noexcept
+                      int32_t recursive, int32_t replace, int32_t samePlace, const nvb_progress *progress) noexcept
 {
-    return guarded([source, sourcePath, destination, destinationPath, recursive, replace, progress]() {
+    return guarded([source, sourcePath, destination, destinationPath, recursive, replace, samePlace, progress]() {
         Backend *from = backendOf(source);
         Backend *to = backendOf(destination);
         Ops::CopyAcrossOptions options;
         options.recursive = recursive != 0;
         options.mode = replace ? RenameMode::Replace : RenameMode::NoReplace;
+        options.samePlace = samePlace != 0;
         ProgressAdapter adapter(progress);
         return Ops::copyAcross(from, toPath(sourcePath), to, toPath(destinationPath), options, &adapter);
     });

@@ -778,7 +778,7 @@ impl Conn {
         source_path: &[u8],
         destination: &mut Self,
         destination_path: &[u8],
-        (recursive, replace): (bool, bool),
+        (recursive, replace, same_place): (bool, bool, bool),
         progress: Option<&mut dyn Progress>,
     ) -> Result<(), Status> {
         let source = self.core.ready()?;
@@ -795,6 +795,7 @@ impl Conn {
                 destination_path,
                 i32::from(recursive),
                 i32::from(replace),
+                i32::from(same_place),
                 opt_ptr(raw_progress.as_ref()),
             )
         };

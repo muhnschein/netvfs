@@ -346,6 +346,49 @@ private slots:
         QCOMPARE(file.readAll(), pattern(10));
     }
 
+    void downloadLeavesAnExistingPartialFileAlone()
+    {
+        QTemporaryDir dir;
+        const QString local = dir.filePath(QStringLiteral("restore.tar"));
+        QFile mine(Transfer::partName(local));
+        QVERIFY(mine.open(QIODevice::WriteOnly));
+        mine.write("mine");
+        mine.close();
+        server->addFile(QStringLiteral("dir/b.tar"), pattern(10));
+        QVERIFY(Transfer::downloadFile(backend.data(), QStringLiteral("dir/b.tar"), local).ok());
+        QFile file(local);
+        QVERIFY(file.open(QIODevice::ReadOnly));
+        QCOMPARE(file.readAll(), pattern(10));
+        file.close();
+
+        server->failOps.insert(QStringLiteral("download"), Result(Error::Timeout));
+        QCOMPARE(Transfer::downloadFile(backend.data(), QStringLiteral("dir/b.tar"), local).error(), Error::Timeout);
+        QVERIFY(mine.open(QIODevice::ReadOnly));
+        QCOMPARE(mine.readAll(), QByteArray("mine"));
+        QCOMPARE(QDir(dir.path()).entryList(QDir::Files | QDir::Hidden),
+                 QStringList({ QStringLiteral("restore.tar"), QStringLiteral("restore.tar.partial") }));
+    }
+
+    void downloadNeverWritesThroughALinkNamedLikeItsPartialFile()
+    {
+        QTemporaryDir dir;
+        const QString local = dir.filePath(QStringLiteral("restore.tar"));
+        const QString elsewhere = dir.filePath(QStringLiteral("elsewhere"));
+        QFile kept(elsewhere);
+        QVERIFY(kept.open(QIODevice::WriteOnly));
+        kept.write("kept");
+        kept.close();
+        QVERIFY(QFile::link(elsewhere, Transfer::partName(local)));
+        server->addFile(QStringLiteral("dir/b.tar"), pattern(10));
+        QVERIFY(Transfer::downloadFile(backend.data(), QStringLiteral("dir/b.tar"), local).ok());
+        QVERIFY(kept.open(QIODevice::ReadOnly));
+        QCOMPARE(kept.readAll(), QByteArray("kept"));
+        QVERIFY(QFileInfo(Transfer::partName(local)).isSymLink());
+        QFile file(local);
+        QVERIFY(file.open(QIODevice::ReadOnly));
+        QCOMPARE(file.readAll(), pattern(10));
+    }
+
     void downloadFailures()
     {
         QTemporaryDir dir;

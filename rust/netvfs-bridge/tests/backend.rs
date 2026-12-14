@@ -874,7 +874,7 @@ fn copy_jobs_use_two_connections(env: &Env) {
             src,
             dst,
             task,
-            Box::new(|from, to| from.copy_across(b"/src", to, b"/dst", (true, false), None)),
+            Box::new(|from, to| from.copy_across(b"/src", to, b"/dst", (true, false, false), None)),
         )
         .unwrap();
     wait_until("the copy", || rig.core.seen.lock().unwrap().iter().any(|s| matches!(s, Seen::CopyDone(..))));
