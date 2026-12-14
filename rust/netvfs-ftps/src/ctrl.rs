@@ -4,7 +4,7 @@
 
 use crate::reply::{self, Reply, lost};
 use netvfs_tls::{Client as Tls, TlsStream};
-use netvfs_vfs::{CancelToken, ErrorName, Status};
+use netvfs_vfs::{CancelToken, ErrorName, Status, Zeroizing};
 use std::net::SocketAddr;
 use std::pin::Pin;
 use std::task::{Context, Poll, Waker};
@@ -52,7 +52,7 @@ async fn timed<T>(
 }
 
 async fn send(w: &mut (impl AsyncWrite + Unpin), line: &[u8]) -> Result<(), Status> {
-    let mut out = Vec::with_capacity(line.len().saturating_add(2));
+    let mut out = Zeroizing::new(Vec::with_capacity(line.len().saturating_add(2)));
     out.extend_from_slice(line);
     out.extend_from_slice(b"\r\n");
     w.write_all(&out).await.map_err(|e| lost(&e.to_string()))?;
@@ -102,24 +102,28 @@ impl Session {
     /// # Errors
     /// Network and TLS errors; `SecurityPolicy` when the server refuses `AUTH TLS`.
     pub async fn open(tls: Tls, target: Target) -> Result<Self, Status> {
-        let addrs = netvfs_tls::resolve(&target.host, target.port).await?;
-        let tcp = netvfs_tls::connect_tcp(&addrs, target.connect_timeout).await?;
-        let peer = tcp.peer_addr().map_err(|e| lost(&e.to_string()))?;
-        let mut plain = BufReader::new(tcp);
-        timed(target.request_timeout, "greeting", greeting(&mut plain)).await?;
-        send(plain.get_mut(), b"AUTH TLS").await?;
-        let auth = timed(target.request_timeout, "AUTH TLS", reply::read(&mut plain)).await?;
-        if auth.code != 234 {
-            return Err(Status::new(ErrorName::SecurityPolicy, "The server does not offer FTP over TLS")
-                .with_detail(auth.text()));
-        }
-        if !plain.buffer().is_empty() {
-            return Err(Status::new(
-                ErrorName::ProtocolError,
-                "The server sent data before the TLS handshake",
-            ));
-        }
-        let stream = tls.handshake(plain.into_inner(), target.connect_timeout).await?;
+        let limit = target.connect_timeout;
+        let (stream, peer) = timed(limit, "connecting", async {
+            let addrs = netvfs_tls::resolve(&target.host, target.port).await?;
+            let tcp = netvfs_tls::connect_tcp(&addrs, limit).await?;
+            let peer = tcp.peer_addr().map_err(|e| lost(&e.to_string()))?;
+            let mut plain = BufReader::new(tcp);
+            greeting(&mut plain).await?;
+            send(plain.get_mut(), b"AUTH TLS").await?;
+            let auth = reply::read(&mut plain).await?;
+            if auth.code != 234 {
+                return Err(Status::new(ErrorName::SecurityPolicy, "The server does not offer FTP over TLS")
+                    .with_detail(auth.text()));
+            }
+            if !plain.buffer().is_empty() {
+                return Err(Status::new(
+                    ErrorName::ProtocolError,
+                    "The server sent data before the TLS handshake",
+                ));
+            }
+            Ok((tls.handshake(plain.into_inner(), limit).await?, peer))
+        })
+        .await?;
         Ok(Self {
             ctrl: BufReader::new(stream),
             tls,

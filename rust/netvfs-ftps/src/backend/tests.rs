@@ -790,6 +790,51 @@ async fn unreachable_servers() {
     assert_eq!(e.name, ErrorName::NetworkUnreachable);
 }
 
+async fn connect_to_a_server_that_says(said: &'static [u8]) -> Status {
+    let silent = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let port = silent.local_addr().unwrap().port();
+    let held = tokio::spawn(async move {
+        let (mut conn, _) = silent.accept().await.unwrap();
+        tokio::io::AsyncWriteExt::write_all(&mut conn, said).await.unwrap();
+        std::future::pending::<()>().await;
+        drop(conn);
+    });
+    let p = Params {
+        provider: "ftps".into(),
+        host: "127.0.0.1".into(),
+        port: i32::from(port),
+        username: USER.into(),
+        connect_timeout_ms: 200,
+        request_timeout_ms: 600_000,
+        ..Params::default()
+    };
+    let mut f = Ftps::with_anchors(anchors());
+    let e = tokio::time::timeout(Duration::from_secs(30), f.connect(&p, &CancelToken::new()))
+        .await
+        .expect("connect outlived its 200 ms connect timeout")
+        .unwrap_err();
+    held.abort();
+    e
+}
+
+#[tokio::test]
+async fn a_server_that_never_greets_fails_within_the_connect_timeout() {
+    let e = connect_to_a_server_that_says(b"").await;
+    assert_eq!(
+        (e.name, e.message.as_str()),
+        (ErrorName::Timeout, "The server did not answer in time (connecting)")
+    );
+}
+
+#[tokio::test]
+async fn a_server_that_never_answers_auth_tls_fails_within_the_connect_timeout() {
+    let e = connect_to_a_server_that_says(b"220 ready\r\n").await;
+    assert_eq!(
+        (e.name, e.message.as_str()),
+        (ErrorName::Timeout, "The server did not answer in time (connecting)")
+    );
+}
+
 #[tokio::test]
 async fn odd_sign_ins() {
     let fake = Fake::start(Cert::Trusted).await;
