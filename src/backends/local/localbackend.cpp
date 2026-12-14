@@ -150,10 +150,26 @@ Result renameNoReplace(const QByteArray &from, const QByteArray &to, bool isDir,
     return isDir ? renameChecked(from, to) : renameLinked(from, to);
 }
 
+QByteArray lastComponent(const QByteArray &native)
+{
+    return native.mid(native.lastIndexOf('/') + 1);
+}
+
+bool sameFolder(const QByteArray &from, const QByteArray &to)
+{
+    NativeStat fromFolder;
+    NativeStat toFolder;
+    return statAt(AT_FDCWD, parentOf(from), true, &fromFolder) == 0
+        && statAt(AT_FDCWD, parentOf(to), true, &toFolder) == 0 && fromFolder.sameFile(toFolder);
+}
+
 Result renameSameFile(const QByteArray &from, const QByteArray &to, RenameMode mode)
 {
     if (from == to)
         return Result::success();
+    if (sameFolder(from, to)
+        && Names::decode(lastComponent(from)).compare(Names::decode(lastComponent(to)), Qt::CaseInsensitive) == 0)
+        return plainRename(from, to);
     if (Names::decode(from).compare(Names::decode(to), Qt::CaseInsensitive) == 0)
         return plainRename(from, to);
     if (mode == RenameMode::NoReplace)
