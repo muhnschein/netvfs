@@ -432,96 +432,204 @@ mod layout {
     use std::mem::{align_of, offset_of, size_of};
 
     #[test]
-    fn plain_structs() {
+    fn value_types_are_where_gcc_puts_them() {
         assert_eq!((size_of::<NvbBytes>(), align_of::<NvbBytes>()), (16, 8));
-        assert_eq!(size_of::<NvbError>(), 56);
-        assert_eq!(size_of::<NvbBlob>(), 16);
-        assert_eq!(size_of::<NvbValue>(), 48);
+        assert_eq!([offset_of!(NvbBytes, ptr), offset_of!(NvbBytes, len)], [0, 8]);
+        assert_eq!((size_of::<NvbError>(), align_of::<NvbError>()), (56, 8));
         assert_eq!(
-            (offset_of!(NvbValue, number), offset_of!(NvbValue, bytes), offset_of!(NvbValue, items)),
-            (8, 16, 32)
+            [
+                offset_of!(NvbError, name),
+                offset_of!(NvbError, message),
+                offset_of!(NvbError, detail),
+                offset_of!(NvbError, retry_after_ms)
+            ],
+            [0, 16, 32, 48]
         );
-        assert_eq!(offset_of!(NvbValue, n_items), 40);
-        assert_eq!((size_of::<NvbKv>(), offset_of!(NvbKv, value)), (64, 16));
-        assert_eq!(size_of::<NvbParams>(), 80);
-        assert_eq!((offset_of!(NvbParams, port), offset_of!(NvbParams, username)), (32, 40));
-        assert_eq!((offset_of!(NvbParams, options), offset_of!(NvbParams, n_options)), (56, 64));
+        assert_eq!((size_of::<NvbBlob>(), align_of::<NvbBlob>()), (16, 8));
+        assert_eq!([offset_of!(NvbBlob, data)], [0]);
+        assert_eq!((size_of::<NvbValue>(), align_of::<NvbValue>()), (48, 8));
         assert_eq!(
-            (offset_of!(NvbParams, connect_timeout_ms), offset_of!(NvbParams, request_timeout_ms)),
-            (72, 76)
+            [
+                offset_of!(NvbValue, kind),
+                offset_of!(NvbValue, number),
+                offset_of!(NvbValue, bytes),
+                offset_of!(NvbValue, items),
+                offset_of!(NvbValue, n_items)
+            ],
+            [0, 8, 16, 32, 40]
         );
-        assert_eq!((size_of::<NvbUrl>(), offset_of!(NvbUrl, path)), (96, 80));
-        assert_eq!((size_of::<NvbSpace>(), size_of::<NvbBlob>()), (24, 16));
+        assert_eq!((size_of::<NvbKv>(), align_of::<NvbKv>()), (64, 8));
+        assert_eq!([offset_of!(NvbKv, key), offset_of!(NvbKv, value)], [0, 16]);
+        assert_eq!((size_of::<NvbParams>(), align_of::<NvbParams>()), (80, 8));
+        assert_eq!(
+            [
+                offset_of!(NvbParams, provider),
+                offset_of!(NvbParams, host),
+                offset_of!(NvbParams, port),
+                offset_of!(NvbParams, username),
+                offset_of!(NvbParams, options),
+                offset_of!(NvbParams, n_options),
+                offset_of!(NvbParams, connect_timeout_ms),
+                offset_of!(NvbParams, request_timeout_ms)
+            ],
+            [0, 16, 32, 40, 56, 64, 72, 76]
+        );
+        assert_eq!((size_of::<NvbUrl>(), align_of::<NvbUrl>()), (96, 8));
+        assert_eq!([offset_of!(NvbUrl, params), offset_of!(NvbUrl, path)], [0, 80]);
     }
 
     #[test]
-    fn entry_and_capabilities() {
-        assert_eq!(size_of::<NvbEntry>(), 136);
+    fn entry_types_are_where_gcc_puts_them() {
+        assert_eq!((size_of::<NvbEntry>(), align_of::<NvbEntry>()), (136, 8));
         assert_eq!(
-            (offset_of!(NvbEntry, kind), offset_of!(NvbEntry, target_kind), offset_of!(NvbEntry, flags)),
-            (16, 17, 18)
+            [
+                offset_of!(NvbEntry, name),
+                offset_of!(NvbEntry, kind),
+                offset_of!(NvbEntry, target_kind),
+                offset_of!(NvbEntry, flags),
+                offset_of!(NvbEntry, mode),
+                offset_of!(NvbEntry, size),
+                offset_of!(NvbEntry, mtime_ms),
+                offset_of!(NvbEntry, ctime_ms),
+                offset_of!(NvbEntry, atime_ms),
+                offset_of!(NvbEntry, uid),
+                offset_of!(NvbEntry, gid),
+                offset_of!(NvbEntry, owner),
+                offset_of!(NvbEntry, group),
+                offset_of!(NvbEntry, etag),
+                offset_of!(NvbEntry, content_type)
+            ],
+            [0, 16, 17, 18, 20, 24, 32, 40, 48, 56, 64, 72, 88, 104, 120]
         );
-        assert_eq!((offset_of!(NvbEntry, mode), offset_of!(NvbEntry, size)), (20, 24));
-        assert_eq!((offset_of!(NvbEntry, mtime_ms), offset_of!(NvbEntry, uid)), (32, 56));
-        assert_eq!((offset_of!(NvbEntry, gid), offset_of!(NvbEntry, owner)), (64, 72));
-        assert_eq!((offset_of!(NvbEntry, group), offset_of!(NvbEntry, etag)), (88, 104));
-        assert_eq!(offset_of!(NvbEntry, content_type), 120);
-        assert_eq!(size_of::<NvbCapabilities>(), 40);
+        assert_eq!((size_of::<NvbCapabilities>(), align_of::<NvbCapabilities>()), (40, 8));
         assert_eq!(
-            (offset_of!(NvbCapabilities, checksum_algorithms), offset_of!(NvbCapabilities, max_name_bytes)),
-            (16, 32)
+            [
+                offset_of!(NvbCapabilities, flags),
+                offset_of!(NvbCapabilities, n_flags),
+                offset_of!(NvbCapabilities, checksum_algorithms),
+                offset_of!(NvbCapabilities, n_checksum_algorithms),
+                offset_of!(NvbCapabilities, max_name_bytes)
+            ],
+            [0, 8, 16, 24, 32]
         );
-        assert_eq!(size_of::<NvbAttributes>(), 24);
-        assert_eq!((offset_of!(NvbAttributes, has_mtime), offset_of!(NvbAttributes, has_atime)), (4, 5));
-        assert_eq!((offset_of!(NvbAttributes, mtime_ms), offset_of!(NvbAttributes, atime_ms)), (8, 16));
+        assert_eq!((size_of::<NvbSpace>(), align_of::<NvbSpace>()), (24, 8));
+        assert_eq!(
+            [
+                offset_of!(NvbSpace, free_bytes),
+                offset_of!(NvbSpace, total_bytes),
+                offset_of!(NvbSpace, used_bytes)
+            ],
+            [0, 8, 16]
+        );
+        assert_eq!((size_of::<NvbAttributes>(), align_of::<NvbAttributes>()), (24, 8));
+        assert_eq!(
+            [
+                offset_of!(NvbAttributes, mode),
+                offset_of!(NvbAttributes, has_mtime),
+                offset_of!(NvbAttributes, has_atime),
+                offset_of!(NvbAttributes, mtime_ms),
+                offset_of!(NvbAttributes, atime_ms)
+            ],
+            [0, 4, 5, 8, 16]
+        );
     }
 
     #[test]
-    fn establish_structs() {
-        assert_eq!(size_of::<NvbIdentity>(), 112);
-        assert_eq!((offset_of!(NvbIdentity, algorithm), offset_of!(NvbIdentity, pin)), (8, 56));
+    fn sign_in_types_are_where_gcc_puts_them() {
+        assert_eq!((size_of::<NvbIdentity>(), align_of::<NvbIdentity>()), (112, 8));
         assert_eq!(
-            (
+            [
+                offset_of!(NvbIdentity, kind),
+                offset_of!(NvbIdentity, algorithm),
+                offset_of!(NvbIdentity, public_key),
+                offset_of!(NvbIdentity, fingerprint),
+                offset_of!(NvbIdentity, pin),
                 offset_of!(NvbIdentity, cert_name),
                 offset_of!(NvbIdentity, cert_sha256),
                 offset_of!(NvbIdentity, cert_expires_ms)
-            ),
-            (72, 88, 104)
+            ],
+            [0, 8, 24, 40, 56, 72, 88, 104]
         );
-        assert_eq!(size_of::<NvbSecret>(), 48);
-        assert_eq!((offset_of!(NvbSecret, user), offset_of!(NvbSecret, secret)), (8, 24));
-        assert_eq!((offset_of!(NvbSecret, credentials_id), offset_of!(NvbSecret, secret_optional)), (40, 44));
-        assert_eq!((size_of::<NvbPrompt>(), offset_of!(NvbPrompt, echo)), (24, 16));
-        assert_eq!(size_of::<NvbEstablishHooks>(), 24);
+        assert_eq!((size_of::<NvbSecret>(), align_of::<NvbSecret>()), (48, 8));
+        assert_eq!(
+            [
+                offset_of!(NvbSecret, source),
+                offset_of!(NvbSecret, user),
+                offset_of!(NvbSecret, secret),
+                offset_of!(NvbSecret, credentials_id),
+                offset_of!(NvbSecret, secret_optional)
+            ],
+            [0, 8, 24, 40, 44]
+        );
+        assert_eq!((size_of::<NvbPrompt>(), align_of::<NvbPrompt>()), (24, 8));
+        assert_eq!([offset_of!(NvbPrompt, text), offset_of!(NvbPrompt, echo)], [0, 16]);
+        assert_eq!((size_of::<NvbEstablishHooks>(), align_of::<NvbEstablishHooks>()), (24, 8));
+        assert_eq!(
+            [
+                offset_of!(NvbEstablishHooks, ctx),
+                offset_of!(NvbEstablishHooks, identity),
+                offset_of!(NvbEstablishHooks, prompt)
+            ],
+            [0, 8, 16]
+        );
     }
 
     #[test]
-    fn streaming_structs() {
+    fn job_types_are_where_gcc_puts_them() {
         assert_eq!((size_of::<NvbWalkOpts>(), align_of::<NvbWalkOpts>()), (8, 4));
         assert_eq!(
-            (
+            [
+                offset_of!(NvbWalkOpts, max_depth),
                 offset_of!(NvbWalkOpts, follow_symlinks),
                 offset_of!(NvbWalkOpts, post_order),
                 offset_of!(NvbWalkOpts, stop_on_list_error)
-            ),
-            (4, 5, 6)
+            ],
+            [0, 4, 5, 6]
         );
-        assert_eq!(size_of::<NvbProgress>(), 24);
-        assert_eq!(size_of::<NvbIo>(), 40);
-        assert_eq!((offset_of!(NvbIo, sequential), offset_of!(NvbIo, size)), (8, 16));
-        assert_eq!((offset_of!(NvbIo, read), offset_of!(NvbIo, write)), (24, 32));
-        assert_eq!(size_of::<NvbUploadOpts>(), 40);
+        assert_eq!((size_of::<NvbProgress>(), align_of::<NvbProgress>()), (24, 8));
         assert_eq!(
-            (offset_of!(NvbUploadOpts, create_mode), offset_of!(NvbUploadOpts, resume_offset)),
-            (4, 8)
+            [
+                offset_of!(NvbProgress, ctx),
+                offset_of!(NvbProgress, update),
+                offset_of!(NvbProgress, canceled)
+            ],
+            [0, 8, 16]
         );
+        assert_eq!((size_of::<NvbIo>(), align_of::<NvbIo>()), (40, 8));
         assert_eq!(
-            (offset_of!(NvbUploadOpts, expected_size), offset_of!(NvbUploadOpts, has_mtime)),
-            (16, 24)
+            [
+                offset_of!(NvbIo, ctx),
+                offset_of!(NvbIo, sequential),
+                offset_of!(NvbIo, size),
+                offset_of!(NvbIo, read),
+                offset_of!(NvbIo, write)
+            ],
+            [0, 8, 16, 24, 32]
         );
-        assert_eq!(offset_of!(NvbUploadOpts, mtime_ms), 32);
-        assert_eq!((size_of::<NvbNearby>(), offset_of!(NvbNearby, port)), (56, 48));
-        assert_eq!(size_of::<NvbDiscoveryHooks>(), 16);
+        assert_eq!((size_of::<NvbUploadOpts>(), align_of::<NvbUploadOpts>()), (40, 8));
+        assert_eq!(
+            [
+                offset_of!(NvbUploadOpts, disposition),
+                offset_of!(NvbUploadOpts, create_mode),
+                offset_of!(NvbUploadOpts, resume_offset),
+                offset_of!(NvbUploadOpts, expected_size),
+                offset_of!(NvbUploadOpts, has_mtime),
+                offset_of!(NvbUploadOpts, mtime_ms)
+            ],
+            [0, 4, 8, 16, 24, 32]
+        );
+        assert_eq!((size_of::<NvbNearby>(), align_of::<NvbNearby>()), (56, 8));
+        assert_eq!(
+            [
+                offset_of!(NvbNearby, name),
+                offset_of!(NvbNearby, provider),
+                offset_of!(NvbNearby, host),
+                offset_of!(NvbNearby, port)
+            ],
+            [0, 16, 32, 48]
+        );
+        assert_eq!((size_of::<NvbDiscoveryHooks>(), align_of::<NvbDiscoveryHooks>()), (16, 8));
+        assert_eq!([offset_of!(NvbDiscoveryHooks, ctx), offset_of!(NvbDiscoveryHooks, changed)], [0, 8]);
     }
 
     #[test]
