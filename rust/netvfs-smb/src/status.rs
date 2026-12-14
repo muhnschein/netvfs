@@ -158,7 +158,7 @@ const TABLE: [(NtStatus, ErrorName, &str); 29] = [
     (NtStatus::BAD_NETWORK_NAME, ErrorName::NotFound, "share not found"),
     (NtStatus::ACCESS_DENIED, ErrorName::PermissionDenied, "access denied"),
     (NtStatus::CANNOT_DELETE, ErrorName::PermissionDenied, "the file is read-only"),
-    (NtStatus::MEDIA_WRITE_PROTECTED, ErrorName::PermissionDenied, "the share is read-only"),
+    (NtStatus::MEDIA_WRITE_PROTECTED, ErrorName::PermissionDenied, "the file system is read-only"),
     (NtStatus::OBJECT_NAME_NOT_FOUND, ErrorName::NotFound, "no such file or folder"),
     (NtStatus::OBJECT_PATH_NOT_FOUND, ErrorName::NotFound, "no such folder"),
     (NtStatus::OBJECT_NAME_COLLISION, ErrorName::AlreadyExists, "the name already exists"),
@@ -283,7 +283,7 @@ mod tests {
         assert_eq!(s.message, "remove: the file is read-only (NT status 0xc0000121)");
         assert_eq!(s.detail, "NT status 0xc0000121 (STATUS_CANNOT_DELETE)");
         let s = status_for(NtStatus(0xC000_00A2), "write");
-        assert_eq!(s.message, "write: the share is read-only (NT status 0xc00000a2)");
+        assert_eq!(s.message, "write: the file system is read-only (NT status 0xc00000a2)");
         assert_eq!(s.detail, "NT status 0xc00000a2 (STATUS_MEDIA_WRITE_PROTECTED)");
         let s = status_for(NtStatus(0xC000_0001), "stat");
         assert_eq!(s.message, "stat: NT status 0xc0000001 (Unknown)");

@@ -24,7 +24,7 @@ Rest is C++.
 | `rust/netvfs-bridge/src/network/` | kind of network via Connman (`classify.rs` pure, `connman.rs` client) |
 | `rust/netvfs-bridge/src/sys/` | libc calls: socket, peer creds, pidfd, fds, inotify, `flock` |
 | `rust/netvfs-backend/` | `libnetvfs-rs.so`: `ffi/` table, `runtime.rs` tokio runtime and cancel cut, `erased.rs`, `providers.rs`, `dns.rs` mDNS decoder (pure, fuzzed: `dns_message`), `mem/` (feature `testing`) |
-| `rust/netvfs-sftp/` | `policy.rs` algorithms, `session.rs`, `auth.rs`, `keys.rs`, `wire.rs`/`proto.rs`/`client.rs` SFTP v3, `remote.rs`, `io.rs`, `backend.rs` |
+| `rust/netvfs-sftp/` | `policy.rs` algorithms, `session.rs`, `auth.rs`, `keys.rs`, `wire.rs`/`proto.rs`/`client.rs` SFTP v3, `remote.rs`, `io.rs`, `backend.rs`; `authorized_keys.rs` duplicate check for C++ key install (pure, fuzzed: `authorized_keys`) |
 | `rust/netvfs-smb/` | `transport`, `msg/` codecs, `negotiate`, `auth` (sspi), `crypto`, `conn`, `session`, `fs`, `files`, `rpc` (srvsvc), `names`, `status`, `profile`, `backend` |
 | `rust/netvfs-tls/` | TLS client for TLS-based backends: rustls with ring, TLS 1.3 only, system CAs, SPKI pins (`tls-spki-sha256`) |
 | `rust/netvfs-webdav/` | `http.rs` connection (hyper), `xml.rs` multistatus parser and `SEARCH` body, `paths.rs`, `status.rs`, `io.rs` transfers, `backend.rs`; `fake.rs` test server |

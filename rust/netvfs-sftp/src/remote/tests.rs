@@ -1548,22 +1548,17 @@ async fn a_replacing_copy_fails_once_every_temporary_name_is_taken() {
     no_open_handles(&fake).await;
 }
 
-#[tokio::test]
+#[tokio::test(start_paused = true)]
 async fn a_replacing_copy_works_again_after_one_that_timed_out() {
     let fake = Fake::new();
     fake.file("/home/u/src", b"0123456789");
     fake.file("/home/u/dst", b"old");
-    let c = cancel();
-    let (stream, _task) = fake.connect();
-    let (r, w) = tokio::io::split(stream);
-    let (client, version) =
-        Client::start(r, w, async {}, std::time::Duration::from_millis(100), &c).await.unwrap();
-    let mut remote = Remote::new(client, &version, 0o750, &c).await.unwrap();
-    fake.rule(Rule::ext("copy-data", Action::Delay(std::time::Duration::from_millis(300))).once());
-    let first = remote.copy(b"src", b"dst", false, RenameMode::Replace, &c).await;
+    fake.rule(Rule::ext("copy-data", Action::Delay(std::time::Duration::from_secs(11))).once());
+    let mut remote = fake.remote().await;
+    let first = remote.copy(b"src", b"dst", false, RenameMode::Replace, &cancel()).await;
     assert_eq!(err(first).0, ErrorName::Timeout);
-    let mut again = fake.remote().await;
-    again.copy(b"src", b"dst", false, RenameMode::Replace, &c).await.unwrap();
+    assert!(fake.node("/home/u/dst.partial").is_some());
+    remote.copy(b"src", b"dst", false, RenameMode::Replace, &cancel()).await.unwrap();
     assert_eq!(fake.data("/home/u/dst"), Some(b"0123456789".to_vec()));
 }
 
@@ -1595,6 +1590,7 @@ async fn a_server_copy_of_a_file_up_to_one_piece_is_one_request_to_the_end() {
         fake.requests(FXP_EXTENDED).into_iter().filter(|l| l.ext == "copy-data").map(|l| l.copy).collect();
     assert_eq!(pieces, [Some((0, 0, 0))]);
     assert!(fake.data("/home/u/dst") == Some(data), "copy differs");
+    no_open_handles(&fake).await;
 }
 
 #[tokio::test]

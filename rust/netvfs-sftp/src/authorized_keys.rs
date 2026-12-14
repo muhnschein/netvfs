@@ -36,6 +36,7 @@ mod tests {
     fn the_same_key_with_options_or_another_comment_is_present() {
         assert_eq!(contains(b"no-pty ssh-ed25519 AAAAC3Nza old comment", LINE), Some(true));
         assert_eq!(contains(b"ssh-rsa AAAAB3 other\n\tssh-ed25519\x0BAAAAC3Nza\r\n", LINE), Some(true));
+        assert_eq!(contains(b"ssh-ed25519\x0CAAAAC3Nza", LINE), Some(true));
         assert_eq!(
             contains(b"from=\"x\" sk-ssh-ed25519@openssh.com AAAAGn", b"sk-ssh-ed25519@openssh.com AAAAGn"),
             Some(true)

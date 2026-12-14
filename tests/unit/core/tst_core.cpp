@@ -145,6 +145,8 @@ private:
     }
 
 private slots:
+    void initTestCase() { qputenv("NETVFS_RS_LIB", NETVFS_TEST_RS_LIB); }
+
     void init() { FakeServer::instance()->reset(); }
 
     void errorNames()
