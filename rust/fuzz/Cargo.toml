@@ -17,7 +17,7 @@ netvfs-bridge = { path = "../netvfs-bridge", features = ["testing"] }
 netvfs-bridge-proto = { path = "../netvfs-bridge-proto" }
 netvfs-smb = { path = "../netvfs-smb" }
 zeroize = "1"
-zbus = { version = "5", default-features = false, features = ["tokio", "p2p"] }
+zbus = { version = "6.6", default-features = false, features = ["tokio", "p2p"] }
 netvfs-sftp = { path = "../netvfs-sftp" }
 netvfs-vfs = { path = "../netvfs-vfs" }
 netvfs-webdav = { path = "../netvfs-webdav" }
@@ -32,9 +32,6 @@ libc = "0.2"
 
 [workspace]
 
-[patch.crates-io]
-ssh-key = { path = "../vendor/ssh-key" }
-picky-asn1-der = { path = "../vendor/picky-asn1-der" }
 
 [[bin]]
 name = "stored_value"

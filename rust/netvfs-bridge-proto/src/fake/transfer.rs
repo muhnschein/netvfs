@@ -16,12 +16,12 @@ use std::os::unix::fs::{FileExt, FileTypeExt};
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
 use zbus::object_server::SignalEmitter;
-use zbus::zvariant::{OwnedValue, Value};
+use zbus::wire::{OwnedVariant, Variant};
 
 const EBADF: i32 = 9;
 const WALK_BATCH: usize = 64;
 
-type Extra = HashMap<String, Value<'static>>;
+type Extra = HashMap<String, Variant<'static>>;
 
 pub(super) struct Env {
     pub shared: Arc<Shared>,
@@ -53,8 +53,8 @@ impl Env {
             Err(f) => (f.bare().to_owned(), f.message().to_owned(), f.extra()),
         };
         self.session.finish_job(job);
-        let extra: HashMap<String, OwnedValue> =
-            extra.into_iter().filter_map(|(k, v)| OwnedValue::try_from(v).ok().map(|o| (k, o))).collect();
+        let extra: HashMap<String, OwnedVariant> =
+            extra.into_iter().filter_map(|(k, v)| OwnedVariant::try_from(v).ok().map(|o| (k, o))).collect();
         Iface::job_finished(&self.ctx, job, error, message, extra).await.ok();
     }
 
@@ -73,7 +73,7 @@ fn canceled() -> Fail {
 
 fn bytes_extra(done: u64) -> Extra {
     let mut extra = Extra::new();
-    extra.insert("bytes".to_owned(), Value::from(i64::try_from(done).unwrap_or(i64::MAX)));
+    extra.insert("bytes".to_owned(), Variant::from(i64::try_from(done).unwrap_or(i64::MAX)));
     extra
 }
 
@@ -336,8 +336,8 @@ pub(super) async fn run_remove_tree(env: Env, job: u32, cancel: Arc<AtomicBool>,
     } else {
         env.shared.with(|s| s.tree_mut(&loc).remove_tree(&path)).map_err(Fail::from).map(|c| {
             let mut extra = Extra::new();
-            extra.insert("files".to_owned(), Value::from(c.files));
-            extra.insert("dirs".to_owned(), Value::from(c.dirs));
+            extra.insert("files".to_owned(), Variant::from(c.files));
+            extra.insert("dirs".to_owned(), Variant::from(c.dirs));
             extra
         })
     };
@@ -385,7 +385,7 @@ async fn walk_batches(
         Iface::walk_batch(&env.ctx, job, batch).await.ok();
     }
     let mut extra = Extra::new();
-    extra.insert("entries".to_owned(), Value::from(i64::try_from(count).unwrap_or(i64::MAX)));
+    extra.insert("entries".to_owned(), Variant::from(i64::try_from(count).unwrap_or(i64::MAX)));
     Ok(extra)
 }
 
@@ -475,8 +475,8 @@ pub(super) async fn run_check(
     }
     let result = outcome.map(|()| {
         let mut extra = Extra::new();
-        extra.insert("folders".to_owned(), Value::from(folders));
-        extra.insert("listed".to_owned(), Value::from(listed));
+        extra.insert("folders".to_owned(), Variant::from(folders));
+        extra.insert("listed".to_owned(), Variant::from(listed));
         extra
     });
     env.finish(job, result).await;

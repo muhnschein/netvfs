@@ -28,4 +28,4 @@ probe = []
 
 [dependencies]
 libc = "0.2"
-rusqlite = { version = "0.43", default-features = false }
+rusqlite = { version = "0.44", default-features = false }

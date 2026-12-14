@@ -15,8 +15,9 @@ use netvfs_bridge_proto::{ErrorName, Lane, MethodInfo, WireCheckItem, drive_info
 use std::collections::BTreeMap;
 use std::os::fd::OwnedFd;
 use zbus::Message;
+use zbus::Variant;
 use zbus::message::Body;
-use zbus::zvariant::{self, Value};
+use zbus::wire;
 
 const MAX_TOKEN: usize = 32;
 const MAX_MODE: i64 = 0o7777;
@@ -309,7 +310,7 @@ fn unknown(_: &Body) -> Result<Call, Status> {
     Err(Status::new(ErrorName::Unsupported, "No such method"))
 }
 
-fn deserialize<'b, T: zvariant::DynamicDeserialize<'b>>(body: &'b Body) -> Result<T, Status> {
+fn deserialize<'b, T: wire::DynamicDeserialize<'b>>(body: &'b Body) -> Result<T, Status> {
     body.deserialize::<T>().map_err(|e| Status::invalid_args(format!("Malformed arguments: {e}")))
 }
 
@@ -477,7 +478,7 @@ fn read_ahead(body: &Body) -> Result<Call, Status> {
 }
 
 fn transfer(body: &Body, upload: bool) -> Result<(LocId, NPath, OwnedFd, TransferOpts, Lane), Status> {
-    let (loc, path, fd, opts): (String, Vec<u8>, zvariant::OwnedFd, Options<'_>) = deserialize(body)?;
+    let (loc, path, fd, opts): (String, Vec<u8>, wire::OwnedFd, Options<'_>) = deserialize(body)?;
     let (loc, path) = (location_id(loc)?, normalize(&path)?);
     let mut parsed = TransferOpts::default();
     let mut lane = Lane::Bulk;
@@ -568,29 +569,30 @@ fn add_account(body: &Body) -> Result<Call, Status> {
     Ok(Call::AddAccount { provider: token(provider, 1)? })
 }
 
-type Options<'a> = BTreeMap<String, Value<'a>>;
+type Options<'a> = BTreeMap<String, Variant<'a>>;
 
 fn too_complex() -> Status {
     Status::invalid_args("Argument too complex")
 }
 
-fn check_value(value: &Value<'_>, depth: usize) -> Result<(), Status> {
+fn check_value(value: &Variant<'_>, depth: usize) -> Result<(), Status> {
     let deeper = depth.checked_add(1).ok_or_else(too_complex)?;
-    let container = matches!(value, Value::Value(_) | Value::Array(_) | Value::Dict(_) | Value::Structure(_));
+    let container =
+        matches!(value, Variant::Variant(_) | Variant::Array(_) | Variant::Dict(_) | Variant::Structure(_));
     if container && depth >= DECODE_MAX_DEPTH {
         return Err(too_complex());
     }
     match value {
-        Value::Value(inner) => check_value(inner, deeper),
-        Value::Array(array) if array.element_signature() == "y" => Ok(()),
-        Value::Array(array) => check_items(array.inner().iter(), deeper),
-        Value::Dict(dict) => check_items(dict.iter().map(|(_, v)| v), deeper),
-        Value::Structure(s) => check_items(s.fields().iter(), deeper),
+        Variant::Variant(inner) => check_value(inner, deeper),
+        Variant::Array(array) if array.element_signature() == "y" => Ok(()),
+        Variant::Array(array) => check_items(array.inner().iter(), deeper),
+        Variant::Dict(dict) => check_items(dict.iter().map(|(_, v)| v), deeper),
+        Variant::Structure(s) => check_items(s.fields().iter(), deeper),
         _ => Ok(()),
     }
 }
 
-fn check_items<'v, 'a: 'v>(items: impl Iterator<Item = &'v Value<'a>>, depth: usize) -> Result<(), Status> {
+fn check_items<'v, 'a: 'v>(items: impl Iterator<Item = &'v Variant<'a>>, depth: usize) -> Result<(), Status> {
     for (count, item) in items.enumerate() {
         if count >= DECODE_MAX_ELEMENTS {
             return Err(too_complex());
@@ -602,7 +604,7 @@ fn check_items<'v, 'a: 'v>(items: impl Iterator<Item = &'v Value<'a>>, depth: us
 
 fn each_option<'a>(
     opts: &Options<'a>,
-    mut handle: impl FnMut(&str, &Value<'a>) -> Result<(), Status>,
+    mut handle: impl FnMut(&str, &Variant<'a>) -> Result<(), Status>,
 ) -> Result<(), Status> {
     if opts.len() > DECODE_MAX_ELEMENTS {
         return Err(too_complex());
@@ -616,8 +618,8 @@ fn each_option<'a>(
     Ok(())
 }
 
-fn unwrap_variant<'v, 'a>(mut value: &'v Value<'a>) -> &'v Value<'a> {
-    while let Value::Value(inner) = value {
+fn unwrap_variant<'v, 'a>(mut value: &'v Variant<'a>) -> &'v Variant<'a> {
+    while let Variant::Variant(inner) = value {
         value = inner;
     }
     value
@@ -628,34 +630,34 @@ fn unknown_option(key: &str) -> Status {
     Status::invalid_args(format!("Unknown option \"{shown}\""))
 }
 
-fn as_int(value: &Value<'_>) -> Option<i64> {
+fn as_int(value: &Variant<'_>) -> Option<i64> {
     match value {
-        Value::U8(n) => Some(i64::from(*n)),
-        Value::I16(n) => Some(i64::from(*n)),
-        Value::U16(n) => Some(i64::from(*n)),
-        Value::I32(n) => Some(i64::from(*n)),
-        Value::U32(n) => Some(i64::from(*n)),
-        Value::I64(n) => Some(*n),
-        Value::U64(n) => i64::try_from(*n).ok(),
+        Variant::U8(n) => Some(i64::from(*n)),
+        Variant::I16(n) => Some(i64::from(*n)),
+        Variant::U16(n) => Some(i64::from(*n)),
+        Variant::I32(n) => Some(i64::from(*n)),
+        Variant::U32(n) => Some(i64::from(*n)),
+        Variant::I64(n) => Some(*n),
+        Variant::U64(n) => i64::try_from(*n).ok(),
         _ => None,
     }
 }
 
-fn as_str<'v>(value: &'v Value<'_>) -> Option<&'v str> {
+fn as_str<'v>(value: &'v Variant<'_>) -> Option<&'v str> {
     match value {
-        Value::Str(s) => Some(s.as_str()),
+        Variant::Str(s) => Some(s.as_str()),
         _ => None,
     }
 }
 
-fn option_bool(key: &str, value: &Value<'_>) -> Result<bool, Status> {
+fn option_bool(key: &str, value: &Variant<'_>) -> Result<bool, Status> {
     match value {
-        Value::Bool(b) => Ok(*b),
+        Variant::Bool(b) => Ok(*b),
         _ => Err(Status::invalid_args(format!("Option \"{key}\" must be a boolean"))),
     }
 }
 
-fn option_int(key: &str, value: &Value<'_>, min: i64, max: i64) -> Result<i64, Status> {
+fn option_int(key: &str, value: &Variant<'_>, min: i64, max: i64) -> Result<i64, Status> {
     let v =
         as_int(value).ok_or_else(|| Status::invalid_args(format!("Option \"{key}\" must be an integer")))?;
     if !(min..=max).contains(&v) {
@@ -664,16 +666,16 @@ fn option_int(key: &str, value: &Value<'_>, min: i64, max: i64) -> Result<i64, S
     Ok(v)
 }
 
-fn option_mode(key: &str, value: &Value<'_>) -> Result<u32, Status> {
+fn option_mode(key: &str, value: &Variant<'_>) -> Result<u32, Status> {
     let mode = option_int(key, value, 0, MAX_MODE)?;
     u32::try_from(mode).ok().ok_or_else(|| Status::invalid_args(format!("Option \"{key}\" is out of range")))
 }
 
-fn option_time(key: &str, value: &Value<'_>) -> Result<i64, Status> {
+fn option_time(key: &str, value: &Variant<'_>) -> Result<i64, Status> {
     option_int(key, value, MIN_TIME_MS, MAX_TIME_MS)
 }
 
-fn attribute_option(key: &str, value: &Value<'_>, changes: &mut AttributeChanges) -> Result<(), Status> {
+fn attribute_option(key: &str, value: &Variant<'_>, changes: &mut AttributeChanges) -> Result<(), Status> {
     match key {
         "mode" => changes.mode = Some(option_mode(key, value)?),
         "mtimeMs" => changes.mtime_ms = Some(option_time(key, value)?),
@@ -696,7 +698,7 @@ fn copy_options(opts: &Options<'_>) -> Result<CopyOpts, Status> {
     Ok(parsed)
 }
 
-fn walk_option(key: &str, value: &Value<'_>, opts: &mut WalkOpts) -> Result<(), Status> {
+fn walk_option(key: &str, value: &Variant<'_>, opts: &mut WalkOpts) -> Result<(), Status> {
     match key {
         "maxDepth" => {
             let depth = option_int(key, value, -1, MAX_WALK_DEPTH)?;
@@ -709,7 +711,7 @@ fn walk_option(key: &str, value: &Value<'_>, opts: &mut WalkOpts) -> Result<(), 
     Ok(())
 }
 
-fn disposition(key: &str, value: &Value<'_>) -> Result<Disposition, Status> {
+fn disposition(key: &str, value: &Variant<'_>) -> Result<Disposition, Status> {
     match as_str(value) {
         Some("create") => Ok(Disposition::CreateNew),
         Some("truncate") => Ok(Disposition::Truncate),
@@ -720,7 +722,7 @@ fn disposition(key: &str, value: &Value<'_>) -> Result<Disposition, Status> {
 
 fn transfer_option(
     key: &str,
-    value: &Value<'_>,
+    value: &Variant<'_>,
     upload: bool,
     opts: &mut TransferOpts,
     lane: &mut Lane,

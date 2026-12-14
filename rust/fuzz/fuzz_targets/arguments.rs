@@ -3,7 +3,7 @@
 
 use libfuzzer_sys::fuzz_target;
 use netvfs_accounts::db::Database;
-use netvfs_accounts::serve::{serve_with, Command};
+use netvfs_accounts::serve::{Command, serve_with};
 use netvfs_accounts::store::Store;
 
 fuzz_target!(|data: &[u8]| {

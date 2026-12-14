@@ -7,14 +7,17 @@
 use super::dispatch::{self, Action};
 use super::flow::{self, Link};
 use super::inbound::LimitedRead;
+use super::stream;
 use super::{Event, EventSink, ReplyTo, SessionId};
 use futures_lite::StreamExt as _;
+use std::num::NonZeroUsize;
 use std::os::unix::net::UnixStream as StdUnixStream;
 use std::sync::Arc;
 use std::time::Duration;
 use tokio::net::UnixStream;
+use zbus::connection::AuthMechanism;
 use zbus::connection::socket::{BoxedSplit, ReadHalf, Split, WriteHalf};
-use zbus::{AuthMechanism, Guid, MessageStream};
+use zbus::{Guid, MessageStream};
 
 /// zbus's inbound queue per connection.
 pub const MAX_QUEUED_INBOUND: usize = 16;
@@ -28,15 +31,15 @@ pub const HANDSHAKE_TIMEOUT: Duration = Duration::from_secs(30);
 /// # Errors
 /// The handshake failed or took longer than [`HANDSHAKE_TIMEOUT`].
 pub async fn handshake(stream: UnixStream) -> zbus::Result<MessageStream> {
-    let (read, write) = stream.into_split();
+    let (read, write) = stream::split(stream);
     let read: Box<dyn ReadHalf> = Box::new(LimitedRead::new(Box::new(read)));
     let write: Box<dyn WriteHalf> = Box::new(write);
     let split: BoxedSplit = Split::new(read, write);
     let build = zbus::connection::Builder::socket(split)
-        .server(Guid::generate())?
+        .server(Guid::generate())
         .p2p()
         .auth_mechanism(AuthMechanism::External)
-        .max_queued(MAX_QUEUED_INBOUND)
+        .max_queued(NonZeroUsize::new(MAX_QUEUED_INBOUND).unwrap_or(NonZeroUsize::MIN))
         .build_message_stream();
     tokio::time::timeout(HANDSHAKE_TIMEOUT, build)
         .await

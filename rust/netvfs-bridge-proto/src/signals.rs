@@ -8,7 +8,7 @@ use crate::wire::{WireCheckResult, WireEntry, WireNearby, WireWalkItem};
 use std::collections::HashMap;
 use zbus::Message;
 use zbus::message::Type as MessageType;
-use zbus::zvariant::OwnedValue;
+use zbus::wire::OwnedVariant;
 
 /// A signal of `org.netvfs.Bridge1` (the `SIGNALS` of [`crate::methods`]).
 #[derive(Debug)]
@@ -60,7 +60,7 @@ pub enum Signal {
         /// Error message.
         message: String,
         /// `detail`, `retryAfterMs` and job results.
-        extra: HashMap<String, OwnedValue>,
+        extra: HashMap<String, OwnedVariant>,
     },
     /// The drives changed; `ListDrives` has the new list.
     DrivesChanged,
@@ -77,7 +77,7 @@ pub enum Signal {
 
 fn body<T>(msg: &Message) -> Result<T, BridgeError>
 where
-    T: serde::de::DeserializeOwned + zbus::zvariant::Type,
+    T: serde::de::DeserializeOwned + zbus::wire::Type,
 {
     msg.body().deserialize::<T>().map_err(|e| BridgeError::Protocol(e.to_string()))
 }
@@ -124,7 +124,7 @@ fn decode_member(member: &str, msg: &Message) -> Result<Option<Signal>, BridgeEr
         }
         "JobFinished" => {
             let (job, error, message, extra) =
-                body::<(u32, String, String, HashMap<String, OwnedValue>)>(msg)?;
+                body::<(u32, String, String, HashMap<String, OwnedVariant>)>(msg)?;
             Signal::JobFinished { job, error, message, extra }
         }
         "DrivesChanged" => Signal::DrivesChanged,
@@ -141,10 +141,10 @@ fn decode_member(member: &str, msg: &Message) -> Result<Option<Signal>, BridgeEr
 mod tests {
     use super::*;
     use crate::wire::{entry_kind, value_i64};
-    use zbus::zvariant::{DynamicType, Value};
+    use zbus::wire::{DynamicType, Variant};
 
     fn signal<B: serde::Serialize + DynamicType>(iface: &str, member: &str, body: &B) -> Message {
-        Message::signal("/org/netvfs/Bridge", iface, member).unwrap().build(body).unwrap()
+        Message::signal("/org/netvfs/Bridge", iface, member).build(body).unwrap()
     }
 
     #[test]
@@ -210,7 +210,7 @@ mod tests {
             Some(Signal::WalkBatch { job, entries }) => assert_eq!((job, entries), (3, vec![item])),
             other => panic!("unexpected {other:?}"),
         }
-        let extra = HashMap::from([("bytes".to_owned(), Value::from(6i64))]);
+        let extra = HashMap::from([("bytes".to_owned(), Variant::from(6i64))]);
         let finished = signal(INTERFACE, "JobFinished", &(3u32, String::new(), String::new(), extra));
         match decode_signal(&finished).unwrap() {
             Some(Signal::JobFinished { job, error, extra, .. }) => {
@@ -226,9 +226,7 @@ mod tests {
         let other = signal("org.example.Other", "JobProgress", &(1u32, 2i64, 3i64));
         assert!(decode_signal(&other).unwrap().is_none());
         let call = Message::method_call("/org/netvfs/Bridge", "JobProgress")
-            .unwrap()
             .interface(INTERFACE)
-            .unwrap()
             .build(&(1u32, 2i64, 3i64))
             .unwrap();
         assert!(decode_signal(&call).unwrap().is_none());

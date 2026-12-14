@@ -13,7 +13,8 @@ use std::future::Future;
 use std::rc::{Rc, Weak};
 use std::time::Duration;
 use tokio::sync::OnceCell;
-use zbus::zvariant::Value;
+use zbus::DBusError as _;
+use zbus::wire::Variant;
 use zbus::{Connection, MessageStream};
 
 /// UDisks2's name on the system bus.
@@ -55,11 +56,9 @@ impl Bus {
             Self::System => zbus::connection::Builder::system(),
             Self::Address(address) => zbus::connection::Builder::address(address.as_str()),
         };
-        let connected = match builder {
-            Ok(builder) => builder.build().await,
-            Err(e) => Err(e),
-        };
-        connected
+        builder
+            .build()
+            .await
             .inspect_err(|e| crate::log::warning(format_args!("No system bus, so no {without}: {e}")))
             .ok()
     }
@@ -169,7 +168,7 @@ impl UDisks {
         if drive.locked {
             return Err(Status::new(ErrorName::Unsupported, "The drive is locked"));
         }
-        let options = HashMap::from([("auth.no_user_interaction", Value::from(true))]);
+        let options = HashMap::from([("auth.no_user_interaction", Variant::from(true))]);
         let path = drive.object_path();
         let member = if mount { "Mount" } else { "Unmount" };
         let reply = conn
@@ -235,6 +234,11 @@ fn status(e: zbus::Error) -> Status {
             let message = message.unwrap_or_default();
             let name = name.as_str();
             Status::new(error_name(name), "UDisks2 failed").with_detail(format!("{name}: {message}"))
+        }
+        zbus::Error::FDO(e) => {
+            let name = e.name();
+            let message = e.description().unwrap_or_default();
+            Status::new(error_name(name.as_str()), "UDisks2 failed").with_detail(format!("{name}: {message}"))
         }
         other => Status::internal("Cannot ask UDisks2").with_detail(other.to_string()),
     }

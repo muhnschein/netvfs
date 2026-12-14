@@ -26,7 +26,7 @@ pub async fn pair() -> Pair {
     let shutdown = std::os::unix::net::UnixStream::from(a.as_fd().try_clone_to_owned().unwrap());
     let (server, client) = tokio::join!(
         crate::server::session::handshake(a),
-        zbus::connection::Builder::unix_stream(b).p2p().build()
+        zbus::connection::Builder::unix_stream(b.into_std().unwrap()).p2p().build()
     );
     Pair { server: server.unwrap(), shutdown, client: client.unwrap() }
 }
@@ -104,7 +104,7 @@ pub async fn read_message<R: tokio::io::AsyncRead + Unpin>(reader: &mut R) -> Op
     let mut bytes = header.to_vec();
     bytes.resize(usize::try_from(size.total).unwrap(), 0);
     reader.read_exact(&mut bytes[16..]).await.ok()?;
-    Some(crate::sys::frame::message_from_frame(bytes, Vec::new(), size.endian).unwrap())
+    Some(zbus::Message::from_parts(bytes, &mut Vec::new()).unwrap())
 }
 
 pub fn resident_bytes() -> usize {

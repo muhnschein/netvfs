@@ -2,9 +2,10 @@
 #![allow(clippy::assertions_on_result_states, clippy::arithmetic_side_effects)]
 
 use super::{
-    BRIDGE_VERSION, ErrorName, HashMap, INTERFACE, INVALID_ARGS, Message, OBJECT_PATH, OutSignal, OwnedValue,
-    Reply, Status, UNKNOWN_METHOD, Value, WireCapabilities, WireDrive, WireEntry, WireLocation, WireNearby,
-    WireWalkItem, error_name, error_reply, status_extra, wire_entry, wire_text, wire_text_from_bytes,
+    BRIDGE_VERSION, ErrorName, HashMap, INTERFACE, INVALID_ARGS, Message, OBJECT_PATH, OutSignal,
+    OwnedVariant, Reply, Status, UNKNOWN_METHOD, Variant, WireCapabilities, WireDrive, WireEntry,
+    WireLocation, WireNearby, WireWalkItem, error_name, error_reply, status_extra, wire_entry, wire_text,
+    wire_text_from_bytes,
 };
 use netvfs_bridge_proto::methods::{ENTRY_SIGNATURE, METHODS, SIGNALS, find_signal};
 use netvfs_bridge_proto::{
@@ -14,9 +15,7 @@ use std::num::NonZeroU32;
 
 fn call(serial: u32) -> Message {
     Message::method_call(OBJECT_PATH, "Stat")
-        .unwrap()
         .interface(INTERFACE)
-        .unwrap()
         .serial(NonZeroU32::new(serial).unwrap())
         .build(&())
         .unwrap()
@@ -98,11 +97,11 @@ fn entry_and_map_round_trip() {
         .bytes("ay", b"z")
         .build_owned()
         .into_iter()
-        .chain([("as".to_owned(), OwnedValue::try_from(Value::from(vec!["p", "q"])).unwrap())])
+        .chain([("as".to_owned(), OwnedVariant::try_from(Variant::from(vec!["p", "q"])).unwrap())])
         .collect::<HashMap<_, _>>();
     let signal = OutSignal::JobFinished { job: 2, result: Ok(()), extra };
     let msg = signal.build().unwrap();
-    let (job, name, message, map): (u32, String, String, HashMap<String, OwnedValue>) =
+    let (job, name, message, map): (u32, String, String, HashMap<String, OwnedVariant>) =
         msg.body().deserialize().unwrap();
     assert_eq!((job, name.as_str(), message.as_str()), (2, "", ""));
     assert_eq!(map.len(), 5);
@@ -120,7 +119,7 @@ fn error_reply_name_message_extra() {
     assert_eq!(reply.message_type(), zbus::message::Type::Error);
     assert_eq!(reply.header().error_name().unwrap().as_str(), "org.netvfs.Error.NotFound");
     assert_eq!(reply.header().reply_serial(), NonZeroU32::new(7));
-    let (text, extra): (String, HashMap<String, OwnedValue>) = reply.body().deserialize().unwrap();
+    let (text, extra): (String, HashMap<String, OwnedVariant>) = reply.body().deserialize().unwrap();
     assert_eq!(text, "busy");
     assert_eq!(value_i64(&extra["retryAfterMs"]), Some(1500));
     assert_eq!(value_str(&extra["detail"]).as_deref(), Some("d"));
@@ -133,7 +132,7 @@ fn error_reply_name_message_extra() {
         &Status::new(ErrorName::Locked, "x").with_retry_after_ms(0),
     )
     .unwrap();
-    let (_, extra): (String, HashMap<String, OwnedValue>) = retry_only.body().deserialize().unwrap();
+    let (_, extra): (String, HashMap<String, OwnedVariant>) = retry_only.body().deserialize().unwrap();
     assert_eq!(extra.len(), 1);
     assert_eq!(value_i64(&extra["retryAfterMs"]), Some(0));
     assert!(error_reply(&call(8).header(), "not an error name", &status).is_err());
@@ -294,7 +293,7 @@ fn job_finished_adds_the_status_details() {
     let extra = OptsBuilder::new().int("files", 3).str("detail", "from the job").build_owned();
     let failed = Status::new(ErrorName::RateLimited, "slow").with_detail("429").with_retry_after_ms(10);
     let msg = OutSignal::JobFinished { job: 1, result: Err(failed), extra: extra.clone() }.build().unwrap();
-    let (_, name, message, map): (u32, String, String, HashMap<String, OwnedValue>) =
+    let (_, name, message, map): (u32, String, String, HashMap<String, OwnedVariant>) =
         msg.body().deserialize().unwrap();
     assert_eq!((name.as_str(), message.as_str()), ("RateLimited", "slow"));
     assert_eq!(value_i64(&map["files"]), Some(3));
@@ -303,7 +302,7 @@ fn job_finished_adds_the_status_details() {
     let plain = OutSignal::JobFinished { job: 1, result: Err(Status::new(ErrorName::Canceled, "")), extra }
         .build()
         .unwrap();
-    let (_, name, _, map): (u32, String, String, HashMap<String, OwnedValue>) =
+    let (_, name, _, map): (u32, String, String, HashMap<String, OwnedVariant>) =
         plain.body().deserialize().unwrap();
     assert_eq!(name, "Canceled");
     assert_eq!(value_str(&map["detail"]).as_deref(), Some("from the job"));

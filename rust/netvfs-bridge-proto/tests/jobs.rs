@@ -5,8 +5,8 @@
 #![cfg(feature = "fake")]
 
 use futures_lite::StreamExt as _;
+use netvfs_bridge_proto::Fd;
 use netvfs_bridge_proto::fake::FakeBridge;
-use netvfs_bridge_proto::zvariant::Fd;
 use netvfs_bridge_proto::{
     BridgeError, Connection, Opts, OptsBuilder, Signal, SignalStream, WireCheckItem, WireCheckResult,
     WireNearby, value_i64, value_str,

@@ -16,14 +16,14 @@ use std::time::Duration;
 use tokio::sync::mpsc;
 use zbus::message::Type;
 use zbus::names::BusName;
-use zbus::zvariant::OwnedValue;
+use zbus::wire::OwnedVariant;
 use zbus::{Connection, Message, MessageStream};
 
 const SERVICE: &str = "org.freedesktop.Notifications";
 const PATH: &str = "/org/freedesktop/Notifications";
 const INTERFACE: &str = "org.freedesktop.Notifications";
 
-type NotifyArgs = (String, u32, String, String, String, Vec<String>, HashMap<String, OwnedValue>, i32);
+type NotifyArgs = (String, u32, String, String, String, Vec<String>, HashMap<String, OwnedVariant>, i32);
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum Answer {
@@ -87,7 +87,7 @@ impl Fake {
     async fn close(&mut self) -> u32 {
         let call = self.next_call().await;
         assert_eq!(call.header().member().unwrap().as_str(), "CloseNotification");
-        assert!(call.header().primary().flags().contains(zbus::message::Flags::NoReplyExpected));
+        assert!(call.header().primary().flags().contains(zbus::message::Flags::NO_REPLY_EXPECTED));
         call.body().deserialize().unwrap()
     }
 
@@ -102,7 +102,7 @@ impl Fake {
 
 async fn emit<B>(conn: &Connection, to: Option<&str>, member: &str, body: &B)
 where
-    B: zbus::export::serde::Serialize + zbus::zvariant::DynamicType,
+    B: zbus::export::serde::Serialize + zbus::wire::DynamicType,
 {
     conn.emit_signal(to.map(|n| BusName::try_from(n).unwrap()), PATH, INTERFACE, member, body).await.unwrap();
 }

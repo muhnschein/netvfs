@@ -3,7 +3,6 @@
 //!
 //! `Upload` and `Download` carry one descriptor; no other call carries any.
 
-use crate::sys::frame::message_from_frame;
 use std::future::Future;
 use std::io;
 use std::os::fd::OwnedFd;
@@ -11,7 +10,7 @@ use std::pin::Pin;
 use zbus::Message;
 use zbus::connection::socket::ReadHalf;
 use zbus::fdo::ConnectionCredentials;
-use zbus::zvariant::Endian;
+use zbus::wire::Endian;
 
 /// Largest message a consumer may send.
 pub const MAX_MESSAGE_BYTES: usize = 2 << 20;
@@ -104,7 +103,7 @@ impl LimitedRead {
         let from_carried = total.saturating_sub(bytes.len()).min(carried.len());
         bytes.extend(carried.drain(..from_carried));
         self.fill(&mut bytes, total, &mut fds).await?;
-        message_from_frame(bytes, fds, size.endian)
+        Message::from_parts(bytes, &mut fds)
     }
 }
 
@@ -150,7 +149,7 @@ impl ReadHalf for LimitedRead {
         self.inner.peer_credentials()
     }
 
-    fn auth_mechanism(&self) -> zbus::AuthMechanism {
+    fn auth_mechanism(&self) -> zbus::connection::AuthMechanism {
         self.inner.auth_mechanism()
     }
 }

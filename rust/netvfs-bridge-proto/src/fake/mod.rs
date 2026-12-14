@@ -98,10 +98,10 @@ impl FakeBridge {
     pub async fn serve_stream(&self, stream: UnixStream) -> Result<(), BridgeError> {
         let session = self.shared.new_session();
         let guid = zbus::Guid::generate();
-        let conn = zbus::connection::Builder::unix_stream(stream)
-            .server(guid)?
+        let conn = zbus::connection::Builder::unix_stream(stream.into_std()?)
+            .server(guid)
             .p2p()
-            .serve_at(OBJECT_PATH, iface::Checked::new(Arc::clone(&self.shared), Arc::clone(&session)))?
+            .serve_at(OBJECT_PATH, iface::Checked::new(Arc::clone(&self.shared), Arc::clone(&session)))
             .build()
             .await?;
         session.set_conn(conn);

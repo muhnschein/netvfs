@@ -12,7 +12,7 @@ workspace = true
 
 [dependencies]
 netvfs-vfs = { path = "../netvfs-vfs" }
-russh = { version = "=0.65.1", default-features = false, features = ["ring", "rsa"] }
+russh = { version = "=0.66.1", default-features = false, features = ["ring", "kex-mlkem", "key-ecdsa", "key-rsa", "key-encryption", "cipher-aes-gcm"] }
 tokio = { version = "1", default-features = false, features = ["io-util", "macros", "net", "rt", "sync", "time"] }
 zeroize = "1"
 data-encoding = "2"
@@ -22,3 +22,4 @@ pkcs8 = { version = "0.11", default-features = false, features = ["encryption", 
 netvfs-faults = { path = "../netvfs-faults" }
 serde_json = "1"
 tokio = { version = "1", features = ["io-util", "macros", "net", "rt", "rt-multi-thread", "sync", "test-util", "time"] }
+russh = { version = "=0.66.1", default-features = false, features = ["kex-dh", "cipher-aes-ctr"] }

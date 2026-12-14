@@ -4,8 +4,8 @@
 use libfuzzer_sys::fuzz_target;
 use netvfs_sftp::client::Client;
 use netvfs_sftp::proto::{
-    self, Limits, MAX_EXTENSION_FIELD, MAX_EXTENSIONS, MAX_HANDLE, MAX_NAME, MAX_NAMES, MAX_OWNER_NAME, Reply,
-    Statvfs,
+    self, Limits, MAX_EXTENSION_FIELD, MAX_EXTENSIONS, MAX_HANDLE, MAX_NAME, MAX_NAMES, MAX_OWNER_NAME,
+    Reply, Statvfs,
 };
 use netvfs_sftp::remote::Remote;
 use netvfs_sftp::wire::MAX_PACKET;
@@ -90,7 +90,8 @@ async fn session(input: Input) {
     tokio::spawn(serve(server_io, input.replies));
     let (read, write) = tokio::io::split(client_io);
     let cancel = CancelToken::new();
-    let Ok((client, version)) = Client::start(read, write, async {}, Duration::from_secs(5), &cancel).await else {
+    let Ok((client, version)) = Client::start(read, write, async {}, Duration::from_secs(5), &cancel).await
+    else {
         return;
     };
     let Ok(mut remote) = Remote::new(client, &version, 0o700, &cancel).await else {

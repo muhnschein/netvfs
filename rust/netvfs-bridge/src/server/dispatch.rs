@@ -21,7 +21,7 @@ use std::path::Path;
 use zbus::Message;
 use zbus::message::{Header, Type};
 use zbus::names::InterfaceName;
-use zbus::zvariant::ObjectPath;
+use zbus::wire::ObjectPath;
 
 const PEER: &str = "org.freedesktop.DBus.Peer";
 const INTROSPECTABLE: &str = "org.freedesktop.DBus.Introspectable";
@@ -75,7 +75,7 @@ pub fn classify(msg: &Message, state: &mut State) -> Action {
         return reply(unknown_method(&header, "No such object"));
     }
     if member == "Introspect" && interface.is_none_or(|i| i == INTROSPECTABLE) {
-        return reply(Message::method_return(&header).and_then(|r| r.build(&(INTROSPECTION_XML,))));
+        return reply(Message::method_return(&header).build(&(INTROSPECTION_XML,)));
     }
     if interface.is_some_and(|i| i != INTERFACE) {
         return reply(unknown_method(&header, "No such interface"));
@@ -100,13 +100,13 @@ fn unknown_method(header: &Header<'_>, message: &str) -> zbus::Result<Message> {
 
 fn peer(header: &Header<'_>, member: &str) -> zbus::Result<Message> {
     match member {
-        "Ping" => Message::method_return(header)?.build(&()),
+        "Ping" => Message::method_return(header).build(&()),
         "GetMachineId" => match machine_id(&MACHINE_ID_FILES.map(Path::new)) {
-            Some(id) => Message::method_return(header)?.build(&(id,)),
-            None => Message::error(header, "org.freedesktop.DBus.Error.FileNotFound")?
+            Some(id) => Message::method_return(header).build(&(id,)),
+            None => Message::error(header, "org.freedesktop.DBus.Error.FileNotFound")
                 .build(&("Unable to load the machine id",)),
         },
-        _ => Message::error(header, netvfs_bridge_proto::errors::UNKNOWN_METHOD)?
+        _ => Message::error(header, netvfs_bridge_proto::errors::UNKNOWN_METHOD)
             .build(&("Unknown method invoked on org.freedesktop.DBus.Peer interface",)),
     }
 }

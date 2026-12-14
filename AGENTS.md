@@ -62,7 +62,7 @@ User tests RPMs on phone; that test judges feel, lag, real servers. Say exactly 
 - No own cryptography: primitives from ring and RustCrypto, RustCrypto in `netvfs-smb`'s `crypto.rs` only (fence). PR touching `crypto.rs` → separate security review pass; PR body lists every change to it.
 - Server and consumer data = hostile: every length checked against its cap before allocating. New decoder → fuzz target (`rust/fuzz`, `tests/fuzz`).
 - Mutant exclusion (`rust/.cargo/mutants.toml`) only with proof it changes no observable behaviour, in commit body and PR. `crypto.rs`: none.
-- New dependency must earn its keep: well maintained, widely used, more than someone's pet project, builds at Rust 1.95, `cargo deny` clean (second version only with reason in `rust/deny.toml`). Say why in RUST.md's dependency list. Update with pinned cargo: `cd rust && cargo update -p <crate>`. `russh` pins RustCrypto pre-releases: bump as one unit. `rust/vendor/ssh-key`, `rust/vendor/picky-asn1-der` = patched copies (`README.netvfs.md` in each).
+- New dependency must earn its keep: well maintained, widely used, more than someone's pet project, builds at Rust 1.95, `cargo deny` clean (second version only with reason in `rust/deny.toml`). Say why in RUST.md's dependency list. Update with pinned cargo: `cd rust && cargo update -p <crate>`. `russh` and `sspi` share RustCrypto pre-releases: bump both as one unit. `idna_adapter` held at 1.1 (`rust/deny.toml` bans ICU): never plain `cargo update`.
 
 ## New tests
 

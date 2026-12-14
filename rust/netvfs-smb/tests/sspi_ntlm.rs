@@ -10,6 +10,7 @@
 use hmac::{Hmac, KeyInit, Mac};
 use md5::Md5;
 use rc4::{Rc4, StreamCipher};
+use secrecy::ExposeSecret as _;
 use sspi::ntlm::NtlmConfig;
 use sspi::{
     AuthIdentity, BufferType, ClientRequestFlags, CredentialUse, DataRepresentation, Ntlm, SecurityBuffer,
@@ -135,7 +136,7 @@ fn run_sspi(timestamp: Option<u64>) -> Run {
     let chal = challenge(timestamp);
     let (s2, authenticate) = step(&mut ntlm, Some(chal.clone()));
     assert_eq!(s2, SecurityStatus::Ok);
-    let exported_key = ntlm.query_context_session_key().unwrap().session_key.as_ref().clone();
+    let exported_key = ntlm.query_context_session_key().unwrap().session_key.expose_secret().to_vec();
     Run { negotiate, challenge: chal, authenticate, exported_key }
 }
 

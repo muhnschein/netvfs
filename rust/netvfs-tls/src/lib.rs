@@ -313,6 +313,7 @@ fn system_roots() -> Arc<RootCertStore> {
     }))
 }
 
+#[allow(deprecated, reason = "ring stays the provider: no C library beyond it, no post-quantum key exchange")]
 fn provider() -> Arc<CryptoProvider> {
     Arc::new(ring::default_provider())
 }

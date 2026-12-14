@@ -46,8 +46,7 @@ Rebuild once, compare later: `--save <dir>` keeps the rebuilt RPMs (no
 - Build environment: SDK image pinned by digest (`.github/workflows/ci.yml`,
   job `rpm`: compilers, sysroot, Qt, rpm); Rust pinned
   (`rust/rust-toolchain.toml`).
-- Inputs pinned: `rust/Cargo.lock` (crates by checksum), `rust/vendor` in the
-  tree.
+- Inputs pinned: `rust/Cargo.lock` (crates by checksum).
 
 CI checks it for releases: job "RPMs rebuilt for the byte for byte check"
 rebuilds with `tools/verify-rpm.sh --save` beside the RPM job, on another

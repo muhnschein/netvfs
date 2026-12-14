@@ -7,6 +7,7 @@
 use std::fmt;
 
 use netvfs_vfs::{ErrorName, Status};
+use secrecy::ExposeSecret;
 use sspi::ntlm::NtlmConfig;
 use sspi::{
     AuthIdentity, BufferType, ClientRequestFlags, CredentialUse, CredentialsBuffers, DataRepresentation,
@@ -252,7 +253,7 @@ impl NtlmSpnego {
 
     fn session_key(&self) -> Result<Zeroizing<Vec<u8>>> {
         let keys = self.ctx.query_context_session_key().map_err(|e| sspi_err(&e))?;
-        Ok(Zeroizing::new(keys.session_key.as_ref().clone()))
+        Ok(Zeroizing::new(keys.session_key.expose_secret().to_vec()))
     }
 }
 

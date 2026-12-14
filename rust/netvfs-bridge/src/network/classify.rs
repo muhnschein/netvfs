@@ -2,17 +2,17 @@
 //! Which network `GetNetwork` names, a pure function of Connman's `GetServices` answer.
 
 use std::collections::HashMap;
-use zbus::zvariant::{OwnedObjectPath, OwnedValue};
+use zbus::wire::{OwnedObjectPath, OwnedVariant};
 
 /// Connman's `GetServices` answer: services in Connman's order, the default route first.
-pub type Services = Vec<(OwnedObjectPath, HashMap<String, OwnedValue>)>;
+pub type Services = Vec<(OwnedObjectPath, HashMap<String, OwnedVariant>)>;
 
 /// No connected service.
 pub const NONE: &str = "none";
 /// Connman cannot be asked.
 pub const UNKNOWN: &str = "unknown";
 
-fn text(props: &HashMap<String, OwnedValue>, key: &str) -> Option<String> {
+fn text(props: &HashMap<String, OwnedVariant>, key: &str) -> Option<String> {
     props.get(key).and_then(|v| String::try_from(v.clone()).ok())
 }
 
@@ -47,12 +47,12 @@ pub fn network(services: &Services) -> &'static str {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use zbus::zvariant::Value;
+    use zbus::wire::Variant;
 
-    fn service(path: &str, kind: &str, state: &str) -> (OwnedObjectPath, HashMap<String, OwnedValue>) {
+    fn service(path: &str, kind: &str, state: &str) -> (OwnedObjectPath, HashMap<String, OwnedVariant>) {
         let props = HashMap::from([
-            ("Type".to_owned(), OwnedValue::try_from(Value::from(kind)).unwrap()),
-            ("State".to_owned(), OwnedValue::try_from(Value::from(state)).unwrap()),
+            ("Type".to_owned(), OwnedVariant::try_from(Variant::from(kind)).unwrap()),
+            ("State".to_owned(), OwnedVariant::try_from(Variant::from(state)).unwrap()),
         ]);
         (OwnedObjectPath::try_from(path).unwrap(), props)
     }
@@ -109,7 +109,7 @@ mod tests {
             ["wifi", "ethernet", "mobile", "other", "other", "other", "other"]
         );
         let (path, mut props) = service("/net/connman/service/x", "wifi", "online");
-        props.insert("Type".to_owned(), OwnedValue::from(7u32));
+        props.insert("Type".to_owned(), OwnedVariant::from(7u32));
         assert_eq!(network(&vec![(path, props)]), "other", "a type that is no string");
     }
 }

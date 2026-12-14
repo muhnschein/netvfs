@@ -16,7 +16,7 @@ use crate::ini::IniFile;
 use crate::status::Status;
 use netvfs_bridge_proto::ErrorName;
 use std::path::PathBuf;
-use zbus::zvariant::{StructureBuilder, Value};
+use zbus::wire::{StructureBuilder, Variant};
 
 /// The table shipped with the package.
 pub const DEFAULT_CONFIG: &str = "/usr/share/netvfs/bridge/handoff.conf";
@@ -240,10 +240,10 @@ impl Launcher for SessionBusLauncher {
 }
 
 fn method_call(call: &HandoffCall) -> zbus::Result<zbus::Message> {
-    let builder = zbus::Message::method_call(call.path.as_str(), call.method.as_str())?
-        .destination(call.service.as_str())?
-        .interface(call.interface.as_str())?
-        .with_flags(zbus::message::Flags::NoReplyExpected)?;
+    let builder = zbus::Message::method_call(call.path.as_str(), call.method.as_str())
+        .destination(call.service.as_str())
+        .interface(call.interface.as_str())
+        .with_flags(zbus::message::Flags::NO_REPLY_EXPECTED);
     if call.arguments.is_empty() {
         return builder.build(&());
     }
@@ -252,10 +252,10 @@ fn method_call(call: &HandoffCall) -> zbus::Result<zbus::Message> {
         .iter()
         .fold(StructureBuilder::new(), |body, argument| {
             body.append_field(match argument {
-                HandoffArg::Str(s) => Value::from(s.as_str()),
-                HandoffArg::Int(i) => Value::from(*i),
-                HandoffArg::UInt(u) => Value::from(*u),
-                HandoffArg::Bool(b) => Value::from(*b),
+                HandoffArg::Str(s) => Variant::from(s.as_str()),
+                HandoffArg::Int(i) => Variant::from(*i),
+                HandoffArg::UInt(u) => Variant::from(*u),
+                HandoffArg::Bool(b) => Variant::from(*b),
             })
         })
         .build()?;
@@ -525,7 +525,7 @@ mod tests {
             if header.member().is_some_and(|m| m == "showAccount" || m == "plain") {
                 assert_eq!(header.interface().unwrap().as_str(), "com.example.ui");
                 assert_eq!(header.path().unwrap().as_str(), "/ui");
-                assert!(header.primary().flags().contains(zbus::message::Flags::NoReplyExpected));
+                assert!(header.primary().flags().contains(zbus::message::Flags::NO_REPLY_EXPECTED));
                 let signature = message.body().signature().to_string_no_parens();
                 seen.push((header.member().unwrap().to_string(), signature));
                 if seen.len() == 1 {

@@ -14,7 +14,7 @@ use std::rc::Rc;
 use std::time::{Duration, Instant};
 use zbus::message::{Message, Type as MessageType};
 use zbus::names::BusName;
-use zbus::zvariant::{OwnedValue, Value};
+use zbus::wire::{OwnedVariant, Variant};
 use zbus::{Connection, MessageStream};
 
 const QUIET: Duration = Duration::from_millis(600);
@@ -56,7 +56,7 @@ impl FakeUDisks {
     }
 
     async fn emit(&self, id: &str) {
-        let changed: HashMap<&str, Value<'_>> = HashMap::new();
+        let changed: HashMap<&str, Variant<'_>> = HashMap::new();
         let path = format!("{BLOCK_DEVICES}{id}");
         let body = (FILESYSTEM, changed, Vec::<&str>::new());
         let interface = "org.freedesktop.DBus.Properties";
@@ -104,7 +104,7 @@ async fn answer(conn: &Connection, state: &RefCell<State>, msg: &Message) {
         conn.reply_error(&header, "org.freedesktop.DBus.Error.UnknownObject", &("no",)).await.unwrap();
         return;
     };
-    let (options,): (HashMap<String, OwnedValue>,) = msg.body().deserialize().unwrap();
+    let (options,): (HashMap<String, OwnedVariant>,) = msg.body().deserialize().unwrap();
     let quiet = options.get("auth.no_user_interaction").and_then(|v| value_bool(v)) == Some(true);
     state.borrow_mut().calls.push((member.clone(), id.clone(), quiet));
     let error = state.borrow_mut().error.take();

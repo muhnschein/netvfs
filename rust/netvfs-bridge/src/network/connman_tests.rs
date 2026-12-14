@@ -12,7 +12,7 @@ use std::rc::Rc;
 use std::time::{Duration, Instant};
 use zbus::message::{Message, Type as MessageType};
 use zbus::names::BusName;
-use zbus::zvariant::{ObjectPath, Value};
+use zbus::wire::{ObjectPath, Variant};
 use zbus::{Connection, MessageStream};
 
 #[derive(Debug, Default)]
@@ -55,11 +55,11 @@ impl FakeConnman {
     }
 
     async fn emit(&self) {
-        self.changed("/net/connman/service/wifi_a", "net.connman.Service", "State", Value::from("online"))
+        self.changed("/net/connman/service/wifi_a", "net.connman.Service", "State", Variant::from("online"))
             .await;
     }
 
-    async fn changed(&self, path: &str, interface: &str, name: &str, value: Value<'_>) {
+    async fn changed(&self, path: &str, interface: &str, name: &str, value: Variant<'_>) {
         let body = (name, value);
         self.conn.emit_signal(None::<BusName<'_>>, path, interface, "PropertyChanged", &body).await.unwrap();
     }
@@ -78,12 +78,13 @@ async fn answer(conn: &Connection, state: &RefCell<State>, msg: &Message) {
         return;
     }
     state.borrow_mut().asked += 1;
-    let services: Vec<(ObjectPath<'_>, HashMap<&str, Value<'_>>)> = state
+    let services: Vec<(ObjectPath<'_>, HashMap<&str, Variant<'_>>)> = state
         .borrow()
         .services
         .iter()
         .map(|(p, t, s)| {
-            let props = HashMap::from([("Type", Value::from(t.clone())), ("State", Value::from(s.clone()))]);
+            let props =
+                HashMap::from([("Type", Variant::from(t.clone())), ("State", Variant::from(s.clone()))]);
             (ObjectPath::try_from(p.clone()).unwrap(), props)
         })
         .collect();
@@ -159,12 +160,12 @@ fn only_a_change_of_state_asks_connman_again() {
         assert_eq!(connman.kind().await, "wifi");
         fake.set(&[MOBILE]);
         for _ in 0..3 {
-            fake.changed(WIFI.0, "net.connman.Service", "Strength", Value::from(60_u8)).await;
-            fake.changed(MANAGER, MANAGER_INTERFACE, "SessionMode", Value::from(false)).await;
+            fake.changed(WIFI.0, "net.connman.Service", "Strength", Variant::from(60_u8)).await;
+            fake.changed(MANAGER, MANAGER_INTERFACE, "SessionMode", Variant::from(false)).await;
         }
         tokio::time::sleep(DEBOUNCE * 3).await;
         assert_eq!((fake.asked(), told.borrow().len()), (1, 0), "signal strength is no reason to ask");
-        fake.changed(MANAGER, MANAGER_INTERFACE, "State", Value::from("ready")).await;
+        fake.changed(MANAGER, MANAGER_INTERFACE, "State", Variant::from("ready")).await;
         assert!(wait_for(|| told.borrow().len() == 1).await, "the manager's state is");
         assert_eq!(*told.borrow(), ["mobile"]);
     });

@@ -14,7 +14,8 @@ workspace = true
 netvfs-vfs = { path = "../netvfs-vfs" }
 tokio = { version = "1", default-features = false, features = ["rt", "net", "io-util", "time", "sync"] }
 zeroize = "1"
-sspi = { version = "0.23", default-features = false }
+sspi = { version = "0.24", default-features = false }
+secrecy = "0.10"
 aes = { version = "0.9", features = ["zeroize"] }
 aes-gcm = { version = "0.11", default-features = false, features = ["aes", "zeroize"] }
 cmac = { version = "0.8", features = ["zeroize"] }

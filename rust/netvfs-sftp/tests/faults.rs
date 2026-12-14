@@ -3,6 +3,7 @@
     missing_docs,
     clippy::unwrap_used,
     clippy::expect_used,
+    clippy::large_futures,
     clippy::print_stderr,
     clippy::indexing_slicing
 )]
