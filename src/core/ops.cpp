@@ -633,9 +633,53 @@ Result skippedResult(int skipped)
                             .arg(skipped));
 }
 
+QString resolvedPath(Backend *backend, const QString &path, int *hops)
+{
+    QString current = path.startsWith(QLatin1Char('/')) ? QStringLiteral("/") : QString();
+    for (const QString &part : Paths::components(path)) {
+        if (part == QLatin1String(".")) {
+            continue;
+        }
+        if (part == QLatin1String("..")) {
+            current = resolveTarget(current, part);
+            continue;
+        }
+        const QString candidate = Paths::join(current, part);
+        Entry entry;
+        QString link;
+        if (*hops > 0 && backend->lstat(candidate, &entry).ok() && entry.type == EntryType::Symlink
+            && backend->readLink(candidate, &link).ok()) {
+            --*hops;
+            current = resolvedPath(backend, link.startsWith(QLatin1Char('/')) ? link : Paths::join(current, link), hops);
+        } else {
+            current = candidate;
+        }
+    }
+    return current;
+}
+
+QString resolvedPath(Backend *backend, const QString &path)
+{
+    int hops = MaxLinkHops;
+    return resolvedPath(backend, path, &hops);
+}
+
+bool holds(const QString &folder, const QString &path)
+{
+    if (path == folder)
+        return true;
+    if (folder.isEmpty())
+        return !Paths::isAbsolute(path);
+    const QString prefix = folder.endsWith(QLatin1Char('/')) ? folder : folder + QLatin1Char('/');
+    return path.startsWith(prefix);
+}
+
 Result copyTree(Backend *source, const QString &sourcePath, Backend *destination, const QString &destinationPath,
                 const CopyAcrossOptions &options, Progress *progress)
 {
+    if (options.samePlace
+        && holds(resolvedPath(source, sourcePath), resolvedPath(destination, destinationPath)))
+        return Result(Error::InvalidName, QStringLiteral("A folder cannot be copied into itself"));
     Result r = destination->makeDir(destinationPath, options.mode == RenameMode::NoReplace);
     if (!r.ok())
         return r;

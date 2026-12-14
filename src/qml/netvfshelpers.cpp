@@ -6,6 +6,7 @@
 #include "paths.h"
 #include "servicepolicy.h"
 
+#include <Accounts/Account>
 #include <Accounts/Manager>
 #include <Accounts/Service>
 
@@ -501,6 +502,24 @@ QVariantMap Helpers::updateSettings(const QVariantMap &paramsMap) const
     result.insert(QStringLiteral("global"), global);
     result.insert(QStringLiteral("remove"), remove);
     return result;
+}
+
+StoredAccounts::StoredAccounts(QObject *parent)
+    : QObject(parent)
+{
+}
+
+QVariantMap StoredAccounts::configuration(int accountId) const
+{
+    Accounts::Manager manager;
+    QVariantMap values;
+    Accounts::Account *account = manager.account(static_cast<Accounts::AccountId>(accountId));
+    if (!account)
+        return values;
+    account->selectService(Accounts::Service());
+    for (const QString &key : account->allKeys())
+        values.insert(key, account->value(key));
+    return values;
 }
 
 QString Helpers::attentionState(const QVariantMap &configuration) const

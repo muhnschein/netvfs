@@ -8,9 +8,12 @@
 - Cancelling a copy or a folder listing that waits behind other work on the same server now stops it at once, instead of after the work ahead of it ends. ([#351])
 - Copying between two locations no longer fails with "Too many connections" while idle connections hold the server's slots: one idle connection is closed to make room. ([#351])
 - Reading from or closing a file whose connection was dropped now says the connection was closed, instead of signing in to the server again for nothing. ([#351])
+- Cancelling a copy between two servers ends within a few seconds when the server it copies to has stopped answering, instead of up to a minute later. ([#357])
+- Copying a folder into one of its own subfolders is refused also when the folder is reached through a link, instead of copying it into itself again and again until the path gets too long. ([#357])
 
 ### SFTP
 
+- Copying a big file within one server no longer fails after a minute, and a copy that was cut off no longer blocks the next copy to the same name. ([#352])
 - Listing a folder no longer hangs for good when the server answers with an empty list reply. ([#351])
 - Opening a named pipe, socket or device on the server now fails at once with a clear message, instead of holding up the account's other files for a minute or, for a device, reading without end. ([#298])
 
@@ -18,6 +21,8 @@
 
 - Pipes and sockets on a share show as special files, and opening one says it can't be opened instead of showing a raw error code. ([#294])
 - A network drop while signing in is reported as a lost connection, not as a server that doesn't meet the security settings. ([#302])
+- An empty Windows drive opens as an empty folder instead of showing an error. ([#352])
+- Deleting a read-only file, or changing anything on a read-only file system, says you don't have permission instead of showing a raw error code. ([#352])
 
 ### WebDAV and Nextcloud
 
@@ -26,13 +31,21 @@
 - On Apache 2.4.72 and newer, making a folder or moving one onto the name of an existing file says the name is taken instead of "No such file or folder". ([#291])
 - On nginx, oCIS, rclone and SFTPGo WebDAV servers, an upload that must only create a new file no longer replaces a file with the same name. ([#305])
 
+### Accounts in Settings
+
+- After *Update sign-in details*, the account page shows the new server key and public key at once and no longer the old warning, and *Test connection* checks against the new key. ([#357])
+
 ### Apps using network locations
 
+- When a change to an app's access can't be saved, the page goes back to the levels in effect and says so, also after the *New accounts* list closes, and the unsaved level is no longer written out later. ([#357])
 - An app's access request no longer stays behind in Events when the phone updates or removes netvfs or the user logs out, and one left behind by a crash goes away the next time the app connects. ([#303])
+- An app that connects just as netvfs is about to close after a quiet spell is no longer cut off while it signs in. ([#361])
+- Checking many folders with long names for changes no longer fails with "Arguments too large": one check may now carry up to 1 MiB. ([#361])
 
 ### FTPS
 
 - On FTPS servers such as Pure-FTPd, copying files and opening folders no longer signs in again each time, so many small files copy much faster. ([#295])
+- A wrong port or a server that never answers fails after 15 seconds instead of a minute. ([#352])
 
 ### WebDAV and FTPS
 
@@ -46,6 +59,8 @@
 
 - Copying a folder with `cp -r` copies everything it can, then says how many pipes, sockets or links that don't lead to a file it skipped, and ends with an error instead of reporting success. ([#301])
 - `mv --replace` from a file to the same file reached through a linked folder no longer deletes it. ([#351])
+- `get` and backup restores no longer empty or delete an existing file named like the download plus `.partial`, or write through a link of that name. ([#357])
+- `cp -r --to-url` that names the same place as `--url` refuses to copy a folder into itself, as plain `cp -r` does. ([#357])
 
 ### Checking a package
 
@@ -65,7 +80,10 @@
 [#305]: https://github.com/muhnschein/netvfs/pull/305
 [#306]: https://github.com/muhnschein/netvfs/pull/306
 [#351]: https://github.com/muhnschein/netvfs/pull/351
+[#352]: https://github.com/muhnschein/netvfs/pull/352
 [#353]: https://github.com/muhnschein/netvfs/pull/353
+[#357]: https://github.com/muhnschein/netvfs/pull/357
+[#361]: https://github.com/muhnschein/netvfs/pull/361
 
 ## 2.0.2 - 2026-12-06
 

@@ -759,6 +759,46 @@ async fn an_empty_folder_lists_nothing() {
     assert_eq!(sink.got, Vec::<Vec<Vec<u8>>>::new());
 }
 
+#[tokio::test]
+async fn an_empty_folder_without_dot_entries_lists_nothing() {
+    let (conn, mut peer) = started().await;
+    let c = CancelToken::new();
+    let mut sink = Batches { got: vec![], stop_after: usize::MAX };
+    let (r, ()) = tokio::join!(list(&conn, TREE, &[], 5, &mut sink, &c), async {
+        let reqs = peer.recv().await;
+        answer(
+            &mut peer,
+            &reqs,
+            vec![(NtStatus::SUCCESS, created_body(0x10, 0, FID)), (NtStatus::NO_SUCH_FILE, vec![])],
+        )
+        .await;
+        assert_eq!(peer.recv_one().await.command(), Command::Close);
+    });
+    r.unwrap();
+    assert_eq!(sink.got, Vec::<Vec<Vec<u8>>>::new());
+}
+
+#[tokio::test]
+async fn no_such_file_after_the_first_answer_is_an_error() {
+    let (conn, mut peer) = started().await;
+    let c = CancelToken::new();
+    let mut sink = Batches { got: vec![], stop_after: usize::MAX };
+    let (r, ()) = tokio::join!(list(&conn, TREE, &[], 5, &mut sink, &c), async {
+        let reqs = peer.recv().await;
+        answer(
+            &mut peer,
+            &reqs,
+            vec![(NtStatus::SUCCESS, created_body(0x10, 0, FID)), (NtStatus::SUCCESS, dir_body(&["a"]))],
+        )
+        .await;
+        let next = peer.recv_one().await;
+        assert_eq!(next.command(), Command::QueryDirectory);
+        answer(&mut peer, &[next], vec![(NtStatus::NO_SUCH_FILE, vec![])]).await;
+        assert_eq!(peer.recv_one().await.command(), Command::Close);
+    });
+    assert!(matches!(r, Err(Error::Status(NtStatus::NO_SUCH_FILE))), "{r:?}");
+}
+
 struct Counted(usize);
 
 impl ListSink for Counted {

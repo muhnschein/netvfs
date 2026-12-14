@@ -245,7 +245,8 @@ impl Core {
             Ok(spec) => spec,
             Err(status) => return reply.fail(&status),
         };
-        if opts.recursive && source.same_connection(&destination.params) && path.holds(&dest_path) {
+        let same_place = source.same_connection(&destination.params);
+        if opts.recursive && same_place && path.holds(&dest_path) {
             return reply.fail(&Status::invalid_name("A folder cannot be copied into itself"));
         }
         let Some((job, cancel)) = self.start_job(sid, reply) else { return };
@@ -259,7 +260,7 @@ impl Core {
                 path.as_bytes(),
                 dst,
                 dest_path.as_bytes(),
-                (opts.recursive, opts.replace),
+                (opts.recursive, opts.replace, same_place),
                 Some(&mut progress),
             );
             let result = crate::jobs::settle(copied, flag.load(Ordering::Acquire));

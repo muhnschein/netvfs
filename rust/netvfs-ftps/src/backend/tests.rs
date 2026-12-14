@@ -790,6 +790,63 @@ async fn unreachable_servers() {
     assert_eq!(e.name, ErrorName::NetworkUnreachable);
 }
 
+async fn connect_to_a_server_that_says(said: &'static [u8]) -> (Status, Vec<u8>) {
+    let silent = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let port = silent.local_addr().unwrap().port();
+    let (heard_tx, heard_rx) = tokio::sync::oneshot::channel();
+    let held = tokio::spawn(async move {
+        let (mut conn, _) = silent.accept().await.unwrap();
+        tokio::io::AsyncWriteExt::write_all(&mut conn, said).await.unwrap();
+        let mut heard = Vec::new();
+        let mut byte = [0_u8; 1];
+        while !said.is_empty() && !heard.ends_with(b"\r\n") {
+            if tokio::io::AsyncReadExt::read(&mut conn, &mut byte).await.unwrap() == 0 {
+                break;
+            }
+            heard.push(byte[0]);
+        }
+        drop(heard_tx.send(heard));
+        std::future::pending::<()>().await;
+        drop(conn);
+    });
+    let p = Params {
+        provider: "ftps".into(),
+        host: "127.0.0.1".into(),
+        port: i32::from(port),
+        username: USER.into(),
+        connect_timeout_ms: 2000,
+        request_timeout_ms: 600_000,
+        ..Params::default()
+    };
+    let mut f = Ftps::with_anchors(anchors());
+    let e = tokio::time::timeout(Duration::from_secs(30), f.connect(&p, &CancelToken::new()))
+        .await
+        .expect("connect outlived its 2 s connect timeout")
+        .unwrap_err();
+    let heard = if said.is_empty() { Vec::new() } else { heard_rx.await.unwrap() };
+    held.abort();
+    (e, heard)
+}
+
+#[tokio::test]
+async fn a_server_that_never_greets_fails_within_the_connect_timeout() {
+    let (e, _) = connect_to_a_server_that_says(b"").await;
+    assert_eq!(
+        (e.name, e.message.as_str()),
+        (ErrorName::Timeout, "The server did not answer in time (connecting)")
+    );
+}
+
+#[tokio::test]
+async fn a_server_that_never_answers_auth_tls_fails_within_the_connect_timeout() {
+    let (e, heard) = connect_to_a_server_that_says(b"220 ready\r\n").await;
+    assert_eq!(heard, b"AUTH TLS\r\n");
+    assert_eq!(
+        (e.name, e.message.as_str()),
+        (ErrorName::Timeout, "The server did not answer in time (connecting)")
+    );
+}
+
 #[tokio::test]
 async fn odd_sign_ins() {
     let fake = Fake::start(Cert::Trusted).await;

@@ -1,9 +1,13 @@
 // SPDX-License-Identifier: LGPL-2.1-or-later
 #include "sshkeys.h"
+#include "netvfs_rs.h"
+#include "rsloader.h"
 #include "secure.h"
 #include "transfer.h"
 
 #include <QtCore/QBuffer>
+
+#include <cstddef>
 
 namespace NetVfs {
 
@@ -15,15 +19,11 @@ const char SshDir[] = ".ssh";
 const char AuthorizedKeys[] = ".ssh/authorized_keys";
 constexpr qint64 AuthorizedKeysCap = 1024 * 1024;
 
-QByteArray keyPart(const QByteArray &line)
+static_assert(sizeof(void *) != 8 || offsetof(nvr_table, authorized_keys_has) == 328);
+
+nvb_bytes bytesOf(const QByteArray &b)
 {
-    const QList<QByteArray> fields = line.simplified().split(' ');
-    for (int i = 0; i + 1 < fields.size(); ++i) {
-        if (fields.at(i).startsWith("ssh-") || fields.at(i).startsWith("ecdsa-")
-                || fields.at(i).startsWith("sk-"))
-            return fields.at(i) + ' ' + fields.at(i + 1);
-    }
-    return QByteArray();
+    return nvb_bytes { reinterpret_cast<const uint8_t *>(b.constData()), static_cast<size_t>(b.size()) };
 }
 }
 
@@ -87,9 +87,12 @@ bool decodeKeySecret(const QByteArray &secret, QByteArray *privateKey)
 
 Result installAuthorizedKey(Backend *backend, const QString &publicLine)
 {
+    Result loaded;
+    const nvr_table *table = Rs::table(&loaded);
+    if (!table)
+        return loaded;
     const QByteArray line = publicLine.trimmed().toUtf8();
-    const QByteArray key = keyPart(line);
-    if (key.isEmpty() || line.contains('\n'))
+    if (table->authorized_keys_has(bytesOf(QByteArray()), bytesOf(line)) < 0)
         return Result(Error::Internal, QStringLiteral("Not an authorized_keys line"));
 
     Result r = backend->makePath(QLatin1String(SshDir));
@@ -113,10 +116,8 @@ Result installAuthorizedKey(Backend *backend, const QString &publicLine)
         return r;
     }
 
-    for (const QByteArray &present : existing.split('\n')) {
-        if (keyPart(present) == key)
-            return Result::success();
-    }
+    if (table->authorized_keys_has(bytesOf(existing), bytesOf(line)) > 0)
+        return Result::success();
 
     QByteArray updated = existing;
     if (!updated.isEmpty() && !updated.endsWith('\n'))

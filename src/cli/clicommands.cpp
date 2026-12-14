@@ -257,6 +257,16 @@ bool isWithin(const QString &folder, const QString &path)
     return path.startsWith(prefix);
 }
 
+bool samePlace(const Location &a, const Location &b)
+{
+    QVariantMap first = a.params.options;
+    QVariantMap second = b.params.options;
+    first.remove(QStringLiteral("host_key"));
+    second.remove(QStringLiteral("host_key"));
+    return a.params.provider == b.params.provider && a.params.host == b.params.host && a.params.port == b.params.port
+        && a.params.username == b.params.username && first == second;
+}
+
 Result cmdCp(const Context &c)
 {
     const bool recursive = c.cmd.has(QStringLiteral("recursive"));
@@ -272,14 +282,9 @@ Result cmdCp(const Context &c)
     if (const Result resolved = resolvePath(target.basePath, c.cmd.positional.at(1), &destination); !resolved.ok())
         return resolved;
     const QString &source = c.cmd.positional.at(0);
-
-    if (!crossLocation && recursive) {
-        QString from;
-        if (const Result resolved = resolvePath(target.basePath, source, &from); !resolved.ok())
-            return resolved;
-        if (isWithin(from, destination))
-            return Result(Error::InvalidName, QStringLiteral("A folder cannot be copied into itself"));
-    }
+    const bool together = !crossLocation || samePlace(c.options.main, target);
+    if (together && recursive && isWithin(source, destination))
+        return Result(Error::InvalidName, QStringLiteral("A folder cannot be copied into itself"));
     if (!crossLocation) {
         const Capabilities caps = c.backend->capabilities();
         if (caps.has(Capability::ServerCopy) && (!recursive || caps.has(Capability::ServerCopyRecursive))) {
@@ -295,6 +300,7 @@ Result cmdCp(const Context &c)
     Ops::CopyAcrossOptions options;
     options.recursive = recursive;
     options.mode = modeOf(c.cmd);
+    options.samePlace = together;
     const Result r = Ops::copyAcross(c.backend, source, second.data(), destination, options);
     second->disconnect();
     return r;

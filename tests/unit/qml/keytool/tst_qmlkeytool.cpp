@@ -126,6 +126,7 @@ private slots:
         QVERIFY(dir.isValid());
         QVERIFY(Test::installEngineeringEnglish(this));
         qputenv("NETVFS_BACKEND_PATH", NETVFS_TEST_FAKE_BACKEND_DIR);
+        qputenv("NETVFS_RS_LIB", NETVFS_TEST_RS_RELEASE_LIB);
     }
 
     void init()

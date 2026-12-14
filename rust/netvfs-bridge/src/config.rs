@@ -28,7 +28,7 @@ use std::path::{Path, PathBuf};
 pub const CONSUMERS_DIR: &str = "/usr/share/netvfs/consumers";
 /// The installed accounts helper.
 pub const ACCOUNTS_HELPER: &str = "/usr/libexec/netvfs/netvfs-accounts";
-/// Idle exit: 30 s after the last client left and no job runs.
+/// Idle exit: 30 s after the last client left, no job runs and no access request is shown.
 pub const IDLE_EXIT_MS: u64 = 30_000;
 
 const MAX_ID: usize = 64;

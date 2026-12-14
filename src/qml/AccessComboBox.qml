@@ -45,6 +45,7 @@ ComboBox {
             }
         }
     }
+    onChoiceChanged: currentIndex = choices.indexOf(choice)
     onCurrentIndexChanged: {
         if (currentIndex >= 0 && currentIndex < choices.length && choices[currentIndex] !== choice) {
             chosen(choices[currentIndex])

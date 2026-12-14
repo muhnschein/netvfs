@@ -106,6 +106,33 @@ pub fn bind(address: &ListenAddress) -> Result<UnixListener, Status> {
         .map_err(|e| Status::new(ErrorName::NetworkUnreachable, format!("Cannot listen on {address:?}: {e}")))
 }
 
+/// A connection announced as [`Event::Connecting`] whose end is not yet delivered: dropped unsettled, it delivers [`Event::Dropped`].
+#[derive(Debug)]
+pub struct Pending(Option<EventSink>);
+
+impl Pending {
+    /// Delivers [`Event::Connecting`] to `sink`.
+    #[must_use]
+    pub fn announce(sink: &EventSink) -> Self {
+        sink.deliver(Event::Connecting);
+        Self(Some(sink.clone()))
+    }
+
+    pub(crate) fn settle(mut self, event: Event) {
+        if let Some(sink) = self.0.take() {
+            sink.deliver(event);
+        }
+    }
+}
+
+impl Drop for Pending {
+    fn drop(&mut self) {
+        if let Some(sink) = self.0.take() {
+            sink.deliver(Event::Dropped);
+        }
+    }
+}
+
 /// The accept loop of one bridge.
 #[derive(Debug)]
 pub struct Listener {
@@ -127,9 +154,16 @@ impl Listener {
         loop {
             match self.socket.accept().await {
                 Ok((stream, _)) => {
+                    let pending = Pending::announce(&self.sink);
                     let sid = SessionId(self.next);
                     self.next = self.next.saturating_add(1);
-                    tokio::spawn(connection(stream, sid, Arc::clone(&self.checker), self.sink.clone()));
+                    tokio::spawn(connection(
+                        stream,
+                        sid,
+                        Arc::clone(&self.checker),
+                        self.sink.clone(),
+                        pending,
+                    ));
                 }
                 Err(e) if is_transient(&e) => tokio::time::sleep(ACCEPT_BACKOFF).await,
                 Err(e) => return e,
@@ -151,7 +185,13 @@ fn is_transient(e: &io::Error) -> bool {
     )
 }
 
-async fn connection(stream: UnixStream, sid: SessionId, checker: Arc<PeerChecker>, sink: EventSink) {
+async fn connection(
+    stream: UnixStream,
+    sid: SessionId,
+    checker: Arc<PeerChecker>,
+    sink: EventSink,
+    pending: Pending,
+) {
     let verdict = match stream.as_fd().try_clone_to_owned() {
         Ok(probe) => tokio::task::spawn_blocking(move || checker.check(probe.as_fd()).map(|()| probe))
             .await
@@ -159,8 +199,8 @@ async fn connection(stream: UnixStream, sid: SessionId, checker: Arc<PeerChecker
         Err(e) => Err(Status::permission_denied(format!("no peer credentials: {e}"))),
     };
     match verdict {
-        Ok(probe) => session::run(stream, StdUnixStream::from(probe), sid, sink).await,
-        Err(reason) => sink.deliver(Event::Refused { reason }),
+        Ok(probe) => session::run(stream, StdUnixStream::from(probe), sid, sink, pending).await,
+        Err(reason) => pending.settle(Event::Refused { reason }),
     }
 }
 

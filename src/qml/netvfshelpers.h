@@ -39,6 +39,17 @@ public:
     Q_INVOKABLE QString cleanBackupsPath(const QString &provider, const QString &path) const;
 };
 
+class StoredAccounts : public QObject
+{
+    Q_OBJECT
+    Q_DISABLE_COPY(StoredAccounts)
+
+public:
+    explicit StoredAccounts(QObject *parent = nullptr);
+
+    Q_INVOKABLE QVariantMap configuration(int accountId) const;
+};
+
 class Helpers : public QObject
 {
     Q_OBJECT

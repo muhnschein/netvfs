@@ -11,11 +11,30 @@ namespace NetVfs::Dns {
 namespace {
 
 static_assert(sizeof(void *) != 8
-              || (sizeof(nvr_dns_record) == 104 && offsetof(nvr_dns_record, ttl) == 64
-                  && offsetof(nvr_dns_record, section) == 68 && offsetof(nvr_dns_record, port) == 78
-                  && offsetof(nvr_dns_record, address) == 80 && offsetof(nvr_dns_record, top_bit) == 96
-                  && sizeof(nvr_dns_message) == 24 && offsetof(nvr_dns_message, id) == 16
-                  && offsetof(nvr_table, dns_decode) == 320));
+              || (sizeof(nvr_dns_record) == 104
+                  && alignof(nvr_dns_record) == 8
+                  && offsetof(nvr_dns_record, name) == 0
+                  && offsetof(nvr_dns_record, target) == 16
+                  && offsetof(nvr_dns_record, data) == 32
+                  && offsetof(nvr_dns_record, txt) == 48
+                  && offsetof(nvr_dns_record, n_txt) == 56
+                  && offsetof(nvr_dns_record, ttl) == 64
+                  && offsetof(nvr_dns_record, section) == 68
+                  && offsetof(nvr_dns_record, type) == 70
+                  && offsetof(nvr_dns_record, cls) == 72
+                  && offsetof(nvr_dns_record, priority) == 74
+                  && offsetof(nvr_dns_record, weight) == 76
+                  && offsetof(nvr_dns_record, port) == 78
+                  && offsetof(nvr_dns_record, address) == 80
+                  && offsetof(nvr_dns_record, top_bit) == 96));
+static_assert(sizeof(void *) != 8
+              || (sizeof(nvr_dns_message) == 24
+                  && alignof(nvr_dns_message) == 8
+                  && offsetof(nvr_dns_message, records) == 0
+                  && offsetof(nvr_dns_message, n_records) == 8
+                  && offsetof(nvr_dns_message, id) == 16
+                  && offsetof(nvr_dns_message, flags) == 18));
+static_assert(sizeof(void *) != 8 || offsetof(nvr_table, dns_decode) == 320);
 
 constexpr int Ipv4Size = 4;
 

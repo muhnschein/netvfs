@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: LGPL-2.1-or-later
 #![allow(clippy::assertions_on_result_states, clippy::arithmetic_side_effects)]
 
-use super::{Arc, Duration, EventSink, SessionId, StdUnixStream, UnixStream, run};
+use super::{Arc, Duration, EventSink, Pending, SessionId, StdUnixStream, UnixStream, run};
 use crate::server::encode::OutSignal;
 use crate::server::{Outbox, inbound};
 use crate::test_support::{RawClient, Seen, read_message, resident_bytes, stub_core, wire_entry};
@@ -24,7 +24,8 @@ const WAIT: Duration = Duration::from_secs(5);
 fn start(sink: EventSink) -> (UnixStream, tokio::task::JoinHandle<()>) {
     let (server, client) = UnixStream::pair().unwrap();
     let shutdown = StdUnixStream::from(server.as_fd().try_clone_to_owned().unwrap());
-    (client, tokio::spawn(run(server, shutdown, SID, sink)))
+    let pending = Pending::announce(&sink);
+    (client, tokio::spawn(run(server, shutdown, SID, sink, pending)))
 }
 
 async fn zbus_client(stream: UnixStream) -> zbus::Connection {
@@ -299,12 +300,13 @@ async fn the_core_closes_a_session() {
 }
 
 #[tokio::test]
-async fn a_failed_handshake_is_silent() {
+async fn a_failed_handshake_reports_only_dropped() {
     let (sink, mut seen) = stub_core();
     let (stream, session) = start(sink);
     let mut client = RawClient { stream };
     client.write(b"\0AUTH NONSENSE\r\nBEGIN\r\n").await;
     drop(client);
     tokio::time::timeout(WAIT, session).await.unwrap().unwrap();
+    assert!(matches!(seen.try_recv(), Ok(Seen::Dropped)));
     assert!(seen.try_recv().is_err());
 }

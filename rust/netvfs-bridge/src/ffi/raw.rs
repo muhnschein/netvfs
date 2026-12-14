@@ -151,8 +151,7 @@ pub struct NvbFfi {
         NvbBytes,
         *mut NvbConn,
         NvbBytes,
-        i32,
-        i32,
+        *const NvbCopyOpts,
         *const NvbProgress,
     ) -> *mut NvbError,
     /// `Discovery`; Qt thread.
@@ -181,15 +180,62 @@ pub type NvbFfiGetFn = unsafe extern "C" fn() -> *const NvbFfi;
 mod layout {
     //! Table size and slot offsets as gcc gives them on LP64; data types' are pinned in [`netvfs_vfs::abi`].
     use super::*;
-    use std::mem::{offset_of, size_of};
+    use std::mem::{align_of, offset_of, size_of};
 
     #[test]
     fn table() {
-        assert_eq!(size_of::<NvbFfi>(), 344);
-        assert_eq!((offset_of!(NvbFfi, conn_search), offset_of!(NvbFfi, conn_alive)), (328, 336));
-        assert_eq!((offset_of!(NvbFfi, init), offset_of!(NvbFfi, free)), (0, 40));
-        assert_eq!((offset_of!(NvbFfi, conn_new), offset_of!(NvbFfi, reply_set)), (72, 112));
-        assert_eq!((offset_of!(NvbFfi, conn_open_read), offset_of!(NvbFfi, copy_across)), (232, 296));
-        assert_eq!(offset_of!(NvbFfi, discovery_free), 320);
+        assert_eq!((size_of::<NvbFfi>(), align_of::<NvbFfi>()), (344, 8));
+        assert_eq!(
+            [
+                offset_of!(NvbFfi, init),
+                offset_of!(NvbFfi, run),
+                offset_of!(NvbFfi, quit),
+                offset_of!(NvbFfi, post),
+                offset_of!(NvbFfi, shutdown),
+                offset_of!(NvbFfi, free),
+                offset_of!(NvbFfi, provider_available),
+                offset_of!(NvbFfi, url_parse),
+                offset_of!(NvbFfi, url_format),
+                offset_of!(NvbFfi, conn_new),
+                offset_of!(NvbFfi, conn_free),
+                offset_of!(NvbFfi, conn_cancel),
+                offset_of!(NvbFfi, conn_reset_cancel),
+                offset_of!(NvbFfi, conn_establish),
+                offset_of!(NvbFfi, reply_set),
+                offset_of!(NvbFfi, conn_capabilities),
+                offset_of!(NvbFfi, conn_stat),
+                offset_of!(NvbFfi, conn_list),
+                offset_of!(NvbFfi, conn_read_link),
+                offset_of!(NvbFfi, conn_space_info),
+                offset_of!(NvbFfi, conn_checksum),
+                offset_of!(NvbFfi, conn_make_dir),
+                offset_of!(NvbFfi, conn_remove_file),
+                offset_of!(NvbFfi, conn_remove_dir),
+                offset_of!(NvbFfi, conn_rename),
+                offset_of!(NvbFfi, conn_set_attributes),
+                offset_of!(NvbFfi, conn_make_symlink),
+                offset_of!(NvbFfi, conn_make_hardlink),
+                offset_of!(NvbFfi, conn_copy),
+                offset_of!(NvbFfi, conn_open_read),
+                offset_of!(NvbFfi, handle_read),
+                offset_of!(NvbFfi, handle_read_ahead),
+                offset_of!(NvbFfi, handle_close),
+                offset_of!(NvbFfi, conn_upload),
+                offset_of!(NvbFfi, conn_download),
+                offset_of!(NvbFfi, remove_tree),
+                offset_of!(NvbFfi, walk),
+                offset_of!(NvbFfi, copy_across),
+                offset_of!(NvbFfi, discovery_new),
+                offset_of!(NvbFfi, discovery_set_running),
+                offset_of!(NvbFfi, discovery_free),
+                offset_of!(NvbFfi, conn_search),
+                offset_of!(NvbFfi, conn_alive)
+            ],
+            [
+                0, 8, 16, 24, 32, 40, 48, 56, 64, 72, 80, 88, 96, 104, 112, 120, 128, 136, 144, 152, 160,
+                168, 176, 184, 192, 200, 208, 216, 224, 232, 240, 248, 256, 264, 272, 280, 288, 296, 304,
+                312, 320, 328, 336
+            ]
+        );
     }
 }

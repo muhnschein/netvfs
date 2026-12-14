@@ -6,6 +6,10 @@
 #include <QtTest/QtTest>
 
 #include <atomic>
+#include <chrono>
+#include <condition_variable>
+#include <future>
+#include <mutex>
 #include <thread>
 
 using namespace NetVfs;
@@ -36,6 +40,47 @@ public:
     QVector<Error> failedErrors;
     qint64 lastFiles = 0;
     qint64 lastDirs = 0;
+};
+
+class StalledBackend : public MemoryBackend
+{
+public:
+    StalledBackend()
+    {
+        intercept = [this](const QString &op, const QString &) {
+            if (op != QLatin1String("upload") && op != QLatin1String("removeFile"))
+                return Result::success();
+            std::unique_lock<std::mutex> lock(m_mutex);
+            m_entered << op;
+            m_changed.notify_all();
+            m_changed.wait(lock, [this] { return m_tripped; });
+            return Result(Error::Canceled);
+        };
+    }
+    void cancel() override
+    {
+        MemoryBackend::cancel();
+        std::lock_guard<std::mutex> lock(m_mutex);
+        m_tripped = true;
+        m_changed.notify_all();
+    }
+    void resetCancel() override
+    {
+        MemoryBackend::resetCancel();
+        std::lock_guard<std::mutex> lock(m_mutex);
+        m_tripped = false;
+    }
+    bool waitEntered(const QString &op)
+    {
+        std::unique_lock<std::mutex> lock(m_mutex);
+        return m_changed.wait_for(lock, std::chrono::seconds(10), [this, &op] { return m_entered.contains(op); });
+    }
+
+private:
+    std::mutex m_mutex;
+    std::condition_variable m_changed;
+    QStringList m_entered;
+    bool m_tripped = false;
 };
 
 class Recorder : public WalkVisitor
@@ -881,6 +926,25 @@ private slots:
         QCOMPARE(r.error(), Error::Canceled);
         QVERIFY(destination.paths().isEmpty());
         QVERIFY(source.bytesWritten < 4 * 1024 * 1024);
+    }
+
+    void copyAcrossCancelEndsWhenTheDestinationStalls()
+    {
+        MemoryBackend source;
+        StalledBackend destination;
+        source.addFile(QStringLiteral("f"), randomData(100000));
+        std::future<Result> copied = std::async(std::launch::async, [&] {
+            return copyAcross(&source, QStringLiteral("f"), &destination, QStringLiteral("g"));
+        });
+        QVERIFY(destination.waitEntered(QStringLiteral("upload")));
+        destination.cancel();
+        const bool ended = copied.wait_for(std::chrono::seconds(10)) == std::future_status::ready;
+        if (!ended)
+            destination.cancel();
+        const Result r = copied.get();
+        QVERIFY2(ended, "the copy waited on its stalled cleanup");
+        QCOMPARE(r.error(), Error::Canceled);
+        QVERIFY(destination.log.contains(QStringLiteral("removeFile g.partial")));
     }
 
     void copyAcrossCanceledBeforeStart()

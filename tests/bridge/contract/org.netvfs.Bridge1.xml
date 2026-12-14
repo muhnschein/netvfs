@@ -309,8 +309,9 @@
       the order asked: its index among the items, its error ("" on success,
       else the bare error name, entry and children empty), its entry as it is
       now, whether it was listed and, if so, its entries; a long listing spans
-      results with the same index. At most 1024 items. Ends with JobFinished,
-      extra "folders" (x, checked) and "listed" (x). -->
+      results with the same index. At most 1024 items and a body of 1 MiB
+      (1048576 bytes), else InvalidArgs. Ends with JobFinished, extra
+      "folders" (x, checked) and "listed" (x). -->
     <method name="Check">
       <arg name="loc" type="s" direction="in"/>
       <arg name="items" type="a(ayayx)" direction="in"/>

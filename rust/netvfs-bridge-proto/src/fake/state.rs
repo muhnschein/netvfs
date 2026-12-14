@@ -6,7 +6,7 @@ use crate::errors::ErrorName;
 use crate::wire::{WireCapabilities, WireDrive, WireLocation, WireNearby, drive_info, location_state};
 use std::collections::{BTreeMap, HashMap};
 use std::sync::atomic::{AtomicBool, Ordering};
-use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
+use std::sync::{Arc, Mutex, MutexGuard, PoisonError, Weak};
 use std::time::Duration;
 use tokio::time::Instant;
 use zbus::wire::{OwnedVariant, Variant};
@@ -279,6 +279,9 @@ pub struct State {
     pub sessions: Vec<Arc<Session>>,
     pub accepting: bool,
     pub accepts: Vec<Instant>,
+    pub requests: usize,
+    pub jobs: usize,
+    pub hold: tokio::sync::watch::Sender<bool>,
 }
 
 impl Default for State {
@@ -313,6 +316,47 @@ impl Default for State {
             sessions: Vec::new(),
             accepting: true,
             accepts: Vec::new(),
+            requests: 0,
+            jobs: 0,
+            hold: tokio::sync::watch::Sender::new(false),
+        }
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Quota {
+    Request,
+    Job,
+}
+
+impl Quota {
+    const fn limit(self) -> usize {
+        match self {
+            Self::Request => crate::limits::MAX_REQUESTS,
+            Self::Job => crate::limits::MAX_JOBS,
+        }
+    }
+
+    fn used(self, s: &mut State) -> &mut usize {
+        match self {
+            Self::Request => &mut s.requests,
+            Self::Job => &mut s.jobs,
+        }
+    }
+}
+
+pub struct Slot {
+    shared: Weak<Shared>,
+    quota: Quota,
+}
+
+impl Drop for Slot {
+    fn drop(&mut self) {
+        if let Some(shared) = self.shared.upgrade() {
+            shared.with(|s| {
+                let used = self.quota.used(s);
+                *used = used.saturating_sub(1);
+            });
         }
     }
 }
@@ -458,7 +502,7 @@ pub struct SessionState {
     next_id: u32,
     next_handle: u32,
     pub handles: HashMap<u32, (String, Vec<u8>)>,
-    jobs: HashMap<u32, Arc<AtomicBool>>,
+    jobs: HashMap<u32, (Arc<AtomicBool>, Slot)>,
     pub discovering: bool,
 }
 
@@ -523,19 +567,20 @@ impl Session {
         })
     }
 
-    pub fn register_job(&self, id: u32) -> Arc<AtomicBool> {
+    pub fn register_job(&self, id: u32, slot: Slot) -> Arc<AtomicBool> {
         let flag = Arc::new(AtomicBool::new(false));
-        self.with(|s| s.jobs.insert(id, Arc::clone(&flag)));
+        self.with(|s| s.jobs.insert(id, (Arc::clone(&flag), slot)));
         flag
     }
 
     pub fn finish_job(&self, id: u32) {
-        self.with(|s| s.jobs.remove(&id));
+        let finished = self.with(|s| s.jobs.remove(&id));
+        drop(finished);
     }
 
     pub fn cancel(&self, id: u32) -> CancelOutcome {
         self.with(|s| match s.jobs.get(&id) {
-            Some(flag) => {
+            Some((flag, _)) => {
                 flag.store(true, Ordering::SeqCst);
                 CancelOutcome::Canceled
             }
@@ -546,7 +591,7 @@ impl Session {
 
     pub fn shut(&self) {
         self.with(|s| {
-            for flag in s.jobs.values() {
+            for (flag, _) in s.jobs.values() {
                 flag.store(true, Ordering::SeqCst);
             }
             s.handles.clear();
@@ -567,10 +612,26 @@ impl Shared {
         f(&mut lock(&self.state))
     }
 
+    pub fn acquire(self: &Arc<Self>, quota: Quota) -> Option<Slot> {
+        self.with(|s| {
+            let used = quota.used(s);
+            (*used < quota.limit()).then(|| {
+                *used = used.saturating_add(1);
+                Slot { shared: Arc::downgrade(self), quota }
+            })
+        })
+    }
+
     pub fn new_session(&self) -> Arc<Session> {
         let session = Arc::new(Session::new());
         self.with(|s| s.sessions.push(Arc::clone(&session)));
         session
+    }
+
+    pub fn end_session(&self, session: &Arc<Session>) {
+        self.with(|s| s.sessions.retain(|other| !Arc::ptr_eq(other, session)));
+        session.shut();
+        drop(session.take_conn());
     }
 
     pub fn take_sessions(&self) -> Vec<Arc<Session>> {
@@ -634,9 +695,10 @@ mod tests {
 
     #[test]
     fn session_ids_handles_and_cancel() {
+        let shared = Arc::new(Shared::new(State::default()));
         let s = Session::new();
         assert_eq!(s.next_id(), 1);
-        let flag = s.register_job(2);
+        let flag = s.register_job(2, shared.acquire(Quota::Job).unwrap());
         assert_eq!(s.cancel(2), CancelOutcome::Canceled);
         assert!(flag.load(Ordering::SeqCst));
         s.finish_job(2);
@@ -675,11 +737,33 @@ mod tests {
 
     #[test]
     fn shutting_a_session_cancels_everything_of_it() {
+        let shared = Arc::new(Shared::new(State::default()));
         let s = Session::new();
-        let flag = s.register_job(1);
+        let flag = s.register_job(1, shared.acquire(Quota::Job).unwrap());
         s.add_handle("a", b"f");
         s.shut();
         assert!(flag.load(Ordering::SeqCst));
         assert_eq!(s.open_handles(), 0);
+    }
+
+    #[test]
+    fn slots_stop_at_the_bridge_limits_and_come_back_when_released() {
+        let shared = Arc::new(Shared::new(State::default()));
+        for (quota, limit) in
+            [(Quota::Job, crate::limits::MAX_JOBS), (Quota::Request, crate::limits::MAX_REQUESTS)]
+        {
+            let mut held: Vec<Slot> = (0..limit).map(|_| shared.acquire(quota).unwrap()).collect();
+            assert!(shared.acquire(quota).is_none(), "{quota:?}");
+            held.pop();
+            assert!(shared.acquire(quota).is_some(), "{quota:?}");
+        }
+        let s = Session::new();
+        let jobs: Vec<u32> = (1..=8).collect();
+        for &job in &jobs {
+            s.register_job(job, shared.acquire(Quota::Job).unwrap());
+        }
+        assert!(shared.acquire(Quota::Job).is_none());
+        s.finish_job(3);
+        assert!(shared.acquire(Quota::Job).is_some());
     }
 }

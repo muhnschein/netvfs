@@ -2,3 +2,4 @@
 include(../../test.pri)
 TARGET = tst_core
 SOURCES = tst_core.cpp
+DEFINES += NETVFS_TEST_RS_LIB=\\\"$$NETVFS_LIB_OUT/netvfs/libnetvfs-rs.so\\\"

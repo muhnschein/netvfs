@@ -301,6 +301,12 @@ impl Drop for Conn {
 struct SendPtr(*mut NvrConn);
 unsafe impl Send for SendPtr {}
 
+struct SendHandle(*mut NvrWrite);
+unsafe impl Send for SendHandle {}
+
+struct SendRead(*mut NvrRead);
+unsafe impl Send for SendRead {}
+
 impl Conn {
     fn new() -> Self {
         let mut c = ptr::null_mut();
@@ -1196,6 +1202,73 @@ fn a_call_that_ignores_cancel_is_cut() {
 }
 
 #[test]
+fn a_write_handle_call_overlapping_another_is_busy() {
+    let busy = "The connection is busy: one call at a time, none from a callback";
+    let c = Conn::open("overlap", &[("stall-call", "write")]);
+    let w = c.open_write(b"f", &write_opts(NVB_DISPOSITION_TRUNCATE)).unwrap();
+    let target = SendHandle(w);
+    let writer = thread::spawn(move || {
+        let target = target;
+        loop {
+            match res(unsafe { (t().write)(target.0, b"data".as_ptr(), 4) }) {
+                Err(e) if e.message == busy => thread::yield_now(),
+                done => return done,
+            }
+        }
+    });
+    let deadline = Instant::now() + Duration::from_secs(30);
+    while unsafe { (t().position)(w) } != -1 {
+        assert!(Instant::now() < deadline, "the write never started");
+        thread::yield_now();
+    }
+    let live = live_objects();
+    assert_eq!(res(unsafe { (t().commit)(w) }).unwrap_err().message, busy);
+    unsafe { (t().abort)(w) };
+    unsafe { (t().conn_free)(c.0) };
+    assert_eq!(live_objects(), live, "busy commit, abort and conn_free free nothing");
+    c.cancel();
+    assert_eq!(name(writer.join().unwrap()), "Canceled");
+    c.reset();
+    assert_eq!(unsafe { (t().position)(w) }, 0, "the handle still works");
+    unsafe { (t().abort)(w) };
+    drop(c);
+    assert_no_leaks();
+}
+
+#[test]
+fn a_read_handle_call_overlapping_another_is_busy() {
+    let busy = "The connection is busy: one call at a time, none from a callback";
+    let c = Conn::open("overlap-read", &[("stall-call", "read")]);
+    c.put(b"f", b"data").unwrap();
+    let (h, _) = c.open_read(b"f").unwrap();
+    let target = SendRead(h);
+    let reader = thread::spawn(move || {
+        let target = target;
+        loop {
+            match read(target.0, 0, 4) {
+                Err(e) if e.message == busy => thread::yield_now(),
+                done => return done,
+            }
+        }
+    });
+    let deadline = Instant::now() + Duration::from_secs(30);
+    while c.keep_alive().is_ok() {
+        assert!(Instant::now() < deadline, "the read never started");
+        thread::yield_now();
+    }
+    unsafe { (t().read_ahead)(h, 0, 4) };
+    let live = live_objects();
+    assert_eq!(res(unsafe { (t().read_close)(h) }).unwrap_err().message, busy);
+    assert_eq!(live_objects(), live, "a busy close frees nothing");
+    c.cancel();
+    assert_eq!(name(reader.join().unwrap()), "Canceled");
+    c.reset();
+    res(unsafe { (t().read_close)(h) }).expect("the handle still works");
+    drop(c);
+    assert_no_leaks();
+}
+
+#[test]
 fn one_call_at_a_time() {
     let c = Conn::open("busy", &[]);
     let other = Conn::open("busy", &[]);
@@ -1541,4 +1614,15 @@ fn null_connections_and_handles() {
     }
     drop(c);
     assert_no_leaks();
+}
+
+#[test]
+fn authorized_keys_has_answers_present_absent_or_not_a_key_line() {
+    let line = b"ssh-ed25519 AAAAC3Nza sailfish-backup";
+    let file = b"ssh-rsa AAAAB3 other\nno-pty ssh-ed25519 AAAAC3Nza old";
+    assert_eq!(unsafe { (t().authorized_keys_has)(b(file), b(line)) }, 1);
+    assert_eq!(unsafe { (t().authorized_keys_has)(b(b"ssh-rsa AAAAB3 other"), b(line)) }, 0);
+    assert_eq!(unsafe { (t().authorized_keys_has)(NvbBytes::EMPTY, b(line)) }, 0);
+    assert_eq!(unsafe { (t().authorized_keys_has)(b(file), b(b"garbage")) }, -1);
+    assert_eq!(unsafe { (t().authorized_keys_has)(b(file), NvbBytes::EMPTY) }, -1);
 }

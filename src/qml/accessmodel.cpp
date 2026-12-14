@@ -41,6 +41,7 @@ void AccessModel::setConsumerId(const QString &id)
         return;
     m_consumer = ConsumerInfo();
     m_consumer.id = id;
+    m_saveFailed = false;
     emit consumerIdChanged();
     reload();
 }
@@ -50,6 +51,7 @@ void AccessModel::setStorePath(const QString &path)
     if (path == m_storePath)
         return;
     m_storePath = path;
+    m_saveFailed = false;
     emit storePathChanged();
     reload();
 }
@@ -128,7 +130,6 @@ void AccessModel::reload()
     }
     if (!m_decided)
         m_consent.newAccounts = QStringLiteral("ask");
-    m_saveFailed = false;
     endResetModel();
     emit changed();
 }

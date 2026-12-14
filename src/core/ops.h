@@ -83,6 +83,8 @@ struct CopyAcrossOptions {
     RenameMode mode = RenameMode::NoReplace;
     bool recursive = false;
     bool preserveModified = true;
+    // Both backends reach the same files: a folder copied into itself, links resolved, is InvalidName.
+    bool samePlace = false;
 };
 
 // Copy between two backends through a BoundedPipe: source download on a worker thread, destination

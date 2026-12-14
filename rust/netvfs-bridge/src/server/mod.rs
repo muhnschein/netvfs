@@ -2,7 +2,7 @@
 //! Socket front: listening, peer check, one session per consumer connection, raw D-Bus dispatch, outgoing FIFO with flow control.
 //!
 //! Knows nothing of consent, locations or jobs. Hands each valid call up as an [`Event`] through an [`EventSink`]; replies and signals come back through [`ReplyTo`] and [`Outbox`].
-//! Per session: `Accepted`, `Call`s in send order, `Closed`.
+//! Per connection: `Connecting`, then `Refused`, `Dropped` (ended before either) or `Accepted`; after `Accepted`: `Call`s in send order, `Closed`.
 //!
 //! Done before any event:
 //! - peer check on the raw socket before any byte is read; refused peer closed without reply, reported as [`Event::Refused`].
@@ -31,7 +31,7 @@ pub mod stream;
 pub use args::Call;
 pub use encode::{OutSignal, Reply};
 pub use flow::{FlowBudget, Outbox};
-pub use listener::{ListenAddress, Listener};
+pub use listener::{ListenAddress, Listener, Pending};
 pub use paths::NPath;
 
 use crate::status::Status;
@@ -54,6 +54,10 @@ impl fmt::Display for SessionId {
 /// What the server reports to the core.
 #[derive(Debug)]
 pub enum Event {
+    /// A connection was taken off the socket; `Accepted`, `Refused` or `Dropped` follows.
+    Connecting,
+    /// A connection ended before `Accepted` or `Refused`: its handshake failed or its task ended.
+    Dropped,
     /// A peer passed the check and the handshake.
     Accepted {
         /// The session.

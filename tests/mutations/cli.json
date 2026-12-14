@@ -299,5 +299,26 @@
     "search": "folder.endsWith(QLatin1Char('/')) ? folder : folder + QLatin1Char('/');",
     "replace": "folder;",
     "test": "build/tests/unit/cli/tst_cli"
+  },
+  {
+    "name": "#330 --to-url naming the same place not checked",
+    "file": "src/cli/clicommands.cpp",
+    "search": "    const bool together = !crossLocation || samePlace(c.options.main, target);",
+    "replace": "    const bool together = !crossLocation;",
+    "test": "build/tests/unit/cli/tst_cli"
+  },
+  {
+    "name": "#330 CLI does not tell the core both sides are one place",
+    "file": "src/cli/clicommands.cpp",
+    "search": "    options.samePlace = together;\n",
+    "replace": "",
+    "test": "build/tests/unit/cli/tst_cli"
+  },
+  {
+    "name": "#330 a host key option makes the same place another one",
+    "file": "src/cli/clicommands.cpp",
+    "search": "    second.remove(QStringLiteral(\"host_key\"));\n",
+    "replace": "",
+    "test": "build/tests/unit/cli/tst_cli"
   }
 ]

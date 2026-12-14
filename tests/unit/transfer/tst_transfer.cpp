@@ -346,6 +346,74 @@ private slots:
         QCOMPARE(file.readAll(), pattern(10));
     }
 
+    void downloadNamesTheFinalFileOnlyWhenComplete()
+    {
+        QTemporaryDir dir;
+        const QString local = dir.filePath(QStringLiteral("restore.tar"));
+        server->addFile(QStringLiteral("dir/b.tar"), pattern(10));
+        const int watch = ::inotify_init1(IN_NONBLOCK | IN_CLOEXEC);
+        QVERIFY(watch >= 0);
+        QVERIFY(::inotify_add_watch(watch, QFile::encodeName(dir.path()).constData(), IN_CREATE | IN_MOVED_TO) >= 0);
+
+        QVERIFY(Transfer::downloadFile(backend.data(), QStringLiteral("dir/b.tar"), local).ok());
+
+        QStringList events;
+        alignas(inotify_event) char buffer[4096];
+        const ssize_t got = ::read(watch, buffer, sizeof buffer);
+        ::close(watch);
+        for (ssize_t at = 0; at < got;) {
+            const auto *event = reinterpret_cast<const inotify_event *>(buffer + at);
+            events << QStringLiteral("%1 %2").arg(event->mask & IN_CREATE ? "create" : "moved-to",
+                                                  QFile::decodeName(event->name));
+            at += ssize_t(sizeof(inotify_event)) + event->len;
+        }
+        QCOMPARE(events, QStringList({ QStringLiteral("create restore.tar.partial"),
+                                       QStringLiteral("moved-to restore.tar") }));
+    }
+
+    void downloadLeavesAnExistingPartialFileAlone()
+    {
+        QTemporaryDir dir;
+        const QString local = dir.filePath(QStringLiteral("restore.tar"));
+        QFile mine(Transfer::partName(local));
+        QVERIFY(mine.open(QIODevice::WriteOnly));
+        mine.write("mine");
+        mine.close();
+        server->addFile(QStringLiteral("dir/b.tar"), pattern(10));
+        QVERIFY(Transfer::downloadFile(backend.data(), QStringLiteral("dir/b.tar"), local).ok());
+        QFile file(local);
+        QVERIFY(file.open(QIODevice::ReadOnly));
+        QCOMPARE(file.readAll(), pattern(10));
+        file.close();
+
+        server->failOps.insert(QStringLiteral("download"), Result(Error::Timeout));
+        QCOMPARE(Transfer::downloadFile(backend.data(), QStringLiteral("dir/b.tar"), local).error(), Error::Timeout);
+        QVERIFY(mine.open(QIODevice::ReadOnly));
+        QCOMPARE(mine.readAll(), QByteArray("mine"));
+        QCOMPARE(QDir(dir.path()).entryList(QDir::Files | QDir::Hidden),
+                 QStringList({ QStringLiteral("restore.tar"), QStringLiteral("restore.tar.partial") }));
+    }
+
+    void downloadNeverWritesThroughALinkNamedLikeItsPartialFile()
+    {
+        QTemporaryDir dir;
+        const QString local = dir.filePath(QStringLiteral("restore.tar"));
+        const QString elsewhere = dir.filePath(QStringLiteral("elsewhere"));
+        QFile kept(elsewhere);
+        QVERIFY(kept.open(QIODevice::WriteOnly));
+        kept.write("kept");
+        kept.close();
+        QVERIFY(QFile::link(elsewhere, Transfer::partName(local)));
+        server->addFile(QStringLiteral("dir/b.tar"), pattern(10));
+        QVERIFY(Transfer::downloadFile(backend.data(), QStringLiteral("dir/b.tar"), local).ok());
+        QVERIFY(kept.open(QIODevice::ReadOnly));
+        QCOMPARE(kept.readAll(), QByteArray("kept"));
+        QVERIFY(QFileInfo(Transfer::partName(local)).isSymLink());
+        QFile file(local);
+        QVERIFY(file.open(QIODevice::ReadOnly));
+        QCOMPARE(file.readAll(), pattern(10));
+    }
+
     void downloadFailures()
     {
         QTemporaryDir dir;

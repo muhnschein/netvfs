@@ -126,6 +126,7 @@ typedef struct nvr_table {
     int32_t (*alive)(nvr_conn *c);
 
     nvb_error *(*dns_decode)(nvb_bytes packet, nvr_dns_sink_fn sink, void *ctx);
+    int32_t (*authorized_keys_has)(nvb_bytes file, nvb_bytes line);
 } nvr_table;
 
 typedef const nvr_table *(*nvr_get_fn)(void);

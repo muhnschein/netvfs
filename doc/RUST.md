@@ -24,7 +24,7 @@ Rest is C++.
 | `rust/netvfs-bridge/src/network/` | kind of network via Connman (`classify.rs` pure, `connman.rs` client) |
 | `rust/netvfs-bridge/src/sys/` | libc calls: socket, peer creds, pidfd, fds, inotify, `flock` |
 | `rust/netvfs-backend/` | `libnetvfs-rs.so`: `ffi/` table, `runtime.rs` tokio runtime and cancel cut, `erased.rs`, `providers.rs`, `dns.rs` mDNS decoder (pure, fuzzed: `dns_message`), `mem/` (feature `testing`) |
-| `rust/netvfs-sftp/` | `policy.rs` algorithms, `session.rs`, `auth.rs`, `keys.rs`, `wire.rs`/`proto.rs`/`client.rs` SFTP v3, `remote.rs`, `io.rs`, `backend.rs` |
+| `rust/netvfs-sftp/` | `policy.rs` algorithms, `session.rs`, `auth.rs`, `keys.rs`, `wire.rs`/`proto.rs`/`client.rs` SFTP v3, `remote.rs`, `io.rs`, `backend.rs`; `authorized_keys.rs` duplicate check for C++ key install (pure, fuzzed: `authorized_keys`) |
 | `rust/netvfs-smb/` | `transport`, `msg/` codecs, `negotiate`, `auth` (sspi), `crypto`, `conn`, `session`, `fs`, `files`, `rpc` (srvsvc), `names`, `status`, `profile`, `backend` |
 | `rust/netvfs-tls/` | TLS client for TLS-based backends: rustls with ring, TLS 1.3 only, system CAs, SPKI pins (`tls-spki-sha256`) |
 | `rust/netvfs-webdav/` | `http.rs` connection (hyper), `xml.rs` multistatus parser and `SEARCH` body, `paths.rs`, `status.rs`, `io.rs` transfers, `backend.rs`; `fake.rs` test server |
@@ -82,6 +82,7 @@ No SDK target ships rustc 1.95: RPM job builds Rust with host cargo against SDK'
 - Every result one `malloc`ed block freed (key material wiped) by table's `free`; `catch_unwind` around every function; nothing unwinds into C.
 - One tokio runtime per process, workers `nvr-io-0`, `nvr-io-1`. Table functions `block_on` on caller's thread; callbacks run there before return.
 - One call per connection at a time, any thread; overlap or call from own callback → Internal "The connection is busy: one call at a time, none from a callback".
+- Busy `read_close`, `commit`, `abort` keep their handle, busy `conn_free` frees nothing. Holds only when freeing call is the refused one: one that runs first frees memory under the other. Caller's rule: freeing call never overlaps another call on its handle or connection.
 - `cancel` from any thread trips `CancelToken`; call missing it dropped 1 s later (`GRACE`) → Canceled, so 2 s cancel bound holds. Teardown runs with token tripped; `reset_cancel` clears.
 - Shim: C++ callback exceptions stay in C++ (Internal "A callback of the Rust backend failed"); capabilities fixed after `authenticate`.
 

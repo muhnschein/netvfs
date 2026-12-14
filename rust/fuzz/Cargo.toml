@@ -29,6 +29,7 @@ arbitrary = { version = "1", features = ["derive"] }
 tokio = { version = "1", default-features = false, features = ["io-util", "rt", "time", "sync", "macros"] }
 futures-lite = { version = "2", default-features = false, features = ["std"] }
 libc = "0.2"
+http = "1"
 
 [workspace]
 
@@ -176,6 +177,20 @@ bench = false
 [[bin]]
 name = "tls_cert_spki"
 path = "fuzz_targets/tls_cert_spki.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "webdav_headers"
+path = "fuzz_targets/webdav_headers.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "authorized_keys"
+path = "fuzz_targets/authorized_keys.rs"
 test = false
 doc = false
 bench = false
