@@ -8,7 +8,7 @@ use crate::status::Status;
 use netvfs_bridge_proto::limits::{
     DECODE_MAX_DEPTH, DECODE_MAX_ELEMENTS, DEFAULT_LIST_BATCH, MAX_CHECK_ETAG, MAX_CHECK_ITEMS, MAX_ID,
     MAX_LIST_BATCH, MAX_OFFSET, MAX_PATH, MAX_READ, MAX_READ_AHEAD, MAX_SEARCH_RESULTS, MAX_SHORT,
-    MAX_TIME_MS, MAX_WALK_DEPTH, MIN_TIME_MS,
+    MAX_TIME_MS, MAX_WALK_DEPTH, MIN_TIME_MS, max_body,
 };
 use netvfs_bridge_proto::methods::find_method;
 use netvfs_bridge_proto::{ErrorName, Lane, MethodInfo, WireCheckItem, drive_info};
@@ -21,8 +21,6 @@ use zbus::wire;
 
 const MAX_TOKEN: usize = 32;
 const MAX_MODE: i64 = 0o7777;
-/// Largest body of a call.
-pub const MAX_CALL_BODY: usize = 128 * 1024;
 
 /// A validated location id (`account:12`).
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
@@ -251,7 +249,7 @@ pub fn decode(msg: &Message) -> Result<Call, Status> {
         return Err(Status::invalid_args(format!("{member} takes ({})", method.input)));
     }
     let body = msg.body();
-    if body.len() > MAX_CALL_BODY {
+    if body.len() > max_body(method.name) {
         return Err(Status::invalid_args("Arguments too large"));
     }
     decoder(method.name)(&body)

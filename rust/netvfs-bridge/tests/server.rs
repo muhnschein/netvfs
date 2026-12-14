@@ -63,6 +63,11 @@ const TESTS: &[(&str, Test)] = &[
     ("cancel_job", cancel_job),
     ("disconnect_cancels_jobs", disconnect_cancels_jobs),
     ("idle_exit", idle_exit),
+    (
+        "no_idle_exit_happens_while_a_client_is_in_its_handshake",
+        no_idle_exit_happens_while_a_client_is_in_its_handshake,
+    ),
+    ("a_refused_peer_does_not_keep_the_bridge_running", a_refused_peer_does_not_keep_the_bridge_running),
     ("metadata_and_namespace", metadata_and_namespace),
     ("path_validation", path_validation),
     ("handles", handles),
@@ -862,6 +867,38 @@ fn idle_exit(h: &Harness) {
         assert!(started.elapsed() >= Duration::from_millis(250), "{:?}", started.elapsed());
         assert!(f.probe().counters().await.is_none());
         assert!(netvfs_bridge_proto::connect(&f.socket).await.is_err());
+    });
+}
+
+fn no_idle_exit_happens_while_a_client_is_in_its_handshake(h: &Harness) {
+    let mut f = Fixture::with_idle_exit(h, Consent::all(FULL), Duration::from_millis(300));
+    block_on(async {
+        let c = f.hello_client().await;
+        let mut raw = tokio::net::UnixStream::connect(&f.socket).await.unwrap();
+        tokio::io::AsyncWriteExt::write_all(&mut raw, b"\0").await.unwrap();
+        let probe = f.probe();
+        assert_eq!(probe.wait_until(WAIT, |n| n.connecting == 1).await.unwrap().connecting, 1);
+        c.close().await;
+        drop(c);
+        assert_eq!(probe.wait_until(WAIT, |n| n.sessions == 0).await.unwrap().sessions, 0);
+        assert_eq!(f.wait_exit(Duration::from_secs(1)).await, None, "exited during the handshake");
+        drop(raw);
+        assert_eq!(f.wait_exit(Duration::from_secs(5)).await, Some(ExitCode::SUCCESS));
+    });
+}
+
+fn a_refused_peer_does_not_keep_the_bridge_running(h: &Harness) {
+    let setup = Setup {
+        executable: Some("/bin/sh".to_owned()),
+        idle_exit: Duration::ZERO,
+        hold_start: true,
+        ..Setup::default()
+    };
+    let mut f = Fixture::start(h, setup);
+    block_on(async {
+        assert!(netvfs_bridge_proto::connect(&f.socket).await.is_err(), "refused");
+        f.release_start();
+        assert_eq!(f.wait_exit(Duration::from_secs(5)).await, Some(ExitCode::SUCCESS));
     });
 }
 

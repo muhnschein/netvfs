@@ -2,11 +2,11 @@
 #![allow(clippy::assertions_on_result_states, clippy::arithmetic_side_effects)]
 
 use super::{
-    AttributeChanges, Call, CheckItem, CopyOpts, DECODE_MAX_ELEMENTS, Disposition, ErrorName, Lane,
-    MAX_CALL_BODY, MAX_ID, MAX_OFFSET, MAX_PATH, MAX_READ, MAX_READ_AHEAD, MAX_TIME_MS, MIN_TIME_MS, Message,
-    Status, TransferOpts, Variant, WalkOpts, decode, decoder, is_valid_location_id, is_valid_token,
-    lane_hint, location_id,
+    AttributeChanges, Call, CheckItem, CopyOpts, DECODE_MAX_ELEMENTS, Disposition, ErrorName, Lane, MAX_ID,
+    MAX_OFFSET, MAX_PATH, MAX_READ, MAX_READ_AHEAD, MAX_TIME_MS, MIN_TIME_MS, Message, Status, TransferOpts,
+    Variant, WalkOpts, decode, decoder, is_valid_location_id, is_valid_token, lane_hint, location_id,
 };
+use netvfs_bridge_proto::limits::MAX_CALL_BODY;
 use netvfs_bridge_proto::methods::{INTERFACE, METHODS, OBJECT_PATH};
 use std::collections::HashMap;
 use std::os::fd::AsFd as _;
@@ -519,6 +519,32 @@ fn body_size_limit() {
     let fits = validate("SetAttributes", &(LOC, p, bytes(MAX_CALL_BODY - overhead))).unwrap_err();
     assert_eq!(fits.message, "Option \"mode\" must be an integer");
     let over = validate("SetAttributes", &(LOC, p, bytes(MAX_CALL_BODY - overhead + 1))).unwrap_err();
+    assert_eq!((over.name, over.message.as_str()), (ErrorName::ProtocolError, "Arguments too large"));
+}
+
+#[test]
+fn a_check_of_1024_folders_with_200_byte_paths_is_accepted() {
+    let path = [b"/".as_slice(), &[b'a'; 199]].concat();
+    let items = vec![(path, Vec::<u8>::new(), -1i64); super::MAX_CHECK_ITEMS];
+    assert!(message("Check", &(LOC, &items, "")).body().len() > MAX_CALL_BODY);
+    assert!(validate("Check", &(LOC, items, "")).is_ok());
+}
+
+#[test]
+fn a_check_body_may_take_up_to_one_mib() {
+    let path = [b"/".as_slice(), &[b'a'; 999]].concat();
+    let mut items = vec![(path, Vec::<u8>::new(), -1i64); super::MAX_CHECK_ITEMS];
+    let size = |items: &[(Vec<u8>, Vec<u8>, i64)]| message("Check", &(LOC, items, "")).body().len();
+    let below = netvfs_bridge_proto::limits::MAX_CHECK_BODY - 3;
+    let padded = (below - size(&items)) / 8;
+    for item in &mut items[..padded] {
+        item.1 = vec![b'e'; 8];
+    }
+    assert_eq!(size(&items), below);
+    assert!(validate("Check", &(LOC, &items, "")).is_ok());
+    items[padded].1 = vec![b'e'; 8];
+    assert_eq!(size(&items), netvfs_bridge_proto::limits::MAX_CHECK_BODY + 5);
+    let over = validate("Check", &(LOC, items, "")).unwrap_err();
     assert_eq!((over.name, over.message.as_str()), (ErrorName::ProtocolError, "Arguments too large"));
 }
 

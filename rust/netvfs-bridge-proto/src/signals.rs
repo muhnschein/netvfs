@@ -13,7 +13,7 @@ use zbus::wire::OwnedVariant;
 /// A signal of `org.netvfs.Bridge1` (the `SIGNALS` of [`crate::methods`]).
 #[derive(Debug)]
 pub enum Signal {
-    /// The consent changed: `granted`, `denied` or `unknown`.
+    /// The consent changed: `unknown` until the user decided, then `decided`.
     ConsentChanged(String),
     /// The locations changed; `ListLocations` has the new list.
     LocationsChanged,
