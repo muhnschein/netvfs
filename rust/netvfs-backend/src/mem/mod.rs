@@ -42,6 +42,7 @@ struct Session {
     open: AtomicBool,
     stall: Stall,
     stall_call: Option<String>,
+    stalled_mark: Option<String>,
     panic_on: Option<String>,
 }
 
@@ -66,11 +67,16 @@ impl Session {
         self.check()?;
         self.hook(call);
         let stall = if self.stall_call.as_deref() == Some(call) { Stall::UntilCancel } else { self.stall };
+        if stall != Stall::No
+            && let Some(mark) = &self.stalled_mark
+        {
+            self.tree().make_dir(mark.as_bytes(), false).ok();
+        }
         match stall {
             Stall::No => Ok(()),
             Stall::UntilCancel => {
                 cancel.canceled().await;
-                Err(Status::canceled())
+                Err(Status::canceled().with_detail("stalled"))
             }
             Stall::Forever => std::future::pending().await,
         }
@@ -109,6 +115,7 @@ impl Mem {
             open: AtomicBool::new(true),
             stall,
             stall_call: params.option("stall-call"),
+            stalled_mark: params.option("stalled_mark"),
             panic_on: params.option("panic"),
         };
         session.hook("connect");

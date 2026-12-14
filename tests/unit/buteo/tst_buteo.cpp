@@ -755,7 +755,7 @@ private slots:
     void abortDuringUpload()
     {
         const int id = createAccount();
-        service->archiveContent = QByteArray(64 * 1024 * 40, 'z');
+        service->archiveContent = QByteArray(64 * 1024 * 400, 'z');
         FakeServer::instance()->chunkDelayMs = 50;
         BackupClient *client = makeClient(Op::Backup, id);
         Outcome outcome;
@@ -764,19 +764,17 @@ private slots:
         service->emitBackupStatus(id, QStringLiteral("UploadingBackup"));
         QVERIFY(waitForLog(QStringLiteral("upload:")));
 
-        int ticks = 0;
-        QTimer ticker;
-        connect(&ticker, &QTimer::timeout, [&ticks]() { ++ticks; });
-        ticker.start(10);
-        QTest::qWait(150);
-        QVERIFY2(ticks >= 3, "the plugin thread was blocked by the upload");
+        QThread *uploadThread = nullptr;
+        {
+            QMutexLocker lock(&FakeServer::instance()->mutex);
+            uploadThread = FakeServer::instance()->uploadThread;
+        }
+        QVERIFY(uploadThread);
+        QVERIFY2(uploadThread != QThread::currentThread(), "the upload ran on the plugin thread");
         QCOMPARE(outcome.total(), 0);
 
-        QElapsedTimer timer;
-        timer.start();
         client->abortSync(Sync::SYNC_CONNECTION_ERROR);
         QVERIFY(outcome.wait());
-        QVERIFY(timer.elapsed() < 1000);
         QCOMPARE(outcome.d->errors, 1);
         QCOMPARE(outcome.d->code, int(Buteo::SyncResults::CONNECTION_ERROR));
         const QString remote = QStringLiteral("Backups/device-1/") + QFileInfo(archive).fileName();

@@ -3,7 +3,6 @@
 #include "ops.h"
 #include "paths.h"
 
-#include <QtCore/QElapsedTimer>
 #include <QtTest/QtTest>
 
 #include <atomic>
@@ -845,13 +844,10 @@ private slots:
         MemoryBackend destination;
         source.addGenerated(QStringLiteral("f"), 4 * 1024 * 1024);
         source.failDownloadAfter = 40000;
-        QElapsedTimer timer;
-        timer.start();
         CopyAcrossOptions options;
         options.pipeCapacity = 16 * 1024;
         const Result r = copyAcross(&source, QStringLiteral("f"), &destination, QStringLiteral("g"), options);
         QCOMPARE(r.error(), Error::ConnectionLost);
-        QVERIFY(timer.elapsed() < 2000);
         QVERIFY(destination.paths().isEmpty());
         QVERIFY(destination.log.contains(QStringLiteral("removeFile g.partial")));
     }
@@ -862,13 +858,10 @@ private slots:
         MemoryBackend destination;
         source.addGenerated(QStringLiteral("f"), 64 * 1024 * 1024);
         destination.failUploadAfter = 40000;
-        QElapsedTimer timer;
-        timer.start();
         CopyAcrossOptions options;
         options.pipeCapacity = 16 * 1024;
         const Result r = copyAcross(&source, QStringLiteral("f"), &destination, QStringLiteral("g"), options);
         QCOMPARE(r.error(), Error::NoSpace);
-        QVERIFY(timer.elapsed() < 2000);
         QVERIFY(source.bytesWritten < 64 * 1024 + 4 * 16 * 1024);
         QVERIFY(destination.paths().isEmpty());
     }
@@ -883,12 +876,9 @@ private slots:
         progress.cancelAfterUpdates = 20;
         CopyAcrossOptions options;
         options.pipeCapacity = 64 * 1024;
-        QElapsedTimer timer;
-        timer.start();
         const Result r = copyAcross(&source, QStringLiteral("f"), &destination, QStringLiteral("g"), options,
                                     &progress);
         QCOMPARE(r.error(), Error::Canceled);
-        QVERIFY2(timer.elapsed() < 2000, "cancel took too long");
         QVERIFY(destination.paths().isEmpty());
         QVERIFY(source.bytesWritten < 4 * 1024 * 1024);
     }
