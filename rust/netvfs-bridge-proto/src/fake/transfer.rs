@@ -517,7 +517,7 @@ fn copy_across(
     dst: &(String, Vec<u8>),
     opts: &CopyOpts,
 ) -> Result<Extra, Fail> {
-    let items = env.shared.with(|s| s.tree_mut(&src.0).export(&src.1, opts.recursive))?;
+    let (items, specials) = env.shared.with(|s| s.tree_mut(&src.0).export(&src.1, opts.recursive))?;
     let bytes: u64 = items
         .iter()
         .map(|(_, n)| match n {
@@ -526,6 +526,7 @@ fn copy_across(
         })
         .sum();
     env.shared.with(|s| s.tree_mut(&dst.0).import(&dst.1, items, opts.replace))?;
+    super::tree::skipped(specials)?;
     Ok(bytes_extra(bytes))
 }
 

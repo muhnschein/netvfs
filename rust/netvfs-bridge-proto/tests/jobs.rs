@@ -668,6 +668,51 @@ async fn a_special_file_lists_as_special_and_refuses_to_open_download_or_checksu
     assert_eq!(finish(&mut signals, job).await.1, "Unsupported");
 }
 
+#[tokio::test]
+async fn copies_skip_special_files_and_end_unsupported() {
+    let (fake, conn, mut signals) = setup().await;
+    fake.put_file("account:1", b"src/a", b"12");
+    fake.put_special("account:1", b"src/fifo");
+    fake.put_dir("account:2", b"dst");
+    let p = conn.proxy();
+    let recursive = OptsBuilder::new().bool("recursive", true).build();
+    let job = p.copy_across("account:1", b"src", "account:2", b"dst/copy", &recursive).await.unwrap();
+    assert_eq!(finish(&mut signals, job).await.1, "Unsupported");
+    assert_eq!(fake.file("account:2", b"dst/copy/a").unwrap(), b"12");
+    assert!(!fake.exists("account:2", b"dst/copy/fifo"));
+    let job = p.copy_across("account:1", b"src/fifo", "account:2", b"dst/fifo", &recursive).await.unwrap();
+    assert_eq!(finish(&mut signals, job).await.1, "Unsupported");
+    assert!(!fake.exists("account:2", b"dst/fifo"));
+    let e = BridgeError::from(p.server_copy("account:1", b"src", b"copy", &recursive).await.unwrap_err());
+    assert_eq!(e.netvfs_name(), Some("Unsupported"));
+    assert_eq!(fake.file("account:1", b"copy/a").unwrap(), b"12");
+    assert!(!fake.exists("account:1", b"copy/fifo"));
+    let e = BridgeError::from(p.server_copy("account:1", b"src/fifo", b"f2", &recursive).await.unwrap_err());
+    assert_eq!(e.netvfs_name(), Some("Unsupported"));
+    assert!(!fake.exists("account:1", b"f2"));
+}
+
+#[tokio::test]
+async fn check_records_the_lane_it_was_asked_on() {
+    let (fake, conn, mut signals) = setup().await;
+    fake.put_dir("account:1", b"t");
+    let item = WireCheckItem { path: b"t".to_vec(), etag: Vec::new(), mtime_ms: -1 };
+    let job = conn.proxy().check("account:1", &[item], "interactive").await.unwrap();
+    assert_eq!(finish(&mut signals, job).await.1, "");
+    assert_eq!(fake.calls_of("Check")[0].lane, "interactive");
+}
+
+#[tokio::test]
+async fn read_handles_are_refused_where_the_location_has_none() {
+    let (fake, conn, _signals) = setup().await;
+    fake.put_file("account:1", b"f", b"x");
+    fake.set_capabilities("account:1", &["Search"], &[], -1);
+    let e = BridgeError::from(conn.proxy().open_read("account:1", b"f", "").await.unwrap_err());
+    assert_eq!(e.netvfs_name(), Some("Unsupported"));
+    fake.set_capabilities("account:1", &["ReadHandles"], &[], -1);
+    conn.proxy().open_read("account:1", b"f", "").await.unwrap();
+}
+
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn a_stalled_narrowing_tells_locations_changed_and_answers_calls_before_it_disconnects() {
     use netvfs_bridge_proto::access::Level;

@@ -509,6 +509,11 @@ impl Iface {
         let lane = args::lane(&lane, Lane::Stream)?;
         self.begin("OpenRead", Some(lane), &loc).await?;
         self.admit(&loc, &path, Op::Read)?;
+        let offered =
+            self.shared.with(|s| s.caps.get(&loc).is_none_or(|c| c.flags.iter().any(|f| f == "ReadHandles")));
+        if !offered {
+            return Err(Fail::net(ErrorName::Unsupported, "openRead is not supported"));
+        }
         let size =
             self.tree(&loc, |t| t.file_data(&path).map(|d| i64::try_from(d.len()).unwrap_or(i64::MAX)))?;
         if self.shared.sessions_snapshot().iter().map(|s| s.open_handles()).sum::<usize>() >= MAX_HANDLES {
@@ -654,8 +659,8 @@ impl Iface {
     ) -> Result<u32, Fail> {
         let loc = args::location(&loc)?;
         let items = args::check_items(items)?;
-        args::lane(&lane, Lane::Bulk)?;
-        self.begin("Check", None, &loc).await?;
+        let lane = args::lane(&lane, Lane::Bulk)?;
+        self.begin("Check", Some(lane), &loc).await?;
         let mut folders_only = Vec::with_capacity(items.len());
         for item in &items {
             folders_only.push(self.admit(&loc, &item.path, Op::Browse)? == Verdict::FoldersOnly);

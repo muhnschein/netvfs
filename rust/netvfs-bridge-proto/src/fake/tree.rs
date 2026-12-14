@@ -13,9 +13,24 @@ pub struct TreeError {
 }
 
 type TResult<T> = Result<T, TreeError>;
+type Item = (Vec<u8>, Node);
 
 fn err<T>(name: ErrorName, message: &str) -> TResult<T> {
     Err(TreeError { name, message: message.to_owned() })
+}
+
+pub fn skipped(count: usize) -> TResult<()> {
+    match count {
+        0 => Ok(()),
+        1 => err(
+            ErrorName::Unsupported,
+            "1 item was skipped: a special file or a link that does not lead to a file",
+        ),
+        n => err(
+            ErrorName::Unsupported,
+            &format!("{n} items were skipped: special files or links that do not lead to a file"),
+        ),
+    }
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -431,21 +446,21 @@ impl Tree {
         if matches!(src, Node::Dir { .. }) && !recursive {
             return err(ErrorName::IsADirectory, "Folders need the recursive option");
         }
-        let items: Vec<(Vec<u8>, Node)> = self
+        let (items, specials): (Vec<Item>, Vec<Item>) = self
             .nodes
             .iter()
             .filter(|(p, _)| p.as_slice() == from || (recursive && is_under(p, from)))
             .map(|(p, n)| (p.clone(), n.clone()))
-            .collect();
+            .partition(|(_, n)| !matches!(n, Node::Special { .. }));
         for (old, node) in items {
             let mut new = to.to_vec();
             new.extend_from_slice(old.get(from.len()..).unwrap_or_default());
             self.nodes.insert(new, node);
         }
-        Ok(())
+        skipped(specials.len())
     }
 
-    pub fn export(&self, path: &[u8], recursive: bool) -> TResult<Vec<(Vec<u8>, Node)>> {
+    pub fn export(&self, path: &[u8], recursive: bool) -> TResult<(Vec<Item>, usize)> {
         let root = match self.nodes.get(path) {
             Some(n) => n.clone(),
             None => return err(ErrorName::NotFound, "No such file or folder"),
@@ -453,15 +468,24 @@ impl Tree {
         if matches!(root, Node::Dir { .. }) && !recursive {
             return err(ErrorName::IsADirectory, "Folders need the recursive option");
         }
+        if matches!(root, Node::Special { .. }) {
+            skipped(1)?;
+        }
         let mut items = vec![(Vec::new(), root)];
+        let mut specials: usize = 0;
         if recursive {
             for (p, n) in &self.nodes {
-                if is_under(p, path) {
+                if !is_under(p, path) {
+                    continue;
+                }
+                if matches!(n, Node::Special { .. }) {
+                    specials = specials.saturating_add(1);
+                } else {
                     items.push((below(p, path), n.clone()));
                 }
             }
         }
-        Ok(items)
+        Ok((items, specials))
     }
 
     pub fn import(&mut self, to: &[u8], items: Vec<(Vec<u8>, Node)>, replace: bool) -> TResult<()> {
@@ -602,7 +626,7 @@ mod tests {
         assert_eq!(t.file_data(b"ln").unwrap(), b"hello");
         assert_eq!(t.remove_dir(b"/").unwrap_err().name, ErrorName::InvalidName);
         assert_eq!(t.remove_tree(b"/").unwrap_err().name, ErrorName::InvalidName);
-        assert_eq!(t.export(b"/srv", true).unwrap().len(), 4);
+        assert_eq!(t.export(b"/srv", true).unwrap().0.len(), 4);
     }
 
     #[test]
@@ -697,10 +721,10 @@ mod tests {
     #[test]
     fn export_import_and_walk() {
         let mut t = sample();
-        let items = t.export(b"docs", true).unwrap();
+        let (items, _) = t.export(b"docs", true).unwrap();
         assert_eq!(items.len(), 4);
         assert_eq!(t.export(b"docs", false).unwrap_err().name, ErrorName::IsADirectory);
-        assert_eq!(t.export(b"docs/a.txt", false).unwrap().len(), 1);
+        assert_eq!(t.export(b"docs/a.txt", false).unwrap().0.len(), 1);
         assert_eq!(t.export(b"zz", true).unwrap_err().name, ErrorName::NotFound);
         t.import(b"copy", items.clone(), false).unwrap();
         assert_eq!(t.file_data(b"copy/sub/b").unwrap(), b"b");
