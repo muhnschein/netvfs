@@ -601,6 +601,37 @@ async fn removing_a_folder_whose_listing_never_ends_ends() {
     assert_eq!(err(removed), named(ErrorName::ProtocolError, "/home/u/d: Failure"));
 }
 
+#[tokio::test]
+async fn folder_replies_without_names_end_listing_remove_and_case_rename() {
+    let fake = Fake::new();
+    fake.dir("/home/u/d");
+    fake.file("/home/u/d/a", b"a");
+    fake.file("/home/u/d/A", b"A");
+    let mut remote = fake.remote().await;
+    fake.rule(Rule::new(FXP_READDIR, Action::Reply(FXP_NAME, names_reply(&[]))));
+    let listed = tokio::time::timeout(
+        std::time::Duration::from_secs(30),
+        remote.list(b"d", ListOptions::default(), &mut Count::default(), &cancel()),
+    )
+    .await
+    .expect("the listing ends");
+    assert_eq!(err(listed), named(ErrorName::ProtocolError, "The server sent an unexpected reply"));
+    fake.rule(Rule::new(FXP_RMDIR, Action::Status(FX_FAILURE, "Failure")).once());
+    let removed =
+        tokio::time::timeout(std::time::Duration::from_secs(30), remote.remove_dir(b"d", &cancel()))
+            .await
+            .expect("remove_dir ends");
+    assert_eq!(err(removed), named(ErrorName::ProtocolError, "/home/u/d: Failure"));
+    let renamed = tokio::time::timeout(
+        std::time::Duration::from_secs(30),
+        remote.rename(b"d/a", b"d/A", RenameMode::NoReplace, &cancel()),
+    )
+    .await
+    .expect("the case-only rename ends");
+    assert_eq!(err(renamed).0, ErrorName::AlreadyExists);
+    no_open_handles(&fake).await;
+}
+
 fn listing_of_exactly_the_cap(fake: &Fake, filler: impl Fn(usize) -> Vec<u8>) {
     let thousand: Vec<Vec<u8>> = (0..1000).map(&filler).collect();
     let two: Vec<Vec<u8>> = (1000..1002).map(&filler).collect();

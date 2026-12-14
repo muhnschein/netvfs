@@ -553,3 +553,34 @@ fn a_connection_being_closed_is_not_counted() {
     mock.hold_establish(false);
     assert_eq!(state(&set, "b"), ConnectionState::Disconnected);
 }
+
+#[test]
+fn handle_work_after_a_dropped_connection_opens_no_new_one() {
+    let (mock, mut set) = set(4);
+    set.add(spec("a", "h"));
+    let (wtx, wrx) = mpsc::channel();
+    let m = Arc::clone(&mock);
+    let open: Work<Mock> = Box::new(move |turn: Turn<'_, Mock>| {
+        let h = turn.handles.unwrap().add(MockHandle::new(&m, "x"));
+        wtx.send((turn.worker.unwrap(), h)).unwrap();
+        Ok(())
+    });
+    set.submit("a", Lane::Stream, task(), open);
+    let (worker, handle) = wrx.recv_timeout(Duration::from_secs(10)).unwrap();
+    let (tx, rx) = mpsc::channel();
+    set.submit_to("a", worker, task(), reporting(&tx, Err(status(ErrorName::ConnectionLost))));
+    assert_eq!(recv(&rx), Seen::Conn(1));
+    mock.wait_for("free 1", 1);
+    let (ctx, crx) = mpsc::channel();
+    let close: Work<Mock> = Box::new(move |turn: Turn<'_, Mock>| {
+        let ready = turn.ready.as_ref().map(|c| c.id).map_err(|s| s.name);
+        let gone = turn.handles.and_then(|h| h.remove(handle)).is_none();
+        ctx.send((ready, gone)).unwrap();
+        Ok(())
+    });
+    set.submit_to("a", worker, task(), close);
+    let seen = crx.recv_timeout(Duration::from_secs(10)).unwrap();
+    assert_eq!(seen, (Err(ErrorName::ConnectionLost), true));
+    wait_until(|| pool_idle(&set, "a"));
+    assert_eq!(mock.count("create"), 1, "{:?}", mock.log());
+}
