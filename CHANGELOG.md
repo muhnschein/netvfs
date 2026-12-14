@@ -8,6 +8,8 @@
 - Cancelling a copy or a folder listing that waits behind other work on the same server now stops it at once, instead of after the work ahead of it ends. ([#351])
 - Copying between two locations no longer fails with "Too many connections" while idle connections hold the server's slots: one idle connection is closed to make room. ([#351])
 - Reading from or closing a file whose connection was dropped now says the connection was closed, instead of signing in to the server again for nothing. ([#351])
+- Cancelling a copy between two servers ends within a few seconds when the server it copies to has stopped answering, instead of up to a minute later. ([#357])
+- Copying a folder into one of its own subfolders is refused also when the folder is reached through a link, instead of copying it into itself again and again until the path gets too long. ([#357])
 
 ### SFTP
 
@@ -26,8 +28,13 @@
 - On Apache 2.4.72 and newer, making a folder or moving one onto the name of an existing file says the name is taken instead of "No such file or folder". ([#291])
 - On nginx, oCIS, rclone and SFTPGo WebDAV servers, an upload that must only create a new file no longer replaces a file with the same name. ([#305])
 
+### Accounts in Settings
+
+- After *Update sign-in details*, the account page shows the new server key and public key at once and no longer the old warning, and *Test connection* checks against the new key. ([#357])
+
 ### Apps using network locations
 
+- When a change to an app's access can't be saved, the *New accounts* level goes back to the one in effect, as the message under it says. ([#357])
 - An app's access request no longer stays behind in Events when the phone updates or removes netvfs or the user logs out, and one left behind by a crash goes away the next time the app connects. ([#303])
 
 ### FTPS
@@ -46,6 +53,8 @@
 
 - Copying a folder with `cp -r` copies everything it can, then says how many pipes, sockets or links that don't lead to a file it skipped, and ends with an error instead of reporting success. ([#301])
 - `mv --replace` from a file to the same file reached through a linked folder no longer deletes it. ([#351])
+- `get` and backup restores no longer empty or delete an existing file named like the download plus `.partial`, or write through a link of that name. ([#357])
+- `cp -r --to-url` that names the same place as `--url` refuses to copy a folder into itself, as plain `cp -r` does. ([#357])
 
 [#291]: https://github.com/muhnschein/netvfs/pull/291
 [#293]: https://github.com/muhnschein/netvfs/pull/293
@@ -61,6 +70,7 @@
 [#305]: https://github.com/muhnschein/netvfs/pull/305
 [#306]: https://github.com/muhnschein/netvfs/pull/306
 [#351]: https://github.com/muhnschein/netvfs/pull/351
+[#357]: https://github.com/muhnschein/netvfs/pull/357
 
 ## 2.0.2 - 2026-12-06
 
