@@ -444,9 +444,10 @@ impl Client {
     /// `READDIR`; `None` at the end of the folder.
     ///
     /// # Errors
-    /// The server's status or a local failure.
+    /// The server's status, a reply with no names, or a local failure.
     pub async fn readdir(&self, handle: &[u8], cancel: &CancelToken) -> Result<Option<Vec<Name>>, Failure> {
         match self.call(Packet::request(FXP_READDIR).string(handle), cancel).await? {
+            Reply::Name(names) if names.is_empty() => Err(unexpected()),
             Reply::Name(names) => Ok(Some(names)),
             Reply::Status(s) if s.code == FX_EOF => Ok(None),
             other => Err(not_ok(other)),
