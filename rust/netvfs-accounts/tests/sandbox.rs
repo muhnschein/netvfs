@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: LGPL-2.1-or-later
+#![allow(missing_docs)]
 #![cfg(feature = "probe")]
-#![allow(missing_docs, clippy::unwrap_used)]
+#![allow(clippy::unwrap_used)]
 #![allow(unsafe_code)]
 
 use std::path::{Path, PathBuf};
