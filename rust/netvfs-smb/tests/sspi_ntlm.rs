@@ -1,10 +1,5 @@
 // SPDX-License-Identifier: LGPL-2.1-or-later
-//! Pins sspi's NTLMv2 client against MS-NLMP 4.2.4 (NTLMv2 authentication example).
-//!
-//! sspi draws the client challenge and exported session key from the OS RNG and takes the time from the server's MsvAvTimestamp (or the clock), with no way to inject the 4.2.4 values, so the published NTProofStr cannot be replayed byte for byte. Instead the 4.2.4 *inputs* (User/Domain/Password, server challenge 0123456789abcdef, flags 0xE28A8233, target info Domain/Server) go into sspi, and its AUTHENTICATE_MESSAGE is checked with the published NTOWFv2 value and RustCrypto primitives (test-only): NTProofStr, LMv2, KeyExchangeKey → exported session key, MIC.
-//!
-//! Published values (MS-NLMP 4.2.4.1.1, 4.2.4.1.2, 4.2.4.2.1, 4.2.4.2.2), as transcribed in pyspnego `tests/_ntlm_raw/test_crypto.py` <https://raw.githubusercontent.com/jborean93/pyspnego/main/tests/_ntlm_raw/test_crypto.py>.
-#![allow(clippy::doc_markdown)]
+#![allow(missing_docs)]
 #![allow(clippy::unwrap_used, clippy::panic, clippy::indexing_slicing, clippy::arithmetic_side_effects)]
 
 use hmac::{Hmac, KeyInit, Mac};

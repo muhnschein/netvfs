@@ -14,19 +14,24 @@ EXCLUDED_PREFIXES = (
     "rust/vendor/",
     "doc/",
     "art/",
-    "translations/",
+    "rust/fuzz/seeds/",
     "tests/bridge/generator/golden/",
     "tests/bridge/generator/consumers/",
     ".github/codeql/rust-queries/HardcodedCryptographicValue.ql",
 )
 EXCLUDED_PARTS = ("/testdata/", "/tests/data/", "/corpus/", "/fixtures/")
-NAMED = {"Makefile": "make", ".qmake.conf": "make", ".gitignore": "line"}
+NAMED = {"Makefile": "make", ".qmake.conf": "make", ".gitignore": "line", ".gitmodules": "line", "qmldir": "line"}
 EXTENSIONS = {
     ".rs": "rust", ".qml": "js", ".js": "js", ".cpp": "cpp", ".h": "cpp", ".c": "cpp", ".map": "cpp",
     ".sh": "sh", ".py": "py", ".pro": "make", ".pri": "make", ".xml": "xml",
-    ".toml": "hash", ".yml": "hash", ".yaml": "hash", ".qls": "hash",
-    ".spec": "line", ".desktop": "line", ".properties": "line", ".conf": "line",
+    ".toml": "hash", ".yml": "hash", ".yaml": "hash", ".qls": "hash", ".qlref": "hash",
+    ".spec": "line", ".desktop": "line", ".properties": "line", ".conf": "line", ".supp": "line", ".dict": "line",
+    ".service-type": "xml",
 }
+DATA_EXTENSIONS = (".json", ".md", ".svg", ".png", ".lock", ".txt", ".expected")
+DATA_NAMES = {"LICENSE"}
+SPDX_LANGUAGES = {"rust", "js", "cpp", "sh", "py", "make"}
+INTEGRATION_TEST = re.compile(r"^rust/[^/]+/tests/")
 PUBLIC_API_XML = ("tests/bridge/contract/org.netvfs.Bridge1.xml", "rust/netvfs-bridge-proto/org.netvfs.Bridge1.xml")
 
 SPDX = re.compile(r"^(//|#|/\*|<!--) SPDX-License-Identifier: [\w.+-]+( OR [\w.+-]+)*( \*/| -->)?$")
@@ -48,12 +53,12 @@ def allowed(path, text, start, end):
         return True
     lang = language(path)
     if lang == "rust":
-        return rust_api_or_safety(text, start, end)
+        return rust_api_or_safety(text, start, end, not INTEGRATION_TEST.match(path))
     return (lang == "cpp" and path in public_headers()) or (lang == "xml" and path in PUBLIC_API_XML)
 
 
-def rust_api_or_safety(text, start, end):
-    if text.startswith("//!", start) or in_match(SAFETY_COMMENT, text, start):
+def rust_api_or_safety(text, start, end, inner_docs):
+    if (inner_docs and text.startswith("//!", start)) or in_match(SAFETY_COMMENT, text, start):
         return True
     return in_match(RUST_DOC, text, start) and api_item_follows(text, end)
 
@@ -317,6 +322,9 @@ def shell_comments(text):
         if heredoc is not None:
             heredoc = None if line.lstrip("\t") == heredoc else heredoc
             continue
+        body = line.lstrip()
+        if quote and body.startswith("#") and not body.startswith("#!"):
+            out.append((offset + len(line) - len(body), offset + len(line)))
         i, quote, heredoc = shell_line(line, quote)
         if i is not None:
             out.append((offset + i, offset + len(line)))
@@ -460,16 +468,31 @@ def tidy_blank(lines, gaps):
     return out
 
 
+def unknown_kind(path):
+    name = path.rsplit("/", 1)[-1]
+    return language(path) is None and name not in DATA_NAMES and not name.endswith(DATA_EXTENSIONS)
+
+
+def missing_spdx(path, text):
+    if language(path) not in SPDX_LANGUAGES:
+        return False
+    lines = text.split("\n")[:2]
+    licence = lines[1] if lines[0].startswith("#!") and len(lines) > 1 else lines[0]
+    return not SPDX.match(licence)
+
+
 def checked(path):
     return not path.startswith(EXCLUDED_PREFIXES) and not any(p in "/" + path for p in EXCLUDED_PARTS)
 
 
 def tracked():
     files = subprocess.run(["git", "ls-files", "-z"], capture_output=True, check=True).stdout.decode()
-    return [p for p in files.split("\0") if p and checked(p) and language(p)]
+    return [p for p in files.split("\0") if p and checked(p)]
 
 
 def fix(path):
+    if language(path) is None:
+        return
     with open(path, encoding="utf-8") as f:
         text = f.read()
     new = strip(path, text)
@@ -479,12 +502,19 @@ def fix(path):
 
 
 def report(path):
+    if unknown_kind(path):
+        print(f"{path}: unknown kind of file; give it comment rules or list it as data in tools/no_comments.py")
+        return 1
+    if language(path) is None:
+        return 0
     with open(path, encoding="utf-8") as f:
         text = f.read()
     found = offences(path, text)
     for s, e in found:
         print(f"{path}:{line_of(text, s)}: {text[s:e].splitlines()[0][:80]}")
-    return len(found)
+    if missing_spdx(path, text):
+        print(f"{path}:1: no SPDX-License-Identifier line")
+    return len(found) + missing_spdx(path, text)
 
 
 def main(argv):
@@ -496,7 +526,8 @@ def main(argv):
         return 0
     bad = sum(report(path) for path in paths)
     if bad:
-        print(f"no-comments: {bad} comment(s); {PROJECT} has no code comments (AGENTS.md).", file=sys.stderr)
+        print(f"no-comments: {bad} finding(s); {PROJECT} has no code comments and an SPDX line in every source file"
+              " (AGENTS.md).", file=sys.stderr)
     return 1 if bad else 0
 
 

@@ -99,6 +99,21 @@ commit "the change says something else"
 differs "the same line changed another way: forgotten" "$(key main)"
 in_repo reset -q --hard HEAD^
 
+sed -i 's/^40$/    40/' "$repo/source.txt"
+commit "the change indents a line"
+indented=$(key main)
+in_repo reset -q --hard HEAD^
+sed -i 's/^40$/  40/' "$repo/source.txt"
+commit "the change indents the same line less"
+less=$(key main)
+in_repo reset -q --hard HEAD^
+if [[ "$indented" != "$less" && "$indented" = key=?* && "$less" = key=?* ]]; then
+    echo "selftest: ok   two changes that differ only in indentation: two keys"
+else
+    echo "selftest: FAIL two changes that differ only in indentation -- got $indented and $less" >&2
+    status=1
+fi
+
 printf '\000\001\003' >"$repo/blob.bin"
 commit "binary one"
 one=$(key main)

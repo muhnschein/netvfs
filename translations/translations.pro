@@ -1,9 +1,4 @@
 # SPDX-License-Identifier: LGPL-2.1-or-later
-# Engineering English for the account UI: lupdate collects the qsTrId()/
-# qtTrId() ids and //% texts from the QML module, its C++ plugin and the
-# account UI files; lrelease -idbased writes netvfs_eng_en.qm, which the
-# org.netvfs.accounts plugin loads (installed with the core package).
-# Translations for other languages go to netvfs-<locale>.qm next to it.
 TEMPLATE = aux
 
 NETVFS_TS_FILE = $$OUT_PWD/netvfs.ts

@@ -126,7 +126,7 @@ docker run --rm --user 0 -v "$work/cmp:/cmp:ro" "$image" \
 echo
 case "$status" in
     0) echo "VERIFIED: $ref rebuilds to every RPM checked, byte for byte." ;;
-    1) echo "SAME FILES: contents match, packaging differs." ;;
+    1) echo "SAME FILES: contents, install scripts and dependencies match, packaging differs." ;;
     2) echo "DIFFERENT: see above." ;;
     *) echo "$prog: couldn't compare" >&2 ;;
 esac

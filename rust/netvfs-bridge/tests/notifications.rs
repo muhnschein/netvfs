@@ -1,7 +1,11 @@
 // SPDX-License-Identifier: LGPL-2.1-or-later
-//! Consent notification against a fake `org.freedesktop.Notifications` on a private bus (skipped without `dbus-daemon`): the prompt, and the binary end to end (also skipped without the C ABI).
-
-#![allow(clippy::unwrap_used, clippy::arithmetic_side_effects, clippy::indexing_slicing, clippy::panic)]
+#![allow(
+    missing_docs,
+    clippy::unwrap_used,
+    clippy::arithmetic_side_effects,
+    clippy::indexing_slicing,
+    clippy::panic
+)]
 
 use futures_lite::StreamExt;
 use netvfs_bridge::consent::{Choice, Consent, ConsentStore, Level, NewAccounts};
