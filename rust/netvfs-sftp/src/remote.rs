@@ -26,6 +26,8 @@ const MAX_SYMLINK_RESOLUTIONS: u32 = 512;
 pub const MAX_ENTRIES: usize = 200_000;
 const MAX_NAMES_WITH_DOTS: usize = MAX_ENTRIES.saturating_add(2);
 const MAX_CACHED_NAMES: usize = 4096;
+const COPY_PIECE: u64 = 16 * 1024 * 1024;
+const TEMPORARY_NAMES: u32 = 10;
 /// Mode of a new folder without `dir_mode`.
 pub const DEFAULT_DIR_MODE: u32 = 0o777;
 /// The permission bits.
@@ -137,6 +139,34 @@ pub fn entry_from(attrs: &Attrs, name: &[u8]) -> Entry {
         entry.flags = entry.flags.union(EntryFlags::NAME_NOT_UTF8);
     }
     entry
+}
+
+async fn copy_pieces(
+    c: &Client,
+    read: &[u8],
+    write: &[u8],
+    size: u64,
+    cancel: &CancelToken,
+) -> Result<(), Failure> {
+    let mut offset = 0;
+    loop {
+        let length = if size.saturating_sub(offset) > COPY_PIECE { COPY_PIECE } else { 0 };
+        let fields =
+            [Field::Str(read), Field::U64(offset), Field::U64(length), Field::Str(write), Field::U64(offset)];
+        ok(c.extended("copy-data", &fields, cancel).await?)?;
+        if length == 0 {
+            return Ok(());
+        }
+        offset = offset.saturating_add(length);
+    }
+}
+
+fn temporary_name(target: &[u8], n: u32) -> Vec<u8> {
+    if n == 0 {
+        [target, b".partial"].concat()
+    } else {
+        [target, format!(".{n}.partial").as_bytes()].concat()
+    }
 }
 
 fn too_many_entries() -> Status {
@@ -983,8 +1013,7 @@ impl Remote {
             return self.copy_data(&source, &target, entry.mode, size, cancel).await;
         }
         let kept_mode = existing.filter(|e| e.kind == EntryType::File).and_then(|e| e.mode).or(entry.mode);
-        let temporary = [&target[..], b".partial"].concat();
-        self.copy_data(&source, &temporary, kept_mode, size, cancel).await?;
+        let temporary = self.copy_to_temporary(&source, &target, kept_mode, size, cancel).await?;
         let Err(status) = self.rename_replacing(&temporary, &target, cancel).await else {
             return Ok(());
         };
@@ -992,6 +1021,26 @@ impl Remote {
             drop(self.client.simple(Simple::Remove(&temporary), cancel).await);
         }
         Err(status)
+    }
+
+    async fn copy_to_temporary(
+        &self,
+        source: &[u8],
+        target: &[u8],
+        mode: Option<u32>,
+        size: u64,
+        cancel: &CancelToken,
+    ) -> Result<Vec<u8>, Status> {
+        let mut taken = None;
+        for n in 0..TEMPORARY_NAMES {
+            let temporary = temporary_name(target, n);
+            match self.copy_data(source, &temporary, mode, size, cancel).await {
+                Ok(()) => return Ok(temporary),
+                Err(s) if s.name == ErrorName::AlreadyExists => taken = Some(s),
+                Err(s) => return Err(s),
+            }
+        }
+        Err(taken.unwrap_or_else(|| Status::internal("no temporary name")))
     }
 
     async fn copy_data(
@@ -1015,11 +1064,7 @@ impl Remote {
                 return Err(self.exists_as(target, f.status(&display(target)), cancel).await);
             }
         };
-        let fields = [Field::Str(&read), Field::U64(0), Field::U64(0), Field::Str(&write), Field::U64(0)];
-        let mut result = match c.extended("copy-data", &fields, cancel).await {
-            Ok(reply) => ok(reply),
-            Err(f) => Err(f),
-        };
+        let mut result = copy_pieces(c, &read, &write, size, cancel).await;
         if result.is_ok() {
             let size = Attrs { size: Some(size), ..Attrs::default() };
             result = c.simple(Simple::Setstat(target, size), cancel).await;

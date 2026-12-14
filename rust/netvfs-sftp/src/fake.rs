@@ -81,6 +81,7 @@ pub struct Logged {
     pub pflags: Option<u32>,
     pub len: Option<u32>,
     pub attrs: Option<Attrs>,
+    pub copy: Option<(u64, u64, u64)>,
 }
 
 #[derive(Debug)]
@@ -914,6 +915,7 @@ fn log_entry(kind: u8, id: u32, body: &[u8]) -> Logged {
         pflags: None,
         len: None,
         attrs: None,
+        copy: None,
     };
     let one = |r: &mut Reader<'_>, logged: &mut Logged| {
         if let Ok(v) = r.string(MAX_PACKET, "") {
@@ -952,8 +954,9 @@ fn log_entry(kind: u8, id: u32, body: &[u8]) -> Logged {
             if logged.ext == "copy-data" {
                 one(&mut r, &mut logged);
                 logged.offset = r.u64().ok();
-                let _length = r.u64();
+                let length = r.u64().ok();
                 one(&mut r, &mut logged);
+                logged.copy = logged.offset.zip(length).zip(r.u64().ok()).map(|((o, l), w)| (o, l, w));
             } else {
                 all(&mut r, &mut logged);
             }

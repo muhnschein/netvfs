@@ -1522,12 +1522,94 @@ async fn a_replacing_copy_never_writes_over_a_file_with_the_temporary_name() {
     fake.file("/home/u/dst", b"old");
     fake.file("/home/u/dst.partial", b"someone else's");
     let mut remote = fake.remote().await;
+    remote.copy(b"src", b"dst", false, RenameMode::Replace, &cancel()).await.unwrap();
+    assert_eq!(fake.data("/home/u/dst"), Some(b"new".to_vec()));
+    assert_eq!(fake.data("/home/u/dst.partial"), Some(b"someone else's".to_vec()));
+    assert_eq!(fake.node("/home/u/dst.1.partial"), None);
+    no_open_handles(&fake).await;
+}
+
+#[tokio::test]
+async fn a_replacing_copy_fails_once_every_temporary_name_is_taken() {
+    let fake = Fake::new();
+    fake.file("/home/u/src", b"new");
+    fake.file("/home/u/dst", b"old");
+    fake.file("/home/u/dst.partial", b"taken");
+    for n in 1..10 {
+        fake.file(&format!("/home/u/dst.{n}.partial"), b"taken");
+    }
+    let mut remote = fake.remote().await;
     assert_eq!(
         err(remote.copy(b"src", b"dst", false, RenameMode::Replace, &cancel()).await),
-        named(ErrorName::AlreadyExists, "/home/u/dst.partial exists")
+        named(ErrorName::AlreadyExists, "/home/u/dst.9.partial exists")
     );
     assert_eq!(fake.data("/home/u/dst"), Some(b"old".to_vec()));
-    assert_eq!(fake.data("/home/u/dst.partial"), Some(b"someone else's".to_vec()));
+    assert_eq!(fake.node("/home/u/dst.10.partial"), None);
+    no_open_handles(&fake).await;
+}
+
+#[tokio::test]
+async fn a_replacing_copy_works_again_after_one_that_timed_out() {
+    let fake = Fake::new();
+    fake.file("/home/u/src", b"0123456789");
+    fake.file("/home/u/dst", b"old");
+    let c = cancel();
+    let (stream, _task) = fake.connect();
+    let (r, w) = tokio::io::split(stream);
+    let (client, version) =
+        Client::start(r, w, async {}, std::time::Duration::from_millis(100), &c).await.unwrap();
+    let mut remote = Remote::new(client, &version, 0o750, &c).await.unwrap();
+    fake.rule(Rule::ext("copy-data", Action::Delay(std::time::Duration::from_millis(300))).once());
+    let first = remote.copy(b"src", b"dst", false, RenameMode::Replace, &c).await;
+    assert_eq!(err(first).0, ErrorName::Timeout);
+    let mut again = fake.remote().await;
+    again.copy(b"src", b"dst", false, RenameMode::Replace, &c).await.unwrap();
+    assert_eq!(fake.data("/home/u/dst"), Some(b"0123456789".to_vec()));
+}
+
+#[tokio::test]
+async fn a_big_server_copy_goes_in_pieces_each_its_own_request() {
+    let piece: usize = 16 * 1024 * 1024;
+    let data: Vec<u8> = (0..2 * piece + 5).map(|i| u8::try_from(i % 251).unwrap()).collect();
+    let fake = Fake::new();
+    fake.file("/home/u/src", &data);
+    let mut remote = fake.remote().await;
+    remote.copy(b"src", b"dst", false, RenameMode::NoReplace, &cancel()).await.unwrap();
+    let pieces: Vec<_> =
+        fake.requests(FXP_EXTENDED).into_iter().filter(|l| l.ext == "copy-data").map(|l| l.copy).collect();
+    let p = u64::try_from(piece).unwrap();
+    assert_eq!(pieces, [Some((0, p, 0)), Some((p, p, p)), Some((2 * p, 0, 2 * p))]);
+    assert!(fake.data("/home/u/dst") == Some(data), "copy differs");
+    no_open_handles(&fake).await;
+}
+
+#[tokio::test]
+async fn a_server_copy_of_a_file_up_to_one_piece_is_one_request_to_the_end() {
+    let piece: usize = 16 * 1024 * 1024;
+    let data = vec![7_u8; piece];
+    let fake = Fake::new();
+    fake.file("/home/u/src", &data);
+    let mut remote = fake.remote().await;
+    remote.copy(b"src", b"dst", false, RenameMode::NoReplace, &cancel()).await.unwrap();
+    let pieces: Vec<_> =
+        fake.requests(FXP_EXTENDED).into_iter().filter(|l| l.ext == "copy-data").map(|l| l.copy).collect();
+    assert_eq!(pieces, [Some((0, 0, 0))]);
+    assert!(fake.data("/home/u/dst") == Some(data), "copy differs");
+}
+
+#[tokio::test]
+async fn a_server_copy_stops_at_the_first_piece_that_fails() {
+    let piece: usize = 16 * 1024 * 1024;
+    let fake = Fake::new();
+    fake.file("/home/u/src", &vec![1_u8; 3 * piece]);
+    fake.rule(Rule::ext("copy-data", Action::Status(FX_FAILURE, "disk")).once());
+    let mut remote = fake.remote().await;
+    assert_eq!(
+        err(remote.copy(b"src", b"dst", false, RenameMode::NoReplace, &cancel()).await),
+        named(ErrorName::ProtocolError, "/home/u/dst: disk")
+    );
+    assert_eq!(fake.requests(FXP_EXTENDED).iter().filter(|l| l.ext == "copy-data").count(), 1);
+    assert_eq!(fake.node("/home/u/dst"), None);
     no_open_handles(&fake).await;
 }
 
