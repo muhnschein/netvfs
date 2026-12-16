@@ -382,6 +382,17 @@ mod tests {
     use super::*;
 
     #[test]
+    fn bytes_take_a_byte_array_and_name_it_when_given_something_else() {
+        use serde::de::value::{BytesDeserializer, Error, StrDeserializer};
+        assert_eq!(
+            Bytes::deserialize(BytesDeserializer::<Error>::new(b"ab")).unwrap(),
+            Bytes(b"ab".to_vec())
+        );
+        let e = Bytes::deserialize(StrDeserializer::<Error>::new("ab")).unwrap_err();
+        assert_eq!(e.to_string(), "invalid type: string \"ab\", expected a byte array");
+    }
+
+    #[test]
     fn signatures_match_the_contract() {
         assert_eq!(WireEntry::SIGNATURE.to_string(), "(ayyyxxxxixxssqays)");
         assert_eq!(WireCapabilities::SIGNATURE.to_string(), "(asasx)");
