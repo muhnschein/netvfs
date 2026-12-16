@@ -95,6 +95,7 @@ jobs:
       - run: ./tools/ci/rust-mutants-selftest.sh
       - run: ./tools/ci/interop-run-selftest.sh
       - run: make check-comments
+      - run: make check-changelog
 
   check:
     name: Build and test (host)

@@ -91,7 +91,7 @@ Every added or changed test, before push:
 - SPDX header on every source file.
 - `doc/*.md`, this file: caveman-full. What is true now and why; keep constraints. No changelog, bug report, history, story (git's job). Existing prose: rewrite what you touch, not more. Change to what `doc/SPEC.md` or `doc/RUST.md` states → update it, same PR. Details stay in code and tests.
 - `README.md`, `CHANGELOG.md`, release notes, forum posts: plain prose for users, short and to the point.
-- User-visible change → line in `CHANGELOG.md` under `## Unreleased` (missing → create it), same PR.
+- User-visible change → own file `changelog.d/<PR number>.md`, same PR. Number: push, open draft PR, read its number, add fragment in next commit; never guess. `### <area>` heading, copied exactly from `CHANGELOG.md` (`All servers`, `SFTP`, `SMB`, `WebDAV and Nextcloud`, `FTPS`, `Accounts in Settings`, `Apps using network locations`, `Command line`, …), then one `- ` line per change, plain prose, no `([#N])` link: `tools/changelog.py --collect` adds it. Never add lines to `## Unreleased` in `CHANGELOG.md` directly: shared lines conflict with every next PR. Reword unreleased entry → edit its fragment. Merge train: members keep own fragments, train PR adds none. `make check-changelog` (CI job "CI scripts (selftests)") checks fragments.
 - No plans, research notes, scratch files in repo.
 
 ## Git and PRs
@@ -111,6 +111,7 @@ Every added or changed test, before push:
 
 - Only on user's go. Tag `vX.Y.Z` on main's merge commit; GitHub release carries that commit's CI RPMs (`netvfs-rpms-aarch64`) except `netvfs-devel`: its pkgconfig Requires pull Qt and accounts `-devel` packages onto phone. Release body names the three RPMs in its install line, no glob. Version in `rpm/netvfs.spec`, `rust/Cargo.toml`, `sonar-project.properties`. Latest `main` commit green first, Sonar included: check main, not just PR.
 - Strict semver: nothing breaking → minor.
+- Release PR: `python3 tools/changelog.py --collect` (fragments → `## Unreleased`, PR links added, fragments deleted), then `## Unreleased` → `## X.Y.Z - YYYY-MM-DD`. After each merge of `main` into release PR: collect again, move new lines into the version section. `changelog.d/` empty at tag.
 - Before release: advisories against locked crates resolved; interop suite re-run after any dependency bump; CI started by hand on release commit (`gh workflow run ci.yml --ref main`), job "RPMs rebuild byte for byte" green.
 - Before release: phone soak with release candidate RPMs, 60 min on `op6`, state `clean` (harness `apps/netvfs.md` "Soak": `netvfs_soak`). Pass: `verdict: pass` in `summary.txt`. Results to user before release go.
 

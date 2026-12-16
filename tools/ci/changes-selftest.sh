@@ -29,6 +29,7 @@ says() {
 
 says false "docs alone skip the jobs" $'doc/SPEC.md\nREADME.md\nAGENTS.md'
 says false "changelog alone skips them" "CHANGELOG.md"
+says false "a changelog fragment alone skips them" "changelog.d/607.md"
 says false "a test's README alone skips them" "tests/fuzz/README.md"
 says true "a source file runs them" "rust/netvfs-smb/src/client.rs"
 says true "a page runs them" $'doc/SPEC.md\naccounts/ui/qml/AccountSettings.qml'
