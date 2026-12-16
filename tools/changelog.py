@@ -8,8 +8,8 @@ ROOT = pathlib.Path(__file__).resolve().parent.parent
 PULL_URL = "https://github.com/muhnschein/netvfs/pull/"
 CHANGELOG = "CHANGELOG.md"
 UNRELEASED = "## Unreleased"
-FRAGMENT_NAME = re.compile(r"[1-9][0-9]*\.md")
-LINK = re.compile(r"\[#([0-9]+)\]: (\S+)")
+FRAGMENT_NAME = re.compile(r"[1-9]\d*\.md", re.ASCII)
+LINK = re.compile(r"\[#(\d+)\]: (\S+)", re.ASCII)
 
 
 class ChangelogError(Exception):

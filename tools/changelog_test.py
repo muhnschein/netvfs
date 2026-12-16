@@ -206,7 +206,7 @@ class Check(Base):
         self.assertEqual(repo.fragments(), ["12.md", "13.md"])
 
     def test_refuses_name_that_is_not_a_pull_request_number(self):
-        for name in ["fix-pdf.md", "012.md", "12.txt", "12.md.orig", "12xmd"]:
+        for name in ["fix-pdf.md", "012.md", "12.txt", "12.md.orig", "12xmd", "1\u0662.md"]:
             self.assert_refused({name: "- Fine.\n"}, "name must be the pull request number")
 
     def test_refuses_line_that_is_neither_bullet_nor_heading(self):
