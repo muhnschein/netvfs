@@ -669,7 +669,7 @@ async fn a_special_file_lists_as_special_and_refuses_to_open_download_or_checksu
 }
 
 #[tokio::test]
-async fn copies_skip_special_files_and_end_unsupported() {
+async fn copies_across_skip_special_files_and_server_copies_refuse_them() {
     let (fake, conn, mut signals) = setup().await;
     fake.put_file("account:1", b"src/a", b"12");
     fake.put_special("account:1", b"src/fifo");
@@ -685,8 +685,7 @@ async fn copies_skip_special_files_and_end_unsupported() {
     assert!(!fake.exists("account:2", b"dst/fifo"));
     let e = BridgeError::from(p.server_copy("account:1", b"src", b"copy", &recursive).await.unwrap_err());
     assert_eq!(e.netvfs_name(), Some("Unsupported"));
-    assert_eq!(fake.file("account:1", b"copy/a").unwrap(), b"12");
-    assert!(!fake.exists("account:1", b"copy/fifo"));
+    assert!(!fake.exists("account:1", b"copy"));
     let e = BridgeError::from(p.server_copy("account:1", b"src/fifo", b"f2", &recursive).await.unwrap_err());
     assert_eq!(e.netvfs_name(), Some("Unsupported"));
     assert!(!fake.exists("account:1", b"f2"));

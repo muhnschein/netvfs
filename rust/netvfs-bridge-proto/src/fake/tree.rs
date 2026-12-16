@@ -446,18 +446,24 @@ impl Tree {
         if matches!(src, Node::Dir { .. }) && !recursive {
             return err(ErrorName::IsADirectory, "Folders need the recursive option");
         }
-        let (items, specials): (Vec<Item>, Vec<Item>) = self
+        let items: Vec<Item> = self
             .nodes
             .iter()
             .filter(|(p, _)| p.as_slice() == from || (recursive && is_under(p, from)))
             .map(|(p, n)| (p.clone(), n.clone()))
-            .partition(|(_, n)| !matches!(n, Node::Special { .. }));
+            .collect();
+        if let Some((special, _)) = items.iter().find(|(_, n)| matches!(n, Node::Special { .. })) {
+            return err(
+                ErrorName::Unsupported,
+                &format!("{} is not a regular file", String::from_utf8_lossy(special)),
+            );
+        }
         for (old, node) in items {
             let mut new = to.to_vec();
             new.extend_from_slice(old.get(from.len()..).unwrap_or_default());
             self.nodes.insert(new, node);
         }
-        skipped(specials.len())
+        Ok(())
     }
 
     pub fn export(&self, path: &[u8], recursive: bool) -> TResult<(Vec<Item>, usize)> {
@@ -716,6 +722,16 @@ mod tests {
         assert_eq!(t.file_data(b"copy/sub/b").unwrap(), b"b");
         assert_eq!(t.server_copy(b"docs", b"copy2", false, false).unwrap_err().name, ErrorName::IsADirectory);
         assert_eq!(t.server_copy(b"hard", b"copy", false, false).unwrap_err().name, ErrorName::AlreadyExists);
+    }
+
+    #[test]
+    fn skipped_items_say_how_many() {
+        skipped(0).unwrap();
+        let one = skipped(1).unwrap_err();
+        assert_eq!(one.name, ErrorName::Unsupported);
+        assert_eq!(one.message, "1 item was skipped: a special file or a link that does not lead to a file");
+        let two = skipped(2).unwrap_err();
+        assert_eq!(two.message, "2 items were skipped: special files or links that do not lead to a file");
     }
 
     #[test]
