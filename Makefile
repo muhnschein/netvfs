@@ -38,7 +38,7 @@ else
 RUST_ENV =
 endif
 
-.PHONY: all host-buteo configure check check-comments check-rust check-rust-ffi check-unit check-interop check-packaging \
+.PHONY: all host-buteo configure check check-comments check-changelog check-rust check-rust-ffi check-unit check-interop check-packaging \
     coverage clippy-report clean distclean
 
 all: configure
@@ -53,11 +53,15 @@ configure: host-buteo
 	mkdir -p $(BUILD_DIR)
 	cd $(BUILD_DIR) && $(QMAKE) -r $(CURDIR)/netvfs.pro $(QMAKE_ARGS)
 
-check: check-comments check-rust check-unit check-rust-ffi check-interop
+check: check-comments check-changelog check-rust check-unit check-rust-ffi check-interop
 
 check-comments:
 	python3 tools/no_comments_test.py
 	python3 tools/no_comments.py
+
+check-changelog:
+	python3 tools/changelog_test.py
+	python3 tools/changelog.py --check
 
 check-rust:
 	./tools/ci/check-lockfile.sh rust/Cargo.lock
