@@ -1,5 +1,7 @@
 name: Mutants (full crate)
 on:
+  schedule:
+    - cron: "17 1 1 * *"
   workflow_dispatch:
     inputs:
       package:
@@ -7,6 +9,7 @@ on:
         required: true
         type: choice
         options:
+          - all
           - netvfs-vfs
           - netvfs-backend
           - netvfs-bridge
@@ -21,19 +24,37 @@ on:
 permissions:
   contents: read
 concurrency:
-  group: mutants-${{ github.ref }}-${{ inputs.package }}
+  group: mutants-${{ github.ref }}-${{ inputs.package || 'all' }}
   cancel-in-progress: true
 env:
   NEXTEST_VERSION: 0.9.148
   MUTANTS_VERSION: 27.1.0
 jobs:
+  plan:
+    name: Crates to mutate
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    outputs:
+      packages: ${{ steps.packages.outputs.packages }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - id: packages
+        env:
+          PACKAGE: ${{ inputs.package || 'all' }}
+        run: ./tools/ci/rust-mutants.sh packages "$PACKAGE" >> "$GITHUB_OUTPUT"
+
   mutants:
-    name: Mutants (${{ inputs.package }}, ${{ matrix.shard }}/12)
+    name: Mutants (${{ matrix.package }}, ${{ matrix.shard }}/12)
+    needs: plan
     runs-on: ubuntu-24.04
     timeout-minutes: 300
     strategy:
       fail-fast: false
+      max-parallel: ${{ (inputs.package || 'all') == 'all' && 6 || 12 }}
       matrix:
+        package: ${{ fromJSON(needs.plan.outputs.packages) }}
         shard: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
@@ -58,22 +79,47 @@ jobs:
       - name: Install cargo-mutants
         run: ./tools/ci/cargo-tool.sh cargo-mutants "$MUTANTS_VERSION"
       - name: Start the SFTP interop servers
-        if: inputs.package == 'netvfs-sftp'
+        if: matrix.package == 'netvfs-sftp'
         run: NETVFS_SFTP_SERVERS_ONLY=1 ./tests/interop/sftp/run.sh build-ffi | tail -n 1 >> "$GITHUB_ENV"
       - name: Start the SMB interop servers
-        if: inputs.package == 'netvfs-smb'
+        if: matrix.package == 'netvfs-smb'
         run: NETVFS_SMB_SERVERS_ONLY=1 ./tests/interop/smb/run.sh build-ffi | grep '^NETVFS_INTEROP_SMB_' >> "$GITHUB_ENV"
       - name: Start the WebDAV interop server
-        if: inputs.package == 'netvfs-webdav'
+        if: matrix.package == 'netvfs-webdav'
         run: NETVFS_WEBDAV_SERVERS_ONLY=1 ./tests/interop/webdav/run.sh build-ffi | grep '^NETVFS_INTEROP_WEBDAV_' >> "$GITHUB_ENV"
       - name: Mutants in the whole crate
         env:
-          PACKAGE: ${{ inputs.package }}
+          PACKAGE: ${{ matrix.package }}
           SHARD: ${{ matrix.shard }}
         run: ./tools/ci/rust-mutants.sh crate "$PACKAGE" build-ffi "$SHARD/12"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         if: always()
         with:
-          name: mutants-${{ inputs.package }}-${{ matrix.shard }}
+          name: mutants-${{ matrix.package }}-${{ matrix.shard }}
           path: rust/mutants.out
           if-no-files-found: ignore
+
+  report:
+    name: Report a failed monthly run
+    needs: mutants
+    if: failure() && github.event_name == 'schedule'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      issues: write
+    steps:
+      - env:
+          GH_TOKEN: ${{ github.token }}
+          TITLE: Monthly mutation run failed
+          BODY: >-
+            The monthly run of every Rust mutant failed on main at ${{ github.sha }}:
+            ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}.
+            Each shard uploads its mutants.out as an artifact; missed.txt names the mutants no test caught.
+        run: |
+          open=$(gh issue list -R "$GITHUB_REPOSITORY" --state open --search "in:title \"$TITLE\"" \
+            --json number --jq '.[0].number // ""')
+          if [ -n "$open" ]; then
+            gh issue comment "$open" -R "$GITHUB_REPOSITORY" --body "$BODY"
+          else
+            gh issue create -R "$GITHUB_REPOSITORY" --title "$TITLE" --body "$BODY"
+          fi
