@@ -7,7 +7,7 @@ use std::os::fd::OwnedFd;
 use std::path::{Path, PathBuf};
 use std::process::{Child, Command, ExitStatus, Stdio};
 use std::sync::atomic::{AtomicU32, Ordering};
-use std::time::{Duration, Instant};
+use std::time::Duration;
 
 /// Fresh folder below the temporary folder, removed on drop.
 #[derive(Debug)]
@@ -97,20 +97,13 @@ impl TestChild {
 
     /// Waits at most `timeout` for the process: how it ended.
     pub fn wait_timeout(&mut self, timeout: Duration) -> Option<ExitStatus> {
-        let end = deadline(timeout);
-        loop {
-            match self.0.try_wait() {
-                Ok(Some(status)) => return Some(status),
-                Ok(None) if Instant::now() >= end => return None,
-                Ok(None) => std::thread::sleep(Duration::from_millis(10)),
-                Err(e) => panic!("try_wait: {e}"),
-            }
-        }
+        let mut status = None;
+        crate::testwait::thread::wait_for(timeout, || {
+            status = self.0.try_wait().unwrap_or_else(|e| panic!("try_wait: {e}"));
+            status.is_some()
+        });
+        status
     }
-}
-
-fn deadline(timeout: Duration) -> Instant {
-    Instant::now().checked_add(timeout).expect("a deadline")
 }
 
 impl Drop for TestChild {
@@ -241,11 +234,7 @@ mod tests {
         let _bound = std::os::unix::net::UnixDatagram::bind(&datagram).unwrap();
         assert!(datagram.exists() && !listening(&datagram));
         drop(listener);
-        let end = deadline(Duration::from_secs(10));
-        while listening(&stream) {
-            assert!(Instant::now() < end, "still listening");
-            std::thread::sleep(Duration::from_millis(10));
-        }
+        crate::testwait::thread::eventually("the dropped listener to be gone", || !listening(&stream));
     }
 
     #[test]

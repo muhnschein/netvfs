@@ -2,6 +2,7 @@
 #include "fakebackend.h"
 #include "identity.h"
 #include "transfer.h"
+#include "waituntil.h"
 
 #include <QtCore/QBuffer>
 #include <QtCore/QTemporaryDir>
@@ -274,7 +275,11 @@ private slots:
         QFuture<Result> future = QtConcurrent::run([&]() {
             return Transfer::upload(backend.data(), &buffer, data.size(), QStringLiteral("dir/b"));
         });
-        QTest::qWait(100);
+        QVERIFY(TestWait::waitUntil([this]() {
+            QMutexLocker lock(&server->mutex);
+            return std::any_of(server->log.cbegin(), server->log.cend(),
+                               [](const QString &entry) { return entry.startsWith(QStringLiteral("upload:")); });
+        }));
         backend->cancel();
         future.waitForFinished();
         QCOMPARE(future.result().error(), Error::Canceled);

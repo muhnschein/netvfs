@@ -10,6 +10,7 @@
 #include "secure.h"
 #include "sshkeys.h"
 #include "types.h"
+#include "waituntil.h"
 
 #include <QtCore/QScopedPointer>
 #include <QtTest/QtTest>
@@ -956,7 +957,7 @@ private slots:
         QElapsedTimer timer;
         timer.start();
         std::thread canceler([&prompter]() {
-            std::this_thread::sleep_for(std::chrono::milliseconds(200));
+            TestWait::waitUntil([&prompter]() { return prompter.waiting(); });
             prompter.cancel();
         });
         QVector<QByteArray> answers;
@@ -968,8 +969,7 @@ private slots:
         prompter.reset();
         BlockingPrompter *self = &prompter;
         std::thread answerer([self]() {
-            while (!self->waiting())
-                std::this_thread::sleep_for(std::chrono::milliseconds(5));
+            TestWait::waitUntil([self]() { return self->waiting(); });
             self->respond({ QByteArray("ok") });
         });
         QVERIFY(prompter.answer(QString(), QString(), { AuthPrompt() }, &answers));

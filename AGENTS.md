@@ -70,6 +70,7 @@ Every added or changed test, before push:
 
 - Honest: fails when behaviour its name claims breaks (step 3 proves it). No assert that cannot fail: tautology, check of own setup, assert in branch or loop that may not run, discarded result, timeout read as answer.
 - Waits on signal or condition only: one the step under test alone makes, and makes once. No sleep, wall-clock assert. Timeout = hang guard: seconds for work of milliseconds. Fixed wait only for "nothing happens"; test name says so.
+- `make check` runs `tools/test_waits.py`: sleep in test code (Rust `sleep`; C++ `qWait`, `msleep`, `sleep_for`, …) only in shared helpers (Rust `rust/netvfs-vfs/tests/wait/`, included by `#[path]`: `eventually`, `wait_for`, `stays_unfinished`; C++ `tests/common/waituntil.h`: `TestWait::waitUntil`, `pumpUntil`, `stillAfter`), on a paused tokio clock, in fakes the lint lists, or in function whose name has `nothing`, `never`, `no`, `not`, `none`, `stay`, `stays`, `only` (nothing must happen) or `slow`, `slowly`, `stall`, `stalls`, `stalled`, `trickled`, `paced`, `delayed` (fake slowness; cancel of a stalled call that gives no signal). Poll a condition → shared helper, no own loop.
 - Parallel-safe: passes alone and among 32 others (nextest `test-threads`). Own tempdir; no fixed port or path, shared HOME/XDG, env or cwd change, global state across tests.
 - Runner stalls any thread for hundreds of ms: test still passes. Async or timing-sensitive → `cargo nextest run --stress-count 20 <filter>` on loaded host, or stall injected at race point; say which.
 

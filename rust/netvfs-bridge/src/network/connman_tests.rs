@@ -9,7 +9,7 @@ use futures_lite::StreamExt;
 use std::cell::RefCell;
 use std::collections::HashMap;
 use std::rc::Rc;
-use std::time::{Duration, Instant};
+use std::time::Duration;
 use zbus::message::{Message, Type as MessageType};
 use zbus::names::BusName;
 use zbus::wire::{ObjectPath, Variant};
@@ -104,15 +104,8 @@ fn client(bus: &TestBus, timeout: Duration, told: &Rc<RefCell<Vec<String>>>) -> 
     })
 }
 
-async fn wait_for(mut done: impl FnMut() -> bool) -> bool {
-    let end = Instant::now() + Duration::from_secs(5);
-    while !done() {
-        if Instant::now() > end {
-            return false;
-        }
-        tokio::time::sleep(Duration::from_millis(10)).await;
-    }
-    true
+async fn wait_for(done: impl FnMut() -> bool) -> bool {
+    crate::testwait::wait_for(Duration::from_secs(5), done).await
 }
 
 const WIFI: (&str, &str, &str) = ("/net/connman/service/wifi_a", "wifi", "online");

@@ -4,6 +4,7 @@
 #include "ops.h"
 #include "paths.h"
 #include "transfer.h"
+#include "waituntil.h"
 
 #include <QtCore/QBuffer>
 #include <QtCore/QCryptographicHash>
@@ -227,10 +228,7 @@ private:
             work();
             finished = true;
         });
-        QElapsedTimer waited;
-        waited.start();
-        while (!trigger() && !finished && waited.elapsed() < 60000)
-            QTest::qWait(10);
+        TestWait::pumpUntil([&trigger, &finished]() { return trigger() || finished; }, 60000);
         probe->canceledAt = steadyMs();
         backend->cancel();
         worker.join();
@@ -248,7 +246,7 @@ private:
         QCOMPARE(code, 0);
     }
 
-    QByteArray stopCapture(const QString &server)
+    QByteArray stopCaptureDelayed(const QString &server)
     {
         QTest::qWait(1000);
         exec(server, { QStringLiteral("sh"), QStringLiteral("-c"),
@@ -484,7 +482,7 @@ private slots:
 
         startCapture(QStringLiteral("default"));
         uploadMarker(params(QStringLiteral("default")), folder, payload);
-        const QByteArray sealed = stopCapture(QStringLiteral("default"));
+        const QByteArray sealed = stopCaptureDelayed(QStringLiteral("default"));
         if (QTest::currentTestFailed())
             return;
         QVERIFY2(sealed.size() > payload.size() / 2, qPrintable(QString::number(sealed.size())));
@@ -496,7 +494,7 @@ private slots:
 
         startCapture(QStringLiteral("encoff"));
         uploadMarker(params(QStringLiteral("encoff"), false), folder, payload);
-        const QByteArray plain = stopCapture(QStringLiteral("encoff"));
+        const QByteArray plain = stopCaptureDelayed(QStringLiteral("encoff"));
         QVERIFY(plain.contains(marker));
         QVERIFY(plain.contains(utf16(folder)));
     }
@@ -1269,8 +1267,7 @@ private slots:
         QTRY_COMPARE(trees(), 2);
         QCOMPARE(connections(server), 1);
         QVERIFY(backend->stat(QStringLiteral("/BACKUP/lru.txt"), &entry).ok());
-        QTest::qWait(500);
-        QCOMPARE(trees(), 2);
+        QVERIFY(TestWait::stillAfter(500, [&trees]() { return trees() == 2; }));
         for (const QString &share : shares.mid(1, 3))
             QVERIFY(put(backend.get(), QStringLiteral("/%1/lru.txt").arg(share), share.toUtf8()));
         QTRY_COMPARE(trees(), 5);

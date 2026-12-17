@@ -20,3 +20,6 @@ pub mod wire;
 mod fake;
 #[cfg(test)]
 mod testserver;
+#[cfg(test)]
+#[path = "../../netvfs-vfs/tests/wait/mod.rs"]
+mod testwait;

@@ -45,7 +45,7 @@ mod tests {
     use super::*;
     use std::os::unix::net::UnixStream;
     use std::process::{Child, Stdio};
-    use std::time::{Duration, Instant};
+    use std::time::Duration;
 
     fn cloexec(fd: RawFd) -> bool {
         // SAFETY: test only; descriptor owned by the test.
@@ -70,12 +70,13 @@ mod tests {
     }
 
     fn ended(child: &mut Child) -> (bool, std::process::ExitStatus) {
-        let end = Instant::now().checked_add(Duration::from_secs(10)).unwrap();
-        while Instant::now() < end {
-            if let Some(status) = child.try_wait().unwrap() {
-                return (true, status);
-            }
-            std::thread::sleep(Duration::from_millis(10));
+        let mut ended = None;
+        crate::testwait::thread::wait_for(Duration::from_secs(10), || {
+            ended = child.try_wait().unwrap();
+            ended.is_some()
+        });
+        if let Some(status) = ended {
+            return (true, status);
         }
         child.kill().unwrap();
         (false, child.wait().unwrap())

@@ -11,6 +11,9 @@
     clippy::assertions_on_result_states
 )]
 
+#[path = "../../netvfs-vfs/tests/wait/mod.rs"]
+mod testwait;
+
 use netvfs_bridge::Status;
 use netvfs_bridge::ffi::fake::{self, Fake};
 use netvfs_bridge::ffi::{Conn, Ffi, Handle, Params, Value};
@@ -143,13 +146,10 @@ impl Drop for QuitOnDrop {
 
 fn wait_for_loop(ffi: Ffi) {
     let (tx, rx) = mpsc::channel();
-    loop {
+    testwait::thread::eventually("the Qt loop to take a post", || {
         let tx = tx.clone();
-        if ffi.post(move || tx.send(()).unwrap()) {
-            break;
-        }
-        thread::sleep(Duration::from_millis(5));
-    }
+        ffi.post(move || tx.send(()).unwrap())
+    });
     rx.recv().unwrap();
 }
 
@@ -361,12 +361,8 @@ fn name_of<T>(r: &Result<T, Status>) -> Option<ErrorName> {
     r.as_ref().err().map(|s| s.name)
 }
 
-fn wait_until(what: &str, mut done: impl FnMut() -> bool) {
-    let deadline = Instant::now() + Duration::from_secs(10);
-    while !done() {
-        assert!(Instant::now() < deadline, "{what}");
-        thread::sleep(Duration::from_millis(5));
-    }
+fn wait_until(what: &str, done: impl FnMut() -> bool) {
+    testwait::thread::eventually(what, done);
 }
 
 fn account_connects_with_its_pin_and_signon(env: &Env) {

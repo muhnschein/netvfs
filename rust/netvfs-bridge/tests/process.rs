@@ -98,6 +98,10 @@ fn idle_exit(child: &mut TestChild, since: Instant) -> (Option<i32>, Duration) {
     (status.code(), since.elapsed())
 }
 
+async fn no_idle_exit_while_connected(window: Duration) {
+    tokio::time::sleep(window).await;
+}
+
 #[test]
 fn serves_and_exits_when_idle() {
     if !have_ffi() {
@@ -112,7 +116,7 @@ fn serves_and_exits_when_idle() {
         c.proxy().hello("process").await.unwrap();
         assert_eq!(c.proxy().get_consent().await.unwrap(), "decided");
         assert!(c.proxy().list_locations().await.unwrap().is_empty());
-        tokio::time::sleep(Duration::from_millis(800)).await;
+        no_idle_exit_while_connected(Duration::from_millis(800)).await;
         assert_eq!(c.proxy().get_consent().await.unwrap(), "decided");
         c.close().await;
     });

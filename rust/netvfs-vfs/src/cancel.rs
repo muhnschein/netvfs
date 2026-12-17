@@ -111,6 +111,11 @@ mod tests {
         tokio::time::timeout(Duration::from_secs(5), token.canceled()).await.unwrap();
     }
 
+    async fn not_finished_yet(waiter: &tokio::task::JoinHandle<()>) {
+        tokio::time::sleep(Duration::from_millis(50)).await;
+        assert!(!waiter.is_finished());
+    }
+
     #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
     async fn canceled_wakes_waiters_from_another_thread() {
         let token = CancelToken::new();
@@ -118,8 +123,7 @@ mod tests {
             let token = token.clone();
             tokio::spawn(async move { token.canceled().await })
         };
-        tokio::time::sleep(Duration::from_millis(50)).await;
-        assert!(!waiter.is_finished());
+        not_finished_yet(&waiter).await;
         let other = token.clone();
         std::thread::spawn(move || other.cancel()).join().unwrap();
         tokio::time::timeout(Duration::from_secs(5), waiter).await.unwrap().unwrap();

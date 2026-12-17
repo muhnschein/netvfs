@@ -4,6 +4,9 @@
 #![allow(clippy::unwrap_used)]
 #![allow(unsafe_code)]
 
+#[path = "../../netvfs-vfs/tests/wait/thread.rs"]
+mod wait;
+
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 
@@ -267,15 +270,15 @@ fn set_id_copy(binary: &str, name: &str) -> Option<PathBuf> {
 }
 
 fn run_copy(command: &mut Command) -> std::process::Output {
-    for _ in 0..100 {
-        match command.output() {
-            Err(e) if e.raw_os_error() == Some(libc::ETXTBSY) => {
-                std::thread::sleep(std::time::Duration::from_millis(10));
-            }
-            result => return result.unwrap(),
+    let mut output = None;
+    wait::eventually("the copied program to be closed for writing", || match command.output() {
+        Err(e) if e.raw_os_error() == Some(libc::ETXTBSY) => false,
+        result => {
+            output = Some(result.unwrap());
+            true
         }
-    }
-    command.output().unwrap()
+    });
+    output.unwrap()
 }
 
 #[test]

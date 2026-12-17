@@ -739,11 +739,7 @@ async fn keep_alive_disconnect_and_cancel() {
 }
 
 async fn until_gone(f: &mut Ftps) {
-    let deadline = tokio::time::Instant::now() + Duration::from_secs(10);
-    while f.alive() {
-        assert!(tokio::time::Instant::now() < deadline, "the closed connection still counts as alive");
-        tokio::time::sleep(Duration::from_millis(10)).await;
-    }
+    crate::testwait::eventually("the closed connection to stop counting as alive", || !f.alive()).await;
 }
 
 #[tokio::test]

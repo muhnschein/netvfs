@@ -2,8 +2,8 @@
 #![allow(clippy::assertions_on_result_states, clippy::arithmetic_side_effects)]
 
 use super::{
-    Arc, AtomicUsize, Attempts, ErrorName, Handles, Instant, Lane, Ordering, Phase, StateTracker,
-    THREAD_NAME, Turn, Work, Worker, drops_connection, retrying,
+    Arc, AtomicUsize, Attempts, ErrorName, Handles, Lane, Ordering, Phase, StateTracker, THREAD_NAME, Turn,
+    Work, Worker, drops_connection, retrying,
 };
 use crate::Status;
 use crate::locations::mock::{Mock, MockHandle, Seen, blocking, recv, reporting, spec, status, task};
@@ -39,27 +39,15 @@ fn tracked(mock: &Arc<Mock>) -> (Worker<Mock>, Arc<StateTracker>, StateSignal) {
 }
 
 fn wait_signal(signal: &StateSignal) {
-    let deadline = Instant::now() + Duration::from_secs(10);
-    while !signal.take() {
-        assert!(Instant::now() < deadline, "no change was signalled");
-        std::thread::sleep(Duration::from_millis(2));
-    }
+    crate::testwait::thread::eventually("a signalled change", || signal.take());
 }
 
 fn wait_finished(w: &Worker<Mock>) {
-    let deadline = Instant::now() + Duration::from_secs(10);
-    while !w.finished() {
-        assert!(Instant::now() < deadline, "the worker did not finish");
-        std::thread::sleep(Duration::from_millis(2));
-    }
+    crate::testwait::thread::eventually("the worker to finish", || w.finished());
 }
 
 fn wait_idle(w: &Worker<Mock>) {
-    let deadline = Instant::now() + Duration::from_secs(10);
-    while w.idle_since().is_none() {
-        assert!(Instant::now() < deadline, "the worker stayed busy");
-        std::thread::sleep(Duration::from_millis(2));
-    }
+    crate::testwait::thread::eventually("the worker to turn idle", || w.idle_since().is_some());
 }
 
 #[test]

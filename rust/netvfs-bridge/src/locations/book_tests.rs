@@ -185,13 +185,14 @@ fn work_runs_on_the_locations_connections() {
     book.disconnect("account:1");
     mock.wait_for("free 1", 1);
     book.kick();
-    let deadline = Instant::now() + Duration::from_secs(10);
     let mut changed = false;
-    while book.pools().closing() > 0 {
-        assert!(Instant::now() < deadline);
+    crate::testwait::thread::eventually("the stopped connection to be freed", || {
+        if book.pools().closing() == 0 {
+            return true;
+        }
         changed |= book.maintain(Instant::now(), Duration::from_mins(1));
-        std::thread::sleep(Duration::from_millis(2));
-    }
+        false
+    });
     assert!(changed, "the stopped connection was freed");
 }
 

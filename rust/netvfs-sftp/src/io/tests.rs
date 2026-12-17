@@ -23,14 +23,12 @@ fn named(name: ErrorName, message: &str) -> (ErrorName, String) {
     (name, message.to_owned())
 }
 
-async fn eventually(mut check: impl FnMut() -> bool) {
-    for _ in 0..500 {
-        if check() {
-            return;
-        }
-        tokio::time::sleep(Duration::from_millis(2)).await;
-    }
-    panic!("condition not reached");
+async fn eventually(check: impl FnMut() -> bool) {
+    crate::testwait::eventually("the condition", check).await;
+}
+
+async fn no_more_requests_come() {
+    tokio::time::sleep(crate::testwait::QUIET).await;
 }
 
 #[derive(Debug, Default)]
@@ -378,7 +376,7 @@ async fn upload_keeps_sixteen_writes_in_flight() {
     let watcher = fake.clone();
     let stop = tokio::spawn(async move {
         eventually(|| watcher.requests(FXP_WRITE).len() >= WINDOW).await;
-        tokio::time::sleep(Duration::from_millis(30)).await;
+        no_more_requests_come().await;
         let sent = watcher.requests(FXP_WRITE).len();
         trip.cancel();
         sent
@@ -476,7 +474,7 @@ async fn download_keeps_sixteen_reads_in_flight() {
     let watcher = fake.clone();
     let stop = tokio::spawn(async move {
         eventually(|| watcher.requests(FXP_READ).len() >= WINDOW).await;
-        tokio::time::sleep(Duration::from_millis(30)).await;
+        no_more_requests_come().await;
         let sent = watcher.requests(FXP_READ).len();
         trip.cancel();
         sent
@@ -604,22 +602,12 @@ fn reads(fake: &Fake) -> Vec<(u64, u32)> {
 }
 
 async fn offsets_become(fake: &Fake, expected: &[u64]) {
-    for _ in 0..500 {
-        if read_offsets(fake) == expected {
-            return;
-        }
-        tokio::time::sleep(Duration::from_millis(2)).await;
-    }
+    crate::testwait::wait_for(crate::testwait::HANG_GUARD, || read_offsets(fake) == expected).await;
     assert_eq!(read_offsets(fake), expected);
 }
 
 async fn reads_become(fake: &Fake, expected: &[(u64, u32)]) {
-    for _ in 0..500 {
-        if reads(fake) == expected {
-            return;
-        }
-        tokio::time::sleep(Duration::from_millis(2)).await;
-    }
+    crate::testwait::wait_for(crate::testwait::HANG_GUARD, || reads(fake) == expected).await;
     assert_eq!(reads(fake), expected);
 }
 
@@ -668,7 +656,7 @@ async fn read_handle_reads_ahead_while_sequential() {
     for at in (154..198).step_by(4) {
         assert_eq!(read(&mut h, at, 4).await.unwrap(), content[at as usize..at as usize + 4]);
     }
-    tokio::time::sleep(Duration::from_millis(20)).await;
+    no_more_requests_come().await;
     assert!(read_offsets(&fake).iter().all(|&o| o < 200), "{:?}", read_offsets(&fake));
     assert_eq!(read(&mut h, 198, 4).await.unwrap(), content[198..]);
     assert_eq!(read(&mut h, 200, 4).await.unwrap(), b"");
@@ -687,7 +675,7 @@ async fn read_handle_keeps_what_a_reply_brought_beyond_the_read() {
     assert_eq!(read(&mut h, 3, 3).await.unwrap(), content[3..6]);
     reads_become(&fake, &[(0, 3), (3, 8), (11, 3)]).await;
     assert_eq!(read(&mut h, 6, 5).await.unwrap(), content[6..11]);
-    tokio::time::sleep(Duration::from_millis(20)).await;
+    no_more_requests_come().await;
     assert_eq!(reads(&fake).len(), 3);
     assert_eq!(read(&mut h, 11, 3).await.unwrap(), content[11..14]);
     reads_become(&fake, &[(0, 3), (3, 8), (11, 3), (14, 8), (22, 8), (30, 8), (38, 2)]).await;
@@ -708,7 +696,7 @@ async fn read_handle_hands_out_kept_data_in_parts() {
     reads_become(&fake, &[(0, 3), (3, 8), (11, 3)]).await;
     assert_eq!(read(&mut h, 6, 2).await.unwrap(), content[6..8]);
     assert_eq!(read(&mut h, 8, 3).await.unwrap(), content[8..11]);
-    tokio::time::sleep(Duration::from_millis(20)).await;
+    no_more_requests_come().await;
     assert_eq!(reads(&fake), [(0, 3), (3, 8), (11, 3)]);
 }
 
@@ -741,7 +729,7 @@ async fn read_ahead_hints_and_the_kept_data() {
     let mut h = kept().await;
     h.read_ahead(20, 4);
     reads_become(&fake, &[(0, 8), (20, 4)]).await;
-    tokio::time::sleep(Duration::from_millis(20)).await;
+    no_more_requests_come().await;
     assert_eq!(reads(&fake), [(0, 8), (20, 4)]);
     assert_eq!(read(&mut h, 20, 4).await.unwrap(), content[20..24]);
 }
@@ -770,7 +758,7 @@ async fn a_hint_beyond_a_read_does_not_stretch_it() {
     h.read_ahead(20, 4);
     reads_become(&fake, &[(20, 4)]).await;
     assert_eq!(read(&mut h, 0, 3).await.unwrap(), content[..3]);
-    tokio::time::sleep(Duration::from_millis(20)).await;
+    no_more_requests_come().await;
     assert_eq!(reads(&fake), [(20, 4), (0, 3)]);
 }
 
@@ -822,7 +810,7 @@ async fn read_ahead_hints() {
     eventually(|| fake.requests(FXP_READ).len() == 6).await;
     h.read_ahead(80, 8);
     h.read_ahead(30, 20);
-    tokio::time::sleep(Duration::from_millis(20)).await;
+    no_more_requests_come().await;
     assert_eq!(read_offsets(&fake), [20, 24, 28, 32, 36, 40]);
     h.read_ahead(0, 0);
     assert_eq!(read(&mut h, 36, 8).await.unwrap(), content[36..44]);
@@ -843,7 +831,7 @@ async fn read_ahead_hints() {
     let mut h = reader(&fake, &remote, b"/home/u/big", 256 * 1024).await;
     h.read_ahead(0, u64::MAX);
     eventually(|| fake.requests(FXP_READ).len() == 16).await;
-    tokio::time::sleep(Duration::from_millis(20)).await;
+    no_more_requests_come().await;
     assert_eq!(fake.requests(FXP_READ).len(), 16);
     assert_eq!(*read_offsets(&fake).last().unwrap(), 15 * 256 * 1024);
 }

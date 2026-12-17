@@ -208,7 +208,7 @@ mod tests {
     }
 
     #[test]
-    fn waits_for_a_release() {
+    fn waits_and_does_not_lock_before_a_release() {
         let dir = TempDir::new();
         let path = dir.join("l");
         let lock = LockFile::try_lock(&path).unwrap().unwrap();

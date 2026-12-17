@@ -1501,13 +1501,7 @@ async fn a_failed_replacing_copy_leaves_the_old_file_or_the_new_one() {
 }
 
 async fn until_gone(fake: &Fake, path: &str) {
-    for _ in 0..2500 {
-        if fake.node(path).is_none() {
-            return;
-        }
-        tokio::time::sleep(std::time::Duration::from_millis(2)).await;
-    }
-    panic!("{path} stays");
+    crate::testwait::eventually(&format!("{path} to go"), || fake.node(path).is_none()).await;
 }
 
 #[tokio::test]
@@ -1656,14 +1650,11 @@ async fn a_canceled_copy_removes_what_it_wrote() {
         let trip = c.clone();
         let watcher = fake.clone();
         let stop = tokio::spawn(async move {
-            for _ in 0..2500 {
-                if watcher.requests(FXP_EXTENDED).iter().any(|l| l.ext == "copy-data") {
-                    trip.cancel();
-                    return;
-                }
-                tokio::time::sleep(std::time::Duration::from_millis(2)).await;
-            }
-            panic!("no copy-data");
+            crate::testwait::eventually("copy-data", || {
+                watcher.requests(FXP_EXTENDED).iter().any(|l| l.ext == "copy-data")
+            })
+            .await;
+            trip.cancel();
         });
         assert_eq!(err(remote.copy(b"src", b"dst", false, mode, &c).await).0, ErrorName::Canceled);
         stop.await.unwrap();
