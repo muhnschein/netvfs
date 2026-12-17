@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: LGPL-2.1-or-later
 #include "accountsfixture.h"
 #include "bridgetest.h"
+#include "waituntil.h"
 
 #include <QtCore/QDir>
 #include <QtCore/QFile>
@@ -90,15 +91,9 @@ pid_t spawnActivated(int listenFd, const QProcessEnvironment &environment, const
 
 int waitExit(pid_t pid, int timeoutMs)
 {
-    QElapsedTimer timer;
-    timer.start();
-    while (timer.elapsed() < timeoutMs) {
-        int status = 0;
-        if (::waitpid(pid, &status, WNOHANG) == pid)
-            return WIFEXITED(status) ? WEXITSTATUS(status) : 128 + WTERMSIG(status);
-        QCoreApplication::processEvents(QEventLoop::AllEvents, 20);
-        QThread::msleep(10);
-    }
+    int status = 0;
+    if (TestWait::pumpUntil([pid, &status]() { return ::waitpid(pid, &status, WNOHANG) == pid; }, timeoutMs))
+        return WIFEXITED(status) ? WEXITSTATUS(status) : 128 + WTERMSIG(status);
     ::kill(pid, SIGKILL);
     ::waitpid(pid, nullptr, 0);
     return -1;

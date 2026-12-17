@@ -10,6 +10,9 @@
     clippy::print_stderr
 )]
 
+#[path = "../../netvfs-vfs/tests/wait/mod.rs"]
+mod testwait;
+
 use netvfs_sftp::backend::Sftp;
 use netvfs_sftp::keys;
 use netvfs_vfs::{
@@ -598,6 +601,11 @@ async fn fifos_and_devices_are_refused_and_the_session_stays_usable() {
     s.exec("o103", &format!("rm -rf '{disk}'"), b"");
 }
 
+async fn cancel_delayed(token: &CancelToken) {
+    tokio::time::sleep(Duration::from_millis(300)).await;
+    token.cancel();
+}
+
 #[tokio::test]
 async fn cancel_and_request_timeout() {
     let Some(s) = servers() else { return };
@@ -606,10 +614,7 @@ async fn cancel_and_request_timeout() {
     s.exec("o89", "touch /tmp/hold", b"");
     let token = CancelToken::new();
     let started = Instant::now();
-    let (held, ()) = tokio::join!(sftp.stat(b"", true, &token), async {
-        tokio::time::sleep(Duration::from_millis(300)).await;
-        token.cancel();
-    });
+    let (held, ()) = tokio::join!(sftp.stat(b"", true, &token), cancel_delayed(&token));
     let elapsed = started.elapsed();
     s.exec("o89", "rm -f /tmp/hold", b"");
     assert_eq!(held.unwrap_err().name, ErrorName::Canceled);
@@ -651,21 +656,19 @@ async fn sessions_and_lost_connections() {
         "for p in /proc/[0-9]*; do [ \"$(stat -c %U $p)\" = carol ] && kill -9 ${p#/proc/}; done; true",
         b"",
     );
-    tokio::time::sleep(Duration::from_millis(500)).await;
-    assert_eq!(sftp.keep_alive(&c()).await.unwrap_err().name, ErrorName::ConnectionLost);
+    let mut lost = None;
+    testwait::eventually_async("keep-alive to see the killed session", async || {
+        lost = sftp.keep_alive(&c()).await.err();
+        lost.is_some()
+    })
+    .await;
+    assert_eq!(lost.unwrap().name, ErrorName::ConnectionLost);
     assert_eq!(sftp.stat(b"", true, &c()).await.unwrap_err().name, ErrorName::ConnectionLost);
 
     let line = "Received disconnect from";
     let before = s.log_count("o96", "default", line);
     let mut sftp = password_session(&s, "o96", "default").await;
     sftp.disconnect().await;
-    let mut seen = before;
-    for _ in 0..50 {
-        seen = s.log_count("o96", "default", line);
-        if seen > before {
-            break;
-        }
-        tokio::time::sleep(Duration::from_millis(100)).await;
-    }
-    assert!(seen > before, "the server saw no DISCONNECT");
+    testwait::eventually("the server to log DISCONNECT", || s.log_count("o96", "default", line) > before)
+        .await;
 }

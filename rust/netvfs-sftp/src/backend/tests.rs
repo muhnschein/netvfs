@@ -39,14 +39,8 @@ async fn signed_in(server: &Server) -> Sftp {
     sftp
 }
 
-async fn eventually(mut check: impl FnMut() -> bool) {
-    for _ in 0..500 {
-        if check() {
-            return;
-        }
-        tokio::time::sleep(Duration::from_millis(10)).await;
-    }
-    panic!("condition not reached");
+async fn eventually(check: impl FnMut() -> bool) {
+    crate::testwait::eventually("the condition", check).await;
 }
 
 fn fresh() -> Status {
@@ -388,12 +382,12 @@ async fn a_canceled_sign_in_closes_the_connection() {
     sftp.connect(&params(proxy.addr), &c()).await.unwrap();
     proxy.stall(true);
     let cancel = c();
-    let canceler = cancel.clone();
-    tokio::spawn(async move {
-        tokio::time::sleep(Duration::from_millis(100)).await;
-        canceler.cancel();
+    let secret = password(b"secret");
+    let (signed_in, ()) = tokio::join!(sftp.authenticate(&secret, None, &cancel), async {
+        eventually(|| proxy.held() > 0).await;
+        cancel.cancel();
     });
-    assert_eq!(sftp.authenticate(&password(b"secret"), None, &cancel).await, Err(Status::canceled()));
+    assert_eq!(signed_in, Err(Status::canceled()));
     assert!(proxy.all_closed().await);
     assert_eq!(sftp.authenticate(&password(b"secret"), None, &c()).await, Err(fresh()));
 }
@@ -505,13 +499,11 @@ async fn keep_alive_sees_a_lost_connection() {
     sftp.keep_alive(&c()).await.unwrap();
     proxy.cut();
     let mut lost = None;
-    for _ in 0..200 {
-        if let Err(e) = sftp.keep_alive(&c()).await {
-            lost = Some(e);
-            break;
-        }
-        tokio::time::sleep(Duration::from_millis(10)).await;
-    }
+    crate::testwait::eventually_async("keep-alive to see the cut", async || {
+        lost = sftp.keep_alive(&c()).await.err();
+        lost.is_some()
+    })
+    .await;
     let lost = lost.unwrap();
     assert_eq!(
         (lost.name, lost.message.as_str()),
@@ -535,11 +527,7 @@ async fn alive_turns_false_when_the_server_closes_without_a_request() {
     assert!(sftp.alive());
     server.fake.take_log();
     proxy.cut();
-    let deadline = tokio::time::Instant::now() + Duration::from_secs(10);
-    while sftp.alive() {
-        assert!(tokio::time::Instant::now() < deadline, "the closed connection still counts as alive");
-        tokio::time::sleep(Duration::from_millis(10)).await;
-    }
+    eventually(|| !sftp.alive()).await;
     assert_eq!(server.fake.take_log(), []);
     assert_eq!(sftp.stat(b"", true, &c()).await.unwrap_err().name, ErrorName::ConnectionLost);
     let mut again = signed_in(&server).await;

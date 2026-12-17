@@ -8,6 +8,7 @@
 #include "fakebackupservice.h"
 #include "networkjob.h"
 #include "secretsource.h"
+#include "waituntil.h"
 
 #include <Accounts/Manager>
 #include <SignOn/Identity>
@@ -21,6 +22,7 @@
 #include <QtTest/QtTest>
 #include <QtXml/QDomDocument>
 
+#include <algorithm>
 #include <array>
 #include <memory>
 
@@ -107,11 +109,7 @@ struct Outcome
 
     bool wait(int ms = 15000) const
     {
-        QElapsedTimer timer;
-        timer.start();
-        while (total() == 0 && timer.elapsed() < ms)
-            QTest::qWait(5);
-        return total() > 0;
+        return TestWait::pumpUntil([this]() { return total() > 0; }, ms);
     }
 };
 
@@ -131,16 +129,10 @@ bool serverHas(const QString &path)
 
 bool waitForLog(const QString &prefix, int ms = 10000)
 {
-    QElapsedTimer timer;
-    timer.start();
-    while (timer.elapsed() < ms) {
-        for (const QString &entry : serverLog()) {
-            if (entry.startsWith(prefix))
-                return true;
-        }
-        QTest::qWait(2);
-    }
-    return false;
+    return TestWait::pumpUntil([&prefix]() {
+        const QStringList log = serverLog();
+        return std::any_of(log.cbegin(), log.cend(), [&prefix](const QString &entry) { return entry.startsWith(prefix); });
+    }, ms);
 }
 
 QString pinOf(char fill)
@@ -266,10 +258,7 @@ private:
         outcome->watch(client);
         if (!client->init() || !client->startSync())
             return false;
-        QElapsedTimer timer;
-        timer.start();
-        while (service->createCalls.isEmpty() && outcome->total() == 0 && timer.elapsed() < 10000)
-            QTest::qWait(2);
+        TestWait::pumpUntil([this, outcome]() { return !service->createCalls.isEmpty() || outcome->total() != 0; }, 10000);
         return !service->createCalls.isEmpty();
     }
 
@@ -455,8 +444,7 @@ private slots:
         outcome.watch(&client);
         QVERIFY(!client.init());
         QVERIFY(!client.startSync());
-        QTest::qWait(50);
-        QCOMPARE(outcome.total(), 0);
+        QVERIFY(TestWait::stillAfter(50, [&outcome]() { return outcome.total() == 0; }));
         QVERIFY(serverLog().isEmpty());
     }
 
@@ -498,8 +486,7 @@ private slots:
         QVERIFY(!before.contains(QStringLiteral("removeFile:") + dir + QStringLiteral("/newer.tar.part")));
         QCOMPARE(before.last(), QStringLiteral("disconnect"));
 
-        QTest::qWait(50);
-        QCOMPARE(outcome.total(), 0);
+        QVERIFY(TestWait::stillAfter(50, [&outcome]() { return outcome.total() == 0; }));
         const QString archive = service->lastArchivePath;
         QVERIFY(QFile::exists(archive));
         service->emitBackupStatus(id, QStringLiteral("UploadingBackup"));
@@ -530,8 +517,7 @@ private slots:
         QVERIFY(sessions.last->credentials().secret.isEmpty());
         QVERIFY(fixture->value(id, QStringLiteral("netvfs/attention")).toString().isEmpty());
 
-        QTest::qWait(50);
-        QCOMPARE(outcome.total(), 1);
+        QVERIFY(TestWait::stillAfter(50, [&outcome]() { return outcome.total() == 1; }));
     }
 
     void backupStatusBeforeReply()
@@ -561,8 +547,7 @@ private slots:
         service->emitBackupStatus(id + 1000, QStringLiteral("Canceled"));
         service->emitBackupError(id + 1000, QStringLiteral("Failed"), QStringLiteral("other"));
         service->emitRestoreStatus(id, QStringLiteral("Canceled"));
-        QTest::qWait(100);
-        QCOMPARE(outcome.total(), 0);
+        QVERIFY(TestWait::stillAfter(100, [&outcome]() { return outcome.total() == 0; }));
         QVERIFY(!serverLog().join(QLatin1Char(' ')).contains(QStringLiteral("upload:")));
 
         service->emitBackupStatus(id, QStringLiteral("SomethingElse"));
@@ -612,8 +597,7 @@ private slots:
         QCOMPARE(int(client->getSyncResults().minorCode()), code);
 
         service->emitBackupStatus(id, QStringLiteral("UploadingBackup"));
-        QTest::qWait(50);
-        QCOMPARE(outcome.total(), 1);
+        QVERIFY(TestWait::stillAfter(50, [&outcome]() { return outcome.total() == 1; }));
     }
 
     void backupArchiveRequestFails_data()
@@ -785,8 +769,7 @@ private slots:
         QVERIFY(fixture->value(id, QStringLiteral("netvfs/attention")).toString().isEmpty());
 
         client->abortSync(Sync::SYNC_ABORTED);
-        QTest::qWait(100);
-        QCOMPARE(outcome.total(), 1);
+        QVERIFY(TestWait::stillAfter(100, [&outcome]() { return outcome.total() == 1; }));
     }
 
     void abortWhileWaitingForArchive()
@@ -796,14 +779,13 @@ private slots:
         Outcome outcome;
         QVERIFY(startBackup(client, &outcome));
         const QString archive = service->lastArchivePath;
-        QTest::qWait(100);
+        QVERIFY(TestWait::stillAfter(100, [&outcome]() { return outcome.total() == 0; }));
         client->abortSync();
         QCOMPARE(outcome.d->errors, 1);
         QCOMPARE(outcome.d->code, int(Buteo::SyncResults::ABORTED));
         QVERIFY(!QFile::exists(archive));
         service->emitBackupStatus(id, QStringLiteral("UploadingBackup"));
-        QTest::qWait(100);
-        QCOMPARE(outcome.total(), 1);
+        QVERIFY(TestWait::stillAfter(100, [&outcome]() { return outcome.total() == 1; }));
         QVERIFY(!serverLog().join(QLatin1Char(' ')).contains(QStringLiteral("upload:")));
     }
 
@@ -830,19 +812,12 @@ private slots:
         QVERIFY(startBackup(client, &outcome));
         service->emitBackupStatus(id, QStringLiteral("UploadingBackup"));
         QVERIFY(waitForLog(QStringLiteral("upload:")));
-        QElapsedTimer timer;
-        timer.start();
-        while (!serverLog().contains(QStringLiteral("disconnect"), Qt::CaseSensitive)
-               || serverLog().count(QStringLiteral("disconnect")) < 2) {
-            QVERIFY(timer.elapsed() < 10000);
-            QThread::msleep(2);
-        }
-        QThread::msleep(20);
+        QVERIFY(TestWait::waitUntil([]() { return serverLog().count(QStringLiteral("disconnect")) >= 2; }, 10000));
+        QVERIFY(TestWait::stillAfterBlocking(20, [&outcome]() { return outcome.total() == 0; }));
         client->abortSync();
         client->abortSync(Sync::SYNC_ERROR);
         QVERIFY(outcome.wait());
-        QTest::qWait(100);
-        QCOMPARE(outcome.total(), 1);
+        QVERIFY(TestWait::stillAfter(100, [&outcome]() { return outcome.total() == 1; }));
         QCOMPARE(outcome.d->code, int(Buteo::SyncResults::ABORTED));
     }
 
@@ -855,20 +830,15 @@ private slots:
         QVERIFY(client->init());
         FakeServer::instance()->mutex.lock();
         const bool started = client->startSync();
-        QTest::qWait(300);
+        const bool held = TestWait::stillAfter(300, [&outcome]() { return outcome.total() == 0; });
         FakeServer::instance()->mutex.unlock();
         QVERIFY(started);
-        QElapsedTimer timer;
-        timer.start();
-        while (!serverLog().contains(QStringLiteral("disconnect"))) {
-            QVERIFY(timer.elapsed() < 10000);
-            QThread::msleep(2);
-        }
-        QThread::msleep(20);
+        QVERIFY(held);
+        QVERIFY(TestWait::waitUntil([]() { return serverLog().contains(QStringLiteral("disconnect")); }, 10000));
+        QVERIFY(TestWait::stillAfterBlocking(20, [&outcome]() { return outcome.total() == 0; }));
         client->abortSync();
         QVERIFY(outcome.wait());
-        QTest::qWait(100);
-        QCOMPARE(outcome.total(), 1);
+        QVERIFY(TestWait::stillAfter(100, [&outcome]() { return outcome.total() == 1; }));
         QCOMPARE(outcome.d->code, int(Buteo::SyncResults::ABORTED));
         QVERIFY(service->createCalls.isEmpty());
     }
@@ -887,14 +857,10 @@ private slots:
         QVERIFY(outcome.wait());
         QCOMPARE(outcome.d->successes, 1);
         client->abortSync();
-        QTest::qWait(50);
-        QCOMPARE(outcome.total(), 1);
+        QVERIFY(TestWait::stillAfter(50, [&outcome]() { return outcome.total() == 1; }));
 
         QVERIFY(client->startSync());
-        QElapsedTimer timer;
-        timer.start();
-        while (outcome.total() < 2 && timer.elapsed() < 10000)
-            QTest::qWait(5);
+        QVERIFY(TestWait::pumpUntil([&outcome]() { return outcome.total() >= 2; }, 10000));
         QCOMPARE(outcome.d->successes, 2);
     }
 
@@ -915,8 +881,7 @@ private slots:
         QVERIFY(timer.elapsed() < 1000);
         QCOMPARE(FakeServer::instance()->liveBackends, 0);
         QVERIFY(!QFile::exists(archive));
-        QTest::qWait(50);
-        QCOMPARE(outcome.total(), 0);
+        QVERIFY(TestWait::stillAfter(50, [&outcome]() { return outcome.total() == 0; }));
         QVERIFY(client->uninit());
     }
 
@@ -930,8 +895,7 @@ private slots:
         client->abortSync(Sync::SYNC_PLUGIN_TIMEOUT);
         QCOMPARE(outcome.d->errors, 1);
         QCOMPARE(outcome.d->code, int(Buteo::SyncResults::PLUGIN_TIMEOUT));
-        QTest::qWait(100);
-        QCOMPARE(outcome.total(), 1);
+        QVERIFY(TestWait::stillAfter(100, [&outcome]() { return outcome.total() == 1; }));
         QVERIFY(serverLog().isEmpty());
         QVERIFY(service->cloudBackups.isEmpty());
     }
@@ -944,8 +908,7 @@ private slots:
         QVERIFY(startBackup(client, &outcome));
         client->connectivityStateChanged(Sync::CONNECTIVITY_INTERNET, false);
         client->connectivityStateChanged(Sync::CONNECTIVITY_BT, false);
-        QTest::qWait(50);
-        QCOMPARE(outcome.total(), 0);
+        QVERIFY(TestWait::stillAfter(50, [&outcome]() { return outcome.total() == 0; }));
         service->emitBackupStatus(id, QStringLiteral("UploadingBackup"));
         QVERIFY(outcome.wait());
         QCOMPARE(outcome.d->successes, 1);
@@ -959,8 +922,7 @@ private slots:
         Outcome outcome;
         outcome.watch(client);
         QVERIFY(client->cleanUp());
-        QTest::qWait(50);
-        QVERIFY(serverLog().isEmpty());
+        QVERIFY(TestWait::stillAfter(50, []() { return serverLog().isEmpty(); }));
         QVERIFY(serverHas(QStringLiteral("Backups/device-1/a.tar")));
         QCOMPARE(outcome.total(), 0);
         QVERIFY(client->uninit());
@@ -1124,8 +1086,7 @@ private slots:
         service->emitRestoreError(id, QStringLiteral("Failed"), QStringLiteral("informational"));
         service->emitRestoreStatus(id + 1000, status);
         service->emitBackupStatus(id, QStringLiteral("Canceled"));
-        QTest::qWait(100);
-        QCOMPARE(outcome.total(), 0);
+        QVERIFY(TestWait::stillAfter(100, [&outcome]() { return outcome.total() == 0; }));
         QElapsedTimer timer;
         timer.start();
         service->emitRestoreStatus(id, status);
@@ -1148,8 +1109,7 @@ private slots:
         service->emitRestoreStatus(id, QStringLiteral("Canceled"));
         QVERIFY(outcome.wait());
         QCOMPARE(outcome.d->code, int(Buteo::SyncResults::ABORTED));
-        QTest::qWait(100);
-        QCOMPARE(outcome.total(), 1);
+        QVERIFY(TestWait::stillAfter(100, [&outcome]() { return outcome.total() == 1; }));
     }
 
     void noSecretsLogged()

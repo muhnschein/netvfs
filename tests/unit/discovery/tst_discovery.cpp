@@ -3,6 +3,7 @@
 #include "discoverytestutil.h"
 #include "discoverytransport.h"
 #include "dnsmessage.h"
+#include "waituntil.h"
 
 #include <QtNetwork/QUdpSocket>
 #include <QtTest/QtTest>
@@ -883,8 +884,7 @@ private slots:
         const QByteArray second = Dns::encode(announcement("_smb._tcp", "Other", "other.local", 445, QStringLiteral("192.0.2.111")));
         QVERIFY(other.writeDatagram(second, QHostAddress::LocalHost, transport->localPort()) == second.size());
         QVERIFY(peer.writeDatagram(QByteArray(40, '\xc0'), QHostAddress::LocalHost, transport->localPort()) == 40);
-        QTest::qWait(200);
-        QCOMPARE(found.size(), 1);
+        QVERIFY(TestWait::stillAfter(200, [&found]() { return found.size() == 1; }));
 
         discovery.stop();
         QVERIFY(!transport->isOpen());

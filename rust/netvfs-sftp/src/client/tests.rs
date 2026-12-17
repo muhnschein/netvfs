@@ -34,14 +34,8 @@ fn name(f: &Failure) -> ErrorName {
     f.status("x").name
 }
 
-async fn eventually(mut check: impl FnMut() -> bool) {
-    for _ in 0..500 {
-        if check() {
-            return;
-        }
-        tokio::time::sleep(Duration::from_millis(2)).await;
-    }
-    panic!("condition not reached");
+async fn eventually(check: impl FnMut() -> bool) {
+    crate::testwait::eventually("the condition", check).await;
 }
 
 fn raw(kind: u8, id: u32, rest: &[u8]) -> Vec<u8> {
@@ -83,16 +77,15 @@ async fn handshake_ends_on_timeout_and_cancel() {
     let e = Client::start(r, w, async {}, Duration::from_millis(50), &CancelToken::new()).await.unwrap_err();
     assert_eq!(e.name, ErrorName::Timeout);
 
-    let (stream, _quiet) = tokio::io::duplex(1024);
+    let (stream, mut quiet) = tokio::io::duplex(1024);
     let (r, w) = split(stream);
     let cancel = CancelToken::new();
-    let trip = cancel.clone();
-    tokio::spawn(async move {
-        tokio::time::sleep(Duration::from_millis(20)).await;
-        trip.cancel();
+    let (started, ()) = tokio::join!(Client::start(r, w, async {}, LONG, &cancel), async {
+        let mut init = [0; 9];
+        quiet.read_exact(&mut init).await.unwrap();
+        cancel.cancel();
     });
-    let e = Client::start(r, w, async {}, LONG, &cancel).await.unwrap_err();
-    assert_eq!(e, Status::canceled());
+    assert_eq!(started.unwrap_err(), Status::canceled());
 }
 
 #[tokio::test]
@@ -104,7 +97,7 @@ async fn handshake_refuses_a_broken_version_and_a_closed_channel() {
         server.read_exact(&mut init).await.unwrap();
         assert_eq!(init, [0, 0, 0, 5, 1, 0, 0, 0, 3]);
         server.write_all(&[0, 0, 0, 7, 2, 0, 0, 0, 3, 0, 0]).await.unwrap();
-        tokio::time::sleep(LONG).await;
+        std::future::pending::<()>().await;
     });
     let e = Client::start(r, w, async {}, LONG, &CancelToken::new()).await.unwrap_err();
     assert_eq!(e.name, ErrorName::ProtocolError);

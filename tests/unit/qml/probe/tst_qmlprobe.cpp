@@ -6,6 +6,7 @@
 #include "netvfshelpers.h"
 #include "netvfsprobe.h"
 #include "secretsource.h"
+#include "waituntil.h"
 #include "../qmltestutil.h"
 
 #include <Accounts/Account>
@@ -358,9 +359,7 @@ private slots:
         probe.cancel();
         QCOMPARE(probe.state(), NetVfsProbe::State::Idle);
         QVERIFY(!probe.busy());
-        QTest::qWait(900);
-        QCOMPARE(verified.count(), 0);
-        QCOMPARE(failed.count(), 0);
+        QVERIFY(TestWait::stillAfter(900, [&verified, &failed]() { return verified.count() == 0 && failed.count() == 0; }));
         QCOMPARE(probe.state(), NetVfsProbe::State::Idle);
         QVERIFY(!logHas(QStringLiteral("spaceInfo:")));
 
@@ -379,8 +378,7 @@ private slots:
         probe.verify(params(), credentials(QStringLiteral("secret")), QStringLiteral("b"));
         probe.identify(params());
         QTRY_COMPARE(identified.count(), 1);
-        QTest::qWait(500);
-        QCOMPARE(verified.count(), 0);
+        QVERIFY(TestWait::stillAfter(500, [&verified]() { return verified.count() == 0; }));
         QCOMPARE(probe.state(), NetVfsProbe::State::Identified);
     }
 
@@ -510,8 +508,7 @@ private slots:
         QSignalSpy verified(&probe, &NetVfsProbe::verified);
         probe.verifyAccount(accountId);
         probe.cancel();
-        QTest::qWait(100);
-        QCOMPARE(verified.count(), 0);
+        QVERIFY(TestWait::stillAfter(100, [&verified]() { return verified.count() == 0; }));
         QCOMPARE(probe.state(), NetVfsProbe::State::Idle);
         QVERIFY(serverLog().isEmpty());
     }

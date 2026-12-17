@@ -11,7 +11,7 @@ use std::collections::VecDeque;
 use std::sync::atomic::{AtomicBool, AtomicU64, AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex, PoisonError, mpsc};
 use std::thread;
-use std::time::{Duration, Instant};
+use std::time::Duration;
 
 #[derive(Debug)]
 pub struct MockConn {
@@ -119,11 +119,8 @@ impl Mock {
     }
 
     pub fn wait_for(&self, prefix: &str, n: usize) {
-        let deadline = Instant::now() + Duration::from_secs(10);
-        while self.count(prefix) < n {
-            assert!(Instant::now() < deadline, "no {n} x {prefix} in {:?}", self.log());
-            thread::sleep(Duration::from_millis(2));
-        }
+        let seen = crate::testwait::thread::wait_for(crate::testwait::HANG_GUARD, || self.count(prefix) >= n);
+        assert!(seen, "no {n} x {prefix} in {:?}", self.log());
     }
 }
 

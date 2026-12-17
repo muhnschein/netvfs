@@ -7,18 +7,8 @@ use crate::fake::{self, Peer, SESSION_ID, chain, error, four, interim, pair, ses
 use crate::msg::file::{Create, attributes, disposition};
 
 const T: Duration = Duration::from_secs(5);
-const HANG_GUARD: Duration = Duration::from_secs(10);
-
 async fn until(conn: &Conn, what: &str, done: impl Fn(&State) -> bool) {
-    let deadline = std::time::Instant::now().checked_add(HANG_GUARD).unwrap();
-    loop {
-        let reached = done(&conn.0.lock());
-        if reached {
-            return;
-        }
-        assert!(std::time::Instant::now() < deadline, "{what}");
-        tokio::time::sleep(Duration::from_millis(1)).await;
-    }
+    crate::testwait::eventually(what, || done(&conn.0.lock())).await;
 }
 
 async fn started() -> (Conn, Peer) {

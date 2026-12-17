@@ -448,11 +448,8 @@ async fn consent_changed(signals: &mut SignalStream) -> String {
 }
 
 async fn logged(run: &BridgeRun, text: &str) {
-    let end = tokio::time::Instant::now() + WAIT;
-    while !run.log().contains(text) {
-        assert!(tokio::time::Instant::now() < end, "not logged: {text}\n{}", run.log());
-        tokio::time::sleep(Duration::from_millis(10)).await;
-    }
+    let seen = wait_for(WAIT, || run.log().contains(text)).await;
+    assert!(seen, "not logged: {text}\n{}", run.log());
 }
 
 #[tokio::test]
