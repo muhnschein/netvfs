@@ -1,6 +1,6 @@
 # netvfs-bridge protocol contract
 
-Shared with consumers: lautta's `tests/bridge-contract/` holds same JSON and XML, byte for byte.
+Shared with consumers: lautta tests against this crate's fake bridge, which replays these files, and reads `names/written.json` through `fake::replay::contract_dir()`.
 
 - `org.netvfs.Bridge1.xml`: introspection data bridge serves. Copy in `rust/netvfs-bridge-proto/org.netvfs.Bridge1.xml`; crate's `tests/contract.rs` fails when copies, method table or signals differ; `tst_contract` when running bridge serves anything else or reply/signal signature differs.
 - `*.json`: golden message sequences, replayed against `netvfs-bridge` by `tst_contract` (libdbus, C++) and `rust/netvfs-bridge/tests/contract.rs` (zbus), with in-memory FakeBackend behind one account `account:1` (provider `fake`, name `Fake 1`, host `fake.example`); and against fake bridge by protocol crate's `tests/contract.rs`.

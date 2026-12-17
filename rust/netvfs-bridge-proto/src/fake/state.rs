@@ -4,7 +4,9 @@ use super::tree::Tree;
 use crate::access::{self, After, Level, Own};
 use crate::errors::ErrorName;
 use crate::wire::{WireCapabilities, WireDrive, WireLocation, WireNearby, drive_info, location_state};
-use std::collections::{BTreeMap, HashMap};
+use std::collections::{BTreeMap, HashMap, HashSet};
+use std::os::unix::ffi::OsStrExt as _;
+use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError, Weak};
 use std::time::Duration;
@@ -202,6 +204,10 @@ pub struct FakeDrive {
     pub kind: String,
     /// Bytes.
     pub size: i64,
+    /// The filesystem UUID, empty when not known.
+    pub uuid: String,
+    /// An encrypted drive not unlocked.
+    pub locked: bool,
 }
 
 impl FakeDrive {
@@ -214,17 +220,47 @@ impl FakeDrive {
             mount_point: Vec::new(),
             kind: kind.to_owned(),
             size,
+            uuid: String::new(),
+            locked: false,
         }
+    }
+
+    /// The drive as a locked LUKS device.
+    #[must_use]
+    pub const fn locked(mut self) -> Self {
+        self.locked = true;
+        self
+    }
+
+    /// The drive with filesystem UUID `uuid`.
+    #[must_use]
+    pub fn with_uuid(mut self, uuid: &str) -> Self {
+        uuid.clone_into(&mut self.uuid);
+        self
+    }
+
+    /// The drive mounted at `mount_point`.
+    #[must_use]
+    pub fn mounted(mut self, mount_point: &[u8]) -> Self {
+        self.mount_point = mount_point.to_vec();
+        self
     }
 
     /// The drive as `ListDrives` lists it.
     #[must_use]
     pub fn wire(&self) -> WireDrive {
-        let info = [
+        let fs_type = if self.locked { "crypto_LUKS" } else { "vfat" };
+        let mut info = vec![
             (drive_info::KIND, InfoValue::Str(self.kind.clone())),
-            (drive_info::FS_TYPE, InfoValue::Str("vfat".to_owned())),
+            (drive_info::FS_TYPE, InfoValue::Str(fs_type.to_owned())),
             (drive_info::READ_ONLY, InfoValue::Bool(false)),
         ];
+        if !self.uuid.is_empty() {
+            info.push((drive_info::UUID, InfoValue::Str(self.uuid.clone())));
+        }
+        if self.locked {
+            info.push((drive_info::LOCKED, InfoValue::Bool(true)));
+        }
         let mut info: HashMap<String, OwnedVariant> =
             info.iter().map(|(k, v)| ((*k).to_owned(), v.to_owned_value())).collect();
         info.insert(drive_info::SIZE.to_owned(), OwnedVariant::from(self.size));
@@ -272,9 +308,13 @@ pub struct State {
     pub job_failures: Vec<JobFailure>,
     pub calls: Vec<CallRecord>,
     pub handoffs: Vec<String>,
-    pub features: Vec<String>,
+    pub features: Option<Vec<String>>,
     pub network: String,
     pub drives: Vec<FakeDrive>,
+    pub mount_root: Option<PathBuf>,
+    pub narrowing_stall: Duration,
+    pub location_replies: usize,
+    pub jobs_canceled: usize,
     pub nearby: Vec<WireNearby>,
     pub sessions: Vec<Arc<Session>>,
     pub accepting: bool,
@@ -303,15 +343,19 @@ impl Default for State {
             job_failures: Vec::new(),
             calls: Vec::new(),
             handoffs: Vec::new(),
-            features: vec![
+            features: Some(vec![
                 crate::methods::FEATURE_STORAGE_SETTINGS.to_owned(),
                 crate::methods::FEATURE_DRIVES.to_owned(),
                 crate::methods::FEATURE_NETWORK.to_owned(),
                 crate::methods::FEATURE_CHECK.to_owned(),
                 crate::methods::FEATURE_SEARCH.to_owned(),
-            ],
+            ]),
             network: "wifi".to_owned(),
             drives: Vec::new(),
+            mount_root: None,
+            narrowing_stall: Duration::ZERO,
+            location_replies: 0,
+            jobs_canceled: 0,
             nearby: Vec::new(),
             sessions: Vec::new(),
             accepting: true,
@@ -362,19 +406,22 @@ impl Drop for Slot {
 }
 
 impl State {
-    pub fn mount(&mut self, drive: &str, mount: bool) -> Option<(Vec<u8>, bool)> {
+    pub fn offers_drives(&self) -> bool {
+        self.features.iter().flatten().any(|f| f == crate::methods::FEATURE_DRIVES)
+    }
+
+    pub fn mount(&mut self, drive: &str, mount: bool) -> Option<(Vec<u8>, Vec<u8>)> {
+        let root = self.mount_root.clone().unwrap_or_else(|| PathBuf::from("/run/media/user"));
         let d = self.drives.iter_mut().find(|d| d.id == drive)?;
         let wanted = if mount && d.mount_point.is_empty() {
-            let name = if d.label.is_empty() { &d.id } else { &d.label };
-            format!("/run/media/user/{name}").into_bytes()
+            let name = [&d.label, &d.uuid].into_iter().find(|n| !n.is_empty()).unwrap_or(&d.id);
+            root.join(name).as_os_str().as_bytes().to_vec()
         } else if mount {
             d.mount_point.clone()
         } else {
             Vec::new()
         };
-        let changed = wanted != d.mount_point;
-        d.mount_point.clone_from(&wanted);
-        Some((wanted, changed))
+        Some((std::mem::replace(&mut d.mount_point, wanted.clone()), wanted))
     }
 
     pub fn add_location(&mut self, id: &str, provider: &str, name: &str, mut info: Vec<(String, InfoValue)>) {
@@ -502,6 +549,7 @@ pub struct SessionState {
     next_id: u32,
     next_handle: u32,
     pub handles: HashMap<u32, (String, Vec<u8>)>,
+    pub lost_handles: HashSet<u32>,
     jobs: HashMap<u32, (Arc<AtomicBool>, Slot)>,
     pub discovering: bool,
 }
@@ -524,6 +572,7 @@ impl Session {
                 next_id: 1,
                 next_handle: 1,
                 handles: HashMap::new(),
+                lost_handles: HashSet::new(),
                 jobs: HashMap::new(),
                 discovering: false,
             }),
@@ -536,6 +585,10 @@ impl Session {
 
     pub fn set_conn(&self, conn: zbus::Connection) {
         *lock(&self.conn) = Some(conn);
+    }
+
+    pub fn attach(&self, conn: &zbus::Connection) {
+        lock(&self.conn).get_or_insert_with(|| conn.clone());
     }
 
     pub fn conn(&self) -> Option<zbus::Connection> {
@@ -565,6 +618,10 @@ impl Session {
             s.handles.insert(id, (loc.to_owned(), path.to_vec()));
             id
         })
+    }
+
+    pub fn lose_handles(&self) {
+        self.with(|s| s.lost_handles.extend(s.handles.keys().copied()));
     }
 
     pub fn register_job(&self, id: u32, slot: Slot) -> Arc<AtomicBool> {

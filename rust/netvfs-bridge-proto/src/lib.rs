@@ -24,5 +24,6 @@ pub use proxy::Bridge1Proxy;
 pub use signals::Signal;
 pub use wire::*;
 pub use zbus::Fd;
+pub use zbus::wire::OwnedVariant;
 /// Result of a proxy call, so that users need not depend on zbus.
 pub type ProxyResult<T> = zbus::Result<T>;

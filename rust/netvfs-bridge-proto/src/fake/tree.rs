@@ -13,9 +13,24 @@ pub struct TreeError {
 }
 
 type TResult<T> = Result<T, TreeError>;
+type Item = (Vec<u8>, Node);
 
 fn err<T>(name: ErrorName, message: &str) -> TResult<T> {
     Err(TreeError { name, message: message.to_owned() })
+}
+
+pub fn skipped(count: usize) -> TResult<()> {
+    match count {
+        0 => Ok(()),
+        1 => err(
+            ErrorName::Unsupported,
+            "1 item was skipped: a special file or a link that does not lead to a file",
+        ),
+        n => err(
+            ErrorName::Unsupported,
+            &format!("{n} items were skipped: special files or links that do not lead to a file"),
+        ),
+    }
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -23,6 +38,7 @@ pub enum Node {
     File { data: Vec<u8>, mtime_ms: i64, mode: i32 },
     Dir { mtime_ms: i64, mode: i32 },
     Link { target: Vec<u8> },
+    Special { mtime_ms: i64, mode: i32 },
 }
 
 impl Node {
@@ -31,6 +47,7 @@ impl Node {
             Self::File { .. } => 1,
             Self::Dir { .. } => 2,
             Self::Link { .. } => 3,
+            Self::Special { .. } => 4,
         }
     }
 }
@@ -166,6 +183,11 @@ impl Tree {
         self.nodes.insert(path.to_vec(), Node::Link { target: target.to_vec() });
     }
 
+    pub fn put_special(&mut self, path: &[u8]) {
+        self.put_dirs(&parent_of(path));
+        self.nodes.insert(path.to_vec(), Node::Special { mtime_ms: self.now_ms, mode: 0o644 });
+    }
+
     fn resolve(&self, path: &[u8]) -> TResult<Vec<u8>> {
         let mut cur = path.to_vec();
         for _ in 0..16 {
@@ -200,6 +222,11 @@ impl Tree {
                     e.etag = self.deep_etag(path);
                 }
             }
+            Node::Special { mtime_ms, mode } => {
+                e.size = 0;
+                e.mtime_ms = *mtime_ms;
+                e.mode = *mode;
+            }
             Node::Link { target } => {
                 e.size = i64::try_from(target.len()).unwrap_or(i64::MAX);
                 match self.resolve(path).ok().and_then(|p| self.nodes.get(&p)) {
@@ -218,7 +245,7 @@ impl Tree {
             hash.update([0, node.kind()]);
             let (size, mtime_ms) = match node {
                 Node::File { data, mtime_ms, .. } => (data.len(), *mtime_ms),
-                Node::Dir { mtime_ms, .. } => (0, *mtime_ms),
+                Node::Dir { mtime_ms, .. } | Node::Special { mtime_ms, .. } => (0, *mtime_ms),
                 Node::Link { target } => (target.len(), 0),
             };
             hash.update(size.to_le_bytes());
@@ -345,7 +372,7 @@ impl Tree {
                 (Node::Dir { .. }, true) if self.nodes.keys().any(|p| is_under(p, to)) => {
                     return err(ErrorName::DirectoryNotEmpty, "Destination folder is not empty");
                 }
-                (Node::File { .. } | Node::Link { .. }, true) => {
+                (Node::File { .. } | Node::Link { .. } | Node::Special { .. }, true) => {
                     return err(ErrorName::NotADirectory, "Destination is not a folder");
                 }
                 _ => {}
@@ -368,7 +395,11 @@ impl Tree {
         match self.nodes.get_mut(path) {
             None => err(ErrorName::NotFound, "No such file or folder"),
             Some(Node::Link { .. }) => err(ErrorName::Unsupported, "Cannot change a link"),
-            Some(Node::File { mtime_ms: m, mode: md, .. } | Node::Dir { mtime_ms: m, mode: md }) => {
+            Some(
+                Node::File { mtime_ms: m, mode: md, .. }
+                | Node::Dir { mtime_ms: m, mode: md }
+                | Node::Special { mtime_ms: m, mode: md },
+            ) => {
                 if let Some(v) = mode {
                     *md = v;
                 }
@@ -415,12 +446,18 @@ impl Tree {
         if matches!(src, Node::Dir { .. }) && !recursive {
             return err(ErrorName::IsADirectory, "Folders need the recursive option");
         }
-        let items: Vec<(Vec<u8>, Node)> = self
+        let items: Vec<Item> = self
             .nodes
             .iter()
             .filter(|(p, _)| p.as_slice() == from || (recursive && is_under(p, from)))
             .map(|(p, n)| (p.clone(), n.clone()))
             .collect();
+        if let Some((special, _)) = items.iter().find(|(_, n)| matches!(n, Node::Special { .. })) {
+            return err(
+                ErrorName::Unsupported,
+                &format!("{} is not a regular file", String::from_utf8_lossy(special)),
+            );
+        }
         for (old, node) in items {
             let mut new = to.to_vec();
             new.extend_from_slice(old.get(from.len()..).unwrap_or_default());
@@ -429,7 +466,7 @@ impl Tree {
         Ok(())
     }
 
-    pub fn export(&self, path: &[u8], recursive: bool) -> TResult<Vec<(Vec<u8>, Node)>> {
+    pub fn export(&self, path: &[u8], recursive: bool) -> TResult<(Vec<Item>, usize)> {
         let root = match self.nodes.get(path) {
             Some(n) => n.clone(),
             None => return err(ErrorName::NotFound, "No such file or folder"),
@@ -437,15 +474,24 @@ impl Tree {
         if matches!(root, Node::Dir { .. }) && !recursive {
             return err(ErrorName::IsADirectory, "Folders need the recursive option");
         }
+        if matches!(root, Node::Special { .. }) {
+            skipped(1)?;
+        }
         let mut items = vec![(Vec::new(), root)];
+        let mut specials: usize = 0;
         if recursive {
             for (p, n) in &self.nodes {
-                if is_under(p, path) {
+                if !is_under(p, path) {
+                    continue;
+                }
+                if matches!(n, Node::Special { .. }) {
+                    specials = specials.saturating_add(1);
+                } else {
                     items.push((below(p, path), n.clone()));
                 }
             }
         }
-        Ok(items)
+        Ok((items, specials))
     }
 
     pub fn import(&mut self, to: &[u8], items: Vec<(Vec<u8>, Node)>, replace: bool) -> TResult<()> {
@@ -501,6 +547,9 @@ impl Tree {
         match self.nodes.get(&real) {
             Some(Node::File { data, .. }) => Ok(data),
             Some(Node::Dir { .. }) => err(ErrorName::IsADirectory, "Is a directory"),
+            Some(Node::Special { .. }) => {
+                err(ErrorName::Unsupported, "A special file, which can't be opened")
+            }
             _ => err(ErrorName::NotFound, "No such file"),
         }
     }
@@ -583,7 +632,7 @@ mod tests {
         assert_eq!(t.file_data(b"ln").unwrap(), b"hello");
         assert_eq!(t.remove_dir(b"/").unwrap_err().name, ErrorName::InvalidName);
         assert_eq!(t.remove_tree(b"/").unwrap_err().name, ErrorName::InvalidName);
-        assert_eq!(t.export(b"/srv", true).unwrap().len(), 4);
+        assert_eq!(t.export(b"/srv", true).unwrap().0.len(), 4);
     }
 
     #[test]
@@ -676,12 +725,22 @@ mod tests {
     }
 
     #[test]
+    fn skipped_items_say_how_many() {
+        skipped(0).unwrap();
+        let one = skipped(1).unwrap_err();
+        assert_eq!(one.name, ErrorName::Unsupported);
+        assert_eq!(one.message, "1 item was skipped: a special file or a link that does not lead to a file");
+        let two = skipped(2).unwrap_err();
+        assert_eq!(two.message, "2 items were skipped: special files or links that do not lead to a file");
+    }
+
+    #[test]
     fn export_import_and_walk() {
         let mut t = sample();
-        let items = t.export(b"docs", true).unwrap();
+        let (items, _) = t.export(b"docs", true).unwrap();
         assert_eq!(items.len(), 4);
         assert_eq!(t.export(b"docs", false).unwrap_err().name, ErrorName::IsADirectory);
-        assert_eq!(t.export(b"docs/a.txt", false).unwrap().len(), 1);
+        assert_eq!(t.export(b"docs/a.txt", false).unwrap().0.len(), 1);
         assert_eq!(t.export(b"zz", true).unwrap_err().name, ErrorName::NotFound);
         t.import(b"copy", items.clone(), false).unwrap();
         assert_eq!(t.file_data(b"copy/sub/b").unwrap(), b"b");

@@ -98,13 +98,7 @@ impl FakeBridge {
     /// The handshake failed.
     pub async fn serve_stream(&self, stream: UnixStream) -> Result<(), BridgeError> {
         let session = self.shared.new_session();
-        let guid = zbus::Guid::generate();
-        let conn = zbus::connection::Builder::unix_stream(stream.into_std()?)
-            .server(guid)
-            .p2p()
-            .serve_at(OBJECT_PATH, iface::Checked::new(Arc::clone(&self.shared), Arc::clone(&session)))
-            .build()
-            .await?;
+        let conn = self.serve_session(stream, &session).await?;
         let mut messages = zbus::MessageStream::from(&conn);
         session.set_conn(conn);
         let shared = Arc::clone(&self.shared);
@@ -113,6 +107,20 @@ impl FakeBridge {
             shared.end_session(&session);
         });
         Ok(())
+    }
+
+    async fn serve_session(
+        &self,
+        stream: UnixStream,
+        session: &Arc<state::Session>,
+    ) -> Result<zbus::Connection, BridgeError> {
+        let guid = zbus::Guid::generate();
+        Ok(zbus::connection::Builder::unix_stream(stream.into_std()?)
+            .server(guid)
+            .p2p()
+            .serve_at(OBJECT_PATH, iface::Checked::new(Arc::clone(&self.shared), Arc::clone(session)))
+            .build()
+            .await?)
     }
 
     /// Listens on a socket path like the bridge's socket-activated unit.
@@ -314,6 +322,11 @@ impl FakeBridge {
         self.shared.with(|s| s.tree_mut(loc).put_symlink(path, target));
     }
 
+    /// A special file (FIFO, socket, device) on the fake server, with missing parent folders.
+    pub fn put_special(&self, loc: &str, path: &[u8]) {
+        self.shared.with(|s| s.tree_mut(loc).put_special(path));
+    }
+
     /// Contents of a file on the fake server.
     #[must_use]
     pub fn file(&self, loc: &str, path: &[u8]) -> Option<Vec<u8>> {
@@ -334,6 +347,11 @@ impl FakeBridge {
     /// Every call takes at least `latency` (virtual time under a paused clock).
     pub fn set_latency(&self, latency: Duration) {
         self.shared.with(|s| s.latency = latency);
+    }
+
+    /// When consent narrows, sends `LocationsChanged` and waits `stall` before it disconnects every client.
+    pub fn stall_narrowing(&self, stall: Duration) {
+        self.shared.with(|s| s.narrowing_stall = stall);
     }
 
     /// Bytes per transfer step; progress is sent after each step.
@@ -376,14 +394,26 @@ impl FakeBridge {
         self.calls().into_iter().filter(|c| c.method == method).collect()
     }
 
+    /// `Cancel` calls that stopped a running job.
+    #[must_use]
+    pub fn jobs_canceled(&self) -> usize {
+        self.shared.with(|s| s.jobs_canceled)
+    }
+
+    /// `ListLocations` answers sent; each answers with the locations as they were when the call came.
+    #[must_use]
+    pub fn location_replies(&self) -> usize {
+        self.shared.with(|s| s.location_replies)
+    }
+
     /// Forgets the calls received so far.
     pub fn clear_calls(&self) {
         self.shared.with(|s| s.calls.clear());
     }
 
-    /// What `GetFeatures` answers; by default every feature.
-    pub fn set_features(&self, features: &[&str]) {
-        self.shared.with(|s| s.features = features.iter().map(|f| (*f).to_owned()).collect());
+    /// What `GetFeatures` answers; by default every feature. `None`: a bridge without `GetFeatures`.
+    pub fn set_features(&self, features: Option<&[&str]>) {
+        self.shared.with(|s| s.features = features.map(|f| f.iter().map(|n| (*n).to_owned()).collect()));
     }
 
     /// What `GetNetwork` answers (`wifi` at first); tells every client (`NetworkChanged`).
@@ -420,10 +450,23 @@ impl FakeBridge {
         self.shared.with(|s| s.drives.clone())
     }
 
+    /// `Some`: `Mount` mounts under `root` and creates the folder, `Unmount` removes it. `None`:
+    /// under `/run/media/user`, nothing on disk.
+    pub fn set_mount_root(&self, root: Option<&Path>) {
+        self.shared.with(|s| s.mount_root = root.map(Path::to_path_buf));
+    }
+
     /// `settings:<loc>`, `add:<provider>` and `storage` handoffs.
     #[must_use]
     pub fn handoffs(&self) -> Vec<String> {
         self.shared.with(|s| s.handoffs.clone())
+    }
+
+    /// The bridge lost its server connections: every read handle open now answers `ConnectionLost`.
+    pub fn lose_server_connections(&self) {
+        for session in self.shared.sessions_snapshot() {
+            session.lose_handles();
+        }
     }
 
     /// Read handles open in all sessions.
@@ -505,6 +548,25 @@ pub(crate) mod tests {
         assert_eq!(fake.consent_requests(), 0);
         assert_eq!(fake.session_count(), 0);
         assert!(fake.calls().is_empty() && fake.handoffs().is_empty());
+    }
+
+    #[tokio::test]
+    async fn a_client_that_called_hears_later_signals_even_if_its_connection_was_not_stored_yet() {
+        let fake = FakeBridge::new();
+        let (client, server) = UnixStream::pair().unwrap();
+        let session = fake.shared.new_session();
+        let (served, conn) =
+            futures_lite::future::zip(fake.serve_session(server, &session), Connection::from_stream(client))
+                .await;
+        let (_served, conn) = (served.unwrap(), conn.unwrap());
+        let mut signals = conn.signals();
+        conn.proxy().hello("test").await.unwrap();
+        fake.set_network("cellular").await;
+        let heard = tokio::time::timeout(Duration::from_secs(30), signals.next()).await;
+        let Ok(Some(Ok(crate::signals::Signal::NetworkChanged(network)))) = heard else {
+            panic!("no NetworkChanged: {heard:?}");
+        };
+        assert_eq!(network, "cellular");
     }
 
     #[tokio::test]

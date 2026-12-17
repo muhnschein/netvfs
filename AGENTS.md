@@ -97,7 +97,7 @@ Every added or changed test, before push:
 ## Git and PRs
 
 - One branch, one PR per task. Stacked PR only when asked.
-- Bridge protocol (`org.netvfs.Bridge1`) change → PRs in netvfs and lautta together, lockstep. `tests/bridge/contract/` JSON and XML stay identical to lautta's `tests/bridge-contract/`.
+- Bridge protocol (`org.netvfs.Bridge1`) change → PRs in netvfs and lautta together, lockstep: netvfs PR merges first, lautta PR then pins `netvfs-bridge-proto` to its merge commit. Fake bridge is lautta's test bridge too: its behaviour changes reach lautta's tests on next pin.
 - Unrelated finding → tell user; separate PR or issue, not this PR.
 - Commit and PR titles: Conventional Commits, plain language, say outcome: `fix(bridge): ad-hoc ids are never reused after a restart`. Types `feat` `fix` `perf` `refactor` `test` `docs` `ci` `build` `chore`; scope = part or subsystem (`bridge`, `accounts`, `sftp`, `smb`, `webdav`, `ftps`, `backup`, `core`, `cli`, `rpm`, …). Body says why, plain prose, brief.
 - PR body: the problem in a sentence or two, then how you fixed it. End with the model and harness that did the work.

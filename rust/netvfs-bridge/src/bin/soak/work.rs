@@ -346,7 +346,8 @@ impl Client {
             }
             let at = i64::try_from(offset.saturating_add(out.len())).map_err(|e| e.to_string())?;
             let max = u32::try_from(left).map_err(|e| e.to_string())?;
-            let data = self.retry_busy("Read", || self.conn.proxy().read(handle, at, max)).await?;
+            let netvfs_bridge_proto::Bytes(data) =
+                self.retry_busy("Read", || self.conn.proxy().read(handle, at, max)).await?;
             if data.is_empty() {
                 break;
             }

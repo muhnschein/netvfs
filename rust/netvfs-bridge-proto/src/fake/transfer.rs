@@ -203,10 +203,13 @@ fn upload_start(tree: &Tree, path: &[u8], opts: &TransferOpts) -> Result<usize, 
         Disposition::Create if existing => Err(Fail::net(ErrorName::AlreadyExists, "The destination exists")),
         Disposition::Resume => {
             let at = usize::try_from(opts.offset).unwrap_or(usize::MAX);
-            if tree.file_len(path) == Some(at) {
-                Ok(at)
-            } else {
-                Err(Fail::net(ErrorName::Internal, "The resume offset does not match the destination"))
+            match tree.file_len(path) {
+                Some(len) if len == at => Ok(at),
+                Some(_) => Err(Fail::net(
+                    ErrorName::ProtocolError,
+                    "The resume offset does not match the destination",
+                )),
+                None => Err(Fail::net(ErrorName::NotFound, "The destination does not exist")),
             }
         }
         _ => Ok(0),
@@ -514,7 +517,7 @@ fn copy_across(
     dst: &(String, Vec<u8>),
     opts: &CopyOpts,
 ) -> Result<Extra, Fail> {
-    let items = env.shared.with(|s| s.tree_mut(&src.0).export(&src.1, opts.recursive))?;
+    let (items, specials) = env.shared.with(|s| s.tree_mut(&src.0).export(&src.1, opts.recursive))?;
     let bytes: u64 = items
         .iter()
         .map(|(_, n)| match n {
@@ -523,6 +526,7 @@ fn copy_across(
         })
         .sum();
     env.shared.with(|s| s.tree_mut(&dst.0).import(&dst.1, items, opts.replace))?;
+    super::tree::skipped(specials)?;
     Ok(bytes_extra(bytes))
 }
 
@@ -545,9 +549,9 @@ mod tests {
         assert_eq!(upload_start(&tree, b"f", &opts(Disposition::Truncate, 0)).unwrap(), 0);
         assert_eq!(upload_start(&tree, b"f", &opts(Disposition::Resume, 4)).unwrap(), 4);
         let wrong = upload_start(&tree, b"f", &opts(Disposition::Resume, 3));
-        assert_eq!(wrong.unwrap_err().bare(), "Internal");
+        assert_eq!(wrong.unwrap_err().bare(), "ProtocolError");
         let missing = upload_start(&tree, b"zz", &opts(Disposition::Resume, 4));
-        assert_eq!(missing.unwrap_err().bare(), "Internal");
+        assert_eq!(missing.unwrap_err().bare(), "NotFound");
     }
 
     #[test]

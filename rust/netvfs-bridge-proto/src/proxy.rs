@@ -2,7 +2,7 @@
 //! zbus proxy for `org.netvfs.Bridge1` at `/org/netvfs/Bridge`. Interface text:
 //! `org.netvfs.Bridge1.xml` ([`crate::methods::INTROSPECTION_XML`]).
 
-use crate::wire::{Opts, WireCapabilities, WireDrive, WireEntry, WireLocation};
+use crate::wire::{Bytes, Opts, WireCapabilities, WireDrive, WireEntry, WireLocation};
 use zbus::wire::Fd;
 
 #[zbus::proxy(
@@ -66,7 +66,7 @@ pub trait Bridge1 {
     /// `OpenRead(loc, path, lane)` → (handle, size).
     fn open_read(&self, loc: &str, path: &[u8], lane: &str) -> zbus::Result<(u32, i64)>;
     /// `Read(handle, offset, max)` → data; empty at the end.
-    fn read(&self, handle: u32, offset: i64, max: u32) -> zbus::Result<Vec<u8>>;
+    fn read(&self, handle: u32, offset: i64, max: u32) -> zbus::Result<Bytes>;
     /// `ReadAhead(handle, offset, bytes)`: a hint.
     fn read_ahead(&self, handle: u32, offset: i64, bytes: i64) -> zbus::Result<()>;
     /// `Close(handle)`.
