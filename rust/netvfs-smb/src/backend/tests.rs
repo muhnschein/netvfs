@@ -860,11 +860,7 @@ async fn alive_turns_false_when_the_server_closes_without_a_request() {
     let (mut smb, peer) = signed(&[], 1 << 20).await;
     assert!(smb.alive());
     drop(peer);
-    let deadline = tokio::time::Instant::now() + T;
-    while smb.alive() {
-        assert!(tokio::time::Instant::now() < deadline, "the closed connection still counts as alive");
-        tokio::time::sleep(Duration::from_millis(10)).await;
-    }
+    crate::testwait::eventually("the closed connection to stop counting as alive", || !smb.alive()).await;
     assert_eq!(smb.stat(b"/a", true, &CancelToken::new()).await.unwrap_err().name, ErrorName::ConnectionLost);
     smb.disconnect().await;
     assert!(!smb.alive());

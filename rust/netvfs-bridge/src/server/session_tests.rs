@@ -190,6 +190,20 @@ async fn an_oversized_message_closes_the_session() {
     tokio::time::timeout(WAIT, session).await.unwrap().unwrap();
 }
 
+async fn count_once_it_stays(count: &AtomicUsize) -> usize {
+    let mut last = usize::MAX;
+    while count.load(Ordering::SeqCst) != last {
+        last = count.load(Ordering::SeqCst);
+        tokio::time::sleep(Duration::from_millis(300)).await;
+    }
+    last
+}
+
+async fn close_delayed(outbox: &Outbox) {
+    tokio::time::sleep(Duration::from_millis(100)).await;
+    outbox.close();
+}
+
 #[tokio::test]
 async fn unread_replies_throttle_the_reader() {
     let (sink, mut seen) = stub_core();
@@ -206,8 +220,7 @@ async fn unread_replies_throttle_the_reader() {
         tokio::io::AsyncWriteExt::write_all(&mut write, &flood).await.unwrap();
         write
     });
-    tokio::time::sleep(Duration::from_millis(500)).await;
-    assert!(!writer.is_finished(), "the session read everything without the replies being read");
+    crate::testwait::stays_unfinished(&writer, Duration::from_millis(500)).await;
     assert!(!outbox.is_closed());
     for _ in 0..=count {
         let reply = tokio::time::timeout(WAIT, read_message(&mut read)).await.unwrap().unwrap();
@@ -242,16 +255,10 @@ async fn flow_control_bounded() {
     let cancel = Arc::new(AtomicBool::new(false));
     let sent = Arc::new(AtomicUsize::new(0));
     let mut finished = producer(Arc::clone(&cancel), Arc::clone(&sent));
-    let deadline = Instant::now() + Duration::from_mins(1);
-    while outbox.flow().in_flight() <= FLOW_LIMIT {
-        assert!(Instant::now() < deadline, "{} batches sent", sent.load(Ordering::SeqCst));
-        tokio::time::sleep(Duration::from_millis(50)).await;
-    }
-    let mut last = usize::MAX;
-    while sent.load(Ordering::SeqCst) != last {
-        last = sent.load(Ordering::SeqCst);
-        tokio::time::sleep(Duration::from_millis(300)).await;
-    }
+    let over =
+        crate::testwait::wait_for(Duration::from_mins(1), || outbox.flow().in_flight() > FLOW_LIMIT).await;
+    assert!(over, "{} batches sent", sent.load(Ordering::SeqCst));
+    let last = count_once_it_stays(&sent).await;
     assert!(last * bytes > FLOW_LIMIT, "{last} batches of {bytes} bytes");
     let in_flight = outbox.flow().in_flight();
     assert!(in_flight > FLOW_LIMIT && in_flight <= FLOW_LIMIT + bytes, "{in_flight}");
@@ -267,8 +274,9 @@ async fn flow_control_bounded() {
     let at = tokio::time::timeout(Duration::from_secs(1), finished).await.unwrap().unwrap();
     assert!(at.duration_since(canceled) < Duration::from_secs(1));
 
-    let finished = producer(Arc::new(AtomicBool::new(false)), Arc::new(AtomicUsize::new(0)));
-    tokio::time::sleep(Duration::from_millis(100)).await;
+    let blocked = Arc::new(AtomicUsize::new(0));
+    let finished = producer(Arc::new(AtomicBool::new(false)), Arc::clone(&blocked));
+    count_once_it_stays(&blocked).await;
     let gone = Instant::now();
     drop(client);
     let at = tokio::time::timeout(Duration::from_secs(1), finished).await.unwrap().unwrap();
@@ -291,8 +299,7 @@ async fn the_core_closes_a_session() {
     for _ in 0..40 {
         assert!(outbox.send_streamed(&batch, 0));
     }
-    tokio::time::sleep(Duration::from_millis(100)).await;
-    outbox.close();
+    close_delayed(&outbox).await;
     closed(&mut seen).await;
     tokio::time::timeout(Duration::from_secs(1), session).await.unwrap().unwrap();
     assert!(!outbox.signal(&OutSignal::LocationsChanged));

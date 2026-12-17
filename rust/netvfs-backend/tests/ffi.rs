@@ -18,6 +18,9 @@
     clippy::type_complexity
 )]
 
+#[path = "../../netvfs-vfs/tests/wait/thread.rs"]
+mod wait;
+
 use netvfs_rs::ffi::raw::*;
 use netvfs_rs::ffi::{live_blocks, live_objects};
 use netvfs_rs::{GRACE, THREAD_PREFIX, WORKERS, nvr_get};
@@ -532,12 +535,7 @@ fn canceled_once_stalled<R>(c: &Conn, store: &str, call: impl FnOnce() -> R) -> 
     let canceler = thread::spawn(move || {
         let target = target;
         let watcher = Conn::open(&store, &[]);
-        let deadline = Instant::now().checked_add(HANG_GUARD).unwrap();
-        let mut seen = watcher.stat(STALLED.as_bytes(), false).is_ok();
-        while !seen && Instant::now() < deadline {
-            thread::sleep(Duration::from_millis(1));
-            seen = watcher.stat(STALLED.as_bytes(), false).is_ok();
-        }
+        let seen = wait::wait_for(HANG_GUARD, || watcher.stat(STALLED.as_bytes(), false).is_ok());
         let running = res(unsafe { (t().keep_alive)(target.0) }).err().map(|f| f.message);
         let at = Instant::now();
         unsafe { (t().cancel)(target.0) };
@@ -1370,19 +1368,17 @@ fn panics_become_internal() {
 }
 
 fn runtime_threads() -> Vec<String> {
-    let deadline = Instant::now() + Duration::from_secs(10);
-    loop {
-        let names: Vec<String> = std::fs::read_dir("/proc/self/task")
+    let mut names = Vec::new();
+    wait::wait_for(HANG_GUARD, || {
+        names = std::fs::read_dir("/proc/self/task")
             .unwrap()
             .filter_map(|task| std::fs::read_to_string(task.unwrap().path().join("comm")).ok())
             .map(|comm| comm.trim().to_owned())
             .filter(|comm| comm.starts_with(THREAD_PREFIX))
             .collect();
-        if names.len() >= WORKERS || Instant::now() > deadline {
-            return names;
-        }
-        thread::sleep(Duration::from_millis(10));
-    }
+        names.len() >= WORKERS
+    });
+    names
 }
 
 #[test]

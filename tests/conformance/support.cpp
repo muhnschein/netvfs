@@ -220,16 +220,20 @@ FifoStall::~FifoStall()
         ::close(m_fd);
 }
 
+static qint64 cancelDelayed(Backend *backend, int delayMs, const QElapsedTimer &clock)
+{
+    std::this_thread::sleep_for(std::chrono::milliseconds(delayMs));
+    const qint64 at = clock.elapsed();
+    backend->cancel();
+    return at;
+}
+
 Result runCanceled(Backend *backend, int delayMs, const std::function<Result()> &call, qint64 *cancelToReturnMs)
 {
     QElapsedTimer clock;
     clock.start();
     std::atomic<qint64> canceledAt { -1 };
-    std::thread canceler([&]() {
-        std::this_thread::sleep_for(std::chrono::milliseconds(delayMs));
-        canceledAt = clock.elapsed();
-        backend->cancel();
-    });
+    std::thread canceler([&]() { canceledAt = cancelDelayed(backend, delayMs, clock); });
     const Result r = call();
     const qint64 returnedAt = clock.elapsed();
     canceler.join();

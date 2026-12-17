@@ -33,6 +33,9 @@ mod test_support;
 pub mod testing;
 #[cfg(any(test, feature = "testing"))]
 pub mod testutil;
+#[cfg(any(test, feature = "testing"))]
+#[path = "../../netvfs-vfs/tests/wait/mod.rs"]
+mod testwait;
 
 pub use crate::core::{Config, CoreLink, Counters, Deps, Services};
 pub use status::Status;

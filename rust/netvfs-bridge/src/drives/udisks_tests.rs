@@ -141,15 +141,13 @@ fn call(member: &str, id: &str) -> (String, String, bool) {
     (member.to_owned(), id.to_owned(), true)
 }
 
-async fn wait_for(mut done: impl FnMut() -> bool) -> bool {
-    let end = Instant::now() + Duration::from_secs(5);
-    while !done() {
-        if Instant::now() > end {
-            return false;
-        }
-        tokio::time::sleep(Duration::from_millis(10)).await;
-    }
-    true
+async fn wait_for(done: impl FnMut() -> bool) -> bool {
+    crate::testwait::wait_for(Duration::from_secs(5), done).await
+}
+
+async fn stays_at(changes: &Cell<usize>, told: usize) {
+    tokio::time::sleep(QUIET).await;
+    assert_eq!(changes.get(), told);
 }
 
 #[test]
@@ -252,13 +250,11 @@ fn changes_are_told_once_drives_were_listed() {
         let udisks = client(&bus, CALL_TIMEOUT, &changes);
         udisks.mount("sda1").await.unwrap();
         fake.emit("sda1").await;
-        tokio::time::sleep(QUIET).await;
-        assert_eq!(changes.get(), 0);
+        stays_at(&changes, 0).await;
 
         assert_eq!(udisks.list().await[1].mount_point, b"/run/media/user/sda1");
         fake.emit("mmcblk0p20").await;
-        tokio::time::sleep(QUIET).await;
-        assert_eq!(changes.get(), 0);
+        stays_at(&changes, 0).await;
 
         udisks.unmount("sda1").await.unwrap();
         let first = Instant::now();
@@ -267,8 +263,7 @@ fn changes_are_told_once_drives_were_listed() {
         }
         assert!(wait_for(|| changes.get() == 1).await);
         assert!(first.elapsed() >= DEBOUNCE);
-        tokio::time::sleep(QUIET).await;
-        assert_eq!(changes.get(), 1);
+        stays_at(&changes, 1).await;
 
         fake.state.borrow_mut().gone.push("sda1".to_owned());
         fake.emit("sda1").await;
@@ -277,8 +272,7 @@ fn changes_are_told_once_drives_were_listed() {
         fake.state.borrow_mut().gone.clear();
         assert_eq!(ids(&udisks.list().await), ["mmcblk1p1", "sda1"]);
         fake.emit("sda1").await;
-        tokio::time::sleep(QUIET).await;
-        assert_eq!(changes.get(), 2);
+        stays_at(&changes, 2).await;
     });
 }
 
@@ -324,12 +318,12 @@ fn the_watch_ends_with_its_listener() {
             false
         });
         assert_eq!(udisks.list().await.len(), 2);
-        for gone in ["sda1", "mmcblk1p1"] {
-            fake.state.borrow_mut().gone.push(gone.to_owned());
-            fake.emit(gone).await;
-            tokio::time::sleep(QUIET).await;
-        }
-        assert_eq!(told.get(), 1);
+        fake.state.borrow_mut().gone.push("sda1".to_owned());
+        fake.emit("sda1").await;
+        assert!(wait_for(|| told.get() == 1).await);
+        fake.state.borrow_mut().gone.push("mmcblk1p1".to_owned());
+        fake.emit("mmcblk1p1").await;
+        stays_at(&told, 1).await;
     });
 }
 

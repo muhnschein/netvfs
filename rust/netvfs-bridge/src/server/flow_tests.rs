@@ -18,6 +18,12 @@ fn link() -> (Arc<Link>, UnixStream) {
     (Arc::new(Link::new(ours)), peer)
 }
 
+async fn the_unread_backlog_stays(outbox: &super::Outbox, link: &Link) {
+    tokio::time::sleep(Duration::from_millis(100)).await;
+    assert!(outbox.flow().in_flight() > 0);
+    assert!(*link.queued.borrow() > 0);
+}
+
 fn small(n: u32) -> OutSignal {
     OutSignal::JobProgress { job: n, done: 0, total: -1 }
 }
@@ -36,20 +42,22 @@ fn acquire_on_thread(
     rx
 }
 
-fn still_waiting(rx: &mut mpsc::UnboundedReceiver<(bool, Instant)>) -> bool {
+fn early_if_not_waiting(rx: &mut mpsc::UnboundedReceiver<(bool, Instant)>) -> Option<(bool, Instant)> {
     thread::sleep(Duration::from_millis(60));
-    rx.try_recv().is_err()
+    rx.try_recv().ok()
+}
+
+fn still_waiting(rx: &mut mpsc::UnboundedReceiver<(bool, Instant)>) -> bool {
+    early_if_not_waiting(rx).is_none()
 }
 
 fn result(rx: &mut mpsc::UnboundedReceiver<(bool, Instant)>) -> (bool, Instant) {
-    let deadline = Instant::now() + Duration::from_secs(5);
-    loop {
-        if let Ok(r) = rx.try_recv() {
-            return r;
-        }
-        assert!(Instant::now() < deadline, "acquire did not return");
-        thread::sleep(Duration::from_millis(1));
-    }
+    let mut returned = None;
+    crate::testwait::thread::eventually("acquire to return", || {
+        returned = rx.try_recv().ok();
+        returned.is_some()
+    });
+    returned.unwrap()
 }
 
 #[test]
@@ -120,8 +128,7 @@ fn a_canceled_wait_sleeps_until_woken_without_polling() {
     assert!(still_waiting(&mut waiting));
     let wakes_before = wakes();
     cancel.store(true, Ordering::Release);
-    thread::sleep(Duration::from_millis(60));
-    let early = waiting.try_recv().ok();
+    let early = early_if_not_waiting(&mut waiting);
     assert!(early.is_none() || wakes() != wakes_before, "the flag alone wakes nothing: nothing polls it");
     wake_waiters();
     assert!(!early.unwrap_or_else(|| result(&mut waiting)).0);
@@ -227,11 +234,10 @@ async fn writer_sends_in_order() {
         let (job, _, _): (u32, i64, i64) = msg.body().deserialize().unwrap();
         assert_eq!(job, n);
     }
-    let deadline = Instant::now() + Duration::from_secs(5);
-    while outbox.flow().in_flight() > 0 || *link.queued.borrow() > 0 {
-        assert!(Instant::now() < deadline);
-        tokio::time::sleep(Duration::from_millis(2)).await;
-    }
+    crate::testwait::eventually("the writer to send everything", || {
+        outbox.flow().in_flight() == 0 && *link.queued.borrow() == 0
+    })
+    .await;
     assert!(!outbox.flow().is_closed());
     outbox.close();
     tokio::time::timeout(Duration::from_secs(1), writer).await.unwrap().unwrap();
@@ -254,9 +260,7 @@ async fn writer_close_drains_the_queue() {
         assert!(outbox.stream(&batch, 1000, &cancel));
         sent += 1;
     }
-    tokio::time::sleep(Duration::from_millis(100)).await;
-    assert!(outbox.flow().in_flight() > 0);
-    assert!(*link.queued.borrow() > 0);
+    the_unread_backlog_stays(&outbox, &link).await;
     outbox.close();
     tokio::time::timeout(Duration::from_secs(1), writer).await.unwrap().unwrap();
     assert_eq!(outbox.flow().in_flight(), 0);
@@ -275,11 +279,7 @@ async fn writer_stops_on_a_failed_send() {
     drop(pair.server);
     let writer = tokio::spawn(run_writer(conn, rx, Arc::clone(&link), Arc::clone(outbox.flow())));
     let cancel = AtomicBool::new(false);
-    let deadline = Instant::now() + Duration::from_secs(5);
-    while outbox.stream(&small(1), 10, &cancel) {
-        assert!(Instant::now() < deadline, "the writer kept going");
-        tokio::time::sleep(Duration::from_millis(1)).await;
-    }
+    crate::testwait::eventually("the writer to stop", || !outbox.stream(&small(1), 10, &cancel)).await;
     tokio::time::timeout(Duration::from_secs(1), writer).await.unwrap().unwrap();
     assert!(link.is_closed());
     assert!(outbox.flow().is_closed());

@@ -18,5 +18,8 @@ pub mod profile;
 pub mod rpc;
 pub mod session;
 pub mod status;
+#[cfg(test)]
+#[path = "../../netvfs-vfs/tests/wait/mod.rs"]
+mod testwait;
 pub mod transport;
 pub mod wire;

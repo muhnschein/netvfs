@@ -288,13 +288,11 @@ async fn keep_alive_proves_the_connection() {
     session.keep_alive(Duration::from_secs(5), &c).await.unwrap();
     proxy.cut();
     let mut lost = None;
-    for _ in 0..100 {
-        if let Err(e) = session.keep_alive(Duration::from_secs(5), &c).await {
-            lost = Some(e);
-            break;
-        }
-        tokio::time::sleep(Duration::from_millis(20)).await;
-    }
+    crate::testwait::eventually_async("keep-alive to see the cut", async || {
+        lost = session.keep_alive(Duration::from_secs(5), &c).await.err();
+        lost.is_some()
+    })
+    .await;
     let lost = lost.unwrap();
     assert_eq!(
         (lost.name, lost.message.as_str()),
@@ -365,13 +363,11 @@ async fn channels_the_server_opens_are_refused() {
     let server = Server::start(Script { probe_channels: true, ..open_script() }).await;
     let _session = signed_in(&server).await;
     let mut log = Vec::new();
-    for _ in 0..500 {
+    crate::testwait::eventually("the server to finish its probes", || {
         log.extend(server.take_log());
-        if log.last().is_some_and(|l| l == "probe done") {
-            break;
-        }
-        tokio::time::sleep(Duration::from_millis(10)).await;
-    }
+        log.last().is_some_and(|l| l == "probe done")
+    })
+    .await;
     assert_eq!(
         log,
         [
@@ -394,12 +390,7 @@ async fn a_server_disconnect_is_recorded() {
     let mut session = connect(&target(server.addr), &CancelToken::new()).await.unwrap();
     let r = session.handle().authenticate_password("u", "wrong").await;
     assert!(!r.unwrap().success());
-    for _ in 0..100 {
-        if session.end().is_some() {
-            break;
-        }
-        tokio::time::sleep(Duration::from_millis(10)).await;
-    }
+    crate::testwait::eventually("the session to end", || session.end().is_some()).await;
     let end = session.end().unwrap();
     assert!(matches!(end, End::Failed(_) | End::Disconnected { .. }), "{end:?}");
     assert_eq!(end.status().name, ErrorName::ConnectionLost);
@@ -457,7 +448,7 @@ async fn a_cut_stream_fails_waiting_reads_and_writes() {
         (first, second.map_err(|e| e.kind()), a)
     });
     b.write_all(b"hi").await.unwrap();
-    tokio::time::sleep(Duration::from_millis(50)).await;
+    crate::testwait::stays_unfinished(&reader, crate::testwait::QUIET).await;
     assert!(!cut.is_cut());
     cut.cut();
     let (first, second, mut a) = tokio::time::timeout(Duration::from_secs(5), reader).await.unwrap().unwrap();
@@ -468,7 +459,7 @@ async fn a_cut_stream_fails_waiting_reads_and_writes() {
     let (a, _b) = tokio::io::duplex(4);
     let (mut a, cut) = Cuttable::new(a);
     let writer = tokio::spawn(async move { a.write_all(&[0; 64]).await.map_err(|e| e.kind()) });
-    tokio::time::sleep(Duration::from_millis(50)).await;
+    crate::testwait::stays_unfinished(&writer, crate::testwait::QUIET).await;
     cut.cut();
     let written = tokio::time::timeout(Duration::from_secs(5), writer).await.unwrap().unwrap();
     assert_eq!(written, Err(io::ErrorKind::ConnectionAborted));
