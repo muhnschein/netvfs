@@ -16,6 +16,14 @@ fn entry(name: &str) -> WireEntry {
     WireEntry::unknown(name.as_bytes(), 1)
 }
 
+fn cancel_delayed(flag: Arc<AtomicBool>) -> std::thread::JoinHandle<()> {
+    std::thread::spawn(move || {
+        std::thread::sleep(std::time::Duration::from_millis(50));
+        flag.store(true, Ordering::Release);
+        crate::server::flow::wake_waiters();
+    })
+}
+
 #[allow(clippy::trivially_copy_pass_by_ref)]
 const fn sized(n: &usize) -> usize {
     *n
@@ -167,11 +175,7 @@ fn a_full_budget_waits_and_a_closed_one_stops() {
     assert!(budget.acquire(11, &cancel));
     let cancel = Arc::new(AtomicBool::new(false));
     let flag = Arc::clone(&cancel);
-    let stopper = std::thread::spawn(move || {
-        std::thread::sleep(std::time::Duration::from_millis(50));
-        flag.store(true, Ordering::Release);
-        crate::server::flow::wake_waiters();
-    });
+    let stopper = cancel_delayed(flag);
     let mut b = Batcher::new(1, sized, |_, _| true, &budget, &cancel);
     assert!(!b.add(1));
     stopper.join().unwrap();

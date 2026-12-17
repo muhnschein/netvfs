@@ -3,6 +3,7 @@
 #include "names.h"
 #include "rsbackend.h"
 #include "rsloader.h"
+#include "waituntil.h"
 
 #include <QtConcurrent/QtConcurrent>
 #include <QtCore/QBuffer>
@@ -39,7 +40,7 @@ char *toString(const NetVfs::Result &result)
 namespace {
 
 constexpr qint64 CancelLimitMs = 2000;
-constexpr int CancelDelayMs = 300;
+const QString StalledMark = QStringLiteral("stalled");
 const QString Busy = QStringLiteral("The connection is busy: one call at a time, none from a callback");
 const QString CallbackFailed = QStringLiteral("A callback of the Rust backend failed");
 
@@ -251,17 +252,34 @@ private:
     qint64 m_at = 0;
 };
 
-Result canceledAfterDelay(Backend *backend, const std::function<Result()> &call, qint64 *afterCancelMs)
+std::unique_ptr<Backend> stalling(const QString &stall, const QString &mark)
+{
+    return connected({ { QStringLiteral("stall"), stall }, { QStringLiteral("stalled_mark"), mark } });
+}
+
+bool stalledAt(Backend *watcher, const QString &mark)
+{
+    return TestWait::waitUntil([watcher, &mark]() {
+        Entry entry;
+        return watcher->stat(mark, &entry).ok();
+    });
+}
+
+Result canceledOnceStalled(Backend *backend, Backend *watcher, const QString &mark, const std::function<Result()> &call,
+                           qint64 *afterCancelMs)
 {
     QElapsedTimer clock;
     clock.start();
-    std::thread canceler([backend]() {
-        std::this_thread::sleep_for(std::chrono::milliseconds(CancelDelayMs));
+    std::atomic<qint64> canceledAt { -1 };
+    std::thread canceler([&]() {
+        if (stalledAt(watcher, mark))
+            canceledAt = clock.elapsed();
         backend->cancel();
     });
     const Result r = call();
-    *afterCancelMs = clock.elapsed() - CancelDelayMs;
+    const qint64 returnedAt = clock.elapsed();
     canceler.join();
+    *afterCancelMs = canceledAt < 0 ? CancelLimitMs : returnedAt - canceledAt;
     return r;
 }
 
@@ -1005,17 +1023,20 @@ void tst_RsShim::cancel()
     backend->resetCancel();
     QCOMPARE(backend->stat(QString(), &entry), Result::success());
 
-    std::unique_ptr<Backend> stalled = connected({ { QStringLiteral("stall"), QStringLiteral("true") } });
+    std::unique_ptr<Backend> watcher = connected();
+    QVERIFY(watcher);
+    std::unique_ptr<Backend> stalled = stalling(QStringLiteral("true"), StalledMark);
     QVERIFY(stalled);
     qint64 afterMs = 0;
-    Result r = canceledAfterDelay(stalled.get(), [&stalled, &entry]() { return stalled->stat(QString(), &entry); },
-                                  &afterMs);
+    Result r = canceledOnceStalled(stalled.get(), watcher.get(), StalledMark,
+                                   [&stalled, &entry]() { return stalled->stat(QString(), &entry); }, &afterMs);
     QCOMPARE(r, Result(Error::Canceled));
     QVERIFY2(afterMs < CancelLimitMs, qPrintable(QString::number(afterMs)));
 
-    std::unique_ptr<Backend> deaf = connected({ { QStringLiteral("stall"), QStringLiteral("ignore") } });
+    const QString deafMark = QStringLiteral("deaf");
+    std::unique_ptr<Backend> deaf = stalling(QStringLiteral("ignore"), deafMark);
     QVERIFY(deaf);
-    r = canceledAfterDelay(deaf.get(), [&deaf]() { return deaf->keepAlive(); }, &afterMs);
+    r = canceledOnceStalled(deaf.get(), watcher.get(), deafMark, [&deaf]() { return deaf->keepAlive(); }, &afterMs);
     QCOMPARE(r, Result(Error::Canceled));
     QVERIFY2(afterMs < CancelLimitMs, qPrintable(QString::number(afterMs)));
 }
@@ -1032,17 +1053,11 @@ void tst_RsShim::oneCallAtATime()
     QCOMPARE(inside.inner.message(), Busy);
     QVERIFY(inside.innerCapabilities.has(Capability::ReadHandles));
 
-    std::unique_ptr<Backend> stalled = connected({ { QStringLiteral("stall"), QStringLiteral("true") } });
+    std::unique_ptr<Backend> stalled = stalling(QStringLiteral("true"), StalledMark);
     QVERIFY(stalled);
     QFuture<Result> waiting = QtConcurrent::run([&stalled]() { return stalled->keepAlive(); });
-    Result second;
-    QElapsedTimer clock;
-    clock.start();
-    do {
-        QThread::msleep(20);
-        second = stalled->keepAlive();
-    } while (second.message() != Busy && clock.elapsed() < 5000);
-    QCOMPARE(second.message(), Busy);
+    QVERIFY(stalledAt(backend.get(), StalledMark));
+    QCOMPARE(stalled->keepAlive().message(), Busy);
     stalled->cancel();
     QCOMPARE(waiting.result(), Result(Error::Canceled));
 }

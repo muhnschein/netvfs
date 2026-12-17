@@ -2,6 +2,9 @@
 #![allow(missing_docs, clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 #![cfg(feature = "fake")]
 
+#[path = "../../netvfs-vfs/tests/wait/mod.rs"]
+mod wait;
+
 use futures_lite::StreamExt as _;
 use netvfs_bridge_proto::Fd;
 use netvfs_bridge_proto::fake::FakeBridge;
@@ -510,14 +513,8 @@ async fn add_only_keeps_what_the_app_added() {
     assert_eq!((paths, error.as_str()), (vec![b"in/sub".to_vec()], ""));
 }
 
-async fn until(what: &str, mut done: impl FnMut() -> bool) {
-    tokio::time::timeout(Duration::from_secs(10), async {
-        while !done() {
-            tokio::time::sleep(Duration::from_millis(1)).await;
-        }
-    })
-    .await
-    .unwrap_or_else(|_| panic!("{what} never happened"));
+async fn until(what: &str, done: impl FnMut() -> bool) {
+    wait::eventually(what, done).await;
 }
 
 fn too_many(e: zbus::Error) -> (String, Option<u64>) {

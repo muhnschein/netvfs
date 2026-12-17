@@ -10,6 +10,9 @@
     clippy::assertions_on_result_states
 )]
 
+#[path = "../../netvfs-vfs/tests/wait/mod.rs"]
+mod testwait;
+
 use netvfs_bridge::accounts::{Attention, Value};
 use netvfs_bridge::consent::{Choice, Consent, Level, NewAccounts};
 const FULL: Choice = Choice::Allow(Level::Full);
@@ -853,11 +856,15 @@ fn disconnect_cancels_jobs(h: &Harness) {
     });
 }
 
+async fn no_idle_exit_while_connected(window: Duration) {
+    tokio::time::sleep(window).await;
+}
+
 fn idle_exit(h: &Harness) {
     let mut f = Fixture::with_idle_exit(h, Consent::all(FULL), Duration::from_millis(300));
     block_on(async {
         let c = f.hello_client().await;
-        tokio::time::sleep(Duration::from_millis(600)).await;
+        no_idle_exit_while_connected(Duration::from_millis(600)).await;
         assert!(f.probe().counters().await.is_some());
         assert_eq!(c.proxy().get_consent().await.unwrap(), "decided");
         c.close().await;
@@ -2071,11 +2078,10 @@ fn cancel_pending_job(h: &Harness) {
         let c = f.hello_client().await;
         let mut signals = c.signals();
         let probe = f.probe();
-        let started = Instant::now();
-        while c.proxy().list_locations().await.unwrap().len() < 3 {
-            assert!(started.elapsed() < WAIT, "accounts 2 and 3 never came");
-            tokio::time::sleep(Duration::from_millis(20)).await;
-        }
+        testwait::eventually_async("accounts 2 and 3", async || {
+            c.proxy().list_locations().await.unwrap().len() >= 3
+        })
+        .await;
         let mut pipes = Vec::new();
         let mut download = async |loc: &str| {
             let (reader, writer) = std::io::pipe().unwrap();
@@ -2108,11 +2114,10 @@ fn pending_job_runs_once_another_account_is_idle(h: &Harness) {
         let c = f.hello_client().await;
         let mut signals = c.signals();
         let probe = f.probe();
-        let started = Instant::now();
-        while c.proxy().list_locations().await.unwrap().len() < 3 {
-            assert!(started.elapsed() < WAIT, "accounts 2 and 3 never came");
-            tokio::time::sleep(Duration::from_millis(20)).await;
-        }
+        testwait::eventually_async("accounts 2 and 3", async || {
+            c.proxy().list_locations().await.unwrap().len() >= 3
+        })
+        .await;
         let mut pipes = Vec::new();
         let mut download = async |loc: &str| {
             let (reader, writer) = std::io::pipe().unwrap();

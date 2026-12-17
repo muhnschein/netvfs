@@ -181,7 +181,7 @@ mod tests {
     use std::os::fd::{AsFd as _, AsRawFd as _, OwnedFd};
     use std::sync::mpsc;
     use std::thread;
-    use std::time::{Duration, Instant};
+    use std::time::Duration;
 
     const HANG_GUARD: Duration = Duration::from_secs(10);
 
@@ -202,12 +202,8 @@ mod tests {
         })
     }
 
-    fn wait_until(what: &str, mut done: impl FnMut() -> bool) {
-        let deadline = Instant::now().checked_add(HANG_GUARD).unwrap();
-        while !done() {
-            assert!(Instant::now() < deadline, "{what}");
-            thread::sleep(Duration::from_millis(1));
-        }
+    fn wait_until(what: &str, done: impl FnMut() -> bool) {
+        crate::testwait::thread::eventually(what, done);
     }
 
     fn pipe() -> (File, File) {

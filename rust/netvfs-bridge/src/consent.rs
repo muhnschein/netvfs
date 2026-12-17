@@ -438,7 +438,7 @@ mod tests {
     }
 
     #[test]
-    fn writes_wait_for_the_lock() {
+    fn writes_wait_and_change_nothing_while_the_lock_is_held() {
         let dir = TempDir::new();
         let store = ConsentStore::new(dir.join("bridge.conf"));
         let held = LockFile::try_lock(&dir.join("bridge.conf.lock")).unwrap().unwrap();
@@ -526,8 +526,7 @@ mod tests {
 
     async fn expect_change(watcher: &mut ConsentWatcher) {
         tokio::time::timeout(Duration::from_secs(5), watcher.changed()).await.unwrap().unwrap();
-        tokio::time::sleep(Duration::from_millis(50)).await;
-        while tokio::time::timeout(Duration::from_millis(20), watcher.changed()).await.is_ok() {}
+        while tokio::time::timeout(Duration::from_millis(50), watcher.changed()).await.is_ok() {}
     }
 
     async fn expect_quiet(watcher: &mut ConsentWatcher) {

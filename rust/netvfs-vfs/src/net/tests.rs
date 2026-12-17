@@ -14,6 +14,10 @@ enum Answer {
     After(u64),
 }
 
+async fn delayed(ms: u64) {
+    tokio::time::sleep(Duration::from_millis(ms)).await;
+}
+
 fn addr(port: u16) -> SocketAddr {
     SocketAddr::from((Ipv4Addr::LOCALHOST, port))
 }
@@ -53,7 +57,7 @@ impl Server {
                 Err(io::Error::new(io::ErrorKind::ConnectionRefused, format!("{} refused", to.port())))
             }
             Answer::After(ms) => {
-                tokio::time::sleep(Duration::from_millis(ms)).await;
+                delayed(ms).await;
                 Ok(to.port())
             }
         }

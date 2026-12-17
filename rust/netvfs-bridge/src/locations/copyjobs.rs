@@ -206,7 +206,7 @@ mod tests {
     use crate::locations::worker::Turn;
     use netvfs_bridge_proto::Lane;
     use std::sync::mpsc;
-    use std::time::{Duration, Instant};
+    use std::time::Duration;
 
     type Rx = tokio::sync::mpsc::UnboundedReceiver<WorkerEvent>;
 
@@ -218,15 +218,16 @@ mod tests {
     }
 
     fn done(rx: &mut Rx) -> (CopyId, Result<(), Status>) {
-        let deadline = Instant::now() + Duration::from_secs(10);
-        loop {
-            match rx.try_recv() {
-                Ok(WorkerEvent::CopyDone { id, result }) => return (id, result),
-                Ok(other) => panic!("unexpected {other:?}"),
-                Err(_) if Instant::now() < deadline => std::thread::sleep(Duration::from_millis(2)),
-                Err(e) => panic!("no CopyDone: {e}"),
+        let mut done = None;
+        crate::testwait::thread::eventually("CopyDone", || match rx.try_recv() {
+            Ok(WorkerEvent::CopyDone { id, result }) => {
+                done = Some((id, result));
+                true
             }
-        }
+            Ok(other) => panic!("unexpected {other:?}"),
+            Err(_) => false,
+        });
+        done.unwrap()
     }
 
     fn body(tx: &mpsc::Sender<(u64, u64, Option<String>)>, result: Result<(), Status>) -> CopyBody<Mock> {
@@ -253,11 +254,7 @@ mod tests {
             }),
         );
         ran_rx.recv_timeout(Duration::from_secs(10)).unwrap();
-        let deadline = Instant::now() + Duration::from_secs(10);
-        while !pools.get("a").unwrap().is_idle() {
-            assert!(Instant::now() < deadline, "pool a stayed busy");
-            std::thread::sleep(Duration::from_millis(2));
-        }
+        crate::testwait::thread::eventually("pool a to turn idle", || pools.get("a").unwrap().is_idle());
         let id = jobs.start(&mut pools, spec("b", "h"), spec("c", "i"), task(), body(&tx, Ok(())));
         assert!(id.is_ok(), "{id:?}");
         assert!(!pools.try_acquire_host(&spec("b", "h").host_key()), "the copy holds the only slot of h");

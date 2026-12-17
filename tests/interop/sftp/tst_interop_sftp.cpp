@@ -7,6 +7,7 @@
 #include "prompter.h"
 #include "sshkeys.h"
 #include "transfer.h"
+#include "waituntil.h"
 
 #include <QtConcurrent/QtConcurrent>
 #include <QtCore/QBuffer>
@@ -138,13 +139,18 @@ private:
     QSemaphore m_canceled;
 };
 
+void cancelDelayed(Backend *backend, QElapsedTimer *sinceCancel)
+{
+    QThread::msleep(300);
+    sinceCancel->start();
+    backend->cancel();
+}
+
 qint64 runCanceled(Backend *backend, const std::function<Result()> &call, Result *result)
 {
     QFuture<Result> future = QtConcurrent::run(call);
-    QThread::msleep(300);
     QElapsedTimer timer;
-    timer.start();
-    backend->cancel();
+    cancelDelayed(backend, &timer);
     *result = future.result();
     return timer.elapsed();
 }
@@ -1267,8 +1273,7 @@ private slots:
         QVERIFY(b->stat(QString(), &entry).ok());
         exec(QStringLiteral("o96"), QStringLiteral("for p in /proc/[0-9]*; do [ \"$(stat -c %U $p)\" = carol ] "
                                                    "&& kill -9 ${p#/proc/}; done; true"));
-        QTest::qWait(500);
-        QCOMPARE(b->keepAlive().error(), Error::ConnectionLost);
+        QTRY_COMPARE(b->keepAlive().error(), Error::ConnectionLost);
         QCOMPARE(b->stat(QString(), &entry).error(), Error::ConnectionLost);
     }
 

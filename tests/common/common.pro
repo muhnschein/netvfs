@@ -10,5 +10,5 @@ PKGCONFIG += accounts-qt5
 LIBS += $$netvfsCoreLibs()
 QMAKE_RPATHDIR += $$NETVFS_LIB_OUT
 
-HEADERS = fakebackend.h accountsfixture.h
+HEADERS = fakebackend.h accountsfixture.h waituntil.h
 SOURCES = fakebackend.cpp accountsfixture.cpp

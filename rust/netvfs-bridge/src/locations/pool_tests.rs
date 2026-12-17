@@ -54,12 +54,8 @@ fn busy(set: &mut PoolSet<Mock>, id: &str, lane: Lane) -> (mpsc::Sender<()>, See
     (go, recv(&seen_rx))
 }
 
-fn wait_until(mut done: impl FnMut() -> bool) {
-    let deadline = Instant::now() + Duration::from_secs(10);
-    while !done() {
-        assert!(Instant::now() < deadline, "timed out");
-        std::thread::sleep(Duration::from_millis(2));
-    }
+fn wait_until(done: impl FnMut() -> bool) {
+    crate::testwait::thread::eventually("the pools", done);
 }
 
 fn pool_idle(set: &PoolSet<Mock>, id: &str) -> bool {

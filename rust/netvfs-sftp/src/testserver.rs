@@ -412,6 +412,7 @@ pub struct Proxy {
     cut: Arc<AtomicBool>,
     open: Arc<AtomicUsize>,
     accepted: Arc<AtomicUsize>,
+    held: Arc<AtomicUsize>,
 }
 
 impl Proxy {
@@ -423,6 +424,7 @@ impl Proxy {
             cut: Arc::default(),
             open: Arc::default(),
             accepted: Arc::default(),
+            held: Arc::default(),
         };
         let shared = proxy.clone();
         tokio::spawn(async move {
@@ -452,6 +454,10 @@ impl Proxy {
         self.cut.store(true, Ordering::SeqCst);
     }
 
+    pub fn held(&self) -> usize {
+        self.held.load(Ordering::SeqCst)
+    }
+
     pub fn open_connections(&self) -> usize {
         self.open.load(Ordering::SeqCst)
     }
@@ -461,13 +467,7 @@ impl Proxy {
     }
 
     pub async fn all_closed(&self) -> bool {
-        for _ in 0..500 {
-            if self.open_connections() == 0 {
-                return true;
-            }
-            tokio::time::sleep(Duration::from_millis(10)).await;
-        }
-        false
+        crate::testwait::wait_for(Duration::from_secs(5), || self.open_connections() == 0).await
     }
 }
 
@@ -481,6 +481,9 @@ async fn relay(
         let proxy = proxy.clone();
         tokio::spawn(async move {
             while let Some(chunk) = rx.recv().await {
+                if proxy.stalled.load(Ordering::SeqCst) {
+                    proxy.held.fetch_add(1, Ordering::SeqCst);
+                }
                 while proxy.stalled.load(Ordering::SeqCst) && !proxy.cut.load(Ordering::SeqCst) {
                     tokio::time::sleep(Duration::from_millis(5)).await;
                 }

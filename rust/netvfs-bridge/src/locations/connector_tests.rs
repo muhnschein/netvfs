@@ -9,6 +9,11 @@ use std::thread;
 
 const HANG_GUARD: Duration = Duration::from_secs(10);
 
+fn stays_blocked<T>(waiter: &thread::ScopedJoinHandle<'_, T>) -> bool {
+    thread::sleep(WAIT_SLICE * 2);
+    !waiter.is_finished()
+}
+
 fn wait_on_a_thread<T: Send>(
     rx: mpsc::Receiver<T>,
     cancel: &AtomicBool,
@@ -22,8 +27,7 @@ fn wait_on_a_thread<T: Send>(
             (wait_for(&rx, cancel, timeout), rx)
         });
         entering.recv().unwrap();
-        thread::sleep(WAIT_SLICE * 2);
-        let blocked = !waiter.is_finished();
+        let blocked = stays_blocked(&waiter);
         let stepped = Instant::now();
         step();
         let (waited, rx) = waiter.join().unwrap();

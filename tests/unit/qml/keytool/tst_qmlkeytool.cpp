@@ -3,6 +3,7 @@
 #include "netvfshelpers.h"
 #include "sshkeys.h"
 #include "sshkeytool.h"
+#include "waituntil.h"
 #include "../qmltestutil.h"
 
 #include <QtCore/QDir>
@@ -298,8 +299,7 @@ private slots:
         tool.cancel();
         QCOMPARE(tool.state(), SshKeyTool::State::Empty);
         gate.release();
-        QTest::qWait(100);
-        QCOMPARE(tool.state(), SshKeyTool::State::Empty);
+        QVERIFY(TestWait::stillAfter(100, [&tool]() { return tool.state() == SshKeyTool::State::Empty; }));
         QVERIFY(tool.secret().isEmpty());
         tool.cancel();
         QCOMPARE(tool.state(), SshKeyTool::State::Empty);
@@ -366,8 +366,9 @@ private slots:
         QTRY_VERIFY(logHas(QStringLiteral("authenticate")));
         tool.cancel();
         QCOMPARE(tool.installState(), SshKeyTool::InstallState::InstallIdle);
-        QTest::qWait(600);
-        QCOMPARE(tool.installState(), SshKeyTool::InstallState::InstallIdle);
+        QVERIFY(TestWait::stillAfter(600, [&tool]() {
+            return tool.installState() == SshKeyTool::InstallState::InstallIdle;
+        }));
         tool.clear();
         QCOMPARE(tool.installState(), SshKeyTool::InstallState::InstallIdle);
     }

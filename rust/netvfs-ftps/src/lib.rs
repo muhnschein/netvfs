@@ -9,3 +9,6 @@ pub mod ctrl;
 mod fake;
 pub mod mlsx;
 pub mod reply;
+#[cfg(test)]
+#[path = "../../netvfs-vfs/tests/wait/mod.rs"]
+mod testwait;

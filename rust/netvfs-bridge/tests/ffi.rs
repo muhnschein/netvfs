@@ -10,6 +10,9 @@
     clippy::too_many_lines
 )]
 
+#[path = "../../netvfs-vfs/tests/wait/mod.rs"]
+mod testwait;
+
 use netvfs_bridge::Status;
 use netvfs_bridge::ffi::fake::{self, Fake};
 use netvfs_bridge::ffi::{
@@ -190,13 +193,10 @@ impl Drop for QuitOnDrop {
 
 fn wait_for_loop(ffi: Ffi) {
     let (tx, rx) = mpsc::channel();
-    loop {
+    testwait::thread::eventually("the Qt loop to take a post", || {
         let tx = tx.clone();
-        if ffi.post(move || tx.send(()).unwrap()) {
-            break;
-        }
-        thread::sleep(Duration::from_millis(5));
-    }
+        ffi.post(move || tx.send(()).unwrap())
+    });
     rx.recv().unwrap();
 }
 
@@ -821,21 +821,18 @@ fn cancel_from_other_thread_during_list(env: &Env) {
     }
     let mut conn = connected(env);
     f.set_chunk_delay_ms(100);
-    let started = AtomicBool::new(false);
+    let seen = AtomicUsize::new(0);
     let canceled_at: Mutex<Option<Instant>> = Mutex::new(None);
     let cancel = conn.cancel_handle();
     let mut batches = 0;
     let (result, elapsed) = thread::scope(|s| {
         let canceler = s.spawn(|| {
-            while !started.load(Ordering::SeqCst) {
-                thread::sleep(Duration::from_millis(5));
-            }
-            thread::sleep(Duration::from_millis(200));
+            testwait::thread::eventually("the third batch", || seen.load(Ordering::SeqCst) >= 3);
             *canceled_at.lock().unwrap() = Some(Instant::now());
             assert!(cancel.cancel());
         });
         let result = conn.list(b"/slow", 1, |_| {
-            started.store(true, Ordering::SeqCst);
+            seen.fetch_add(1, Ordering::SeqCst);
             batches += 1;
             true
         });
@@ -962,7 +959,7 @@ fn post_and_quit(env: &Env) {
     let poster = {
         let (ran, on_qt) = (Arc::clone(&ran), Arc::clone(&on_qt));
         thread::spawn(move || {
-            thread::sleep(Duration::from_millis(50));
+            wait_for_loop(ffi);
             ffi.post(move || {
                 on_qt.store(ffi.on_qt_thread(), Ordering::SeqCst);
                 ran.fetch_add(1, Ordering::SeqCst);

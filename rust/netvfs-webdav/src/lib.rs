@@ -10,4 +10,7 @@ pub mod http;
 pub mod io;
 pub mod paths;
 pub mod status;
+#[cfg(test)]
+#[path = "../../netvfs-vfs/tests/wait/mod.rs"]
+mod testwait;
 pub mod xml;

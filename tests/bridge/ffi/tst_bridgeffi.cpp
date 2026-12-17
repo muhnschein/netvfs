@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: LGPL-2.1-or-later
 #include "netvfs_bridge_ffi.h"
 #include "nvb_fake.h"
+#include "waituntil.h"
 
 #include "marshal.h"
 
@@ -660,10 +661,16 @@ struct Blocker {
     static void fn(void *ctx)
     {
         const auto *self = static_cast<Blocker *>(ctx);
-        while (!self->release.load())
-            std::this_thread::sleep_for(std::chrono::milliseconds(5));
+        TestWait::waitUntil([self]() { return self->release.load(); });
     }
 };
+
+void cancelDelayed(nvb_conn *conn, QElapsedTimer *sinceCancel)
+{
+    std::this_thread::sleep_for(std::chrono::milliseconds(200));
+    sinceCancel->start();
+    t->conn_cancel(conn);
+}
 
 }
 
@@ -682,14 +689,9 @@ void tst_BridgeFfi::establishSignonCancel()
     std::atomic<bool> looping { false };
     QTimer::singleShot(0, [&looping]() { looping = true; });
     std::thread worker([&]() {
-        while (!looping.load())
-            std::this_thread::sleep_for(std::chrono::milliseconds(5));
+        TestWait::waitUntil([&looping]() { return looping.load(); });
         blocked = t->post(Blocker::fn, &blocker);
-        std::thread canceler([&conn, &sinceCancel]() {
-            std::this_thread::sleep_for(std::chrono::milliseconds(200));
-            sinceCancel.start();
-            t->conn_cancel(conn.get());
-        });
+        std::thread canceler(cancelDelayed, conn.get(), &sinceCancel);
         error = e.run(conn.get());
         elapsed = sinceCancel.elapsed();
         canceler.join();
@@ -1029,13 +1031,11 @@ void tst_BridgeFfi::cancelFromOtherThreadDuringList()
     QVERIFY(conn);
     f->set_chunk_delay_ms(100);
     ListSink sink;
-    std::atomic<bool> started { false };
-    sink.onBatch = [&started]() { started = true; };
+    std::atomic<int> seen { 0 };
+    sink.onBatch = [&seen]() { ++seen; };
     QElapsedTimer sinceCancel;
-    std::thread canceler([&conn, &started, &sinceCancel]() {
-        while (!started.load())
-            std::this_thread::sleep_for(std::chrono::milliseconds(5));
-        std::this_thread::sleep_for(std::chrono::milliseconds(200));
+    std::thread canceler([&conn, &seen, &sinceCancel]() {
+        TestWait::waitUntil([&seen]() { return seen.load() >= 3; });
         sinceCancel.start();
         t->conn_cancel(conn.get());
     });
@@ -1269,8 +1269,7 @@ void tst_BridgeFfi::discoveryStartStopFree()
     QCOMPARE(t->discovery_set_running(d, 1), open);
     t->discovery_free(d);
     const int calls = nearby.calls;
-    QTest::qWait(100);
-    QCOMPARE(nearby.calls, calls);
+    QVERIFY(TestWait::stillAfter(100, [&nearby, calls]() { return nearby.calls == calls; }));
 }
 
 namespace {

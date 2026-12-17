@@ -27,7 +27,7 @@ use std::process::ExitCode;
 use std::rc::Rc;
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError, mpsc};
 use std::thread::{self, JoinHandle};
-use std::time::{Duration, Instant};
+use std::time::Duration;
 
 /// The variables naming the C ABI, the fake's control table and the fake backend's folder.
 pub const VARIABLES: [&str; 3] = [crate::ffi::PATH_ENV, fake::PATH_ENV, "NETVFS_BACKEND_PATH"];
@@ -138,15 +138,12 @@ impl Drop for QuitOnDrop {
 
 fn wait_for_loop(ffi: Ffi) {
     let (tx, rx) = mpsc::channel();
-    loop {
+    crate::testwait::thread::eventually("the Qt loop to take a post", || {
         let tx = tx.clone();
-        if ffi.post(move || {
+        ffi.post(move || {
             let _sent = tx.send(());
-        }) {
-            break;
-        }
-        thread::sleep(Duration::from_millis(5));
-    }
+        })
+    });
     rx.recv().expect("the Qt loop runs");
 }
 
@@ -170,15 +167,8 @@ pub fn block_on<F: Future>(f: F) -> F::Output {
 }
 
 /// Waits until `done` holds, at most `timeout`; whether it did.
-pub async fn wait_for(timeout: Duration, mut done: impl FnMut() -> bool) -> bool {
-    let end = Instant::now().checked_add(timeout).expect("a deadline");
-    while !done() {
-        if Instant::now() >= end {
-            return false;
-        }
-        tokio::time::sleep(Duration::from_millis(10)).await;
-    }
-    true
+pub async fn wait_for(timeout: Duration, done: impl FnMut() -> bool) -> bool {
+    crate::testwait::wait_for(timeout, done).await
 }
 
 /// The next signal that `wanted` accepts, skipping others; `None` after
@@ -498,14 +488,13 @@ impl Probe {
         timeout: Duration,
         mut done: impl FnMut(&Counters) -> bool,
     ) -> Option<Counters> {
-        let end = Instant::now().checked_add(timeout).expect("a deadline");
-        loop {
-            let counters = self.counters().await?;
-            if done(&counters) || Instant::now() >= end {
-                return Some(counters);
-            }
-            tokio::time::sleep(Duration::from_millis(10)).await;
-        }
+        let mut last = None;
+        crate::testwait::wait_for_async(timeout, async || {
+            last = self.counters().await;
+            last.as_ref().is_none_or(&mut done)
+        })
+        .await;
+        last
     }
 }
 
@@ -885,14 +874,16 @@ impl BridgeRun {
         let mut child =
             crate::testutil::TestChild::spawn(self.command.stdout(std::process::Stdio::null()).stderr(log))
                 .expect("netvfs-bridge starts");
-        let end = Instant::now().checked_add(WAIT).expect("a deadline");
-        while !crate::testutil::listening(&self.socket) {
+        let listens = crate::testwait::thread::wait_for(WAIT, || {
+            if crate::testutil::listening(&self.socket) {
+                return true;
+            }
             if let Some(status) = child.child().try_wait().expect("try_wait") {
                 panic!("netvfs-bridge ended with {status} before it listened");
             }
-            assert!(Instant::now() < end, "nothing listens at {}", self.socket.display());
-            thread::sleep(Duration::from_millis(10));
-        }
+            false
+        });
+        assert!(listens, "nothing listens at {}", self.socket.display());
         child
     }
 

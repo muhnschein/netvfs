@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: LGPL-2.1-or-later
 #include "boundedpipe.h"
+#include "waituntil.h"
 
 #include <QtCore/QThread>
 #include <QtTest/QtTest>
@@ -23,12 +24,16 @@ QByteArray patternBytes(qint64 size, quint32 seed)
 
 bool waitFor(const std::atomic<bool> &flag, int ms)
 {
-    for (int waited = 0; waited < ms && !flag; waited += 2)
-        QThread::msleep(2);
-    return flag;
+    return TestWait::waitUntil([&flag]() { return flag.load(); }, ms);
 }
 
-constexpr unsigned long NothingHappensMs = 100;
+constexpr int NothingHappensMs = 100;
+
+void failDelayed(BoundedPipe *pipe, int round)
+{
+    QThread::usleep(500 + (round * 131) % 3000);
+    pipe->fail(Result(Error::ConnectionLost, QStringLiteral("injected")));
+}
 
 struct Side {
     BoundedPipe *pipe = nullptr;
@@ -154,8 +159,7 @@ private slots:
         Writer writer;
         startWriter(&writer, &pipe, data, 3, 64);
         QTRY_COMPARE(pipe.buffered(), qint64(8));
-        QThread::msleep(NothingHappensMs);
-        QVERIFY(!writer.done);
+        QVERIFY(TestWait::stillAfterBlocking(NothingHappensMs, [&writer]() { return !writer.done; }));
         QCOMPARE(pipe.buffered(), qint64(8));
 
         QByteArray received;
@@ -183,8 +187,7 @@ private slots:
             reader.done = true;
         });
         QVERIFY(waitFor(reader.started, 5000));
-        QThread::msleep(NothingHappensMs);
-        QVERIFY(!reader.done);
+        QVERIFY(TestWait::stillAfterBlocking(NothingHappensMs, [&reader]() { return !reader.done; }));
         pipe.writer()->write("hello", 5);
         QVERIFY(waitFor(reader.done, 5000));
         reader.thread.join();
@@ -200,8 +203,7 @@ private slots:
         Writer writer;
         startWriter(&writer, &pipe, data, 1, 100);
         QTRY_COMPARE(pipe.buffered(), qint64(4));
-        QThread::msleep(NothingHappensMs);
-        QVERIFY(!writer.done);
+        QVERIFY(TestWait::stillAfterBlocking(NothingHappensMs, [&writer]() { return !writer.done; }));
         QCOMPARE(pipe.buffered(), qint64(4));
 
         pipe.fail(Result(Error::Timeout, QStringLiteral("stalled")));
@@ -230,8 +232,7 @@ private slots:
             reader.done = true;
         });
         QVERIFY(waitFor(reader.started, 5000));
-        QThread::msleep(NothingHappensMs);
-        QVERIFY(!reader.done);
+        QVERIFY(TestWait::stillAfterBlocking(NothingHappensMs, [&reader]() { return !reader.done; }));
         pipe.fail(Result(Error::ConnectionLost, QStringLiteral("gone")));
         QVERIFY(waitFor(reader.done, 2000));
         reader.thread.join();
@@ -277,8 +278,7 @@ private slots:
         Writer writer;
         startWriter(&writer, &pipe, patternBytes(100, 9), 2, 100);
         QTRY_COMPARE(pipe.buffered(), qint64(4));
-        QThread::msleep(NothingHappensMs);
-        QVERIFY(!writer.done);
+        QVERIFY(TestWait::stillAfterBlocking(NothingHappensMs, [&writer]() { return !writer.done; }));
         pipe.reader()->close();
         QVERIFY(waitFor(writer.done, 2000));
         QCOMPARE(writer.result, qint64(-1));
@@ -344,10 +344,8 @@ private slots:
                 }
                 readerDone = true;
             });
-            if (inject) {
-                QThread::usleep(500 + (round * 131) % 3000);
-                pipe.fail(Result(Error::ConnectionLost, QStringLiteral("injected")));
-            }
+            if (inject)
+                failDelayed(&pipe, round);
             QVERIFY2(waitFor(writer.done, 20000), "writer stuck");
             QVERIFY2(waitFor(readerDone, 20000), "reader stuck");
             reader.join();
