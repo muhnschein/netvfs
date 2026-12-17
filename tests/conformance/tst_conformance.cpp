@@ -707,6 +707,8 @@ void TestConformance::backupSteps()
 
     const QString leftover = Transfer::partName(Paths::join(remoteDir, QStringLiteral("older.tar")));
     QCOMPARE(putFile(m_backend.get(), leftover, "cut off"), Result::success());
+    QTRY_VERIFY_WITH_TIMEOUT(
+        listedWithModified(m_backend.get(), remoteDir, Transfer::partName(QStringLiteral("older.tar"))), 30000);
     QCOMPARE(m_backend->makeDir(Paths::join(remoteDir, QStringLiteral("a folder")), true), Result::success());
     QStringList listed;
     QCOMPARE(BackupSteps::listBackups(m_backend.get(), remoteDir, &listed), Result::success());

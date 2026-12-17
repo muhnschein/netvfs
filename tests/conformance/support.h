@@ -21,6 +21,7 @@ NetVfs::Result download(NetVfs::Backend *backend, const QString &path, qint64 of
 bool exists(NetVfs::Backend *backend, const QString &path);
 QStringList names(NetVfs::Backend *backend, const QString &dir, NetVfs::Result *result = nullptr);
 const NetVfs::Entry *find(const QVector<NetVfs::Entry> &entries, const QString &name);
+bool listedWithModified(NetVfs::Backend *backend, const QString &dir, const QString &name);
 NetVfs::Result removeRecursive(NetVfs::Backend *backend, const QString &path);
 
 QMap<QString, QString> snapshot(NetVfs::Backend *backend, const QString &dir);
