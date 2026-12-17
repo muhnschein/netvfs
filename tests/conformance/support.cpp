@@ -97,6 +97,15 @@ const Entry *find(const QVector<Entry> &entries, const QString &name)
     return nullptr;
 }
 
+bool listedWithModified(Backend *backend, const QString &dir, const QString &name)
+{
+    QVector<Entry> entries;
+    if (!backend->list(dir, &entries).ok())
+        return false;
+    const Entry *entry = find(entries, name);
+    return entry && entry->modified.isValid();
+}
+
 Result removeRecursive(Backend *backend, const QString &path)
 {
     Entry entry;
