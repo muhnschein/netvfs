@@ -1,0 +1,17 @@
+{
+    "description": "Absolute paths work; \".\" and \"..\" components are refused, not dropped",
+    "consent": "full",
+    "files": {},
+    "steps": [
+        { "call": "Hello", "sig": "s", "args": ["contract"], "reply": ["*"] },
+        { "call": "MakeDir", "sig": "sayb", "args": ["account:1", { "bytes": "/abs" }, true], "reply": [] },
+        { "call": "Stat", "sig": "saybs", "args": ["account:1", { "bytes": "/abs" }, true, ""],
+          "reply": [["*", 2, 0, "*", "*", "*", "*", "*", "*", "*", "*", "*", "*", "*", "*"]] },
+        { "call": "Stat", "sig": "saybs", "args": ["account:1", { "bytes": "." }, true, ""],
+          "error": "org.netvfs.Error.InvalidName" },
+        { "call": "Stat", "sig": "saybs", "args": ["account:1", { "bytes": "/./abs" }, true, ""],
+          "error": "org.netvfs.Error.InvalidName" },
+        { "call": "Stat", "sig": "saybs", "args": ["account:1", { "bytes": "/abs/../abs" }, true, ""],
+          "error": "org.netvfs.Error.InvalidName" }
+    ]
+}

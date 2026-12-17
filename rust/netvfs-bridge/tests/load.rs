@@ -411,7 +411,7 @@ impl Run {
             .collect();
         for read in reads {
             let (offset, data) = guard("Read", read).await.unwrap();
-            let data = data.expect("Read");
+            let data = data.expect("Read").0;
             assert!(!data.is_empty() && data.len() <= MAX_READ as usize, "{}", data.len());
             expect_pattern(self.seed(0), offset, &data, "Read");
         }

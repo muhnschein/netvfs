@@ -620,3 +620,132 @@ async fn open_files_stop_at_16_for_all_clients_and_free_when_one_leaves() {
     until("the first client is gone", || fake.session_count() == 1).await;
     other.proxy().open_read("account:1", b"f", "").await.unwrap();
 }
+
+#[tokio::test]
+async fn read_handles_answer_connection_lost_after_the_server_connections_are_lost() {
+    let (fake, conn, _signals) = setup().await;
+    fake.put_file("account:1", b"v.bin", b"0123456789");
+    let p = conn.proxy();
+    let (lost, _) = p.open_read("account:1", b"v.bin", "").await.unwrap();
+    assert_eq!(p.read(lost, 0, 2).await.unwrap().0, b"01");
+    fake.lose_server_connections();
+    let name = |e: zbus::Error| BridgeError::from(e).netvfs_name().map(str::to_owned);
+    assert_eq!(name(p.read(lost, 3, 4).await.unwrap_err()).as_deref(), Some("ConnectionLost"));
+    assert_eq!(name(p.read_ahead(lost, 0, 4).await.unwrap_err()).as_deref(), Some("ConnectionLost"));
+    let (fresh, _) = p.open_read("account:1", b"v.bin", "").await.unwrap();
+    assert_eq!(p.read(fresh, 3, 4).await.unwrap().0, b"3456");
+    assert_eq!(fake.open_handles(), 2);
+    p.close(lost).await.unwrap();
+    assert_eq!(fake.open_handles(), 1);
+    assert_eq!(name(p.read(lost, 0, 1).await.unwrap_err()).as_deref(), Some("NotFound"));
+    assert_eq!(p.read(fresh, 8, 4).await.unwrap().0, b"89");
+}
+
+#[tokio::test]
+async fn a_special_file_lists_as_special_and_refuses_to_open_download_or_checksum() {
+    use netvfs_bridge_proto::entry_kind;
+    let (fake, conn, mut signals) = setup().await;
+    fake.put_special("account:1", b"sp/fifo");
+    fake.put_symlink("account:1", b"sp/ln", b"fifo");
+    let p = conn.proxy();
+    let fifo = p.stat("account:1", b"sp/fifo", false, "").await.unwrap();
+    assert_eq!((fifo.kind, fifo.size), (entry_kind::SPECIAL, 0));
+    let ln = p.stat("account:1", b"sp/ln", false, "").await.unwrap();
+    assert_eq!((ln.kind, ln.target_kind), (entry_kind::SYMLINK, entry_kind::SPECIAL));
+    assert_eq!(p.stat("account:1", b"sp/ln", true, "").await.unwrap().kind, entry_kind::SPECIAL);
+    let refused = |e: zbus::Error| match BridgeError::from(e) {
+        BridgeError::Remote { name, message, .. } => (name, message),
+        other => panic!("{other:?}"),
+    };
+    let unsupported =
+        ("org.netvfs.Error.Unsupported".to_owned(), "A special file, which can't be opened".to_owned());
+    for path in [&b"sp/fifo"[..], b"sp/ln"] {
+        assert_eq!(refused(p.open_read("account:1", path, "").await.unwrap_err()), unsupported);
+        assert_eq!(refused(p.checksum("account:1", path, "sha256").await.unwrap_err()), unsupported);
+    }
+    let dst = tempfile_with(b"");
+    let job = p.download("account:1", b"sp/fifo", Fd::from(dst.as_fd()), &Opts::new()).await.unwrap();
+    assert_eq!(finish(&mut signals, job).await.1, "Unsupported");
+}
+
+#[tokio::test]
+async fn copies_across_skip_special_files_and_server_copies_refuse_them() {
+    let (fake, conn, mut signals) = setup().await;
+    fake.put_file("account:1", b"src/a", b"12");
+    fake.put_special("account:1", b"src/fifo");
+    fake.put_dir("account:2", b"dst");
+    let p = conn.proxy();
+    let recursive = OptsBuilder::new().bool("recursive", true).build();
+    let job = p.copy_across("account:1", b"src", "account:2", b"dst/copy", &recursive).await.unwrap();
+    assert_eq!(finish(&mut signals, job).await.1, "Unsupported");
+    assert_eq!(fake.file("account:2", b"dst/copy/a").unwrap(), b"12");
+    assert!(!fake.exists("account:2", b"dst/copy/fifo"));
+    let job = p.copy_across("account:1", b"src/fifo", "account:2", b"dst/fifo", &recursive).await.unwrap();
+    assert_eq!(finish(&mut signals, job).await.1, "Unsupported");
+    assert!(!fake.exists("account:2", b"dst/fifo"));
+    let e = BridgeError::from(p.server_copy("account:1", b"src", b"copy", &recursive).await.unwrap_err());
+    assert_eq!(e.netvfs_name(), Some("Unsupported"));
+    assert!(!fake.exists("account:1", b"copy"));
+    let e = BridgeError::from(p.server_copy("account:1", b"src/fifo", b"f2", &recursive).await.unwrap_err());
+    assert_eq!(e.netvfs_name(), Some("Unsupported"));
+    assert!(!fake.exists("account:1", b"f2"));
+}
+
+#[tokio::test]
+async fn check_records_the_lane_it_was_asked_on() {
+    let (fake, conn, mut signals) = setup().await;
+    fake.put_dir("account:1", b"t");
+    let item = WireCheckItem { path: b"t".to_vec(), etag: Vec::new(), mtime_ms: -1 };
+    let job = conn.proxy().check("account:1", &[item], "interactive").await.unwrap();
+    assert_eq!(finish(&mut signals, job).await.1, "");
+    assert_eq!(fake.calls_of("Check")[0].lane, "interactive");
+}
+
+#[tokio::test]
+async fn read_handles_are_refused_where_the_location_has_none() {
+    let (fake, conn, _signals) = setup().await;
+    fake.put_file("account:1", b"f", b"x");
+    fake.set_capabilities("account:1", &["Search"], &[], -1);
+    let e = BridgeError::from(conn.proxy().open_read("account:1", b"f", "").await.unwrap_err());
+    assert_eq!(e.netvfs_name(), Some("Unsupported"));
+    fake.set_capabilities("account:1", &["ReadHandles"], &[], -1);
+    conn.proxy().open_read("account:1", b"f", "").await.unwrap();
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_stalled_narrowing_tells_locations_changed_and_answers_calls_before_it_disconnects() {
+    use netvfs_bridge_proto::access::Level;
+    let (fake, conn, mut signals) = setup().await;
+    fake.stall_narrowing(Duration::from_secs(2));
+    let narrowing = tokio::spawn({
+        let fake = fake.clone();
+        async move { fake.set_access("account:1", Some(Level::Read)).await }
+    });
+    assert!(matches!(next_signal(&mut signals).await, Signal::LocationsChanged));
+    assert_eq!(fake.session_count(), 1);
+    let read = levels(&conn).await;
+    assert_eq!(read[0], ("account:1".to_owned(), "read".to_owned()));
+    narrowing.await.unwrap();
+    assert_eq!(fake.session_count(), 0);
+    let ended = tokio::time::timeout(Duration::from_secs(5), async {
+        while let Some(Ok(_)) = signals.next().await {}
+    });
+    assert!(ended.await.is_ok(), "the narrowing disconnects in the end");
+}
+
+#[tokio::test]
+async fn cancels_that_stop_a_running_job_are_counted() {
+    let (fake, conn, mut signals) = setup().await;
+    fake.put_dir("account:1", b"t");
+    fake.set_latency(Duration::from_millis(200));
+    let items = vec![known(b"t", b"", -1); 200];
+    let job = conn.proxy().check("account:1", &items, "").await.unwrap();
+    assert_eq!(fake.jobs_canceled(), 0);
+    conn.proxy().cancel(job).await.unwrap();
+    assert_eq!(fake.jobs_canceled(), 1);
+    assert_eq!(checked(&mut signals, job).await.1, "Canceled");
+    fake.set_latency(Duration::ZERO);
+    conn.proxy().cancel(job).await.unwrap();
+    assert!(conn.proxy().cancel(999).await.is_err());
+    assert_eq!(fake.jobs_canceled(), 1, "a finished or unknown job is no stopped job");
+}

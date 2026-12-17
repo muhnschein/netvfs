@@ -5,6 +5,30 @@ use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
 use zbus::wire::{OwnedVariant, Type, Variant};
 
+/// `ay` decoded in one copy, not byte by byte.
+#[derive(Debug, Clone, PartialEq, Eq, Default)]
+pub struct Bytes(pub Vec<u8>);
+
+impl Type for Bytes {
+    const SIGNATURE: &zbus::Signature = <Vec<u8>>::SIGNATURE;
+}
+
+impl<'de> Deserialize<'de> for Bytes {
+    fn deserialize<D: serde::Deserializer<'de>>(d: D) -> Result<Self, D::Error> {
+        struct Visit;
+        impl serde::de::Visitor<'_> for Visit {
+            type Value = Bytes;
+            fn expecting(&self, f: &mut std::fmt::Formatter) -> std::fmt::Result {
+                f.write_str("a byte array")
+            }
+            fn visit_bytes<E: serde::de::Error>(self, v: &[u8]) -> Result<Bytes, E> {
+                Ok(Bytes(v.to_vec()))
+            }
+        }
+        d.deserialize_bytes(Visit)
+    }
+}
+
 /// Entry kinds (`type` and `targetType` of an entry).
 pub mod entry_kind {
     /// Not known.
@@ -356,6 +380,17 @@ pub fn value_strings(v: &Variant<'_>) -> Option<Vec<String>> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn bytes_take_a_byte_array_and_name_it_when_given_something_else() {
+        use serde::de::value::{BytesDeserializer, Error, StrDeserializer};
+        assert_eq!(
+            Bytes::deserialize(BytesDeserializer::<Error>::new(b"ab")).unwrap(),
+            Bytes(b"ab".to_vec())
+        );
+        let e = Bytes::deserialize(StrDeserializer::<Error>::new("ab")).unwrap_err();
+        assert_eq!(e.to_string(), "invalid type: string \"ab\", expected a byte array");
+    }
 
     #[test]
     fn signatures_match_the_contract() {

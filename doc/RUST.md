@@ -14,7 +14,7 @@ Rest is C++.
 |---|---|
 | `rust/Cargo.toml` | workspace: version, `rust-version`, lints, profiles |
 | `rust/netvfs-accounts/` | helper: `db.rs` libaccounts database, `gvariant.rs`, `qvariant.rs`/`wire.rs` answer, `policy.rs`/`store.rs`/`serve.rs` requests, `dbus.rs` `AccountChanged`, `sandbox.rs` confinement, `bin/probe.rs` tests only |
-| `rust/netvfs-bridge-proto/` | `org.netvfs.Bridge1`: names, method table, signals, served XML, error names, limits, client (from lautta); `fake/` (feature `fake`) lautta's fake bridge and replayer |
+| `rust/netvfs-bridge-proto/` | `org.netvfs.Bridge1`: names, method table, signals, served XML, error names, limits, client; `fake/` (feature `fake`) fake bridge and replayer, also lautta's test bridge (git dependency pinned by commit) |
 | `rust/netvfs-vfs/` | shared by bridge and backends: backend types, async `Backend`/`ReadHandle`/`WriteHandle`, `CancelToken`, `Status`, `nvb_*` types of both C ABIs (`abi.rs`), `net.rs` TCP connect all backends share (every address of a server, next one 250 ms after the last or at once when it failed, first connection wins: RFC 8305); no `unsafe` |
 | `rust/netvfs-bridge/src/ffi/` | C ABI client: `raw.rs` table, `loader.rs` `dlopen` (`NETVFS_BRIDGE_FFI` for tests), `conn.rs` handles, `callback.rs` trampolines, `marshal.rs`, `discovery.rs` |
 | `rust/netvfs-bridge/src/server/` | socket front: listener, peer check, sessions, inbound limits (2 MiB, 2 fds), dispatch, `args.rs`/`paths.rs` validation, `encode.rs`, `flow.rs` outgoing budget |

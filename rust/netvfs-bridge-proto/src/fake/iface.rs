@@ -95,6 +95,7 @@ impl Interface for Checked {
                 Err::<(), Fail>(Fail::args("Arguments too large"))
             });
         }
+        self.0.session.attach(connection);
         self.0.call(server, connection, msg, name)
     }
 
@@ -209,9 +210,6 @@ impl Iface {
     }
 
     fn env(&self, ctxt: &SignalEmitter<'_>) -> Env {
-        if self.session.conn().is_none() {
-            self.session.set_conn(ctxt.connection().clone());
-        }
         Env { shared: Arc::clone(&self.shared), session: Arc::clone(&self.session), ctx: ctxt.to_owned() }
     }
 
@@ -305,13 +303,18 @@ impl Iface {
     }
 
     async fn get_features(&self) -> Result<Vec<String>, Fail> {
+        let Some(features) = self.shared.with(|s| s.features.clone()) else {
+            return Err(Fail::unknown_method("GetFeatures"));
+        };
         self.begin("GetFeatures", None, "").await?;
-        Ok(self.shared.with(|s| s.features.clone()))
+        Ok(features)
     }
 
     async fn list_locations(&self) -> Result<Vec<WireLocation>, Fail> {
+        let list = self.shared.with(|s| s.wire_locations());
         self.begin("ListLocations", None, "").await?;
-        Ok(self.shared.with(|s| s.wire_locations()))
+        self.shared.with(|s| s.location_replies = s.location_replies.saturating_add(1));
+        Ok(list)
     }
 
     async fn capabilities(&self, loc: String) -> Result<(WireCapabilities,), Fail> {
@@ -506,6 +509,11 @@ impl Iface {
         let lane = args::lane(&lane, Lane::Stream)?;
         self.begin("OpenRead", Some(lane), &loc).await?;
         self.admit(&loc, &path, Op::Read)?;
+        let offered =
+            self.shared.with(|s| s.caps.get(&loc).is_none_or(|c| c.flags.iter().any(|f| f == "ReadHandles")));
+        if !offered {
+            return Err(Fail::net(ErrorName::Unsupported, "openRead is not supported"));
+        }
         let size =
             self.tree(&loc, |t| t.file_data(&path).map(|d| i64::try_from(d.len()).unwrap_or(i64::MAX)))?;
         if self.shared.sessions_snapshot().iter().map(|s| s.open_handles()).sum::<usize>() >= MAX_HANDLES {
@@ -651,8 +659,8 @@ impl Iface {
     ) -> Result<u32, Fail> {
         let loc = args::location(&loc)?;
         let items = args::check_items(items)?;
-        args::lane(&lane, Lane::Bulk)?;
-        self.begin("Check", None, &loc).await?;
+        let lane = args::lane(&lane, Lane::Bulk)?;
+        self.begin("Check", Some(lane), &loc).await?;
         let mut folders_only = Vec::with_capacity(items.len());
         for item in &items {
             folders_only.push(self.admit(&loc, &item.path, Op::Browse)? == Verdict::FoldersOnly);
@@ -667,7 +675,11 @@ impl Iface {
         self.begin("Cancel", None, &id.to_string()).await?;
         match self.session.cancel(id) {
             CancelOutcome::Unknown => Err(Fail::net(ErrorName::NotFound, "No such request or job")),
-            CancelOutcome::Canceled | CancelOutcome::Finished => Ok(()),
+            CancelOutcome::Canceled => {
+                self.shared.with(|s| s.jobs_canceled = s.jobs_canceled.saturating_add(1));
+                Ok(())
+            }
+            CancelOutcome::Finished => Ok(()),
         }
     }
 
@@ -690,7 +702,7 @@ impl Iface {
 
     async fn open_storage_settings(&self) -> Result<(), Fail> {
         self.begin("OpenStorageSettings", None, "").await?;
-        if !self.shared.with(|s| s.features.iter().any(|f| f == FEATURE_STORAGE_SETTINGS)) {
+        if !self.shared.with(|s| s.features.iter().flatten().any(|f| f == FEATURE_STORAGE_SETTINGS)) {
             return Err(Fail::net(ErrorName::Unsupported, "No settings handoff is configured"));
         }
         self.shared.with(|s| s.handoffs.push("storage".to_owned()));
@@ -698,28 +710,17 @@ impl Iface {
     }
 
     async fn list_drives(&self) -> Result<Vec<WireDrive>, Fail> {
+        self.require_drives("ListDrives")?;
         self.begin("ListDrives", None, "").await?;
         Ok(self.shared.with(|s| s.drives.iter().map(FakeDrive::wire).collect()))
     }
 
     async fn mount(&self, drive: String) -> Result<Vec<u8>, Fail> {
-        let drive = args::drive(&drive)?;
-        self.begin("Mount", None, &drive).await?;
-        let (point, changed) = self.shared.with(|s| s.mount(&drive, true)).ok_or_else(no_drive)?;
-        if changed {
-            self.shared.broadcast_drives().await;
-        }
-        Ok(point)
+        self.mount_or_unmount("Mount", &drive, true).await
     }
 
     async fn unmount(&self, drive: String) -> Result<(), Fail> {
-        let drive = args::drive(&drive)?;
-        self.begin("Unmount", None, &drive).await?;
-        let (_, changed) = self.shared.with(|s| s.mount(&drive, false)).ok_or_else(no_drive)?;
-        if changed {
-            self.shared.broadcast_drives().await;
-        }
-        Ok(())
+        self.mount_or_unmount("Unmount", &drive, false).await.map(drop)
     }
 
     async fn search(
@@ -812,9 +813,49 @@ impl Iface {
     }
 
     fn handle(&self, handle: u32) -> Result<(String, Vec<u8>), Fail> {
-        self.session
-            .with(|s| s.handles.get(&handle).cloned())
-            .ok_or_else(|| Fail::net(ErrorName::NotFound, "No such handle"))
+        let (found, lost) =
+            self.session.with(|s| (s.handles.get(&handle).cloned(), s.lost_handles.contains(&handle)));
+        match found {
+            Some(_) if lost => {
+                Err(Fail::net(ErrorName::ConnectionLost, "The connection of this handle was closed"))
+            }
+            Some(h) => Ok(h),
+            None => Err(Fail::net(ErrorName::NotFound, "No such handle")),
+        }
+    }
+
+    fn require_drives(&self, method: &str) -> Result<(), Fail> {
+        if self.shared.with(|s| s.offers_drives()) {
+            return Ok(());
+        }
+        self.shared.record_call(method, Lane::Interactive.as_str(), "");
+        Err(Fail::unknown_method(method))
+    }
+
+    async fn mount_or_unmount(&self, method: &str, drive: &str, mount: bool) -> Result<Vec<u8>, Fail> {
+        self.require_drives(method)?;
+        let drive = args::drive(drive)?;
+        self.begin(method, None, &drive).await?;
+        if mount && self.shared.with(|s| s.drives.iter().any(|d| d.id == drive && d.locked)) {
+            return Err(Fail::net(ErrorName::Unsupported, "The drive is locked"));
+        }
+        let (before, after) = self.shared.with(|s| s.mount(&drive, mount)).ok_or_else(no_drive)?;
+        if before != after {
+            if self.shared.with(|s| s.mount_root.is_some()) {
+                mount_folder(&before, &after).map_err(|e| Fail::net(ErrorName::Internal, &e.to_string()))?;
+            }
+            self.shared.broadcast_drives().await;
+        }
+        Ok(after)
+    }
+}
+
+fn mount_folder(before: &[u8], after: &[u8]) -> std::io::Result<()> {
+    use std::os::unix::ffi::OsStrExt as _;
+    if after.is_empty() {
+        std::fs::remove_dir(std::ffi::OsStr::from_bytes(before))
+    } else {
+        std::fs::create_dir_all(std::ffi::OsStr::from_bytes(after))
     }
 }
 
@@ -852,6 +893,11 @@ impl Shared {
             }
         }
         if narrowed {
+            let stall = self.with(|s| s.narrowing_stall);
+            if !stall.is_zero() {
+                self.broadcast_locations().await;
+                tokio::time::sleep(stall).await;
+            }
             for session in self.take_sessions() {
                 session.shut();
                 if let Some(conn) = session.take_conn() {
