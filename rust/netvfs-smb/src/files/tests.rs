@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: LGPL-2.1-or-later
 use std::future::Future;
 use std::pin::{Pin, pin};
-use std::task::{Context, Poll, Waker};
+use std::task::{Context, Waker};
 use std::time::Duration;
 
 use super::*;
@@ -11,6 +11,7 @@ use crate::wire::Writer;
 const T: Duration = Duration::from_secs(5);
 const FID: FileId = [0x22; 16];
 const MS: i64 = 1_609_459_200_000;
+const HALF_A_SECOND: Duration = Duration::from_millis(500);
 
 async fn started() -> (Conn, Peer) {
     let (client, peer) = pair().await;
@@ -518,23 +519,60 @@ async fn abort_waits_for_the_close_and_drop_closes_without_flushing() {
     expect_close(&mut peer).await;
 }
 
+async fn cancels_before_the_next_request(conn: &Conn, peer: &mut Peer) -> usize {
+    let echo = Element::new(Command::Echo, crate::msg::session::four_byte_request());
+    let marker = conn.send_now(Target::SESSION, &[echo]).unwrap().unwrap();
+    let (next, cancels) = next(peer).await;
+    assert_eq!(next.command(), Command::Echo);
+    drop(marker);
+    cancels
+}
+
 #[tokio::test]
-async fn a_canceled_commit_or_abandon_sends_the_close_without_waiting() {
+async fn a_canceled_commit_or_abandon_waits_for_the_answered_close() {
     let (conn, mut peer) = started().await;
     let c = CancelToken::new();
-    let mut cx = Context::from_waker(Waker::noop());
     let mut h = SmbWrite::new(open_of(&conn), vec![u16::from(b'f')], 0, Some(MS), 1000);
     h.write(&content(0, 1500), &c).await.unwrap();
     c.cancel();
-    let Poll::Ready(r) = pin!(h.commit(&c)).poll(&mut cx) else { panic!("the commit waits") };
+    let (r, ()) = tokio::join!(h.commit(&c), async {
+        let (write, _) = next(&mut peer).await;
+        assert_eq!(write.command(), Command::Write);
+        answer_close(&mut peer).await;
+    });
     assert_eq!(r.unwrap_err().name, ErrorName::Canceled);
-    let (write, _) = next(&mut peer).await;
-    assert_eq!(write.command(), Command::Write);
-    expect_close(&mut peer).await;
     let mut h = SmbWrite::new(open_of(&conn), vec![u16::from(b'f')], 0, Some(MS), 1000);
     h.write(&content(0, 1500), &CancelToken::new()).await.unwrap();
-    let Poll::Ready(()) = pin!(h.abandon(&c)).poll(&mut cx) else { panic!("the abandon waits") };
+    let ((), ()) = tokio::join!(h.abandon(&c), async {
+        let (write, _) = next(&mut peer).await;
+        assert_eq!(write.command(), Command::Write);
+        answer_close(&mut peer).await;
+    });
+    cancels_before_the_next_request(&conn, &mut peer).await;
+}
+
+#[tokio::test(start_paused = true)]
+async fn a_canceled_commit_or_abandon_gives_up_on_a_held_close_after_half_a_second() {
+    let (conn, mut peer) = started().await;
+    let c = CancelToken::new();
+    let mut h = SmbWrite::new(open_of(&conn), vec![u16::from(b'f')], 0, Some(MS), 1000);
+    h.write(&content(0, 1500), &c).await.unwrap();
+    let (first, _) = next(&mut peer).await;
+    assert_eq!(first.command(), Command::Write);
+    c.cancel();
+    let start = tokio::time::Instant::now();
+    let (r, _) = tokio::join!(h.commit(&c), expect_close(&mut peer));
+    let waited = start.elapsed();
+    assert_eq!(r.unwrap_err().name, ErrorName::Canceled);
+    assert!(waited >= HALF_A_SECOND && waited < T, "{waited:?}");
+    assert_eq!(cancels_before_the_next_request(&conn, &mut peer).await, 1);
+    let mut h = SmbWrite::new(open_of(&conn), vec![u16::from(b'f')], 0, Some(MS), 1000);
+    h.write(&content(0, 1500), &CancelToken::new()).await.unwrap();
     let (write, _) = next(&mut peer).await;
     assert_eq!(write.command(), Command::Write);
-    expect_close(&mut peer).await;
+    let start = tokio::time::Instant::now();
+    let ((), _) = tokio::join!(h.abandon(&c), expect_close(&mut peer));
+    let waited = start.elapsed();
+    assert!(waited >= HALF_A_SECOND && waited < T, "{waited:?}");
+    assert_eq!(cancels_before_the_next_request(&conn, &mut peer).await, 1);
 }

@@ -2,7 +2,9 @@
 //! Read and write handles: READ and WRITE requests in chunks of min(MaxReadSize/MaxWriteSize, 1 MiB), up to [`MAX_IN_FLIGHT`] bytes on the way per handle.
 
 use std::collections::VecDeque;
+use std::pin::pin;
 use std::sync::Arc;
+use std::time::Duration;
 
 use netvfs_vfs::{CancelToken, ErrorName, ReadHandle, Status, WriteHandle};
 
@@ -20,6 +22,7 @@ use crate::status::NtStatus;
 pub const MAX_IN_FLIGHT: usize = 4 * 1024 * 1024;
 /// The largest chunk.
 pub const MAX_CHUNK: usize = 1024 * 1024;
+const CANCELED_CLOSE_WAIT: Duration = Duration::from_millis(500);
 
 /// The chunk for a server maximum; one credit's worth without multi-credit requests.
 /// multi-credit requests.
@@ -47,20 +50,28 @@ impl Open {
     }
 
     async fn close(&self, cancel: &CancelToken) -> Result<()> {
-        let resp = self
-            .conn
-            .call(self.target(), Element::new(Command::Close, close_request(&self.file_id)), cancel)
-            .await;
-        if matches!(resp, Err(Error::Canceled)) {
+        let element = Element::new(Command::Close, close_request(&self.file_id));
+        let sent = self.conn.send(self.target(), vec![element], cancel).await;
+        if matches!(sent, Err(Error::Canceled)) {
             self.conn.close_detached(self.target(), &self.file_id);
         }
-        let resp = resp?;
+        let ticket = sent?.pop().ok_or_else(|| crate::error::protocol("no ticket"))?;
+        let resp = ticket.wait(cancel).await?;
         resp.ok()?;
         check_close_response(&resp.msg)
     }
 
     async fn close_anyway(&self, cancel: &CancelToken) {
-        drop(self.close(cancel).await);
+        if !cancel.is_canceled() {
+            drop(self.close(cancel).await);
+            return;
+        }
+        let settled = CancelToken::new();
+        let mut close = pin!(self.close(&settled));
+        if tokio::time::timeout(CANCELED_CLOSE_WAIT, close.as_mut()).await.is_err() {
+            settled.cancel();
+            drop(close.await);
+        }
     }
 }
 
@@ -311,7 +322,7 @@ impl SmbWrite {
         Ok(open)
     }
 
-    /// Closes without commit; once `cancel` is tripped, without waiting for the server.
+    /// Closes without commit; once `cancel` is tripped, waits for the server's answer half a second at most.
     pub async fn abandon(mut self, cancel: &CancelToken) {
         self.drop_in_flight();
         if let Some(open) = self.open.take() {
