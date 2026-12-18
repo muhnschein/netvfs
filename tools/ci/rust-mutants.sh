@@ -8,6 +8,7 @@ Usage: rust-mutants.sh crate <package> [<ffi-libs.sh dir> [<k>/<n>]]
 Usage: rust-mutants.sh interop <package> <base revision | all> <k>/<n> <command>
 Usage: rust-mutants.sh shards <base revision> <mutants per shard> <most shards>
 Usage: rust-mutants.sh shards-for <mutants> <mutants per shard> <most shards>
+Usage: rust-mutants.sh packages <package | all>
 EOF
     exit 2
 }
@@ -104,6 +105,17 @@ shards_for() {
 }
 
 case "$mode" in
+packages)
+    [ $# -eq 1 ] || usage
+    cd "$root/rust"
+    cargo metadata --no-deps --format-version 1 --locked > "$tmp/metadata"
+    python3 -c 'import json, sys
+names = sorted(p["name"] for p in json.load(open(sys.argv[1]))["packages"])
+want = sys.argv[2]
+if want != "all" and want not in names:
+    sys.exit("rust-mutants: no crate " + want + " in the workspace")
+print("packages=" + json.dumps(names if want == "all" else [want], separators=(",", ":")))' "$tmp/metadata" "$1"
+    ;;
 shards-for)
     [ $# -eq 3 ] || usage
     shards_for "$1" "$2" "$3"
