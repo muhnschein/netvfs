@@ -93,6 +93,7 @@ jobs:
       - run: ./tools/ci/verify-rpm-selftest.sh
       - run: ./tools/ci/compare-rpms-selftest.sh
       - run: ./tools/ci/rust-mutants-selftest.sh
+      - run: ./tools/ci/memory-cap-selftest.sh
       - run: ./tools/ci/interop-run-selftest.sh
       - run: make check-comments
       - run: make check-waits
@@ -290,7 +291,7 @@ jobs:
           BASE_REF: ${{ github.base_ref }}
           SHARD: ${{ matrix.shard }}
           SHARDS: ${{ needs.changes.outputs.rust_shard_count }}
-        run: ./tools/ci/rust-mutants.sh diff "origin/$BASE_REF" build-ffi "$SHARD/$SHARDS"
+        run: ./tools/ci/memory-cap.sh 12G ./tools/ci/rust-mutants.sh diff "origin/$BASE_REF" build-ffi "$SHARD/$SHARDS"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         if: failure()
         with:

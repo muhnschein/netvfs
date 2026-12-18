@@ -52,7 +52,7 @@ jobs:
     timeout-minutes: 300
     strategy:
       fail-fast: false
-      max-parallel: ${{ (inputs.package || 'all') == 'all' && 6 || 12 }}
+      max-parallel: 6
       matrix:
         package: ${{ fromJSON(needs.plan.outputs.packages) }}
         shard: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11]
@@ -91,7 +91,7 @@ jobs:
         env:
           PACKAGE: ${{ matrix.package }}
           SHARD: ${{ matrix.shard }}
-        run: ./tools/ci/rust-mutants.sh crate "$PACKAGE" build-ffi "$SHARD/12"
+        run: ./tools/ci/memory-cap.sh 12G ./tools/ci/rust-mutants.sh crate "$PACKAGE" build-ffi "$SHARD/12"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         if: always()
         with:
