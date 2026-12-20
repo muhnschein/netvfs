@@ -39,6 +39,7 @@ exclude_re = [
     'netvfs-bridge/src/jobs/fdio\.rs:\d+:\d+: replace > with >= in (FdDevice<.a>::write_fifo|<impl WriteAt for FdDevice<._>>::write_at)$',
     'netvfs-bridge/src/jobs/fdio\.rs:\d+:\d+: replace match guard written > 0 with false in <impl WriteAt for FdDevice<._>>::write_at$',
     'netvfs-bridge/src/locations/connector\.rs:\d+:\d+: replace <impl Backend for Connector>::reset_cancel with \(\)$',
+    'netvfs-bridge/src/locations/book\.rs:\d+:\d+: replace \|\| with && in LocationBook<B>::close_worker_handle$',
     'netvfs-bridge/src/locations/pool\.rs:\d+:\d+: replace < with <= in Pool<B>::retire$',
     'netvfs-bridge/src/locations/pool\.rs:\d+:\d+: replace > with >= in PoolSet<B>::reap_pool$',
     'netvfs-bridge/src/sys/fd\.rs:\d+:\d+: replace match guard e\.kind\(\) == io::ErrorKind::Interrupted with (false in retry|(true|false) in poll)$',

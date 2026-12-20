@@ -821,6 +821,27 @@ async fn rename_without_replacing() {
     );
 }
 
+#[tokio::test]
+async fn rename_without_replacing_reports_a_name_taken_after_the_check_as_existing() {
+    let fake = Fake::new();
+    fake.file("/home/u/a", b"A");
+    fake.file("/home/u/b", b"B");
+    fake.rule(Rule::new(FXP_LSTAT, Action::Status(FX_NO_SUCH_FILE, "x")).on("/home/u/b").once());
+    let mut remote = fake.remote().await;
+    let c = cancel();
+    assert_eq!(
+        err(remote.rename(b"a", b"b", RenameMode::NoReplace, &c).await),
+        named(ErrorName::AlreadyExists, "/home/u/b exists")
+    );
+    assert_eq!(fake.requests(FXP_RENAME).len(), 1);
+    assert_eq!((fake.data("/home/u/a"), fake.data("/home/u/b")), (Some(b"A".to_vec()), Some(b"B".to_vec())));
+    fake.rule(Rule::new(FXP_LSTAT, Action::Status(FX_NO_SUCH_FILE, "x")).on("/home/u/b").once());
+    assert_eq!(
+        err(remote.rename(b"gone", b"b", RenameMode::NoReplace, &c).await),
+        named(ErrorName::NotFound, "/home/u/gone: not found")
+    );
+}
+
 fn file_attrs() -> Vec<u8> {
     crate::fake::encode_attrs(&Attrs { size: Some(1), permissions: Some(0o100_644), ..Attrs::default() })
 }
