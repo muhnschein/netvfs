@@ -23,6 +23,7 @@ extern "C" fn __asan_default_options() -> *const std::ffi::c_char {
 const NO_LANDLOCK: i32 = 77;
 const NO_SECCOMP: i32 = 99;
 const FCHMODAT2: libc::c_long = 452;
+const SKIPPED: u32 = 0x0005_0000;
 fn setresgid() -> i64 {
     #[cfg(target_arch = "arm")]
     let nr = i64::from(libc::SYS_setresgid32);
@@ -340,10 +341,10 @@ fn group(check: &mut Checks, set_id: bool) {
     }
 }
 
-fn group_refused(check: &mut Checks) {
+fn answer_setresgid(check: &mut Checks, action: u32) {
     let mut filter = sandbox::Filter::default();
     filter.load_number();
-    filter.on(setresgid(), sandbox::Filter::DENY);
+    filter.on(setresgid(), action);
     filter.ret(sandbox::Filter::ALLOW);
     let program = filter.instructions();
     let program = libc::sock_fprog {
@@ -361,6 +362,21 @@ fn group_refused(check: &mut Checks) {
             ) == 0,
         );
     }
+}
+
+fn group_refused(check: &mut Checks) {
+    answer_setresgid(check, sandbox::Filter::DENY);
+    check.check(!sandbox::drop_set_id_group());
+}
+
+fn group_kept_saved(check: &mut Checks) {
+    // SAFETY: plain id calls.
+    unsafe {
+        let real = libc::getgid();
+        check.check(libc::getegid() != real);
+        check.check(libc::setresgid(libc::gid_t::MAX, real, libc::gid_t::MAX) == 0);
+    }
+    answer_setresgid(check, SKIPPED);
     check.check(!sandbox::drop_set_id_group());
 }
 
@@ -392,6 +408,10 @@ fn main() {
         }
         "group-refused" => {
             group_refused(&mut checks);
+            0
+        }
+        "group-kept-saved" => {
+            group_kept_saved(&mut checks);
             0
         }
         _ => 2,

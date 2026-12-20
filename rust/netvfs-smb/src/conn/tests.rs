@@ -459,6 +459,32 @@ async fn requests_wait_for_credits() {
 }
 
 #[tokio::test]
+async fn a_request_waiting_for_credits_stays_unfinished_until_they_come() {
+    let (conn, mut peer) = established(None, false, 1).await;
+    let c = CancelToken::new();
+    let first = conn.send(Target::SESSION, vec![echo()], &c).await.unwrap();
+    let waiting = tokio::spawn({
+        let conn = conn.clone();
+        async move { conn.call(Target::SESSION, echo(), &CancelToken::new()).await }
+    });
+    let req = peer.recv_one().await;
+    crate::testwait::stays_unfinished(&waiting, crate::testwait::QUIET).await;
+    assert_eq!(conn.usable(), Ok(()));
+    let mut msg = fake::response(&req, NtStatus::SUCCESS, &four(), 1);
+    peer.sign(&mut msg);
+    peer.send(&[msg], false).await;
+    let req = peer.recv_one().await;
+    assert_eq!(req.header.message_id, 1);
+    let mut msg = fake::response(&req, NtStatus::SUCCESS, &four(), 1);
+    peer.sign(&mut msg);
+    peer.send(&[msg], false).await;
+    waiting.await.unwrap().unwrap();
+    for t in first {
+        t.wait(&c).await.unwrap();
+    }
+}
+
+#[tokio::test]
 async fn cancel_sends_cancel_and_keeps_the_connection() {
     let (conn, mut peer) = established(None, false, 8).await;
     let c = CancelToken::new();
