@@ -123,13 +123,15 @@ fn filesystem_probe(abstract_bus: bool) {
     if abstract_bus {
         args.push("abstract-bus");
     }
-    let outcome = probe(&args);
+    let output = Command::new(PROBE).args(&args).stdin(Stdio::null()).output().unwrap();
+    let outcome = outcome(&output);
     let abi = landlock_abi();
     if abi > 0 {
         let checks = [abi >= 4, abi >= 6, abi >= 6]
             .into_iter()
             .fold(23u32, |n, more| n.saturating_add(u32::from(more)));
         assert_eq!(outcome, (0, checks));
+        assert_eq!(String::from_utf8_lossy(&output.stderr), "");
     } else {
         note("skipped: no Landlock on this kernel");
         assert_eq!(outcome, (NO_LANDLOCK, 0));
@@ -290,6 +292,21 @@ fn set_id_group() {
     let output = run_copy(Command::new(&copy).args(["group", "set-id"]));
     std::fs::remove_file(&copy).ok();
     assert_eq!(outcome(&output), (0, 4));
+}
+
+#[test]
+fn set_id_group_kept_in_the_saved_id_is_reported() {
+    if !seccomp_filters() {
+        note("skipped: no seccomp filters on this kernel or architecture");
+        return;
+    }
+    let Some(copy) = set_id_copy(PROBE, "probe-saved") else {
+        note("skipped: no other group, or a nosuid file system");
+        return;
+    };
+    let output = run_copy(Command::new(&copy).arg("group-kept-saved"));
+    std::fs::remove_file(&copy).ok();
+    assert_eq!(outcome(&output), (0, 5));
 }
 
 #[test]
