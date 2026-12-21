@@ -19,6 +19,7 @@ prints_usage() {
         && "$got" == *"Usage: rust-mutants.sh interop <package> <base revision | all> <k>/<n> <command>"* \
         && "$got" == *"Usage: rust-mutants.sh shards <base revision> <mutants per shard> <most shards>"* \
         && "$got" == *"Usage: rust-mutants.sh shards-for <mutants> <mutants per shard> <most shards>"* \
+        && "$got" == *"Usage: rust-mutants.sh packages <package | all>"* \
         && "$got" != *'$'* ]]; then
         echo "selftest: ok   $why"
     else
@@ -73,6 +74,31 @@ gone() {
 }
 gone shards no-such-revision 25 12
 gone diff no-such-revision
+
+prints_usage "packages without a crate prints usage" packages
+every=$(grep '^members = ' "$root/rust/Cargo.toml" | grep -o '"netvfs-[a-z-]*"' | tr -d '"' | sort | tr '\n' ' ')
+got=$(sh "$script" packages all | sed -e 's/^packages=\[//' -e 's/\]$//' | tr -d '"' | tr ',' ' ')
+if [[ -n "$every" && "$got " = "$every" ]]; then
+    echo "selftest: ok   packages all names every workspace crate"
+else
+    echo "selftest: FAIL packages all names every workspace crate -- got $got, wanted $every" >&2
+    status=1
+fi
+got=$(sh "$script" packages netvfs-vfs)
+if [[ "$got" = 'packages=["netvfs-vfs"]' ]]; then
+    echo "selftest: ok   packages with one crate names that crate"
+else
+    echo "selftest: FAIL packages with one crate names that crate -- got $got" >&2
+    status=1
+fi
+got=$(sh "$script" packages netvfs-nowhere 2>&1)
+code=$?
+if [[ $code -eq 1 && "$got" = "rust-mutants: no crate netvfs-nowhere in the workspace" ]]; then
+    echo "selftest: ok   packages refuses a crate the workspace lacks"
+else
+    echo "selftest: FAIL packages refuses a crate the workspace lacks -- exit $code, printed $got" >&2
+    status=1
+fi
 
 if [[ $status -eq 0 ]]; then
     echo "selftest: rust-mutants usage passed"
