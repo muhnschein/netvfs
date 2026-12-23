@@ -1588,6 +1588,12 @@ async fn inconsistent_range_answers_cannot_finish_a_read() {
         let e = h.read(2, &mut [0; 4], &c).await.unwrap_err();
         assert_eq!(e.name, ErrorName::ProtocolError, "{next}");
     }
+    for status in [StatusCode::OK, StatusCode::RANGE_NOT_SATISFIABLE] {
+        partial(&fake, "bytes 2-3/10", "23");
+        fake.with(|s| s.canned.push((Method::GET, status, Vec::new(), "0123456789".into())));
+        let e = h.read(2, &mut [0; 4], &c).await.unwrap_err();
+        assert_eq!(e.name, ErrorName::ProtocolError, "{status}");
+    }
 }
 
 #[tokio::test]
