@@ -810,6 +810,50 @@ impl Remote {
         Ok(join(&real, last_component(path)))
     }
 
+    async fn save_target(&self, target: &[u8], cancel: &CancelToken) -> Result<Vec<u8>, Status> {
+        for n in 0..TEMPORARY_NAMES {
+            let backup = join(folder_of(target), format!(".netvfs-replaced-{n}").as_bytes());
+            match self.stat_remote(&backup, false, cancel).await {
+                Ok(_) => continue,
+                Err(s) if s.name == ErrorName::NotFound => {}
+                Err(s) => return Err(s),
+            }
+            cancel.check()?;
+            self.client
+                .simple(Simple::Rename(target, &backup), &CancelToken::new())
+                .await
+                .map_err(|f| f.status(&format!("{} to {}", display(target), display(&backup))))?;
+            return Ok(backup);
+        }
+        Err(Status::new(ErrorName::AlreadyExists, "No free name for the previous file"))
+    }
+
+    async fn replace_nonatomic(
+        &self,
+        source: &[u8],
+        target: &[u8],
+        cancel: &CancelToken,
+    ) -> Result<(), Status> {
+        self.stat_remote(source, false, cancel).await?;
+        let backup = self.save_target(target, cancel).await?;
+        let finish = CancelToken::new();
+        if let Err(f) = self.client.simple(Simple::Rename(source, target), &finish).await {
+            let mut error = f.status(&display(source));
+            if !matches!(self.stat_remote(target, false, &finish).await, Err(s) if s.name == ErrorName::NotFound)
+                || self.client.simple(Simple::Rename(&backup, target), &finish).await.is_err()
+            {
+                error.message =
+                    format!("{}. Check {} for the previous file", error.message, display(&backup));
+            }
+            return Err(error);
+        }
+        self.client.simple(Simple::Remove(&backup), &finish).await.map_err(|f| {
+            let mut error = f.status(&display(&backup));
+            error.message = format!("Replacement succeeded but cleanup failed. {}", error.message);
+            error
+        })
+    }
+
     async fn rename_replacing(
         &self,
         source: &[u8],
@@ -832,10 +876,7 @@ impl Remote {
             return Err(Status::new(ErrorName::AlreadyExists, format!("{} is a folder", display(target))));
         }
         if !self.ext.posix_rename && existing.is_some() {
-            self.client
-                .simple(Simple::Remove(target), cancel)
-                .await
-                .map_err(|f| f.status(&display(target)))?;
+            return self.replace_nonatomic(source, target, cancel).await;
         }
         let renamed = if self.ext.posix_rename {
             let fields = [Field::Str(source), Field::Str(target)];
@@ -1008,7 +1049,7 @@ impl Remote {
             Err(s) if s.name == ErrorName::NotFound => None,
             Err(s) => return Err(s),
         };
-        let size = entry.size.unwrap_or(0);
+        let size = entry.size;
         if mode == RenameMode::NoReplace {
             return self.copy_data(&source, &target, entry.mode, size, cancel).await;
         }
@@ -1028,7 +1069,7 @@ impl Remote {
         source: &[u8],
         target: &[u8],
         mode: Option<u32>,
-        size: u64,
+        size: Option<u64>,
         cancel: &CancelToken,
     ) -> Result<Vec<u8>, Status> {
         let mut taken = None;
@@ -1048,7 +1089,7 @@ impl Remote {
         source: &[u8],
         target: &[u8],
         mode: Option<u32>,
-        size: u64,
+        size: Option<u64>,
         cancel: &CancelToken,
     ) -> Result<(), Status> {
         let c = &self.client;
@@ -1064,8 +1105,10 @@ impl Remote {
                 return Err(self.exists_as(target, f.status(&display(target)), cancel).await);
             }
         };
-        let mut result = copy_pieces(c, &read, &write, size, cancel).await;
-        if result.is_ok() {
+        let mut result = copy_pieces(c, &read, &write, size.unwrap_or_default(), cancel).await;
+        if result.is_ok()
+            && let Some(size) = size
+        {
             let size = Attrs { size: Some(size), ..Attrs::default() };
             result = c.simple(Simple::Setstat(target, size), cancel).await;
         }
