@@ -158,6 +158,8 @@ pub struct Req {
     pub headers: Vec<(HeaderName, HeaderValue)>,
     /// The body.
     pub body: Body,
+    /// How much longer than the request timeout the answer may take.
+    pub patience: Duration,
 }
 
 impl Req {
@@ -173,7 +175,7 @@ impl Req {
     /// `method` on `path`, no body.
     #[must_use]
     pub const fn new(method: Method, path: Vec<u8>) -> Self {
-        Self { method, path, headers: Vec::new(), body: Body::Empty }
+        Self { method, path, headers: Vec::new(), body: Body::Empty, patience: Duration::ZERO }
     }
 
     /// With a header.
@@ -187,6 +189,13 @@ impl Req {
     #[must_use]
     pub fn body(mut self, body: Body) -> Self {
         self.body = body;
+        self
+    }
+
+    /// With `patience`.
+    #[must_use]
+    pub const fn patience(mut self, patience: Duration) -> Self {
+        self.patience = patience;
         self
     }
 }
@@ -453,7 +462,7 @@ impl Http {
             let on_cookie = self.on_cookie(resendable);
             let carried = !self.jar.is_empty();
             let request = self.build(&mut req, &handed, on_cookie)?;
-            let timeout = self.target.request_timeout;
+            let timeout = self.target.request_timeout.saturating_add(req.patience);
             let conn = self.conn.as_mut().ok_or_else(|| lost("no connection"))?;
             conn.busy = true;
             let sent = handed

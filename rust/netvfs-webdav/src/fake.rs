@@ -451,11 +451,38 @@ fn get(s: &State, k: &[u8], headers: &HeaderMap) -> Answer {
     }
 }
 
+fn assemble(s: &mut State, staging: &[u8], target: Vec<u8>, headers: &HeaderMap) -> Answer {
+    if s.tree.get(staging) != Some(&Node::Dir) {
+        return answer(StatusCode::NOT_FOUND, "");
+    }
+    let prefix = [staging, b"/"].concat();
+    let mut data = Vec::new();
+    for (_, node) in s.tree.iter().filter(|(p, _)| p.starts_with(&prefix)) {
+        if let Node::File(chunk) = node {
+            data.extend_from_slice(chunk);
+        }
+    }
+    let total = headers.get("oc-total-length").and_then(|v| v.to_str().ok()).map(str::to_owned);
+    if total.is_some_and(|total| total != data.len().to_string()) {
+        return answer(StatusCode::BAD_REQUEST, "");
+    }
+    let existed = s.tree.contains_key(&target);
+    if existed && headers.get("overwrite").is_some_and(|o| o == "F") {
+        return answer(StatusCode::PRECONDITION_FAILED, "");
+    }
+    s.tree.retain(|p, _| p != staging && !p.starts_with(&prefix));
+    s.tree.insert(target, Node::File(data));
+    answer(if existed { StatusCode::NO_CONTENT } else { StatusCode::CREATED }, "")
+}
+
 fn transfer(s: &mut State, k: &[u8], remove: bool, headers: &HeaderMap) -> Answer {
     let Some(dest) = headers.get("destination").and_then(|d| href_path(d.as_bytes())) else {
         return answer(StatusCode::BAD_REQUEST, "");
     };
     let mut dk = key(&dest);
+    if let Some(staging) = k.strip_suffix(b"/.file").filter(|_| remove) {
+        return assemble(s, staging, dk, headers);
+    }
     if s.onto_folder == OntoFolder::Inside
         && s.tree.get(&dk) == Some(&Node::Dir)
         && s.tree.get(k) != Some(&Node::Dir)

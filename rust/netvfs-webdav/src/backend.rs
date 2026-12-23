@@ -36,6 +36,10 @@ pub const MAX_ERROR_BODY: usize = 64 * 1024;
 const DEPTH: HeaderName = HeaderName::from_static("depth");
 const DESTINATION: HeaderName = HeaderName::from_static("destination");
 const OVERWRITE: HeaderName = HeaderName::from_static("overwrite");
+const OC_TOTAL_LENGTH: HeaderName = HeaderName::from_static("oc-total-length");
+const ASSEMBLED: &[u8] = b"/.file";
+const ASSEMBLED_PER_SECOND: u64 = 5_000_000;
+const MAX_ASSEMBLING: Duration = Duration::from_mins(30);
 const DASL: HeaderName = HeaderName::from_static("dasl");
 const BASIC_SEARCH: &str = "DAV:basicsearch";
 const MULTI_STATUS: u16 = 207;
@@ -132,6 +136,8 @@ pub struct Dav {
     pub owncloud: bool,
     /// The DAV root, when the server offers `SEARCH` with `basicsearch` there (`Search`).
     pub search_root: Option<Vec<u8>>,
+    /// Where uploads are assembled before they replace a file, on Nextcloud (`AtomicPut`).
+    pub uploads: Option<Vec<u8>>,
     /// How long a file the server is still processing is waited for: the request timeout.
     pub patience: Duration,
 }
@@ -242,6 +248,14 @@ pub async fn simple(http: &mut Http, req: Req, op: Op) -> Result<StatusCode, Sta
     }
 }
 
+fn overwrite(replace: bool) -> HeaderValue {
+    HeaderValue::from_static(if replace { "T" } else { "F" })
+}
+
+fn assembling(bytes: u64) -> Duration {
+    Duration::from_secs(bytes / ASSEMBLED_PER_SECOND).min(MAX_ASSEMBLING)
+}
+
 async fn search_offered(http: &mut Http, dav_root: Vec<u8>) -> bool {
     let Ok(answer) = http.send(Req::new(Method::OPTIONS, dav_root)).await else { return false };
     let (head, body) = answer.into_parts();
@@ -277,6 +291,17 @@ impl Dav {
 
     pub(crate) async fn exists(&self, path: &[u8]) -> Result<bool, Status> {
         match self.props(path).await {
+            Ok(_) => Ok(true),
+            Err(e) if e.name == ErrorName::NotFound => Ok(false),
+            Err(e) => Err(e),
+        }
+    }
+
+    pub(crate) async fn holds_file(&self, path: &[u8]) -> Result<bool, Status> {
+        match self.stat(path).await {
+            Ok(found) if found.kind == EntryType::Directory => {
+                Err(Status::new(ErrorName::IsADirectory, "A folder has this name"))
+            }
             Ok(_) => Ok(true),
             Err(e) if e.name == ErrorName::NotFound => Ok(false),
             Err(e) => Err(e),
@@ -495,10 +520,8 @@ impl Dav {
                 Err(e) => return Err(e),
             }
         }
-        let destination =
-            HeaderValue::from_str(&format!("{}{}", self.http.lock().await.origin(), encode(&dst)))
-                .map_err(|_bad| Status::invalid_name("Unusable target path"))?;
-        let overwrite = HeaderValue::from_static(if mode == RenameMode::Replace { "T" } else { "F" });
+        let destination = self.destination(&dst).await?;
+        let overwrite = overwrite(mode == RenameMode::Replace);
         let depth = HeaderValue::from_static(if folder || method == b"MOVE" { "infinity" } else { "0" });
         let method = Method::from_bytes(method).map_err(|e| Status::internal(e.to_string()))?;
         let since = Instant::now();
@@ -526,6 +549,44 @@ impl Dav {
                 self.stat_until(&path, since).await?;
             }
         }
+    }
+
+    async fn destination(&self, decoded: &[u8]) -> Result<HeaderValue, Status> {
+        HeaderValue::from_str(&format!("{}{}", self.http.lock().await.origin(), encode(decoded)))
+            .map_err(|_bad| Status::invalid_name("Unusable target path"))
+    }
+
+    pub(crate) async fn make_staging(&self, staging: &[u8]) -> Result<(), Status> {
+        let method = Method::from_bytes(b"MKCOL").map_err(|e| Status::internal(e.to_string()))?;
+        let req = Req::new(method, [staging, b"/"].concat());
+        simple(&mut *self.http.lock().await, req, Op::MakeDir).await.map(drop)
+    }
+
+    pub(crate) async fn assemble(
+        &self,
+        staging: &[u8],
+        dst: &[u8],
+        replace: bool,
+        bytes: u64,
+        mtime: Option<(HeaderName, HeaderValue)>,
+    ) -> Result<(), Status> {
+        let method = Method::from_bytes(b"MOVE").map_err(|e| Status::internal(e.to_string()))?;
+        let mut req = Req::new(method, [staging, ASSEMBLED].concat())
+            .header(DESTINATION, self.destination(dst).await?)
+            .header(OVERWRITE, overwrite(replace))
+            .header(OC_TOTAL_LENGTH, HeaderValue::from(bytes))
+            .patience(assembling(bytes));
+        if let Some((name, value)) = mtime {
+            req = req.header(name, value);
+        }
+        let moved = simple(&mut *self.http.lock().await, req, Op::Other).await;
+        if let Err(e) = moved {
+            if e.detail.starts_with("HTTP ") {
+                self.discard(staging).await.ok();
+            }
+            return Err(e);
+        }
+        Ok(())
     }
 
     async fn processing_inside(&self, dir: &[u8]) -> Result<Vec<Vec<u8>>, Status> {
@@ -680,8 +741,9 @@ impl Webdav {
     }
 }
 
-const fn capabilities() -> [Capability; 9] {
+const fn capabilities() -> [Capability; 10] {
     [
+        Capability::AtomicPut,
         Capability::DeepETags,
         Capability::SetModifiedOnUpload,
         Capability::Search,
@@ -749,6 +811,7 @@ impl Backend for Webdav {
             quota: false,
             owncloud: false,
             search_root: None,
+            uploads: None,
             patience,
         };
         let probe = cancel.guard(dav.folder()).await;
@@ -758,6 +821,7 @@ impl Backend for Webdav {
                 dav.owncloud = own.owncloud;
                 if dav.owncloud {
                     dav.search_root = cancel.guard(async { Ok(dav.offers_search().await) }).await?;
+                    dav.uploads = dav.search_root.as_ref().and_then(|_| dav.base.uploads());
                 }
                 self.state = State::Ready(Box::new(dav));
                 Ok(())
@@ -781,6 +845,7 @@ impl Backend for Webdav {
                         dav.owncloud || !matches!(c, Capability::DeepETags | Capability::SetModifiedOnUpload)
                     })
                     .filter(|c| dav.search_root.is_some() || *c != Capability::Search)
+                    .filter(|c| dav.uploads.is_some() || *c != Capability::AtomicPut)
                     .collect(),
                 ..Capabilities::default()
             },
