@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: LGPL-2.1-or-later
+#include "transfer.h"
 #include "rsbackend.h"
 #include "rshandles.h"
 #include "rshooks.h"
@@ -286,9 +287,13 @@ Result RsBackend::upload(QIODevice *source, const QString &path, const UploadOpt
     const nvb_upload_opts o = uploadOptionsOf(options.write);
     const nvb_io *io = hooks.source(source);
     const nvb_progress *watch = hooks.progress(progress);
-    return hooks.result(onPath(path, [this, &o, io, watch](nvb_bytes p) {
-        return m_t->upload(m_conn, p, &o, io, watch);
+    uint8_t opened = 0;
+    const Result result = hooks.result(onPath(path, [this, &o, io, watch, &opened](nvb_bytes p) {
+        return m_t->upload(m_conn, p, &o, io, watch, &opened);
     }));
+    if (opened)
+        Transfer::uploadOpened(source);
+    return result;
 }
 
 Result RsBackend::download(const QString &path, QIODevice *sink, const DownloadOptions &options, Progress *progress)

@@ -113,7 +113,7 @@ typedef struct nvr_table {
     void (*abort)(nvr_write *h);
 
     nvb_error *(*upload)(nvr_conn *c, nvb_bytes path, const nvb_upload_opts *o,
-                         const nvb_io *io, const nvb_progress *pr);
+                         const nvb_io *io, const nvb_progress *pr, uint8_t *opened);
     nvb_error *(*download)(nvr_conn *c, nvb_bytes path, int64_t offset, int64_t length,
                            const nvb_io *io, const nvb_progress *pr);
 

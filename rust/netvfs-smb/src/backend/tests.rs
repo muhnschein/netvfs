@@ -186,11 +186,16 @@ impl ListSink for Names {
 
 #[derive(Default)]
 struct Moves {
+    opened: bool,
     updates: Vec<(u64, Option<u64>)>,
     cancel_after: Option<usize>,
 }
 
 impl Progress for Moves {
+    fn upload_opened(&mut self) {
+        self.opened = true;
+    }
+
     fn update(&mut self, done: u64, total: Option<u64>) {
         self.updates.push((done, total));
     }
@@ -674,6 +679,7 @@ async fn upload_writes_commits_and_sets_the_time() {
         answer_close(&mut peer).await;
     });
     assert_eq!(r.unwrap_err().message, "the local file went");
+    assert!(progress.opened);
     let mut source = Bytes { data, at: 0, fail: false };
     let mut progress = Moves { cancel_after: Some(1), ..Moves::default() };
     let (r, ()) = tokio::join!(smb.upload(b"/new", &truncate, &mut source, &mut progress, &c), async {

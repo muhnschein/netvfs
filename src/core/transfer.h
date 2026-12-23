@@ -8,6 +8,8 @@
 
 namespace NetVfs::Transfer {
 
+// Called by a backend once a file at the upload's destination counts as its own.
+NETVFS_EXPORT void uploadOpened(QIODevice *source);
 NETVFS_EXPORT QString partName(const QString &path);
 // Defaults are the backup policy: "<name>.partial" temporary, size verification, Replace on commit,
 // files 0600.
@@ -27,7 +29,8 @@ struct TransferPolicy {
 // Free-space check, upload to the temporary name, size check against bytes sent, rename to
 // "<final>" with policy.commitMode. Without tempName or resume the temporary "<final>.partial" is
 // created new, never replaced: when it exists, "<final>.<random>.partial" is created instead.
-// Temporary removed (best effort) on failure, except canceled or failed resumable upload, which
+// Long names use a short random sibling ending in .partial. On failure only a confirmed open
+// permits cleanup (best effort), except canceled or failed resumable upload, which
 // keeps it. After a cancel the removal gets 1 s, then is canceled too. `size` -1: unknown,
 // free-space check skipped.
 NETVFS_EXPORT Result upload(Backend *backend, QIODevice *source, qint64 size,
@@ -38,7 +41,8 @@ NETVFS_EXPORT Result uploadFile(Backend *backend, const QString &localPath,
                                 const TransferPolicy &policy = TransferPolicy());
 
 // Download to "<local>.partial" created new (taken: "<local>.<random>.partial"), flush, size check,
-// rename to "<local>" (replacing). That temporary is removed on failure.
+// long names use a short random sibling ending in .partial. Rename to "<local>" (replacing).
+// That temporary is removed on failure.
 NETVFS_EXPORT Result downloadFile(Backend *backend, const QString &remotePath,
                                   const QString &localPath, Progress *progress = nullptr);
 

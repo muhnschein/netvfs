@@ -334,5 +334,19 @@
     "search": "            --*hops;\n            current = resolvedPath(",
     "replace": "            current = resolvedPath(",
     "test": "build/tests/unit/cli/tst_cli"
+  },
+  {
+    "name": "Walker holds on to visited entries",
+    "file": "src/core/ops.cpp",
+    "search": "    m_stack.push_back(std::move(rootFrame));\n    while (!m_stack.empty()) {\n        if (Frame &top = m_stack.back(); !top.remaining.isEmpty()) {",
+    "replace": "    m_stack.push_back(std::move(rootFrame));\n    QVector<Entry> retained;\n    while (!m_stack.empty()) {\n        if (Frame &top = m_stack.back(); !top.remaining.isEmpty()) {\n            retained.append(top.remaining.last());",
+    "test": "build/tests/unit/ops/tst_ops walkReleasesVisitedEntries"
+  },
+  {
+    "name": "folder entries visited in reverse",
+    "file": "src/core/ops.cpp",
+    "search": "    std::reverse(frame->remaining.begin(), frame->remaining.end());\n",
+    "replace": "",
+    "test": "build/tests/unit/ops/tst_ops"
   }
 ]

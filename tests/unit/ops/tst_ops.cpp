@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: LGPL-2.1-or-later
+#include "transfer.h"
 #include "memorybackend.h"
 #include "ops.h"
 #include "paths.h"
@@ -45,6 +46,13 @@ public:
 class StalledBackend : public MemoryBackend
 {
 public:
+    Result upload(QIODevice *source, const QString &path, const UploadOptions &options, Progress *progress) override
+    {
+        addFile(path, {});
+        Transfer::uploadOpened(source);
+        return MemoryBackend::upload(source, path, options, progress);
+    }
+
     StalledBackend()
     {
         intercept = [this](const QString &op, const QString &) {
@@ -864,6 +872,39 @@ private slots:
         QVERIFY(copyAcross(&source, QStringLiteral("f"), &destination, QStringLiteral("g"), options).ok());
         QCOMPARE(destination.fileData(QStringLiteral("g")), QByteArray("new"));
     }
+
+
+    void walkReleasesVisitedEntries()
+    {
+        struct Tree : MemoryBackend {
+            QVector<QByteArray> tags;
+            int held = 0;
+            Result list(const QString &, ListSink *sink, const ListOptions &) override
+            {
+                if (tags.size() == 8) {
+                    for (const auto &tag : tags)
+                        held += !tag.isDetached();
+                    return Result::success();
+                }
+                tags.append(QByteArray(128, 'x'));
+                Entry file, sub;
+                file.name = QStringLiteral("file");
+                file.type = EntryType::File;
+                file.etag = tags.last();
+                sub.name = QStringLiteral("dir");
+                sub.type = EntryType::Directory;
+                Entry last;
+                last.name = QStringLiteral("last");
+                last.type = EntryType::File;
+                return sink->entries({ file, sub, last }) ? Result::success() : Result(Error::Canceled);
+            }
+        } tree;
+        Recorder recorder;
+        QVERIFY(walk(&tree, QStringLiteral("root"), &recorder).ok());
+        QCOMPARE(tree.tags.size(), 8);
+        QVERIFY2(tree.held == 0, qPrintable(QString::number(tree.held)));
+    }
+
 
     void copyAcrossArgumentErrors()
     {

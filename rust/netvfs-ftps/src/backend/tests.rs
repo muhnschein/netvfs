@@ -95,18 +95,18 @@ impl Sink for Out {
     }
 }
 
+#[derive(Default)]
 struct Moves {
+    opened: bool,
     after: Option<u64>,
     last: (u64, Option<u64>),
 }
 
-impl Moves {
-    const fn quiet() -> Self {
-        Self { after: None, last: (0, None) }
-    }
-}
-
 impl Progress for Moves {
+    fn upload_opened(&mut self) {
+        self.opened = true;
+    }
+
     fn update(&mut self, done: u64, total: Option<u64>) {
         self.last = (done, total);
     }
@@ -464,7 +464,7 @@ async fn refusals_are_explained_by_their_parents() {
     let e = ftps.make_dir(b"/locked/n", false, &c).await.unwrap_err();
     assert_eq!(e.name, ErrorName::PermissionDenied);
     assert_eq!(e.detail, "550 Permission denied");
-    let (o, mut p) = (opts(Disposition::Truncate), Moves::quiet());
+    let (o, mut p) = (opts(Disposition::Truncate), Moves::default());
     let e = ftps.upload(b"/f/n", &o, &mut Data(b"x".to_vec(), 0, 0), &mut p, &c).await.unwrap_err();
     assert_eq!(e.name, ErrorName::NotADirectory);
     let e = ftps.upload(b"/no/n", &o, &mut Data(b"x".to_vec(), 0, 0), &mut p, &c).await.unwrap_err();
@@ -479,7 +479,7 @@ async fn other_refusals_of_a_path_whose_folder_is_missing_mean_not_found() {
     fake.put("/f", file(b"x"));
     let mut ftps = signed_in(&fake).await;
     let c = CancelToken::new();
-    let (o, mut p) = (opts(Disposition::Truncate), Moves::quiet());
+    let (o, mut p) = (opts(Disposition::Truncate), Moves::default());
     let missing = "553 Can't open that file: No such file or directory";
     fake.with(|s| s.refuse = Some(("STOR", b"/no/n".to_vec(), missing)));
     let e = ftps.upload(b"/no/n", &o, &mut Data(b"x".to_vec(), 0, 0), &mut p, &c).await.unwrap_err();
@@ -507,7 +507,7 @@ async fn download_whole_and_ranges() {
     let c = CancelToken::new();
     let mut get = async |offset: u64, length: Option<u64>| {
         let mut out = Out::default();
-        let mut p = Moves::quiet();
+        let mut p = Moves::default();
         f.download(b"/f", offset, length, &mut out, &mut p, &c).await.unwrap();
         (out.0, p.last)
     };
@@ -525,7 +525,7 @@ async fn download_whole_and_ranges() {
     assert!(fake.with(|s| s.seen.iter().any(|l| l == b"REST 1000")));
     f.stat(b"/f", false, &c).await.unwrap();
     let mut out = Out::default();
-    let e = f.download(b"/d", 0, None, &mut out, &mut Moves::quiet(), &c).await.unwrap_err();
+    let e = f.download(b"/d", 0, None, &mut out, &mut Moves::default(), &c).await.unwrap_err();
     assert_eq!(e.name, ErrorName::IsADirectory);
 }
 
@@ -535,7 +535,7 @@ async fn the_restart_offset_comes_right_before_retr() {
     fake.put("/f", Node::File(b"0123456789".to_vec()));
     let mut f = signed_in(&fake).await;
     let mut out = Out::default();
-    f.download(b"/f", 5, None, &mut out, &mut Moves::quiet(), &CancelToken::new()).await.unwrap();
+    f.download(b"/f", 5, None, &mut out, &mut Moves::default(), &CancelToken::new()).await.unwrap();
     let seen: Vec<String> =
         fake.with(|s| s.seen.iter().map(|l| String::from_utf8_lossy(l).into_owned()).collect());
     let retr = seen.iter().rposition(|l| l.starts_with("RETR")).unwrap();
@@ -549,7 +549,7 @@ async fn a_whole_file_read_sends_no_restart() {
     fake.put("/f", Node::File(b"0123456789".to_vec()));
     let mut f = signed_in(&fake).await;
     let mut out = Out::default();
-    f.download(b"/f", 0, None, &mut out, &mut Moves::quiet(), &CancelToken::new()).await.unwrap();
+    f.download(b"/f", 0, None, &mut out, &mut Moves::default(), &CancelToken::new()).await.unwrap();
     assert_eq!(out.0, b"0123456789");
     assert!(fake.with(|s| s.seen.iter().all(|l| !l.starts_with(b"REST"))));
 }
@@ -561,7 +561,8 @@ async fn a_refused_restart_fails_the_read_before_retr() {
     fake.with(|s| s.refuse = Some(("REST", b"5".to_vec(), "502 No restarts")));
     let mut f = signed_in(&fake).await;
     let mut out = Out::default();
-    let e = f.download(b"/f", 5, None, &mut out, &mut Moves::quiet(), &CancelToken::new()).await.unwrap_err();
+    let e =
+        f.download(b"/f", 5, None, &mut out, &mut Moves::default(), &CancelToken::new()).await.unwrap_err();
     assert_eq!(e.name, ErrorName::Unsupported);
     assert_eq!(e.message, "Reading from an offset: the server does not support this");
     assert_eq!(out.0, b"");
@@ -587,7 +588,7 @@ async fn canceled_transfers_leave_the_connection_usable() {
     fake.put("/f", Node::File(vec![7; 8 << 20]));
     let mut f = signed_in(&fake).await;
     let c = CancelToken::new();
-    let mut p = Moves { after: Some(1), last: (0, None) };
+    let mut p = Moves { after: Some(1), ..Moves::default() };
     let e = f.download(b"/f", 0, None, &mut Out::default(), &mut p, &c).await.unwrap_err();
     assert_eq!(e.name, ErrorName::Canceled);
     assert_eq!(f.stat(b"/f", false, &c).await.unwrap().size, Some(8 << 20));
@@ -614,10 +615,10 @@ async fn stray_replies_after_abort_are_skipped() {
     let mut f = signed_in(&fake).await;
     let c = CancelToken::new();
     let mut out = Out::default();
-    f.download(b"/f", 0, Some(1000), &mut out, &mut Moves::quiet(), &c).await.unwrap();
+    f.download(b"/f", 0, Some(1000), &mut out, &mut Moves::default(), &c).await.unwrap();
     assert_eq!(out.0.len(), 1000);
     let mut out = Out::default();
-    f.download(b"/f", 0, Some(2000), &mut out, &mut Moves::quiet(), &c).await.unwrap();
+    f.download(b"/f", 0, Some(2000), &mut out, &mut Moves::default(), &c).await.unwrap();
     assert_eq!(out.0.len(), 2000);
     assert_eq!(fake.with(|s| s.connections), 1);
 }
@@ -629,15 +630,18 @@ async fn uploads() {
     let mut f = signed_in(&fake).await;
     let c = CancelToken::new();
     let body: Vec<u8> = (0..=255u8).cycle().take(CHUNK + 5).collect();
-    let mut p = Moves::quiet();
+    let mut p = Moves::default();
     f.upload(b"/new", &opts(Disposition::CreateNew), &mut Data(body.clone(), 0, 0), &mut p, &c)
         .await
         .unwrap();
     assert_eq!(fake.get("/new"), Some(Node::File(body.clone())));
+    assert!(p.opened);
+    p.opened = false;
     assert_eq!(p.last, (CHUNK as u64 + 5, Some(CHUNK as u64 + 5)));
     let e =
         f.upload(b"/old", &opts(Disposition::CreateNew), &mut Data(b"x".to_vec(), 0, 0), &mut p, &c).await;
     assert_eq!(e.unwrap_err().name, ErrorName::AlreadyExists);
+    assert!(!p.opened);
     f.upload(b"/old", &opts(Disposition::Truncate), &mut Data(b"new".to_vec(), 0, 0), &mut p, &c)
         .await
         .unwrap();
@@ -647,7 +651,7 @@ async fn uploads() {
     let e = f.upload(b"/old", &opts(Disposition::Resume), &mut Data(b"x".to_vec(), 0, 0), &mut p, &c).await;
     assert_eq!(e.unwrap_err().name, ErrorName::Unsupported);
     assert_eq!(fake.get("/old"), Some(file(b"new")));
-    let mut stop = Moves { after: Some(1), last: (0, None) };
+    let mut stop = Moves { after: Some(1), ..Moves::default() };
     let e = f.upload(b"/cut", &opts(Disposition::Truncate), &mut Data(body, 0, 0), &mut stop, &c).await;
     assert_eq!(e.unwrap_err().name, ErrorName::Canceled);
     assert_eq!(f.stat(b"/new", false, &c).await.unwrap().size, Some(CHUNK as u64 + 5));
@@ -668,7 +672,7 @@ async fn an_upload_to_a_server_with_mfmt_sets_the_modification_time_after_the_da
     let mut f = signed_in(&fake).await;
     assert_eq!(f.capabilities().names(), ["SetModifiedOnUpload"]);
     let c = CancelToken::new();
-    f.upload(b"/f", &dated(1_700_000_000_500), &mut Data(b"x".to_vec(), 0, 0), &mut Moves::quiet(), &c)
+    f.upload(b"/f", &dated(1_700_000_000_500), &mut Data(b"x".to_vec(), 0, 0), &mut Moves::default(), &c)
         .await
         .unwrap();
     assert_eq!(fake.get("/f"), Some(file(b"x")));
@@ -676,10 +680,10 @@ async fn an_upload_to_a_server_with_mfmt_sets_the_modification_time_after_the_da
     let stor = seen.iter().position(|l| l == "STOR /f").unwrap();
     assert_eq!(seen[stor + 1..], ["MFMT 20231114221320 /f".to_owned()]);
     fake.with(|s| s.seen.clear());
-    f.upload(b"/g", &opts(Disposition::Truncate), &mut Data(b"y".to_vec(), 0, 0), &mut Moves::quiet(), &c)
+    f.upload(b"/g", &opts(Disposition::Truncate), &mut Data(b"y".to_vec(), 0, 0), &mut Moves::default(), &c)
         .await
         .unwrap();
-    f.upload(b"/h", &dated(-1000), &mut Data(b"z".to_vec(), 0, 0), &mut Moves::quiet(), &c).await.unwrap();
+    f.upload(b"/h", &dated(-1000), &mut Data(b"z".to_vec(), 0, 0), &mut Moves::default(), &c).await.unwrap();
     assert!(!fake.verbs().contains(&"MFMT".to_owned()), "{:?}", fake.verbs());
 }
 
@@ -692,7 +696,7 @@ async fn a_server_without_mfmt_hears_no_modification_time() {
         b"/f",
         &dated(1_700_000_000_000),
         &mut Data(b"x".to_vec(), 0, 0),
-        &mut Moves::quiet(),
+        &mut Moves::default(),
         &CancelToken::new(),
     )
     .await
@@ -714,7 +718,7 @@ async fn a_refused_modification_time_fails_the_upload() {
             b"/f",
             &dated(1_700_000_000_000),
             &mut Data(b"x".to_vec(), 0, 0),
-            &mut Moves::quiet(),
+            &mut Moves::default(),
             &CancelToken::new(),
         )
         .await
@@ -925,11 +929,11 @@ async fn a_passive_port_refused_with_425_is_asked_for_again_on_the_same_connecti
     }
     refuse(Some(1));
     let mut out = Out::default();
-    f.download(b"/d/a", 0, None, &mut out, &mut Moves::quiet(), &c).await.unwrap();
+    f.download(b"/d/a", 0, None, &mut out, &mut Moves::default(), &c).await.unwrap();
     assert_eq!(out.0, b"abc");
     refuse(Some(1));
     let mut source = Data(b"xyz".to_vec(), 0, 0);
-    f.upload(b"/d/b", &opts(Disposition::Truncate), &mut source, &mut Moves::quiet(), &c).await.unwrap();
+    f.upload(b"/d/b", &opts(Disposition::Truncate), &mut source, &mut Moves::default(), &c).await.unwrap();
     assert_eq!(fake.get("/d/b"), Some(file(b"xyz")));
     refuse(None);
     let e = f.list(b"/d", ListOptions::default(), &mut Collect::default(), &c).await.unwrap_err();
@@ -962,7 +966,7 @@ async fn uploads_read_256_kib_at_a_time() {
     let mut f = signed_in(&fake).await;
     let mut source = Data(vec![1; 10], 0, 0);
     let o = opts(Disposition::Truncate);
-    f.upload(b"/f", &o, &mut source, &mut Moves::quiet(), &CancelToken::new()).await.unwrap();
+    f.upload(b"/f", &o, &mut source, &mut Moves::default(), &CancelToken::new()).await.unwrap();
     assert_eq!(source.2, 256 * 1024);
 }
 
@@ -973,7 +977,7 @@ async fn an_upload_whose_source_ends_before_or_runs_past_the_expected_size_fails
     let c = CancelToken::new();
     let mut up = async |size: u64, data: &[u8]| {
         let o = WriteOptions { expected_size: Some(size), ..opts(Disposition::Truncate) };
-        f.upload(b"/f", &o, &mut Data(data.to_vec(), 0, 0), &mut Moves::quiet(), &c)
+        f.upload(b"/f", &o, &mut Data(data.to_vec(), 0, 0), &mut Moves::default(), &c)
             .await
             .map_err(|e| (e.name, e.message))
     };
@@ -995,7 +999,7 @@ async fn downloads_ask_only_for_what_they_need() {
     let mut get = async |offset: u64, length: Option<u64>| {
         fake.with(|s| s.seen.clear());
         let mut out = Out::default();
-        let r = f.download(b"/f", offset, length, &mut out, &mut Moves::quiet(), &c).await;
+        let r = f.download(b"/f", offset, length, &mut out, &mut Moves::default(), &c).await;
         (r, out.0.len(), fake.verbs())
     };
     let (r, n, verbs) = get(8 << 20, None).await;
@@ -1125,7 +1129,7 @@ async fn a_server_that_hands_out_no_tickets_keeps_one_session_for_every_transfer
             path.as_bytes(),
             &opts(Disposition::Truncate),
             &mut Data(vec![b'x'], 0, 0),
-            &mut Moves::quiet(),
+            &mut Moves::default(),
             &c,
         )
         .await
@@ -1135,7 +1139,7 @@ async fn a_server_that_hands_out_no_tickets_keeps_one_session_for_every_transfer
     f.list(b"/d", ListOptions::default(), &mut sink, &c).await.unwrap();
     assert_eq!(sink.0.len(), 3);
     let mut out = Out::default();
-    f.download(b"/d/2", 0, None, &mut out, &mut Moves::quiet(), &c).await.unwrap();
+    f.download(b"/d/2", 0, None, &mut out, &mut Moves::default(), &c).await.unwrap();
     assert_eq!(out.0, b"x");
     assert_eq!(fake.with(|s| (s.connections, s.resumed)), (1, 0));
 }
@@ -1152,7 +1156,7 @@ async fn a_fresh_session_brings_tickets_when_uploads_used_them_up() {
             path.as_bytes(),
             &opts(Disposition::Truncate),
             &mut Data(vec![b'x'], 0, 0),
-            &mut Moves::quiet(),
+            &mut Moves::default(),
             &c,
         )
         .await
@@ -1170,12 +1174,12 @@ async fn a_fresh_session_brings_tickets_when_uploads_used_them_up() {
     for i in 0..2 {
         let path = format!("/d/{i}");
         let mut source = Data(b"yz".to_vec(), 0, 0);
-        f.upload(path.as_bytes(), &opts(Disposition::Truncate), &mut source, &mut Moves::quiet(), &c)
+        f.upload(path.as_bytes(), &opts(Disposition::Truncate), &mut source, &mut Moves::default(), &c)
             .await
             .unwrap();
     }
     let mut out = Out::default();
-    f.download(b"/d/1", 1, None, &mut out, &mut Moves::quiet(), &c).await.unwrap();
+    f.download(b"/d/1", 1, None, &mut out, &mut Moves::default(), &c).await.unwrap();
     assert_eq!(out.0, b"z");
     assert_eq!(fake.with(|s| s.connections), 6);
 }

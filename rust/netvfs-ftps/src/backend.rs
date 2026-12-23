@@ -275,6 +275,7 @@ impl Ftp {
                 Err(e) => return Err(self.explain(path, e).await),
             };
         let mut sent = 0u64;
+        progress.upload_opened();
         let mut buf = vec![0u8; CHUNK];
         let stopped = loop {
             let n = match source.read(&mut buf) {

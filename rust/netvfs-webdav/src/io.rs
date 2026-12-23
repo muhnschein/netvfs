@@ -222,6 +222,7 @@ pub async fn upload(
         req = req.header(X_OC_MTIME, mtime);
     }
     let mut http = dav.http.lock().await;
+    progress.upload_opened();
     let feed = async move {
         let mut sent = 0u64;
         loop {
