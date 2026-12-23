@@ -71,7 +71,7 @@ QtObject {
     }
 
     function _busyText() {
-        //% "Another account change is still being saved. Try again in a moment."
+        //% "Another account is being saved. Please try again in a moment."
         return qsTrId("settings-accounts-netvfs-la-setup_busy")
     }
 
@@ -142,7 +142,7 @@ QtObject {
         }
         if (account.status === Account.Invalid || account.status === Account.Error) {
             if (busy) {
-                //% "The account could not be saved."
+                //% "Could not save account"
                 _fail(qsTrId("settings-accounts-netvfs-la-setup_failed"))
             }
             return

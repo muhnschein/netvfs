@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: LGPL-2.1-or-later
+#include "transfer.h"
 #include "fakebackend.h"
 #include "names.h"
 #include "paths.h"
@@ -77,6 +78,7 @@ void FakeServer::reset()
     connectResult = Result();
     failOps.clear();
     failUploadAfterBytes = -1;
+    uploadFailure = Error::ConnectionLost;
     chunkDelayMs = 0;
     reportSizeMismatch = false;
     nodes.clear();
@@ -948,6 +950,7 @@ Result FakeBackend::upload(QIODevice *source, const QString &path, const UploadO
         if (!r.ok())
             return r;
         delay = m_server->chunkDelayMs;
+        Transfer::uploadOpened(source);
         failAfter = m_server->failUploadAfterBytes;
         m_server->uploadThread = QThread::currentThread();
     }
@@ -971,7 +974,7 @@ Result FakeBackend::upload(QIODevice *source, const QString &path, const UploadO
         m_server->setData(resolved, m_server->nodes.value(resolved).data + chunk);
         done += chunk.size();
         if (failAfter >= 0 && done >= failAfter)
-            return Result(Error::ConnectionLost, QStringLiteral("connection dropped"));
+            return Result(m_server->uploadFailure, QStringLiteral("upload stopped"));
         if (progress)
             progress->update(base + done, total);
     }

@@ -150,16 +150,21 @@ impl Sink for IoSink {
 
 #[derive(Debug)]
 pub struct ProgressAdapter {
+    pub opened: bool,
     progress: Option<NvbProgress>,
 }
 
 impl ProgressAdapter {
     pub const fn new(progress: Option<NvbProgress>) -> Self {
-        Self { progress }
+        Self { progress, opened: false }
     }
 }
 
 impl Progress for ProgressAdapter {
+    fn upload_opened(&mut self) {
+        self.opened = true;
+    }
+
     fn update(&mut self, done: u64, total: Option<u64>) {
         if let Some(p) = self.progress
             && let Some(update) = p.update

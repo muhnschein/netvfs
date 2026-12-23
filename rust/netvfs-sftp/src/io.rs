@@ -166,6 +166,7 @@ impl Upload<'_> {
     ) -> Result<(), Status> {
         stopped(cancel, progress)?;
         let handle = open_for_write(self.client, remote, options, cancel).await?;
+        progress.upload_opened();
         let base = if options.disposition == Disposition::Resume { options.resume_offset } else { 0 };
         let total = source.size().and_then(|s| s.checked_add(base));
         let mut source = ExactSource::new(source, options);

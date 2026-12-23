@@ -13,6 +13,13 @@ const T: Duration = Duration::from_secs(5);
 const FID: FileId = [0x44; 16];
 const MS: i64 = 1_609_459_200_000;
 
+#[tokio::test(start_paused = true)]
+async fn name_lookup_uses_the_connect_timeout() {
+    let stalled = probe(std::future::pending(), T);
+    let e = tokio::time::timeout(Duration::from_secs(10), stalled).await.unwrap().unwrap_err();
+    assert_eq!(e, Error::Timeout);
+}
+
 fn params(options: &[(&str, Value)]) -> Params {
     Params {
         provider: "smb".into(),
@@ -179,11 +186,16 @@ impl ListSink for Names {
 
 #[derive(Default)]
 struct Moves {
+    opened: bool,
     updates: Vec<(u64, Option<u64>)>,
     cancel_after: Option<usize>,
 }
 
 impl Progress for Moves {
+    fn upload_opened(&mut self) {
+        self.opened = true;
+    }
+
     fn update(&mut self, done: u64, total: Option<u64>) {
         self.updates.push((done, total));
     }
@@ -667,6 +679,7 @@ async fn upload_writes_commits_and_sets_the_time() {
         answer_close(&mut peer).await;
     });
     assert_eq!(r.unwrap_err().message, "the local file went");
+    assert!(progress.opened);
     let mut source = Bytes { data, at: 0, fail: false };
     let mut progress = Moves { cancel_after: Some(1), ..Moves::default() };
     let (r, ()) = tokio::join!(smb.upload(b"/new", &truncate, &mut source, &mut progress, &c), async {

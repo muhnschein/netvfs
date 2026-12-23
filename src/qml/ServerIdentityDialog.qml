@@ -92,9 +92,9 @@ Dialog {
                     font.pixelSize: Theme.fontSizeExtraLarge
                     font.family: Theme.fontFamilyHeading
                     text: dialog.isTls
-                          ? //% "The server's certificate has changed"
+                          ? //% "Server certificate has changed"
                             qsTrId("settings-accounts-netvfs-he-certificate_changed")
-                          : //% "The server's key has changed"
+                          : //% "Server key has changed"
                             qsTrId("settings-accounts-netvfs-he-key_changed")
                 }
             }
@@ -107,9 +107,9 @@ Dialog {
                 color: Theme.highlightColor
                 font.pixelSize: Theme.fontSizeLarge
                 text: dialog.isTls
-                      ? //% "Check the server's certificate"
+                      ? //% "Check server certificate"
                         qsTrId("settings-accounts-netvfs-he-check_certificate")
-                      : //% "Check the server's identity"
+                      : //% "Check server key"
                         qsTrId("settings-accounts-netvfs-he-check_identity")
             }
 
@@ -120,22 +120,22 @@ Dialog {
                 color: Theme.secondaryHighlightColor
                 text: {
                     if (dialog.changed && !dialog.hasStored) {
-                        //% "This device trusted the certificate of %1 before, but does not trust the one it presents now. If you did not change this server's certificate, someone may be intercepting the connection."
+                        //% "The certificate of %1 is no longer trusted. If you did not change it, someone may be intercepting the connection."
                         return qsTrId("settings-accounts-netvfs-la-trust_lost_explanation").arg(dialog.accountName)
                     }
                     if (dialog.changed && dialog.isTls) {
-                        //% "%1 is not presenting the certificate saved for it. If you did not renew or change this server's certificate, someone may be intercepting the connection."
+                        //% "%1 is using a different certificate than before. If you did not renew it, someone may be intercepting the connection."
                         return qsTrId("settings-accounts-netvfs-la-certificate_changed_explanation").arg(dialog.accountName)
                     }
                     if (dialog.changed) {
-                        //% "%1 is not presenting the key saved for it. If you did not reinstall or change this server, someone may be intercepting the connection."
+                        //% "%1 is using a different key than before. If you did not reinstall the server, someone may be intercepting the connection."
                         return qsTrId("settings-accounts-netvfs-la-key_changed_explanation").arg(dialog.accountName)
                     }
                     if (dialog.isTls) {
-                        //% "This device cannot check this certificate by itself. That is normal for a server that you set up yourself. Trust it only if the details below match your server."
+                        //% "This certificate cannot be verified automatically. That is normal for self-signed certificates. Trust it only if the fingerprint matches your server."
                         return qsTrId("settings-accounts-netvfs-la-check_certificate_explanation")
                     }
-                    //% "This is the first connection to this server. Accept its key only if the fingerprint matches the one on the server. The key is stored with the account and checked on every connection."
+                    //% "You are connecting to this server for the first time. Trust its key only if the fingerprint matches the one on the server."
                     return qsTrId("settings-accounts-netvfs-la-check_identity_explanation")
                 }
             }
@@ -147,9 +147,9 @@ Dialog {
                 wrapMode: Text.Wrap
                 color: Theme.highlightColor
                 text: dialog.isTls
-                      ? //% "Accept the new certificate only if you know why it changed and the details below match your server."
+                      ? //% "Accept the new certificate only if you know why it changed and the fingerprint matches your server."
                         qsTrId("settings-accounts-netvfs-la-certificate_changed_advice")
-                      : //% "Accept the new key only if you know why it changed and the fingerprint below matches the one on the server."
+                      : //% "Accept the new key only if you know why it changed and the fingerprint matches the one on the server."
                         qsTrId("settings-accounts-netvfs-la-key_changed_advice")
             }
 
@@ -159,7 +159,7 @@ Dialog {
 
                 SectionHeader {
                     text: dialog.changed
-                          ? //% "Certificate presented now"
+                          ? //% "New certificate"
                             qsTrId("settings-accounts-netvfs-he-seen_certificate")
                           : //% "Certificate"
                             qsTrId("settings-accounts-netvfs-he-certificate")
@@ -205,7 +205,7 @@ Dialog {
                     wrapMode: Text.Wrap
                     font.pixelSize: Theme.fontSizeExtraSmall
                     color: Theme.secondaryHighlightColor
-                    //% "A web browser shows the same fingerprint when you open the server's address and look at its certificate."
+                    //% "Web browsers show the same fingerprint in the certificate details."
                     text: qsTrId("settings-accounts-netvfs-la-browser_fingerprint_hint")
                 }
             }
@@ -244,7 +244,7 @@ Dialog {
                                       qsTrId("settings-accounts-netvfs-he-server_certificate")
                         }
                         return dialog.changed
-                                ? //% "Key presented now"
+                                ? //% "New key"
                                   qsTrId("settings-accounts-netvfs-he-seen_key")
                                 : //% "Server key"
                                   qsTrId("settings-accounts-netvfs-he-server_key")
@@ -264,7 +264,7 @@ Dialog {
                 Label {
                     x: Theme.horizontalPageMargin
                     width: parent.width - 2 * x
-                    wrapMode: Text.WrapAnywhere
+                    wrapMode: Text.Wrap
                     font.pixelSize: Theme.fontSizeExtraSmall
                     color: Theme.secondaryHighlightColor
                     text: NetVfsHelpers.hostKeyHint(dialog._value(dialog.identity, "algorithm"))

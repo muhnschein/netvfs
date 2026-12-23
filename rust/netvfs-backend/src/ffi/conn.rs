@@ -641,6 +641,7 @@ pub unsafe extern "C" fn upload(
     o: *const NvbUploadOpts,
     io: *const NvbIo,
     pr: *const NvbProgress,
+    opened: *mut u8,
 ) -> *mut NvbError {
     status(|| {
         // SAFETY: contract.
@@ -657,7 +658,12 @@ pub unsafe extern "C" fn upload(
         let mut source = IoSource::new(*io).ok_or_else(|| bad("read function"))?;
         let mut progress = ProgressAdapter::new(pr.copied());
         let (mut state, cancel) = conn.enter()?;
-        run(&cancel, state.backend.upload(path, &options, &mut source, &mut progress, &cancel))
+        let result = run(&cancel, state.backend.upload(path, &options, &mut source, &mut progress, &cancel));
+        // SAFETY: contract.
+        if let Some(slot) = unsafe { opened.as_mut() } {
+            *slot = u8::from(progress.opened);
+        }
+        result
     })
 }
 

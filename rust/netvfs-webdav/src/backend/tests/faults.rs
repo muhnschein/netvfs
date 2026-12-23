@@ -107,9 +107,9 @@ async fn a_password_changed_on_the_server_fails_each_call_after_one_request_and_
     let names = vec![
         w.stat(b"/d/f", false, &c).await.map(drop),
         w.list(b"/d", ListOptions::default(), &mut Collect::default(), &c).await,
-        w.download(b"/d/f", 0, None, &mut Out::default(), &mut Moves::quiet(), &c).await,
-        w.upload(b"/d/f", &options, &mut Data(b"new".to_vec(), 0, true), &mut Moves::quiet(), &c).await,
-        w.upload(b"/d/g", &options, &mut Data(b"new".to_vec(), 0, false), &mut Moves::quiet(), &c).await,
+        w.download(b"/d/f", 0, None, &mut Out::default(), &mut Moves::default(), &c).await,
+        w.upload(b"/d/f", &options, &mut Data(b"new".to_vec(), 0, true), &mut Moves::default(), &c).await,
+        w.upload(b"/d/g", &options, &mut Data(b"new".to_vec(), 0, false), &mut Moves::default(), &c).await,
         w.rename(b"/d/f", b"/d/g", RenameMode::NoReplace, &c).await,
         w.make_dir(b"/d/e", true, &c).await,
         w.remove_file(b"/d/f", &c).await,

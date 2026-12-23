@@ -96,7 +96,8 @@ pub fn basic(user: &str, secret: &[u8]) -> Result<Option<HeaderValue>, Status> {
     pair.extend_from_slice(user.as_bytes());
     pair.push(b':');
     pair.extend_from_slice(secret);
-    let value = Zeroizing::new(format!("Basic {}", data_encoding::BASE64.encode(&pair)));
+    let mut value = Zeroizing::new(String::from("Basic "));
+    data_encoding::BASE64.encode_append(&pair, &mut value);
     let mut header = HeaderValue::from_str(&value)
         .map_err(|_bad| Status::new(ErrorName::AuthFailed, "Unusable credentials"))?;
     header.set_sensitive(true);

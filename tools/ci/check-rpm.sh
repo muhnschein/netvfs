@@ -77,6 +77,12 @@ if ! rpm -qp --requires "$main_rpm" | grep -q '^libQt5Network\.so\.5'; then
     fail "netvfs does not require libQt5Network.so.5"
 fi
 
+languages=$(ls translations/netvfs-*.ts | wc -l)
+shipped_languages=$(rpm -qpl "$main_rpm" | grep -c '^/usr/share/translations/netvfs-.*\.qm$' || true)
+if [ "$languages" -eq 0 ] || [ "$shipped_languages" -ne "$languages" ]; then
+    fail "netvfs ships $shipped_languages language catalogues, not $languages"
+fi
+
 extract() {
     package_file=$1
     destination=$2

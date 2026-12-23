@@ -171,8 +171,8 @@ AccountCredentialsAgent {
 
     function _setupFailed(text) {
         root.credentialsUpdateError(text)
-        //% "The sign-in details could not be saved"
-        _busyPage.showError(qsTrId("settings-accounts-netvfs-he-update_failed"), text, "")
+        //% "Could not update account"
+        _busyPage.showError(qsTrId("settings-accounts-netvfs-he-update_failed"), text)
     }
 
     function _probeFailed() {
@@ -183,17 +183,16 @@ AccountCredentialsAgent {
             _askCredentials()
             return
         }
-        //% "Checking the server failed"
-        _busyPage.showError(qsTrId("settings-accounts-netvfs-he-check_failed"), _probe.errorText,
-                            _probe.errorDetail)
+        //% "Could not update account"
+        _busyPage.showError(qsTrId("settings-accounts-netvfs-he-check_failed"), _probe.errorText)
     }
 
     function _verifyText() {
         if (_service === "backup") {
-            //% "Signing in and checking the backups folder"
+            //% "Signing in..."
             return qsTrId("settings-accounts-netvfs-la-verifying")
         }
-        //% "Signing in and checking the start folder"
+        //% "Signing in..."
         return qsTrId("settings-accounts-netvfs-la-verifying_files")
     }
 
@@ -211,7 +210,7 @@ AccountCredentialsAgent {
     initialPage: ProbeBusyPage {
         id: startPage
 
-        //% "Contacting the server"
+        //% "Connecting to server..."
         busyDescription: qsTrId("settings-accounts-netvfs-la-identifying")
         onPageActivated: {
             root._busyPage = startPage
@@ -293,7 +292,7 @@ AccountCredentialsAgent {
         ProbeBusyPage {
             id: verifyPage
 
-            //% "Verifying credentials"
+            //% "Verifying credentials..."
             busyDescription: qsTrId("settings-accounts-netvfs-la-verifying_credentials")
             onPageActivated: root._startVerify(verifyPage)
             onEditRequested: root._goBack()

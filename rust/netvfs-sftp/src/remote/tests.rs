@@ -985,7 +985,91 @@ async fn rename_replacing_a_hard_link_of_the_same_file_leaves_one_name() {
 }
 
 #[tokio::test]
-async fn rename_replacing_without_posix_rename_removes_first() {
+async fn missing_or_inaccessible_source_leaves_the_target_in_place() {
+    let fake = Fake::new().with_extensions(&[]);
+    fake.file("/home/u/b", b"B");
+    fake.rule(Rule::new(FXP_LSTAT, Action::Status(FX_PERMISSION_DENIED, "no")).on("/home/u/private"));
+    let mut remote = fake.remote().await;
+    for (from, error) in [("gone", ErrorName::NotFound), ("private", ErrorName::PermissionDenied)] {
+        let r = remote.rename(from.as_bytes(), b"b", RenameMode::Replace, &cancel()).await;
+        assert_eq!(r.unwrap_err().name, error);
+        assert_eq!(fake.data("/home/u/b"), Some(b"B".to_vec()));
+    }
+    assert!(fake.requests(FXP_RENAME).is_empty());
+    assert!(fake.requests(FXP_REMOVE).is_empty());
+}
+
+#[tokio::test]
+async fn refused_replacement_restores_the_original_and_skips_occupied_backup_names() {
+    let fake = Fake::new().with_extensions(&[]);
+    fake.file("/home/u/a", b"A");
+    fake.file("/home/u/b", b"B");
+    fake.file("/home/u/.netvfs-replaced-0", b"unrelated");
+    fake.rule(Rule::new(FXP_RENAME, Action::Status(FX_PERMISSION_DENIED, "no")).on("/home/u/a"));
+    let mut remote = fake.remote().await;
+    let r = remote.rename(b"a", b"b", RenameMode::Replace, &cancel()).await;
+    assert_eq!(r.unwrap_err().name, ErrorName::PermissionDenied);
+    assert_eq!(fake.data("/home/u/a"), Some(b"A".to_vec()));
+    assert_eq!(fake.data("/home/u/b"), Some(b"B".to_vec()));
+    assert_eq!(fake.data("/home/u/.netvfs-replaced-0"), Some(b"unrelated".to_vec()));
+    assert_eq!(fake.node("/home/u/.netvfs-replaced-1"), None);
+    assert!(fake.requests(FXP_REMOVE).is_empty());
+}
+
+#[tokio::test]
+async fn a_backup_name_that_cannot_be_looked_up_leaves_both_files_in_place() {
+    let fake = Fake::new().with_extensions(&[]);
+    fake.file("/home/u/a", b"A");
+    fake.file("/home/u/b", b"B");
+    fake.rule(
+        Rule::new(FXP_LSTAT, Action::Status(FX_PERMISSION_DENIED, "no")).on("/home/u/.netvfs-replaced-0"),
+    );
+    let mut remote = fake.remote().await;
+    let r = remote.rename(b"a", b"b", RenameMode::Replace, &cancel()).await;
+    assert_eq!(r.unwrap_err().name, ErrorName::PermissionDenied);
+    assert_eq!(fake.data("/home/u/a"), Some(b"A".to_vec()));
+    assert_eq!(fake.data("/home/u/b"), Some(b"B".to_vec()));
+    assert!(fake.requests(FXP_RENAME).is_empty());
+    assert!(fake.requests(FXP_REMOVE).is_empty());
+}
+
+#[tokio::test]
+async fn failed_restore_reports_where_the_old_file_is() {
+    let fake = Fake::new().with_extensions(&[]);
+    fake.file("/home/u/a", b"A");
+    fake.file("/home/u/b", b"B");
+    for path in ["/home/u/a", "/home/u/.netvfs-replaced-0"] {
+        fake.rule(Rule::new(FXP_RENAME, Action::Status(FX_PERMISSION_DENIED, "no")).on(path));
+    }
+    let mut remote = fake.remote().await;
+    let r = remote.rename(b"a", b"b", RenameMode::Replace, &cancel()).await;
+    let error = r.unwrap_err();
+    assert_eq!(error.name, ErrorName::PermissionDenied);
+    assert!(error.message.contains("/home/u/.netvfs-replaced-0"));
+    assert_eq!(fake.data("/home/u/.netvfs-replaced-0"), Some(b"B".to_vec()));
+    assert_eq!(fake.data("/home/u/a"), Some(b"A".to_vec()));
+}
+
+#[tokio::test]
+async fn absent_size_copies_to_eof_without_truncating_the_result() {
+    for mode in [RenameMode::NoReplace, RenameMode::Replace] {
+        let fake = Fake::new();
+        fake.file("/home/u/src", b"payload");
+        if mode == RenameMode::Replace {
+            fake.file("/home/u/dst", b"old");
+        }
+        let attrs = crate::fake::encode_attrs(&Attrs { permissions: Some(0o100_644), ..Attrs::default() });
+        fake.rule(Rule::new(FXP_STAT, Action::Reply(FXP_ATTRS, attrs)).on("/home/u/src"));
+        let mut remote = fake.remote().await;
+        remote.copy(b"src", b"dst", false, mode, &cancel()).await.unwrap();
+        assert_eq!(fake.data("/home/u/dst"), Some(b"payload".to_vec()));
+        assert!(fake.requests(FXP_SETSTAT).is_empty());
+        no_open_handles(&fake).await;
+    }
+}
+
+#[tokio::test]
+async fn rename_replacing_without_posix_rename_keeps_the_old_file_until_commit() {
     let fake = Fake::new().with_extensions(&[]);
     fake.file("/home/u/a", b"A");
     fake.file("/home/u/b", b"B");
@@ -993,17 +1077,18 @@ async fn rename_replacing_without_posix_rename_removes_first() {
     let c = cancel();
     remote.rename(b"a", b"b", RenameMode::Replace, &c).await.unwrap();
     assert_eq!((fake.data("/home/u/a"), fake.data("/home/u/b")), (None, Some(b"A".to_vec())));
-    assert_eq!(fake.kinds()[1..], ["LSTAT", "REMOVE", "RENAME"]);
+    assert_eq!(fake.kinds()[1..], ["LSTAT", "LSTAT", "LSTAT", "RENAME", "RENAME", "REMOVE"]);
     fake.take_log();
     remote.rename(b"b", b"c", RenameMode::Replace, &c).await.unwrap();
     assert_eq!(fake.kinds(), ["LSTAT", "RENAME"]);
     fake.file("/home/u/d", b"D");
-    fake.rule(Rule::new(FXP_REMOVE, Action::Status(FX_PERMISSION_DENIED, "no")).once());
+    fake.rule(Rule::new(FXP_RENAME, Action::Status(FX_PERMISSION_DENIED, "no")).once());
     assert_eq!(
         err(remote.rename(b"c", b"d", RenameMode::Replace, &c).await),
-        named(ErrorName::PermissionDenied, "/home/u/d: permission denied")
+        named(ErrorName::PermissionDenied, "/home/u/d to /home/u/.netvfs-replaced-0: permission denied")
     );
     assert_eq!(fake.data("/home/u/c"), Some(b"A".to_vec()));
+    assert_eq!(fake.data("/home/u/d"), Some(b"D".to_vec()));
 }
 
 #[tokio::test]
@@ -1546,7 +1631,7 @@ async fn a_replacing_copy_that_fails_at_any_step_keeps_the_old_file_and_no_tempo
 }
 
 #[tokio::test]
-async fn a_replacing_copy_without_posix_rename_removes_the_old_file_then_renames() {
+async fn a_replacing_copy_without_posix_rename_removes_only_the_backup() {
     let fake = Fake::new().with_extensions(&[("copy-data", "1")]);
     fake.file("/home/u/src", b"new");
     fake.file("/home/u/dst", b"old and longer");
@@ -1554,9 +1639,9 @@ async fn a_replacing_copy_without_posix_rename_removes_the_old_file_then_renames
     remote.copy(b"src", b"dst", false, RenameMode::Replace, &cancel()).await.unwrap();
     assert_eq!(fake.data("/home/u/dst"), Some(b"new".to_vec()));
     assert_eq!(fake.node("/home/u/dst.partial"), None);
-    assert_eq!(fake.requests(FXP_REMOVE)[0].strings, [b"/home/u/dst".to_vec()]);
+    assert_eq!(fake.requests(FXP_REMOVE)[0].strings, [b"/home/u/.netvfs-replaced-0".to_vec()]);
     assert_eq!(
-        fake.requests(FXP_RENAME)[0].strings,
+        fake.requests(FXP_RENAME)[1].strings,
         [b"/home/u/dst.partial".to_vec(), b"/home/u/dst".to_vec()]
     );
 }

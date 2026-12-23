@@ -25,6 +25,8 @@ pub trait Prompter {
 
 /// `NetVfs::Progress` of a transfer.
 pub trait Progress {
+    /// From here a file at the upload's destination counts as its own, even if no byte arrives.
+    fn upload_opened(&mut self) {}
     /// Bytes moved so far, of `total` when known.
     fn update(&mut self, done: u64, total: Option<u64>);
     /// Whether the caller wants the transfer to stop (it then ends with

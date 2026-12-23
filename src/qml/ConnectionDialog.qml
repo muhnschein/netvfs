@@ -391,7 +391,7 @@ Dialog {
                 wrapMode: Text.Wrap
                 font.pixelSize: Theme.fontSizeExtraSmall
                 color: Theme.errorColor
-                //% "Choose at least one use for this account."
+                //% "At least one service must be enabled"
                 text: qsTrId("settings-accounts-netvfs-la-no_service")
             }
 

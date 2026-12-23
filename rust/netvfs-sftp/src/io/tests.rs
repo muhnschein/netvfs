@@ -33,11 +33,16 @@ async fn no_more_requests_come() {
 
 #[derive(Debug, Default)]
 struct Recorder {
+    opened: bool,
     updates: Vec<(u64, Option<u64>)>,
     stop_after: Option<usize>,
 }
 
 impl Progress for Recorder {
+    fn upload_opened(&mut self) {
+        self.opened = true;
+    }
+
     fn update(&mut self, done: u64, total: Option<u64>) {
         self.updates.push((done, total));
     }
@@ -357,6 +362,7 @@ async fn upload_is_canceled() {
         .await
         .unwrap_err();
     assert_eq!(e.name, ErrorName::Canceled);
+    assert!(progress.opened);
     assert_eq!(progress.updates.len(), 2);
     eventually(|| fake.open_handles() == 0).await;
     let c = cancel();
@@ -364,6 +370,7 @@ async fn upload_is_canceled() {
     let mut progress = Recorder::default();
     let e = up.run(b"/home/u/g", &create_new(), &mut Bytes::new(b"x"), &mut progress, &c).await.unwrap_err();
     assert_eq!(e.name, ErrorName::Canceled);
+    assert!(!progress.opened);
     assert_eq!(fake.node("/home/u/g"), None);
 }
 

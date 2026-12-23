@@ -79,8 +79,8 @@ AccountCreationAgent {
             _busyPage.showBusy(_verifyText())
             _startVerify(_busyPage)
         } else {
-            //% "The server's identity could not be checked."
-            _busyPage.showError(_errorHeading(), qsTrId("settings-accounts-netvfs-la-identity_unexpected"), "")
+            //% "Could not verify the server"
+            _busyPage.showError(_errorHeading(), qsTrId("settings-accounts-netvfs-la-identity_unexpected"))
         }
     }
 
@@ -105,7 +105,7 @@ AccountCreationAgent {
         if (!_onBusyPage()) {
             return
         }
-        //% "Adding the account"
+        //% "Creating account..."
         _busyPage.showBusy(qsTrId("settings-accounts-netvfs-la-creating_account"))
         _setup.create(_params, _secret(), {
                           "backup": _backup,
@@ -125,31 +125,31 @@ AccountCreationAgent {
 
     function _setupFailed(text) {
         root.accountCreationError(text)
-        //% "The account could not be added"
-        _busyPage.showError(qsTrId("settings-accounts-netvfs-he-setup_failed"), text, "")
+        //% "Could not add account"
+        _busyPage.showError(qsTrId("settings-accounts-netvfs-he-setup_failed"), text)
     }
 
     function _probeFailed() {
         if (!_onBusyPage()) {
             return
         }
-        _busyPage.showError(_errorHeading(), _probe.errorText, _probe.errorDetail)
+        _busyPage.showError(_errorHeading(), _probe.errorText)
     }
 
     function _errorHeading() {
         return _verifying
-                ? //% "Signing in failed"
+                ? //% "Could not sign in"
                   qsTrId("settings-accounts-netvfs-he-verify_failed")
-                : //% "Connecting failed"
+                : //% "Could not connect"
                   qsTrId("settings-accounts-netvfs-he-identify_failed")
     }
 
     function _verifyText() {
         if (_backup) {
-            //% "Signing in and checking the backups folder"
+            //% "Signing in..."
             return qsTrId("settings-accounts-netvfs-la-verifying")
         }
-        //% "Signing in and checking the start folder"
+        //% "Signing in..."
         return qsTrId("settings-accounts-netvfs-la-verifying_files")
     }
 
@@ -177,7 +177,7 @@ AccountCreationAgent {
         ProbeBusyPage {
             id: identifyPage
 
-            //% "Contacting the server"
+            //% "Connecting to server..."
             busyDescription: qsTrId("settings-accounts-netvfs-la-identifying")
             onPageActivated: root._startIdentify(identifyPage)
             onEditRequested: root._goBack()

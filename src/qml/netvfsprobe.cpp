@@ -266,7 +266,7 @@ void NetVfsProbe::finishVerify(const ProbeOutcome &outcome, Service service)
 
 void NetVfsProbe::fail(Error error, const QString &text, const QString &detail)
 {
-    qCDebug(lcNetVfsUi) << "Probe failed:" << errorName(error) << detail;
+    qCWarning(lcNetVfsUi) << "Probe failed:" << errorName(error) << detail;
     m_error = error;
     m_errorText = text;
     m_errorDetail = detail;

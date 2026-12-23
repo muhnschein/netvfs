@@ -133,6 +133,7 @@ void SshKeyTool::finishKeyJob(const Result &result, const SshKeyMaterial &materi
 
 void SshKeyTool::setFailed(const QString &text, const QString &detail)
 {
+    qCWarning(lcNetVfsUi) << "SSH key action failed:" << detail;
     m_state = State::Failed;
     m_errorText = text;
     m_errorDetail = detail;
