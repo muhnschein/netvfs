@@ -210,13 +210,14 @@ private slots:
         NetVfsProbe probe;
         QSignalSpy failed(&probe, &NetVfsProbe::failed);
         QSignalSpy identified(&probe, &NetVfsProbe::identified);
+        QTest::ignoreMessage(QtWarningMsg, QRegularExpression(QStringLiteral("^Probe failed: .*no route to host")));
         probe.identify(params());
         QTRY_COMPARE(failed.count(), 1);
         QCOMPARE(identified.count(), 0);
         QCOMPARE(probe.state(), NetVfsProbe::State::Failed);
         QCOMPARE(probe.error(), NetVfsProbe::ErrorCode::NetworkUnreachable);
         QCOMPARE(probe.errorText(),
-                 QStringLiteral("Cannot reach the server. Check the server name, the port and the network connection."));
+                 QStringLiteral("Could not connect to server. Check the server address, port and network connection."));
         QCOMPARE(probe.errorDetail(), QStringLiteral("no route to host"));
         QCOMPARE(probe.identityStatus(), NetVfsProbe::IdentityStatus::IdentityNotChecked);
     }
@@ -229,7 +230,7 @@ private slots:
         QCOMPARE(failed.count(), 1);
         QCOMPARE(probe.state(), NetVfsProbe::State::Failed);
         QCOMPARE(probe.error(), NetVfsProbe::ErrorCode::Unsupported);
-        QCOMPARE(probe.errorText(), QStringLiteral("Support for this kind of server is not installed on this device."));
+        QCOMPARE(probe.errorText(), QStringLiteral("Support for this server type is not installed"));
         probe.verify(params(QString(), QStringLiteral("nope")), credentials(QStringLiteral("secret")), QString());
         QCOMPARE(failed.count(), 2);
     }
@@ -303,11 +304,11 @@ private slots:
         QTest::addColumn<int>("error");
         QTest::addColumn<QString>("text");
         QTest::newRow("wrong secret") << "wrong" << QString() << int(NetVfsProbe::ErrorCode::AuthFailed)
-                                      << "The server refused the sign-in. Check the user name and the sign-in details.";
+                                      << "Could not sign in. Check your username and password or key.";
         QTest::newRow("no permission") << "secret" << "makeDir" << int(NetVfsProbe::ErrorCode::PermissionDenied)
-                                       << "The server does not allow writing to the backups folder.";
+                                       << "No permission to save to the backup folder";
         QTest::newRow("upload fails") << "secret" << "upload" << int(NetVfsProbe::ErrorCode::PermissionDenied)
-                                      << "The server does not allow writing to the backups folder.";
+                                      << "No permission to save to the backup folder";
     }
 
     void verifyErrors()
@@ -495,7 +496,7 @@ private slots:
         QTRY_COMPARE(failed.count(), 1);
         QCOMPARE(probe.error(), NetVfsProbe::ErrorCode::AuthFailed);
         QCOMPARE(probe.errorText(),
-                 QStringLiteral("The sign-in details stored for this account could not be read. Update them."));
+                 QStringLiteral("Could not read the saved credentials. Update sign-in credentials."));
         QCOMPARE(probe.errorDetail(), QStringLiteral("no identity"));
         QVERIFY(serverLog().isEmpty());
     }
@@ -547,9 +548,9 @@ private slots:
         QTest::addColumn<int>("error");
         QTest::addColumn<QString>("text");
         QTest::newRow("missing") << "nope" << int(NetVfsProbe::ErrorCode::NotFound)
-                                 << "The start folder was not found on the server.";
+                                 << "Start folder not found";
         QTest::newRow("file") << "file.txt" << int(Error::NotADirectory)
-                              << "The start folder on the server is not a folder.";
+                              << "Start folder is a file, not a folder";
         QTest::newRow("dots") << "a/../b" << -1 << QString();
     }
 
@@ -582,7 +583,7 @@ private slots:
         probe.verify(guest, credentials(QStringLiteral("secret")), QStringLiteral("b"), QStringLiteral("backup"));
         QTRY_COMPARE(failed.count(), 1);
         QCOMPARE(probe.error(), NetVfsProbe::ErrorCode::SecurityPolicy);
-        QVERIFY(probe.errorText().startsWith(QStringLiteral("These settings cannot be used for backups.")));
+        QVERIFY(probe.errorText().startsWith(QStringLiteral("Backup requires an encrypted connection")));
         QVERIFY(serverLog().isEmpty());
 
         probe.verify(guest, credentials(QStringLiteral("secret")), QString(), QStringLiteral("files"));
@@ -662,7 +663,7 @@ private slots:
         probe.verifyAccount(accountId);
         QTRY_COMPARE(failed.count(), 1);
         QCOMPARE(probe.error(), NetVfsProbe::ErrorCode::SecurityPolicy);
-        QVERIFY(probe.errorText().startsWith(QStringLiteral("These settings cannot be used for backups.")));
+        QVERIFY(probe.errorText().startsWith(QStringLiteral("Backup requires an encrypted connection")));
         QVERIFY(serverLog().isEmpty());
     }
 

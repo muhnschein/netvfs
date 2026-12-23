@@ -460,7 +460,7 @@ private slots:
         QCOMPARE(d.secretKind(p, values), QStringLiteral("none"));
         QVERIFY(!d.isValid(p, values, services(false, true)));
         QCOMPARE(d.problem(p, field(d.descriptor(p), QStringLiteral("allow_insecure")), values, QStringList()),
-                 QStringLiteral("Confirm that you accept the risk to continue."));
+                 QStringLiteral("Accept the risk to continue"));
         values.insert(QStringLiteral("allow_insecure"), true);
         QVERIFY(d.isValid(p, values, services(false, true)));
         const QVariantMap params = d.makeParams(p, values, QVariantMap());
@@ -482,10 +482,10 @@ private slots:
             shown << row.toMap().value(QStringLiteral("value")).toString();
         }
         QVERIFY(labels.contains(QStringLiteral("Connection security")));
-        QVERIFY(shown.contains(QStringLiteral("Guest, without signing in")));
+        QVERIFY(shown.contains(QStringLiteral("Guest (no password)")));
         QVERIFY(shown.contains(QStringLiteral("Yes")));
         QVERIFY(shown.contains(QStringLiteral("nas")));
-        QVERIFY(!labels.contains(QStringLiteral("User name")));
+        QVERIFY(!labels.contains(QStringLiteral("Username")));
     }
 
     void consumers()

@@ -205,7 +205,7 @@ private slots:
         QVERIFY(label.hasMatch());
         QVERIFY(description.hasMatch());
         QVERIFY2(label.captured(1).size() <= 20, qPrintable(label.captured(1)));
-        QVERIFY2(description.captured(1).contains(QStringLiteral("not stored")), qPrintable(description.captured(1)));
+        QVERIFY2(description.captured(1).contains(QStringLiteral("not saved")), qPrintable(description.captured(1)));
         QVERIFY(body.contains(QStringLiteral("placeholderText: label")));
     }
 
@@ -220,6 +220,40 @@ private slots:
         QVERIFY2(match.captured(2).contains(QStringLiteral("[\"name\"]")), qPrintable(match.captured(2)));
         QVERIFY(code.contains(QStringLiteral("_storedName = account.displayName")));
         QVERIFY(code.contains(QStringLiteral("_storedName = name")));
+    }
+
+    void consentTitleWrapsInLongLanguages()
+    {
+        const QString code = codeOf(SourceDir + QStringLiteral("/src/qml/NetVfsConsentPage.qml"));
+        static const QRegularExpression header(
+                    QStringLiteral("PageHeader\\s*\\{\\s*title: qsTrId\\(\"settings-accounts-netvfs-he-consent_page\"\\)\\s*wrapMode: Text.Wrap\\s*\\}"));
+        QVERIFY(header.match(code).hasMatch());
+    }
+
+    void failurePagesShowOnlyTranslatedText()
+    {
+        for (const QString &file : QDir(SourceDir + QStringLiteral("/src/qml")).entryList({ QStringLiteral("*.qml") })) {
+            const QString code = codeOf(SourceDir + QStringLiteral("/src/qml/") + file);
+            QVERIFY2(!code.contains(QStringLiteral("errorDetail")), qPrintable(file));
+            QVERIFY2(!code.contains(QStringLiteral("infoExtraDescription")), qPrintable(file));
+        }
+        QVERIFY(codeOf(SourceDir + QStringLiteral("/src/qml/ProbeBusyPage.qml"))
+                .contains(QStringLiteral("function showError(heading, text) {")));
+    }
+
+    void pagesAssignOnlyDeclaredProperties()
+    {
+        static const QRegularExpression assignment(QStringLiteral("^\\s*(_\\w+) = "), QRegularExpression::MultilineOption);
+        int assignments = 0;
+        for (const QString &file : QDir(SourceDir + QStringLiteral("/src/qml")).entryList({ QStringLiteral("*.qml") })) {
+            const QString code = codeOf(SourceDir + QStringLiteral("/src/qml/") + file);
+            for (auto it = assignment.globalMatch(code); it.hasNext(); ++assignments) {
+                const QString name = it.next().captured(1);
+                const QRegularExpression declaration(QStringLiteral("property \\w+ ") + name + QStringLiteral("\\b"));
+                QVERIFY2(declaration.match(code).hasMatch(), qPrintable(file + QStringLiteral(": ") + name));
+            }
+        }
+        QVERIFY(assignments > 0);
     }
 
     void finishPageOffersAppsOnlyWithFiles()

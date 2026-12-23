@@ -86,10 +86,10 @@ private slots:
     {
         QTest::addColumn<QString>("host");
         QTest::addColumn<QString>("problem");
-        const QString invalid = QStringLiteral("This is not a valid server name or IP address.");
-        QTest::newRow("empty") << "  " << "Enter the server name or IP address.";
-        QTest::newRow("url") << "sftp://nas" << "Enter only the server name, without a prefix such as sftp:// or smb://.";
-        QTest::newRow("user") << "bob@nas" << "Enter the user name in its own field.";
+        const QString invalid = QStringLiteral("Server address is not valid");
+        QTest::newRow("empty") << "  " << "Server address is required";
+        QTest::newRow("url") << "sftp://nas" << "Enter the address without sftp:// or smb://";
+        QTest::newRow("user") << "bob@nas" << "Enter the username in its own field";
         QTest::newRow("name") << "nas.example.org" << "";
         QTest::newRow("trailing dot") << "nas.example.org." << "";
         QTest::newRow("short") << "nas" << "";
@@ -142,26 +142,26 @@ private slots:
         QFETCH(int, value);
         QCOMPARE(input.portProblem(port).isEmpty(), ok);
         if (!ok)
-            QCOMPARE(input.portProblem(port), QStringLiteral("The port must be a number from 1 to 65535."));
+            QCOMPARE(input.portProblem(port), QStringLiteral("Port must be between 1 and 65535"));
         QCOMPARE(input.portValue(port), value);
     }
 
     void userName()
     {
-        QCOMPARE(input.userNameProblem(QStringLiteral(" ")), QStringLiteral("Enter the user name."));
+        QCOMPARE(input.userNameProblem(QStringLiteral(" ")), QStringLiteral("Username is required"));
         QCOMPARE(input.userNameProblem(QStringLiteral("alice")), QString());
         QCOMPARE(input.userNameProblem(QStringLiteral("WORKGROUP\\alice")), QString());
         QCOMPARE(input.userNameProblem(QStringLiteral("ali\tce")),
-                 QStringLiteral("The user name contains characters that are not allowed."));
+                 QStringLiteral("Username contains invalid characters"));
     }
 
     void share_data()
     {
         QTest::addColumn<QString>("share");
         QTest::addColumn<QString>("problem");
-        const QString invalid = QStringLiteral("This is not a valid share name.");
-        const QString path = QStringLiteral("Enter only the share name. Put folders inside the share into the backups folder.");
-        QTest::newRow("empty") << "" << "Enter the name of the share.";
+        const QString invalid = QStringLiteral("Share name is not valid");
+        const QString path = QStringLiteral("Enter only the share name, without folders");
+        QTest::newRow("empty") << "" << "Share is required";
         QTest::newRow("ok") << "backup" << "";
         QTest::newRow("dollar") << "backup$" << "";
         QTest::newRow("slash") << "backup/sub" << path;
@@ -185,8 +185,8 @@ private slots:
         QTest::addColumn<QString>("path");
         QTest::addColumn<QString>("problem");
         QTest::addColumn<QString>("clean");
-        const QString dots = QStringLiteral("Folder names \".\" and \"..\" are not allowed.");
-        QTest::newRow("empty") << "sftp" << " " << "Enter the folder for backups." << "";
+        const QString dots = QStringLiteral("\".\" and \"..\" cannot be used as folder names");
+        QTest::newRow("empty") << "sftp" << " " << "Backup folder is required" << "";
         QTest::newRow("default") << "sftp" << "Sailfish OS/Backups" << "" << "Sailfish OS/Backups";
         QTest::newRow("absolute sftp") << "sftp" << "/srv//backup/" << "" << "/srv/backup";
         QTest::newRow("absolute smb") << "smb" << "/srv//backup/" << "" << "srv/backup";
@@ -195,17 +195,16 @@ private slots:
         QTest::newRow("dot") << "smb" << "./b" << dots << "";
         QTest::newRow("colon sftp") << "sftp" << "a:b" << "" << "a:b";
         QTest::newRow("colon smb") << "smb" << "x/a:b"
-                                   << "\"a:b\" cannot be used as a folder name on an SMB server: names must not "
-                                      "contain \\ : * ? \" < > | or end in a space or a dot." << "x/a:b";
+                                   << "\"a:b\" is not a valid folder name. Names cannot contain \\ : * ? \" < > | "
+                                      "or end in a space or dot." << "x/a:b";
         QTest::newRow("trailing space smb") << "smb" << "a /b"
-                                            << "\"a \" cannot be used as a folder name on an SMB server: names must not "
-                                               "contain \\ : * ? \" < > | or end in a space or a dot." << "a /b";
+                                            << "\"a \" is not a valid folder name. Names cannot contain \\ : * ? \" < > | "
+                                               "or end in a space or dot." << "a /b";
         QTest::newRow("trailing dot smb") << "smb" << "a./b"
-                                          << "\"a.\" cannot be used as a folder name on an SMB server: names must not "
-                                             "contain \\ : * ? \" < > | or end in a space or a dot." << "a./b";
-        QTest::newRow("question smb") << "smb" << "why?" << "\"why?\" cannot be used as a folder name on an SMB "
-                                                            "server: names must not contain \\ : * ? \" < > | or end "
-                                                            "in a space or a dot." << "why?";
+                                          << "\"a.\" is not a valid folder name. Names cannot contain \\ : * ? \" < > | "
+                                             "or end in a space or dot." << "a./b";
+        QTest::newRow("question smb") << "smb" << "why?" << "\"why?\" is not a valid folder name. Names cannot "
+                                                            "contain \\ : * ? \" < > | or end in a space or dot." << "why?";
     }
 
     void backupsPath()
@@ -382,14 +381,13 @@ private slots:
         configuration.insert(QStringLiteral("CredentialsNeedUpdate"), true);
         QCOMPARE(helpers.attentionState(configuration), QStringLiteral("credentials-missing"));
         QCOMPARE(helpers.attentionText(QStringLiteral("credentials-missing")),
-                 QStringLiteral("The sign-in details for this account are missing, for example after restoring the "
-                                "device. Enter them again to continue backing up."));
+                 QStringLiteral("Sign-in credentials are missing. Sign in again to continue backing up."));
         configuration.insert(QStringLiteral("netvfs/attention"), QStringLiteral("auth-failed"));
         QCOMPARE(helpers.attentionState(configuration), QStringLiteral("auth-failed"));
-        QVERIFY(helpers.attentionText(QStringLiteral("auth-failed")).startsWith(QStringLiteral("The server refused")));
+        QVERIFY(helpers.attentionText(QStringLiteral("auth-failed")).startsWith(QStringLiteral("Could not sign in")));
         configuration.insert(QStringLiteral("netvfs/attention"), QStringLiteral("server-identity-changed"));
         QCOMPARE(helpers.attentionState(configuration), QStringLiteral("server-identity-changed"));
-        QVERIFY(helpers.attentionText(QStringLiteral("server-identity-changed")).contains(QStringLiteral("identity")));
+        QVERIFY(helpers.attentionText(QStringLiteral("server-identity-changed")).contains(QStringLiteral("key or certificate has changed")));
         configuration.insert(QStringLiteral("CredentialsNeedUpdate"), false);
         configuration.insert(QStringLiteral("netvfs/attention"), QStringLiteral("unknown"));
         QCOMPARE(helpers.attentionState(configuration), QString());
@@ -481,13 +479,13 @@ private slots:
         QFETCH(QString, algorithm);
         QFETCH(QString, file);
         QCOMPARE(helpers.hostKeyHint(algorithm),
-                 QStringLiteral("To compare, run this command on the server: ssh-keygen -lf /etc/ssh/") + file);
+                 QStringLiteral("To see the fingerprint, run this on the server: ssh-keygen -lf /etc/ssh/") + file);
     }
 
     void certificateHint()
     {
         QCOMPARE(helpers.hostKeyHint(QStringLiteral("tls-spki-sha256")),
-                 QStringLiteral("To compare, run this command with the server's certificate: openssl x509 -in cert.pem "
+                 QStringLiteral("To see the fingerprint, run this on the server certificate: openssl x509 -in cert.pem "
                                 "-pubkey -noout | openssl pkey -pubin -outform der | openssl dgst -sha256 -binary | base64"));
     }
 
@@ -513,7 +511,7 @@ private slots:
 
     void labels()
     {
-        QCOMPARE(helpers.authModeText(QStringLiteral("interactive")), QStringLiteral("Asked each time"));
+        QCOMPARE(helpers.authModeText(QStringLiteral("interactive")), QStringLiteral("Ask every time"));
         QCOMPARE(helpers.authModeText(QStringLiteral("publickey")), QStringLiteral("SSH key"));
         QCOMPARE(helpers.authModeText(QStringLiteral("password")), QStringLiteral("Password"));
         QCOMPARE(helpers.authModeText(QString()), QStringLiteral("Password"));
@@ -532,37 +530,36 @@ private slots:
         QCOMPARE(texts.size(), last);
         QCOMPARE(NetVfsUi::userErrorText(Error::None), QString());
         QCOMPARE(NetVfsUi::userErrorText(Error::AuthFailed),
-                 QStringLiteral("The server refused the sign-in. Check the user name and the sign-in details."));
+                 QStringLiteral("Could not sign in. Check your username and password or key."));
         QCOMPARE(NetVfsUi::userErrorText(Error::NetworkUnreachable),
-                 QStringLiteral("Cannot reach the server. Check the server name, the port and the network connection."));
-        QCOMPARE(NetVfsUi::backendMissingText(), QStringLiteral("Support for this kind of server is not installed on this device."));
+                 QStringLiteral("Could not connect to server. Check the server address, port and network connection."));
+        QCOMPARE(NetVfsUi::backendMissingText(), QStringLiteral("Support for this server type is not installed"));
     }
 
     void activityTexts()
     {
         using NetVfsUi::Activity;
         QCOMPARE(NetVfsUi::userErrorText(Error::AuthFailed, Activity::StoredSecret),
-                 QStringLiteral("The sign-in details stored for this account could not be read. Update them."));
+                 QStringLiteral("Could not read the saved credentials. Update sign-in credentials."));
         QCOMPARE(NetVfsUi::userErrorText(Error::AuthFailed, Activity::InstallKey),
-                 QStringLiteral("The server did not accept the password, so the key could not be installed."));
+                 QStringLiteral("Incorrect password. The key was not installed."));
         QCOMPARE(NetVfsUi::userErrorText(Error::Unsupported, Activity::KeyFile),
-                 QStringLiteral("This key type is not supported. Use an Ed25519 or ECDSA key without a certificate, "
-                                "or generate a new key."));
-        QCOMPARE(NetVfsUi::userErrorText(Error::AuthFailed, Activity::KeyFile), QStringLiteral("The passphrase is not correct."));
+                 QStringLiteral("This key type is not supported. Use an Ed25519 or ECDSA key, or create a new one."));
+        QCOMPARE(NetVfsUi::userErrorText(Error::AuthFailed, Activity::KeyFile), QStringLiteral("Incorrect passphrase"));
         QCOMPARE(NetVfsUi::userErrorText(Error::NotFound, Activity::KeyFile),
-                 QStringLiteral("The file could not be read as a private key."));
+                 QStringLiteral("This file is not a valid private key"));
         QCOMPARE(NetVfsUi::userErrorText(Error::Timeout, Activity::StoredSecret), NetVfsUi::userErrorText(Error::Timeout));
         QCOMPARE(NetVfsUi::userErrorText(Error::NotFound, Activity::InstallKey), NetVfsUi::userErrorText(Error::NotFound));
         QCOMPARE(NetVfsUi::userErrorText(Error::None, Activity::KeyFile), QString());
         QCOMPARE(NetVfsUi::userErrorText(Error::PermissionDenied, Activity::Browse),
-                 QStringLiteral("The server does not allow reading the start folder."));
+                 QStringLiteral("No permission to access the start folder"));
         QCOMPARE(NetVfsUi::userErrorText(Error::NotFound, Activity::Browse),
-                 QStringLiteral("The start folder was not found on the server."));
+                 QStringLiteral("Start folder not found"));
         QCOMPARE(NetVfsUi::userErrorText(Error::NotADirectory, Activity::Browse),
-                 QStringLiteral("The start folder on the server is not a folder."));
+                 QStringLiteral("Start folder is a file, not a folder"));
         QCOMPARE(NetVfsUi::userErrorText(Error::Timeout, Activity::Browse), NetVfsUi::userErrorText(Error::Timeout));
         QVERIFY(NetVfsUi::userErrorText(Error::SecurityPolicy, Activity::ServicePolicy).startsWith(
-                    QStringLiteral("These settings cannot be used for backups.")));
+                    QStringLiteral("Backup requires an encrypted connection")));
         QCOMPARE(NetVfsUi::userErrorText(Error::AuthFailed, Activity::ServicePolicy),
                  NetVfsUi::userErrorText(Error::AuthFailed));
     }

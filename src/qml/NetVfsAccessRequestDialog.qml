@@ -44,12 +44,12 @@ Dialog {
                     return column.askedText(access.asked)
                 }
                 return access.count === 1
-                        //% "New account since you last chose"
+                        //% "New account"
                         ? qsTrId("settings-accounts-netvfs-la-access_new_account")
-                        //% "New accounts since you last chose"
+                        //% "New accounts"
                         : qsTrId("settings-accounts-netvfs-la-access_new_accounts")
             }
-            //% "Choose what %1 may do on each account. It never sees passwords or keys. You can change this later in Settings › Accounts › Apps using network locations."
+            //% "Choose what %1 can access. It cannot see your passwords or keys. You can change this later in Settings | Accounts | App access."
             explanation: qsTrId("settings-accounts-netvfs-la-access_request").arg(access.displayName)
         }
 

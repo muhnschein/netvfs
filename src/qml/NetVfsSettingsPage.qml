@@ -24,7 +24,6 @@ Page {
     property string _storedName
     property string _testState
     property string _testText
-    property string _testDetail
     property bool _testOffersUpdate
 
     readonly property string _backupService: NetVfsHelpers.backupServiceName(provider)
@@ -172,7 +171,6 @@ Page {
         _testAfterSave = false
         _testState = ""
         _testText = ""
-        _testDetail = ""
         _testOffersUpdate = false
         _updating = true
         credentialsUpdater.pushCredentialsUpdatePage(agent.accountId)
@@ -194,7 +192,6 @@ Page {
         testReveal.cancel()
         _testState = "running"
         _testText = ""
-        _testDetail = ""
         _testOffersUpdate = false
         if (save(false)) {
             _testAfterSave = true
@@ -209,36 +206,31 @@ Page {
 
     function _identifiedForTest() {
         if (probe.identityStatus === NetVfsProbe.IdentityChanged) {
-            //% "The server presented a different key than the one stored for this account. Use Update sign-in details to check it."
-            _finishTest("failed", qsTrId("settings-accounts-netvfs-la-test_key_changed"), "", true)
+            //% "The server key has changed. Update sign-in credentials to check the new key."
+            _finishTest("failed", qsTrId("settings-accounts-netvfs-la-test_key_changed"), true)
             return
         }
         if (probe.identityStatus === NetVfsProbe.IdentityUnknown) {
-            //% "The server's identity has not been confirmed for this account. Use Update sign-in details to check it."
-            _finishTest("failed", qsTrId("settings-accounts-netvfs-la-test_identity_unknown"), "", true)
+            //% "The server key has not been checked. Update sign-in credentials to check it."
+            _finishTest("failed", qsTrId("settings-accounts-netvfs-la-test_identity_unknown"), true)
             return
         }
         probe.verifyAccount(agent.accountId, {}, _testService())
     }
 
     function _verifiedForTest() {
-        var text = probe.freeBytes >= 0
-                ? //% "The connection works. Free space on the server: %1"
-                  qsTrId("settings-accounts-netvfs-la-test_ok_space").arg(Format.formatFileSize(probe.freeBytes))
-                : //% "The connection works."
-                  qsTrId("settings-accounts-netvfs-la-test_ok")
-        _finishTest("ok", text, "", false)
+        //% "Connection works"
+        _finishTest("ok", qsTrId("settings-accounts-netvfs-la-test_ok"), false)
     }
 
     function _testFailed() {
         var offerUpdate = probe.error === NetVfsProbe.AuthFailed || probe.error === NetVfsProbe.ServerIdentityChanged
-        _finishTest("failed", probe.errorText, probe.errorDetail, offerUpdate)
+        _finishTest("failed", probe.errorText, offerUpdate)
     }
 
-    function _finishTest(state, text, detail, offerUpdate) {
+    function _finishTest(state, text, offerUpdate) {
         _testState = state
         _testText = text
-        _testDetail = detail
         _testOffersUpdate = offerUpdate
         testReveal.follow()
     }
@@ -314,7 +306,7 @@ Page {
             }
 
             MenuItem {
-                //% "Apps using network locations"
+                //% "App access"
                 text: qsTrId("settings-accounts-netvfs-me-consent_page")
                 onClicked: pageStack.push(consentComponent)
             }
@@ -350,7 +342,7 @@ Page {
 
                 Button {
                     anchors.horizontalCenter: parent.horizontalCenter
-                    //% "Update sign-in details"
+                    //% "Update sign-in credentials"
                     text: qsTrId("settings-accounts-netvfs-bt-update_credentials")
                     onClicked: page._updateCredentials()
                 }
@@ -389,7 +381,7 @@ Page {
 
                 visible: page._offersBackup && backupSwitch.checked
                 width: parent.width
-                //% "Backups folder"
+                //% "Backup folder"
                 label: qsTrId("settings-accounts-netvfs-la-backups_folder")
                 inputMethodHints: Qt.ImhNoPredictiveText
                 errorHighlight: page._folderProblem !== ""
@@ -457,7 +449,7 @@ Page {
                     Label {
                         anchors.verticalCenter: parent.verticalCenter
                         color: Theme.highlightColor
-                        //% "Testing the connection"
+                        //% "Testing connection..."
                         text: qsTrId("settings-accounts-netvfs-la-testing")
                     }
                 }
@@ -468,7 +460,7 @@ Page {
                     width: parent.width - 2 * x
                     wrapMode: Text.Wrap
                     color: page._testState === "ok" ? Theme.highlightColor : Theme.errorColor
-                    text: page._testText + (page._testDetail !== "" ? "\n" + page._testDetail : "")
+                    text: page._testText
                 }
 
                 Button {
