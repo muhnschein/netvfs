@@ -4,24 +4,24 @@
 <context>
     <name></name>
     <message id="settings-accounts-netvfs-la-access_asks_full">
-        <source>Asks for full access</source>
-        <translation>Küsib täielikku juurdepääsu</translation>
+        <source>Requests full access</source>
+        <translation>Soovib täielikku juurdepääsu</translation>
     </message>
     <message id="settings-accounts-netvfs-la-access_asks_read_add">
-        <source>Asks to read and add</source>
-        <translation>Küsib lugemis- ja lisamisõigust</translation>
+        <source>Requests access to read and add</source>
+        <translation>Soovib lugemis- ja lisamisõigust</translation>
     </message>
     <message id="settings-accounts-netvfs-la-access_asks_add">
-        <source>Asks to add only</source>
-        <translation>Küsib ainult lisamisõigust</translation>
+        <source>Requests access to add only</source>
+        <translation>Soovib ainult lisamisõigust</translation>
     </message>
     <message id="settings-accounts-netvfs-la-access_asks_read">
-        <source>Asks to read only</source>
-        <translation>Küsib ainult lugemisõigust</translation>
+        <source>Requests read-only access</source>
+        <translation>Soovib ainult lugemisõigust</translation>
     </message>
     <message id="settings-accounts-netvfs-la-access_save_failed">
-        <source>Could not save the change. The choices shown are the ones in effect.</source>
-        <translation>Muudatust ei saanud salvestada. Kuvatud valikud on need, mis kehtivad.</translation>
+        <source>Could not save the change</source>
+        <translation>Muudatuse salvestamine ei õnnestu</translation>
     </message>
     <message id="settings-accounts-netvfs-he-access_accounts">
         <source>Accounts</source>
@@ -32,8 +32,8 @@
         <translation>Uued kontod</translation>
     </message>
     <message id="settings-accounts-netvfs-la-access_level">
-        <source>Level</source>
-        <translation>Tase</translation>
+        <source>Access</source>
+        <translation>Juurdepääs</translation>
     </message>
     <message id="settings-accounts-netvfs-me-access_ask">
         <source>Ask me</source>
@@ -69,7 +69,7 @@
     </message>
     <message id="settings-accounts-netvfs-la-sign_in_to_refresh">
         <source>Sign in to refresh credentials</source>
-        <translation>Logi sisse, et sisselogimisandmeid värskendada</translation>
+        <translation>Kasutajaandmete uuendamiseks logi sisse</translation>
     </message>
     <message id="settings-accounts-netvfs-la-sign_in_method">
         <source>Sign-in method</source>
@@ -84,80 +84,80 @@
         <translation>Teenused</translation>
     </message>
     <message id="settings-accounts-netvfs-la-no_service">
-        <source>Choose at least one use for this account.</source>
-        <translation>Vali sellele kontole vähemalt üks kasutusviis.</translation>
+        <source>At least one service must be enabled</source>
+        <translation>Vähemalt üks teenus peab olema lubatud</translation>
     </message>
     <message id="settings-accounts-netvfs-he-advanced">
         <source>Advanced</source>
-        <translation>Täpsemad</translation>
+        <translation>Täpsemad seaded</translation>
     </message>
     <message id="settings-accounts-netvfs-he-access_save">
         <source>Save</source>
         <translation>Salvesta</translation>
     </message>
     <message id="settings-accounts-netvfs-la-access_new_account">
-        <source>New account since you last chose</source>
-        <translation>Uus konto pärast sinu viimast valikut</translation>
+        <source>New account</source>
+        <translation>Uus konto</translation>
     </message>
     <message id="settings-accounts-netvfs-la-access_new_accounts">
-        <source>New accounts since you last chose</source>
-        <translation>Uued kontod pärast sinu viimast valikut</translation>
+        <source>New accounts</source>
+        <translation>Uued kontod</translation>
     </message>
     <message id="settings-accounts-netvfs-la-access_request">
-        <source>Choose what %1 may do on each account. It never sees passwords or keys. You can change this later in Settings › Accounts › Apps using network locations.</source>
-        <translation>Vali, mida %1 võib igal kontol teha. See ei näe kunagi paroole ega võtmeid. Saad seda hiljem muuta menüüs Seaded › Kontod › Võrguasukohti kasutavad rakendused.</translation>
+        <source>Choose what %1 can access. It cannot see your passwords or keys. You can change this later in Settings | Accounts | App access.</source>
+        <translation>Vali, millele %1 juurde pääseb. See ei näe sinu paroole ega võtmeid. Saad seda hiljem muuta: Seaded | Kontod | Äppide juurdepääs.</translation>
     </message>
     <message id="settings-accounts-netvfs-la-setup_busy">
-        <source>Another account change is still being saved. Try again in a moment.</source>
-        <translation>Teist kontomuudatust alles salvestatakse. Proovi hetke pärast uuesti.</translation>
+        <source>Another account is being saved. Please try again in a moment.</source>
+        <translation>Teist kontot alles salvestatakse. Palun proovi hetke pärast uuesti.</translation>
     </message>
     <message id="settings-accounts-netvfs-la-setup_failed">
-        <source>The account could not be saved.</source>
-        <translation>Kontot ei saanud salvestada.</translation>
+        <source>Could not save account</source>
+        <translation>Konto salvestamine ei õnnestu</translation>
     </message>
     <message id="settings-accounts-netvfs-he-consent_page">
-        <source>Apps using network locations</source>
-        <translation>Võrguasukohti kasutavad rakendused</translation>
+        <source>App access</source>
+        <translation>Äppide juurdepääs</translation>
     </message>
     <message id="settings-accounts-netvfs-la-access_explanation">
-        <source>Allowed apps work in the accounts whose file browsing is on. They never see passwords or keys.</source>
-        <translation>Lubatud rakendused töötavad kontodel, kus failide sirvimine on sees. Need ei näe kunagi paroole ega võtmeid.</translation>
+        <source>Allow apps to use accounts that have Files enabled. Apps cannot see your passwords or keys.</source>
+        <translation>Luba äppidel kasutada kontosid, kus Failid on lubatud. Äpid ei näe sinu paroole ega võtmeid.</translation>
     </message>
     <message id="settings-accounts-netvfs-la-consent_none">
-        <source>No apps use network locations</source>
-        <translation>Ükski rakendus ei kasuta võrguasukohti</translation>
+        <source>No apps</source>
+        <translation>Äppe pole</translation>
     </message>
     <message id="settings-accounts-netvfs-la-identity_unexpected">
-        <source>The server&apos;s identity could not be checked.</source>
-        <translation>Serveri identiteeti ei saanud kontrollida.</translation>
+        <source>Could not verify the server</source>
+        <translation>Serveri kontrollimine ei õnnestu</translation>
     </message>
     <message id="settings-accounts-netvfs-la-creating_account">
-        <source>Adding the account</source>
-        <translation>Lisan kontot</translation>
+        <source>Creating account...</source>
+        <translation>Loon kontot...</translation>
     </message>
     <message id="settings-accounts-netvfs-he-setup_failed">
-        <source>The account could not be added</source>
-        <translation>Kontot ei saanud lisada</translation>
+        <source>Could not add account</source>
+        <translation>Konto lisamine ei õnnestu</translation>
     </message>
     <message id="settings-accounts-netvfs-he-verify_failed">
-        <source>Signing in failed</source>
-        <translation>Sisselogimine ebaõnnestus</translation>
+        <source>Could not sign in</source>
+        <translation>Sisselogimine ei õnnestu</translation>
     </message>
     <message id="settings-accounts-netvfs-he-identify_failed">
-        <source>Connecting failed</source>
-        <translation>Ühendamine ebaõnnestus</translation>
+        <source>Could not connect</source>
+        <translation>Ühendamine ei õnnestu</translation>
     </message>
     <message id="settings-accounts-netvfs-la-verifying">
-        <source>Signing in and checking the backups folder</source>
-        <translation>Login sisse ja kontrollin varukoopiate kausta</translation>
+        <source>Signing in...</source>
+        <translation>Login sisse...</translation>
     </message>
     <message id="settings-accounts-netvfs-la-verifying_files">
-        <source>Signing in and checking the start folder</source>
-        <translation>Login sisse ja kontrollin algkausta</translation>
+        <source>Signing in...</source>
+        <translation>Login sisse...</translation>
     </message>
     <message id="settings-accounts-netvfs-la-identifying">
-        <source>Contacting the server</source>
-        <translation>Võtan serveriga ühendust</translation>
+        <source>Connecting to server...</source>
+        <translation>Ühendun serveriga...</translation>
     </message>
     <message id="settings-accounts-netvfs-bt-done">
         <source>Done</source>
@@ -173,34 +173,30 @@
     </message>
     <message id="settings-accounts-netvfs-bt-choose_apps">
         <source>Choose apps</source>
-        <translation>Vali rakendused</translation>
+        <translation>Vali äpid</translation>
     </message>
     <message id="settings-accounts-netvfs-la-test_key_changed">
-        <source>The server presented a different key than the one stored for this account. Use Update sign-in details to check it.</source>
-        <translation>Server esitas teistsuguse võtme kui see, mis on sellele kontole salvestatud. Kontrolli seda valikuga Uuenda sisselogimisandmeid.</translation>
+        <source>The server key has changed. Update sign-in credentials to check the new key.</source>
+        <translation>Serveri võti on muutunud. Uue võtme kontrollimiseks uuenda kasutajaandmed.</translation>
     </message>
     <message id="settings-accounts-netvfs-la-test_identity_unknown">
-        <source>The server&apos;s identity has not been confirmed for this account. Use Update sign-in details to check it.</source>
-        <translation>Serveri identiteeti pole selle konto jaoks kinnitatud. Kontrolli seda valikuga Uuenda sisselogimisandmeid.</translation>
-    </message>
-    <message id="settings-accounts-netvfs-la-test_ok_space">
-        <source>The connection works. Free space on the server: %1</source>
-        <translation>Ühendus töötab. Vaba ruumi serveris: %1</translation>
+        <source>The server key has not been checked. Update sign-in credentials to check it.</source>
+        <translation>Serveri võtit pole kontrollitud. Selle kontrollimiseks uuenda kasutajaandmed.</translation>
     </message>
     <message id="settings-accounts-netvfs-la-test_ok">
-        <source>The connection works.</source>
-        <translation>Ühendus töötab.</translation>
+        <source>Connection works</source>
+        <translation>Ühendus töötab</translation>
     </message>
     <message id="settings-accounts-netvfs-me-consent_page">
-        <source>Apps using network locations</source>
-        <translation>Võrguasukohti kasutavad rakendused</translation>
+        <source>App access</source>
+        <translation>Äppide juurdepääs</translation>
     </message>
     <message id="settings-accounts-netvfs-bt-update_credentials">
-        <source>Update sign-in details</source>
-        <translation>Uuenda sisselogimisandmeid</translation>
+        <source>Update sign-in credentials</source>
+        <translation>Uuenda kasutajaandmed</translation>
     </message>
     <message id="settings-accounts-netvfs-la-backups_folder">
-        <source>Backups folder</source>
+        <source>Backup folder</source>
         <translation>Varukoopiate kaust</translation>
     </message>
     <message id="settings-accounts-netvfs-la-files_root">
@@ -209,15 +205,15 @@
     </message>
     <message id="settings-accounts-netvfs-ph-files_root">
         <source>Default folder</source>
-        <translation>Vaikekaust</translation>
+        <translation>Vaikimisi kaust</translation>
     </message>
     <message id="settings-accounts-netvfs-bt-test_connection">
         <source>Test connection</source>
         <translation>Testi ühendust</translation>
     </message>
     <message id="settings-accounts-netvfs-la-testing">
-        <source>Testing the connection</source>
-        <translation>Testin ühendust</translation>
+        <source>Testing connection...</source>
+        <translation>Testin ühendust...</translation>
     </message>
     <message id="settings-accounts-netvfs-he-server">
         <source>Server</source>
@@ -236,20 +232,20 @@
         <translation>Kopeeri lõikelauale</translation>
     </message>
     <message id="settings-accounts-netvfs-he-update_failed">
-        <source>The sign-in details could not be saved</source>
-        <translation>Sisselogimisandmeid ei saanud salvestada</translation>
+        <source>Could not update account</source>
+        <translation>Konto uuendamine ei õnnestu</translation>
     </message>
     <message id="settings-accounts-netvfs-he-check_failed">
-        <source>Checking the server failed</source>
-        <translation>Serveri kontrollimine ebaõnnestus</translation>
+        <source>Could not update account</source>
+        <translation>Konto uuendamine ei õnnestu</translation>
     </message>
     <message id="settings-accounts-netvfs-la-verifying_credentials">
-        <source>Verifying credentials</source>
-        <translation>Kontrollin sisselogimisandmeid</translation>
+        <source>Verifying credentials...</source>
+        <translation>Kontrollin kasutajaandmeid...</translation>
     </message>
     <message id="settings-accounts-netvfs-bt-go_back">
-        <source>Go back and edit</source>
-        <translation>Mine tagasi ja muuda</translation>
+        <source>Go back</source>
+        <translation>Mine tagasi</translation>
     </message>
     <message id="settings-accounts-netvfs-bt-accept_new_certificate">
         <source>Accept new certificate</source>
@@ -272,52 +268,52 @@
         <translation>Turvahoiatus</translation>
     </message>
     <message id="settings-accounts-netvfs-he-certificate_changed">
-        <source>The server&apos;s certificate has changed</source>
+        <source>Server certificate has changed</source>
         <translation>Serveri sertifikaat on muutunud</translation>
     </message>
     <message id="settings-accounts-netvfs-he-key_changed">
-        <source>The server&apos;s key has changed</source>
+        <source>Server key has changed</source>
         <translation>Serveri võti on muutunud</translation>
     </message>
     <message id="settings-accounts-netvfs-he-check_certificate">
-        <source>Check the server&apos;s certificate</source>
+        <source>Check server certificate</source>
         <translation>Kontrolli serveri sertifikaati</translation>
     </message>
     <message id="settings-accounts-netvfs-he-check_identity">
-        <source>Check the server&apos;s identity</source>
-        <translation>Kontrolli serveri identiteeti</translation>
+        <source>Check server key</source>
+        <translation>Kontrolli serveri võtit</translation>
     </message>
     <message id="settings-accounts-netvfs-la-trust_lost_explanation">
-        <source>This device trusted the certificate of %1 before, but does not trust the one it presents now. If you did not change this server&apos;s certificate, someone may be intercepting the connection.</source>
-        <translation>See seade usaldas varem serveri %1 sertifikaati, kuid ei usalda seda, mida server praegu esitab. Kui sa pole selle serveri sertifikaati muutnud, võib keegi ühendust pealt kuulata.</translation>
+        <source>The certificate of %1 is no longer trusted. If you did not change it, someone may be intercepting the connection.</source>
+        <translation>Serveri %1 sertifikaat pole enam usaldusväärne. Kui sa pole seda vahetanud, võib keegi ühendust pealt kuulata.</translation>
     </message>
     <message id="settings-accounts-netvfs-la-certificate_changed_explanation">
-        <source>%1 is not presenting the certificate saved for it. If you did not renew or change this server&apos;s certificate, someone may be intercepting the connection.</source>
-        <translation>%1 ei esita sellele salvestatud sertifikaati. Kui sa pole selle serveri sertifikaati uuendanud ega muutnud, võib keegi ühendust pealt kuulata.</translation>
+        <source>%1 is using a different certificate than before. If you did not renew it, someone may be intercepting the connection.</source>
+        <translation>%1 kasutab teist sertifikaati kui varem. Kui sa pole seda uuendanud, võib keegi ühendust pealt kuulata.</translation>
     </message>
     <message id="settings-accounts-netvfs-la-key_changed_explanation">
-        <source>%1 is not presenting the key saved for it. If you did not reinstall or change this server, someone may be intercepting the connection.</source>
-        <translation>%1 ei esita sellele salvestatud võtit. Kui sa pole seda serverit uuesti installinud ega muutnud, võib keegi ühendust pealt kuulata.</translation>
+        <source>%1 is using a different key than before. If you did not reinstall the server, someone may be intercepting the connection.</source>
+        <translation>%1 kasutab teist võtit kui varem. Kui sa pole serverit uuesti paigaldanud, võib keegi ühendust pealt kuulata.</translation>
     </message>
     <message id="settings-accounts-netvfs-la-check_certificate_explanation">
-        <source>This device cannot check this certificate by itself. That is normal for a server that you set up yourself. Trust it only if the details below match your server.</source>
-        <translation>See seade ei saa seda sertifikaati ise kontrollida. See on tavaline serveri puhul, mille oled ise seadistanud. Usalda seda ainult siis, kui allolevad andmed vastavad sinu serverile.</translation>
+        <source>This certificate cannot be verified automatically. That is normal for self-signed certificates. Trust it only if the fingerprint matches your server.</source>
+        <translation>Seda sertifikaati ei saa automaatselt kontrollida. Ise allkirjastatud sertifikaatide puhul on see tavaline. Usalda seda ainult siis, kui sõrmejälg kattub sinu serveri omaga.</translation>
     </message>
     <message id="settings-accounts-netvfs-la-check_identity_explanation">
-        <source>This is the first connection to this server. Accept its key only if the fingerprint matches the one on the server. The key is stored with the account and checked on every connection.</source>
-        <translation>See on esimene ühendus selle serveriga. Nõustu selle võtmega ainult siis, kui sõrmejälg vastab serveris olevale sõrmejäljele. Võti salvestatakse koos kontoga ja seda kontrollitakse iga ühenduse korral.</translation>
+        <source>You are connecting to this server for the first time. Trust its key only if the fingerprint matches the one on the server.</source>
+        <translation>Ühendud selle serveriga esimest korda. Usalda selle võtit ainult siis, kui sõrmejälg kattub serveris olevaga.</translation>
     </message>
     <message id="settings-accounts-netvfs-la-certificate_changed_advice">
-        <source>Accept the new certificate only if you know why it changed and the details below match your server.</source>
-        <translation>Nõustu uue sertifikaadiga ainult siis, kui tead, miks see muutus, ja allolevad andmed vastavad sinu serverile.</translation>
+        <source>Accept the new certificate only if you know why it changed and the fingerprint matches your server.</source>
+        <translation>Nõustu uue sertifikaadiga ainult siis, kui tead, miks see muutus, ja sõrmejälg kattub sinu serveri omaga.</translation>
     </message>
     <message id="settings-accounts-netvfs-la-key_changed_advice">
-        <source>Accept the new key only if you know why it changed and the fingerprint below matches the one on the server.</source>
-        <translation>Nõustu uue võtmega ainult siis, kui tead, miks see muutus, ja allolev sõrmejälg vastab serveris olevale sõrmejäljele.</translation>
+        <source>Accept the new key only if you know why it changed and the fingerprint matches the one on the server.</source>
+        <translation>Nõustu uue võtmega ainult siis, kui tead, miks see muutus, ja sõrmejälg kattub serveris olevaga.</translation>
     </message>
     <message id="settings-accounts-netvfs-he-seen_certificate">
-        <source>Certificate presented now</source>
-        <translation>Praegu esitatud sertifikaat</translation>
+        <source>New certificate</source>
+        <translation>Uus sertifikaat</translation>
     </message>
     <message id="settings-accounts-netvfs-he-certificate">
         <source>Certificate</source>
@@ -336,8 +332,8 @@
         <translation>Sõrmejälg</translation>
     </message>
     <message id="settings-accounts-netvfs-la-browser_fingerprint_hint">
-        <source>A web browser shows the same fingerprint when you open the server&apos;s address and look at its certificate.</source>
-        <translation>Veebibrauser näitab sama sõrmejälge, kui avad serveri aadressi ja vaatad selle sertifikaati.</translation>
+        <source>Web browsers show the same fingerprint in the certificate details.</source>
+        <translation>Brauserid näitavad sama sõrmejälge sertifikaadi üksikasjades.</translation>
     </message>
     <message id="settings-accounts-netvfs-he-stored_certificate">
         <source>Saved certificate</source>
@@ -352,84 +348,84 @@
         <translation>Serveri sertifikaat</translation>
     </message>
     <message id="settings-accounts-netvfs-he-seen_key">
-        <source>Key presented now</source>
-        <translation>Praegu esitatud võti</translation>
+        <source>New key</source>
+        <translation>Uus võti</translation>
     </message>
     <message id="settings-accounts-netvfs-bt-cancel">
         <source>Cancel</source>
         <translation>Katkesta</translation>
     </message>
     <message id="settings-accounts-netvfs-la-service_backup">
-        <source>Backups</source>
-        <translation>Varukoopiad</translation>
+        <source>Backup</source>
+        <translation>Varunda</translation>
     </message>
     <message id="settings-accounts-netvfs-la-service_files">
         <source>Files</source>
         <translation>Failid</translation>
     </message>
     <message id="settings-accounts-netvfs-la-service_backup_description">
-        <source>Store backups of this device on this server.</source>
-        <translation>Salvesta selle seadme varukoopiad sellesse serverisse.</translation>
+        <source>Back up this device to the server</source>
+        <translation>Varunda see seade serverisse</translation>
     </message>
     <message id="settings-accounts-netvfs-la-service_files_description">
-        <source>Allow apps that you choose to browse, open and save files on this server.</source>
-        <translation>Luba valitud rakendustel selles serveris faile sirvida, avada ja salvestada.</translation>
+        <source>Allow apps to browse, open and save files on the server</source>
+        <translation>Luba äppidel serveris faile sirvida, avada ja salvestada</translation>
     </message>
     <message id="settings-accounts-netvfs-he-choose_key_file">
-        <source>Choose the private key file</source>
-        <translation>Vali privaatvõtme fail</translation>
+        <source>Choose private key file</source>
+        <translation>Vali privaatse võtme fail</translation>
     </message>
     <message id="settings-accounts-netvfs-bt-continue">
         <source>Continue</source>
         <translation>Jätka</translation>
     </message>
     <message id="settings-accounts-netvfs-bt-choose_other_key_file">
-        <source>Choose another key file</source>
-        <translation>Vali teine võtmefail</translation>
+        <source>Choose another file</source>
+        <translation>Vali teine fail</translation>
     </message>
     <message id="settings-accounts-netvfs-bt-choose_key_file">
         <source>Choose key file</source>
         <translation>Vali võtmefail</translation>
     </message>
     <message id="settings-accounts-netvfs-la-preparing_key">
-        <source>Preparing the key</source>
-        <translation>Valmistan võtit ette</translation>
+        <source>Preparing key...</source>
+        <translation>Valmistan võtit ette...</translation>
     </message>
     <message id="settings-accounts-netvfs-la-key_passphrase">
-        <source>Passphrase of the key file</source>
-        <translation>Võtmefaili paroolifraas</translation>
+        <source>Key passphrase</source>
+        <translation>Võtme salasõna</translation>
     </message>
     <message id="settings-accounts-netvfs-la-public_key_explanation">
-        <source>Add this line to ~/.ssh/authorized_keys on the server, or install it below with the account&apos;s password.</source>
-        <translation>Lisa see rida serveris faili ~/.ssh/authorized_keys või installi see allpool konto parooliga.</translation>
+        <source>Add this key to ~/.ssh/authorized_keys on the server, or install it below with your password.</source>
+        <translation>Lisa see võti serveris faili ~/.ssh/authorized_keys või paigalda see allpool oma parooliga.</translation>
     </message>
     <message id="settings-accounts-netvfs-he-install_key">
         <source>Install on server</source>
-        <translation>Installi serverisse</translation>
+        <translation>Paigalda serverisse</translation>
     </message>
     <message id="settings-accounts-netvfs-la-install_password">
         <source>Server password</source>
         <translation>Serveri parool</translation>
     </message>
     <message id="settings-accounts-netvfs-la-install_password_description">
-        <source>Used once to install the key, not stored</source>
-        <translation>Kasutatakse üks kord võtme installimiseks, ei salvestata</translation>
+        <source>Used only once and not saved</source>
+        <translation>Kasutatakse ainult üks kord ja seda ei salvestata</translation>
     </message>
     <message id="settings-accounts-netvfs-bt-install_key">
-        <source>Install on server using password</source>
-        <translation>Installi serverisse parooliga</translation>
+        <source>Install key</source>
+        <translation>Paigalda võti</translation>
     </message>
     <message id="settings-accounts-netvfs-la-installing_key">
-        <source>Installing the key</source>
-        <translation>Installin võtit</translation>
+        <source>Installing key...</source>
+        <translation>Paigaldan võtit...</translation>
     </message>
     <message id="settings-accounts-netvfs-la-key_installed">
-        <source>The key was added to ~/.ssh/authorized_keys on the server.</source>
-        <translation>Võti lisati serveris faili ~/.ssh/authorized_keys.</translation>
+        <source>Key installed on the server</source>
+        <translation>Võti on serverisse paigaldatud</translation>
     </message>
     <message id="settings-accounts-netvfs-la-server">
-        <source>Server</source>
-        <translation>Server</translation>
+        <source>Server address</source>
+        <translation>Serveri aadress</translation>
     </message>
     <message id="settings-accounts-netvfs-ph-server">
         <source>Server name or IP address</source>
@@ -444,64 +440,64 @@
         <translation>Ühiskaust</translation>
     </message>
     <message id="settings-accounts-netvfs-ph-share">
-        <source>Name of the shared folder on the server</source>
-        <translation>Serveri jagatud kausta nimi</translation>
+        <source>Shared folder name</source>
+        <translation>Ühiskausta nimi</translation>
     </message>
     <message id="settings-accounts-netvfs-la-share_optional">
-        <source>Leave empty to see all shares of the server. Backups need a share.</source>
-        <translation>Jäta tühjaks, et näha kõiki serveri ühiskaustu. Varukoopiad vajavad ühiskausta.</translation>
+        <source>Leave empty to show all shares. Required for backup.</source>
+        <translation>Kõigi ühiskaustade nägemiseks jäta tühjaks. Varundamiseks nõutav.</translation>
     </message>
     <message id="settings-accounts-netvfs-la-user">
-        <source>User name</source>
+        <source>Username</source>
         <translation>Kasutajanimi</translation>
     </message>
     <message id="settings-accounts-netvfs-la-domain">
         <source>Domain or workgroup (optional)</source>
-        <translation>Domeen või töörühm (valikuline)</translation>
+        <translation>Domeen või töörühm (pole kohustuslik)</translation>
     </message>
     <message id="settings-accounts-netvfs-la-folder_in_share">
-        <source>Inside the share.</source>
-        <translation>Ühiskausta sees.</translation>
+        <source>Folder inside the share</source>
+        <translation>Kaust ühiskausta sees</translation>
     </message>
     <message id="settings-accounts-netvfs-la-folder_in_home">
-        <source>Relative to the home folder, or starting with / for an absolute path.</source>
-        <translation>Kodukausta suhtes või absoluutse tee puhul märgiga / algav.</translation>
+        <source>Folder inside your home folder, or a full path starting with /</source>
+        <translation>Kaust sinu kodukaustas või täielik kohaviit, mille alguses on /</translation>
     </message>
     <message id="settings-accounts-netvfs-la-folder_in_base">
-        <source>Relative to the server path.</source>
-        <translation>Serveris oleva tee suhtes.</translation>
+        <source>Folder inside the WebDAV path</source>
+        <translation>Kaust WebDAV kohaviida sees</translation>
     </message>
     <message id="settings-accounts-netvfs-la-base_path">
-        <source>Path on the server</source>
-        <translation>Tee serveris</translation>
+        <source>WebDAV path (optional)</source>
+        <translation>WebDAV kohaviit (pole kohustuslik)</translation>
     </message>
     <message id="settings-accounts-netvfs-la-base_path_description">
-        <source>The WebDAV folder, for example /remote.php/dav/files/&lt;user&gt;/ on Nextcloud. Leave empty for the server&apos;s root.</source>
-        <translation>WebDAV-kaust, näiteks Nextcloudis /remote.php/dav/files/&lt;kasutaja&gt;/. Jäta tühjaks, et kasutada serveri juurkausta.</translation>
+        <source>On Nextcloud: /remote.php/dav/files/&lt;username&gt;/</source>
+        <translation>Nextcloudis: /remote.php/dav/files/&lt;kasutajanimi&gt;/</translation>
     </message>
     <message id="settings-accounts-netvfs-la-webdav_password_hint">
-        <source>Ask the server&apos;s administrator for an account. If the server uses two-step verification, create an app password for this device.</source>
-        <translation>Küsi kontot serveri administraatorilt. Kui server kasutab kaheastmelist kinnitamist, loo sellele seadmele rakenduse parool.</translation>
+        <source>If the server uses two-step verification, create an app password for this device.</source>
+        <translation>Kui server kasutab kaheastmelist kinnitamist, loo selle seadme jaoks äpi parool.</translation>
     </message>
     <message id="settings-accounts-netvfs-me-password">
         <source>Password</source>
         <translation>Parool</translation>
     </message>
     <message id="settings-accounts-netvfs-me-key_generate">
-        <source>SSH key: generate a new key</source>
-        <translation>SSH-võti: loo uus võti</translation>
+        <source>New SSH key</source>
+        <translation>Uus SSH-võti</translation>
     </message>
     <message id="settings-accounts-netvfs-me-key_import">
-        <source>SSH key: import a key file</source>
-        <translation>SSH-võti: impordi võtmefail</translation>
+        <source>SSH key from file</source>
+        <translation>SSH-võti failist</translation>
     </message>
     <message id="settings-accounts-netvfs-la-password_warning">
-        <source>Use a password that you use nowhere else. A server you connect to could try to guess it.</source>
-        <translation>Kasuta parooli, mida sa mujal ei kasuta. Server, millega ühendud, võib proovida seda ära arvata.</translation>
+        <source>Use a password you do not use anywhere else.</source>
+        <translation>Kasuta parooli, mida sa kusagil mujal ei kasuta.</translation>
     </message>
     <message id="settings-accounts-netvfs-la-key_mode_hint">
-        <source>After checking the server&apos;s identity you can copy the public key, or install it on the server with your password.</source>
-        <translation>Pärast serveri identiteedi kontrollimist saad avaliku võtme kopeerida või selle oma parooliga serverisse installida.</translation>
+        <source>After connecting, you can copy the public key or install it on the server with your password.</source>
+        <translation>Pärast ühendamist saad avaliku võtme kopeerida või oma parooliga serverisse paigaldada.</translation>
     </message>
     <message id="settings-accounts-netvfs-la-security_profile">
         <source>Connection security</source>
@@ -509,271 +505,271 @@
     </message>
     <message id="settings-accounts-netvfs-me-profile_strict">
         <source>Signed and encrypted (SMB 3)</source>
-        <translation>Allkirjastatud ja krüptitud (SMB 3)</translation>
+        <translation>Allkirjastatud ja krüpteeritud (SMB 3)</translation>
     </message>
     <message id="settings-accounts-netvfs-me-profile_signed">
-        <source>Signed, encrypted when the server offers it (SMB 3)</source>
-        <translation>Allkirjastatud, krüptitud, kui server seda pakub (SMB 3)</translation>
+        <source>Signed, encrypted if supported (SMB 3)</source>
+        <translation>Allkirjastatud, toe olemasolul krüpteeritud (SMB 3)</translation>
     </message>
     <message id="settings-accounts-netvfs-me-profile_guest">
-        <source>Guest, without signing in</source>
-        <translation>Külaline, sisse logimata</translation>
+        <source>Guest (no password)</source>
+        <translation>Külaline (paroolita)</translation>
     </message>
     <message id="settings-accounts-netvfs-la-show_admin_shares">
         <source>Show administrative shares</source>
-        <translation>Näita haldusühiskaustu</translation>
+        <translation>Näita administraatori ühiskaustu</translation>
     </message>
     <message id="settings-accounts-netvfs-la-show_admin_shares_description">
-        <source>Shares whose name ends in $, such as C$.</source>
-        <translation>Ühiskaustad, mille nimi lõpeb märgiga $, näiteks C$.</translation>
+        <source>Shares ending in $, such as C$</source>
+        <translation>Ühiskaustad, mille nime lõpus on $, näiteks C$</translation>
     </message>
     <message id="settings-accounts-netvfs-la-allow_insecure">
-        <source>Allow an insecure connection</source>
+        <source>Allow insecure connection</source>
         <translation>Luba ebaturvaline ühendus</translation>
     </message>
     <message id="settings-accounts-netvfs-la-allow_insecure_smb">
-        <source>Guest connections are neither signed nor encrypted: others on the network can read or change files. Never used for backups.</source>
-        <translation>Külalisühendused pole allkirjastatud ega krüptitud: teised võrgus olijad saavad faile lugeda või muuta. Varukoopiate jaoks ei kasutata kunagi.</translation>
+        <source>Others on the network may be able to read or change your files. Not available for backup.</source>
+        <translation>Teised võrgu kasutajad võivad saada sinu faile lugeda või muuta. Pole varundamiseks saadaval.</translation>
     </message>
     <message id="settings-accounts-netvfs-la-files_root_smb">
-        <source>Inside the share, or /share/folder when no share is set.</source>
-        <translation>Ühiskausta sees või /ühiskaust/kaust, kui ühiskausta pole määratud.</translation>
+        <source>Folder inside the share, or /share/folder if no share is set</source>
+        <translation>Kaust ühiskausta sees või /ühiskaust/kaust, kui ühiskaust pole määratud</translation>
     </message>
     <message id="settings-accounts-netvfs-la-files_root_home">
-        <source>Leave empty for the home folder.</source>
-        <translation>Jäta tühjaks, et kasutada kodukausta.</translation>
+        <source>Leave empty to use the home folder</source>
+        <translation>Kodukausta kasutamiseks jäta tühjaks</translation>
     </message>
     <message id="settings-accounts-netvfs-ph-files_root_home">
         <source>Home folder</source>
         <translation>Kodukaust</translation>
     </message>
     <message id="settings-accounts-netvfs-ph-files_root_share">
-        <source>Top of the share</source>
+        <source>Top level of the share</source>
         <translation>Ühiskausta ülemine tase</translation>
     </message>
     <message id="settings-accounts-netvfs-la-guest_hint">
-        <source>Guests can only use shares that the server opens to everyone.</source>
-        <translation>Külalised saavad kasutada ainult ühiskaustu, mille server on kõigile avanud.</translation>
+        <source>Guests can only access public shares.</source>
+        <translation>Külalised pääsevad ligi ainult avalikele ühiskaustadele.</translation>
     </message>
     <message id="settings-accounts-netvfs-la-security_profile_description">
-        <source>Change this only if the server cannot do better.</source>
-        <translation>Muuda seda ainult siis, kui server paremat ei võimalda.</translation>
+        <source>Change only if the server does not support stronger security</source>
+        <translation>Muuda ainult siis, kui server ei toeta tugevamat turvalisust</translation>
     </message>
     <message id="settings-accounts-netvfs-la-error_browse_permission">
-        <source>The server does not allow reading the start folder.</source>
-        <translation>Server ei luba algkausta lugeda.</translation>
+        <source>No permission to access the start folder</source>
+        <translation>Algkausta avamiseks puudub luba</translation>
     </message>
     <message id="settings-accounts-netvfs-la-error_browse_not_found">
-        <source>The start folder was not found on the server.</source>
-        <translation>Algkausta ei leitud serverist.</translation>
+        <source>Start folder not found</source>
+        <translation>Algkausta ei leitud</translation>
     </message>
     <message id="settings-accounts-netvfs-la-error_browse_not_a_folder">
-        <source>The start folder on the server is not a folder.</source>
-        <translation>Serveris olev algkaust pole kaust.</translation>
+        <source>Start folder is a file, not a folder</source>
+        <translation>Algkaust on fail, mitte kaust</translation>
     </message>
     <message id="settings-accounts-netvfs-la-error_service_policy_backup">
-        <source>These settings cannot be used for backups. Backups need an encrypted and signed connection, a share and a sign-in that works without you.</source>
-        <translation>Neid seadeid ei saa varukoopiate jaoks kasutada. Varukoopiad vajavad krüptitud ja allkirjastatud ühendust, ühiskausta ja sisselogimist, mis töötab ilma sinuta.</translation>
+        <source>Backup requires an encrypted connection, a share and a saved password or key.</source>
+        <translation>Varundamiseks on vajalik krüpteeritud ühendus, ühiskaust ja salvestatud parool või võti.</translation>
     </message>
     <message id="settings-accounts-netvfs-la-error_stored_secret">
-        <source>The sign-in details stored for this account could not be read. Update them.</source>
-        <translation>Sellele kontole salvestatud sisselogimisandmeid ei saanud lugeda. Uuenda neid.</translation>
+        <source>Could not read the saved credentials. Update sign-in credentials.</source>
+        <translation>Salvestatud kasutajaandmete lugemine ei õnnestu. Uuenda kasutajaandmed.</translation>
     </message>
     <message id="settings-accounts-netvfs-la-error_install_auth">
-        <source>The server did not accept the password, so the key could not be installed.</source>
-        <translation>Server ei aktsepteerinud parooli, seega võtit ei saanud installida.</translation>
+        <source>Incorrect password. The key was not installed.</source>
+        <translation>Vale parool. Võtit ei paigaldatud.</translation>
     </message>
     <message id="settings-accounts-netvfs-la-error_key_unsupported">
-        <source>This key type is not supported. Use an Ed25519 or ECDSA key without a certificate, or generate a new key.</source>
-        <translation>Seda võtmetüüpi ei toetata. Kasuta Ed25519- või ECDSA-võtit ilma sertifikaadita või loo uus võti.</translation>
+        <source>This key type is not supported. Use an Ed25519 or ECDSA key, or create a new one.</source>
+        <translation>Seda tüüpi võtit ei toetata. Kasuta Ed25519- või ECDSA-võtit või loo uus.</translation>
     </message>
     <message id="settings-accounts-netvfs-la-error_key_passphrase">
-        <source>The passphrase is not correct.</source>
-        <translation>Paroolifraas pole õige.</translation>
+        <source>Incorrect passphrase</source>
+        <translation>Vale salasõna</translation>
     </message>
     <message id="settings-accounts-netvfs-la-error_key_file">
-        <source>The file could not be read as a private key.</source>
-        <translation>Faili ei saanud privaatvõtmena lugeda.</translation>
+        <source>This file is not a valid private key</source>
+        <translation>See fail ei ole kehtiv privaatne võti</translation>
     </message>
     <message id="settings-accounts-netvfs-la-error_canceled">
-        <source>The operation was canceled.</source>
-        <translation>Toiming katkestati.</translation>
+        <source>Canceled</source>
+        <translation>Katkestatud</translation>
     </message>
     <message id="settings-accounts-netvfs-la-error_unreachable">
-        <source>Cannot reach the server. Check the server name, the port and the network connection.</source>
-        <translation>Serveriga ei saa ühendust. Kontrolli serveri nime, porti ja võrguühendust.</translation>
+        <source>Could not connect to server. Check the server address, port and network connection.</source>
+        <translation>Serveriga ühendumine ei õnnestu. Kontrolli serveri aadressi, porti ja võrguühendust.</translation>
     </message>
     <message id="settings-accounts-netvfs-la-error_timeout">
-        <source>The server did not respond in time.</source>
-        <translation>Server ei vastanud õigeaegselt.</translation>
+        <source>Server did not respond. Try again later.</source>
+        <translation>Server ei vastanud. Proovi hiljem uuesti.</translation>
     </message>
     <message id="settings-accounts-netvfs-la-error_identity_unknown">
-        <source>The identity of the server has not been confirmed.</source>
-        <translation>Serveri identiteeti pole kinnitatud.</translation>
+        <source>The server has not been verified</source>
+        <translation>Serverit pole kontrollitud</translation>
     </message>
     <message id="settings-accounts-netvfs-la-error_identity_changed">
-        <source>The server presented a different identity than the one stored for this account. It may have been reinstalled, or someone may be intercepting the connection.</source>
-        <translation>Server esitas teistsuguse identiteedi kui see, mis on sellele kontole salvestatud. Server võib olla uuesti installitud või võib keegi ühendust pealt kuulata.</translation>
+        <source>The server key or certificate has changed. If you did not change it, someone may be intercepting the connection.</source>
+        <translation>Serveri võti või sertifikaat on muutunud. Kui sa pole seda vahetanud, võib keegi ühendust pealt kuulata.</translation>
     </message>
     <message id="settings-accounts-netvfs-la-error_auth_failed">
-        <source>The server refused the sign-in. Check the user name and the sign-in details.</source>
-        <translation>Server lükkas sisselogimise tagasi. Kontrolli kasutajanime ja sisselogimisandmeid.</translation>
+        <source>Could not sign in. Check your username and password or key.</source>
+        <translation>Sisselogimine ei õnnestu. Kontrolli kasutajanime ja parooli või võtit.</translation>
     </message>
     <message id="settings-accounts-netvfs-la-error_security_policy">
-        <source>The server does not meet the security requirements of this account, for example because it offers no modern encryption.</source>
-        <translation>Server ei vasta selle konto turvanõuetele, näiteks seetõttu, et see ei paku kaasaegset krüptimist.</translation>
+        <source>The server does not support a secure enough connection</source>
+        <translation>Server ei toeta piisavalt turvalist ühendust</translation>
     </message>
     <message id="settings-accounts-netvfs-la-error_permission">
-        <source>The server does not allow writing to the backups folder.</source>
-        <translation>Server ei luba varukoopiate kausta kirjutada.</translation>
+        <source>No permission to save to the backup folder</source>
+        <translation>Varukoopiate kausta kirjutamiseks puudub luba</translation>
     </message>
     <message id="settings-accounts-netvfs-la-error_not_found">
-        <source>Not found on the server. Check the share name and the backups folder.</source>
-        <translation>Serverist ei leitud. Kontrolli ühiskausta nime ja varukoopiate kausta.</translation>
+        <source>Share or backup folder not found</source>
+        <translation>Ühiskausta või varukoopiate kausta ei leitud</translation>
     </message>
     <message id="settings-accounts-netvfs-la-error_exists">
-        <source>Something that is not a folder already exists in place of the backups folder.</source>
-        <translation>Varukoopiate kausta asemel on juba midagi, mis pole kaust.</translation>
+        <source>A file with the same name as the backup folder already exists</source>
+        <translation>Varukoopiate kaustaga samanimeline fail on juba olemas</translation>
     </message>
     <message id="settings-accounts-netvfs-la-error_no_space">
-        <source>There is not enough free space on the server.</source>
-        <translation>Serveris pole piisavalt vaba ruumi.</translation>
+        <source>Not enough space on the server</source>
+        <translation>Serveris pole piisavalt ruumi</translation>
     </message>
     <message id="settings-accounts-netvfs-la-error_unsupported">
-        <source>The server does not support a feature that backups need.</source>
-        <translation>Server ei toeta funktsiooni, mida varukoopiad vajavad.</translation>
+        <source>This server does not support backup</source>
+        <translation>See server ei toeta varundamist</translation>
     </message>
     <message id="settings-accounts-netvfs-la-error_protocol">
-        <source>The server reported an error.</source>
-        <translation>Server teatas veast.</translation>
+        <source>Server error</source>
+        <translation>Serveri viga</translation>
     </message>
     <message id="settings-accounts-netvfs-la-error_connection_lost">
-        <source>The connection to the server was lost.</source>
-        <translation>Ühendus serveriga katkes.</translation>
+        <source>Connection lost</source>
+        <translation>Ühendus katkes</translation>
     </message>
     <message id="settings-accounts-netvfs-la-error_not_a_directory">
-        <source>A part of the folder path on the server is not a folder.</source>
-        <translation>Osa serveris oleva kausta teest pole kaust.</translation>
+        <source>Part of the folder path is a file, not a folder</source>
+        <translation>Osa kausta kohaviidast on fail, mitte kaust</translation>
     </message>
     <message id="settings-accounts-netvfs-la-error_is_a_directory">
-        <source>A folder on the server is in the way of a file.</source>
-        <translation>Serveris on kaust faili teel ees.</translation>
+        <source>A folder with the same name already exists</source>
+        <translation>Samanimeline kaust on juba olemas</translation>
     </message>
     <message id="settings-accounts-netvfs-la-error_directory_not_empty">
-        <source>The folder on the server is not empty.</source>
-        <translation>Serveris olev kaust pole tühi.</translation>
+        <source>Folder is not empty</source>
+        <translation>Kaust ei ole tühi</translation>
     </message>
     <message id="settings-accounts-netvfs-la-error_invalid_name">
-        <source>The server does not accept this name.</source>
-        <translation>Server ei aktsepteeri seda nime.</translation>
+        <source>The server does not allow this name</source>
+        <translation>Server ei luba seda nime</translation>
     </message>
     <message id="settings-accounts-netvfs-la-error_read_only">
-        <source>The storage on the server is read-only.</source>
-        <translation>Serveri salvestusruum on kirjutuskaitstud.</translation>
+        <source>Server storage is read-only</source>
+        <translation>Serveri salvestusruum on kirjutuskaitstud</translation>
     </message>
     <message id="settings-accounts-netvfs-la-error_locked">
-        <source>The file is in use on the server.</source>
-        <translation>Fail on serveris kasutusel.</translation>
+        <source>File is in use</source>
+        <translation>Fail on kasutuses</translation>
     </message>
     <message id="settings-accounts-netvfs-la-error_too_many_connections">
-        <source>The server does not accept more connections right now.</source>
-        <translation>Server ei võta praegu rohkem ühendusi vastu.</translation>
+        <source>Too many connections to the server. Try again later.</source>
+        <translation>Liiga palju ühendusi serveriga. Proovi hiljem uuesti.</translation>
     </message>
     <message id="settings-accounts-netvfs-la-error_rate_limited">
-        <source>The server asks to wait before trying again.</source>
-        <translation>Server palub enne uuesti proovimist oodata.</translation>
+        <source>Too many attempts. Try again later.</source>
+        <translation>Liiga palju katseid. Proovi hiljem uuesti.</translation>
     </message>
     <message id="settings-accounts-netvfs-la-error_internal">
-        <source>Something went wrong on this device.</source>
-        <translation>Selles seadmes läks midagi valesti.</translation>
+        <source>An error has occurred</source>
+        <translation>Ilmnes viga</translation>
     </message>
     <message id="settings-accounts-netvfs-la-error_backend_missing">
-        <source>Support for this kind of server is not installed on this device.</source>
-        <translation>Seda tüüpi serveri tugi pole sellesse seadmesse installitud.</translation>
+        <source>Support for this server type is not installed</source>
+        <translation>Seda tüüpi serveri tugi pole paigaldatud</translation>
     </message>
     <message id="settings-accounts-netvfs-la-error_key_too_costly">
-        <source>Opening this key would take too long on this device. Protect it with fewer rounds, or generate a new key.</source>
-        <translation>Selle võtme avamine võtaks selles seadmes liiga kaua aega. Kaitse seda väiksema arvu ringidega või loo uus võti.</translation>
+        <source>This key takes too long to unlock on this device. Create a new key.</source>
+        <translation>Selle võtme avamine võtab selles seadmes liiga kaua aega. Loo uus võti.</translation>
     </message>
     <message id="settings-accounts-netvfs-la-host_empty">
-        <source>Enter the server name or IP address.</source>
-        <translation>Sisesta serveri nimi või IP-aadress.</translation>
+        <source>Server address is required</source>
+        <translation>Serveri aadress on nõutav</translation>
     </message>
     <message id="settings-accounts-netvfs-la-host_url">
-        <source>Enter only the server name, without a prefix such as sftp:// or smb://.</source>
-        <translation>Sisesta ainult serveri nimi, ilma eesliiteta nagu sftp:// või smb://.</translation>
+        <source>Enter the address without sftp:// or smb://</source>
+        <translation>Sisesta aadress ilma sftp:// või smb:// eesliiteta</translation>
     </message>
     <message id="settings-accounts-netvfs-la-host_user">
-        <source>Enter the user name in its own field.</source>
-        <translation>Sisesta kasutajanimi selle jaoks mõeldud väljale.</translation>
+        <source>Enter the username in its own field</source>
+        <translation>Sisesta kasutajanimi selle enda väljale</translation>
     </message>
     <message id="settings-accounts-netvfs-la-host_invalid">
-        <source>This is not a valid server name or IP address.</source>
-        <translation>See pole sobiv serveri nimi ega IP-aadress.</translation>
+        <source>Server address is not valid</source>
+        <translation>Serveri aadress on kehtetu</translation>
     </message>
     <message id="settings-accounts-netvfs-la-port_invalid">
-        <source>The port must be a number from 1 to 65535.</source>
-        <translation>Port peab olema arv vahemikus 1 kuni 65535.</translation>
+        <source>Port must be between 1 and 65535</source>
+        <translation>Port peab olema vahemikus 1 kuni 65535</translation>
     </message>
     <message id="settings-accounts-netvfs-la-user_empty">
-        <source>Enter the user name.</source>
-        <translation>Sisesta kasutajanimi.</translation>
+        <source>Username is required</source>
+        <translation>Kasutajanimi on nõutav</translation>
     </message>
     <message id="settings-accounts-netvfs-la-user_invalid">
-        <source>The user name contains characters that are not allowed.</source>
-        <translation>Kasutajanimi sisaldab märke, mis pole lubatud.</translation>
+        <source>Username contains invalid characters</source>
+        <translation>Kasutajanimi sisaldab lubamatuid märke</translation>
     </message>
     <message id="settings-accounts-netvfs-la-share_empty">
-        <source>Enter the name of the share.</source>
-        <translation>Sisesta ühiskausta nimi.</translation>
+        <source>Share is required</source>
+        <translation>Ühiskaust on nõutav</translation>
     </message>
     <message id="settings-accounts-netvfs-la-share_path">
-        <source>Enter only the share name. Put folders inside the share into the backups folder.</source>
-        <translation>Sisesta ainult ühiskausta nimi. Kirjuta ühiskausta sees olevad kaustad varukoopiate kausta väljale.</translation>
+        <source>Enter only the share name, without folders</source>
+        <translation>Sisesta ainult ühiskausta nimi, ilma kaustadeta</translation>
     </message>
     <message id="settings-accounts-netvfs-la-share_invalid">
-        <source>This is not a valid share name.</source>
-        <translation>See pole sobiv ühiskausta nimi.</translation>
+        <source>Share name is not valid</source>
+        <translation>Ühiskausta nimi on kehtetu</translation>
     </message>
     <message id="settings-accounts-netvfs-la-folder_empty">
-        <source>Enter the folder for backups.</source>
-        <translation>Sisesta varukoopiate kaust.</translation>
+        <source>Backup folder is required</source>
+        <translation>Varukoopiate kaust on nõutav</translation>
     </message>
     <message id="settings-accounts-netvfs-la-folder_dots">
-        <source>Folder names &quot;.&quot; and &quot;..&quot; are not allowed.</source>
-        <translation>Kaustanimed „.“ ja „..“ pole lubatud.</translation>
+        <source>&quot;.&quot; and &quot;..&quot; cannot be used as folder names</source>
+        <translation>Kausta nimi ei saa olla &quot;.&quot; ega &quot;..&quot;</translation>
     </message>
     <message id="settings-accounts-netvfs-la-folder_windows">
-        <source>&quot;%1&quot; cannot be used as a folder name on an SMB server: names must not contain \ : * ? &quot; &lt; &gt; | or end in a space or a dot.</source>
-        <translation>„%1“ ei saa olla kausta nimi SMB-serveris: nimed ei tohi sisaldada märke \ : * ? &quot; &lt; &gt; | ega lõppeda tühiku või punktiga.</translation>
+        <source>&quot;%1&quot; is not a valid folder name. Names cannot contain \ : * ? &quot; &lt; &gt; | or end in a space or dot.</source>
+        <translation>&quot;%1&quot; ei sobi kausta nimeks. Nimi ei tohi sisaldada märke \ : * ? &quot; &lt; &gt; | ega lõppeda tühiku või punktiga.</translation>
     </message>
     <message id="settings-accounts-netvfs-la-attention_auth_failed">
-        <source>The server refused the stored password or key. Update the sign-in details to continue backing up.</source>
-        <translation>Server lükkas salvestatud parooli või võtme tagasi. Varundamise jätkamiseks uuenda sisselogimisandmeid.</translation>
+        <source>Could not sign in. Update sign-in credentials to continue backing up.</source>
+        <translation>Sisselogimine ei õnnestu. Varundamise jätkamiseks uuenda kasutajaandmed.</translation>
     </message>
     <message id="settings-accounts-netvfs-la-attention_identity_changed">
-        <source>The server presented a different identity than the one stored for this account. Backups are stopped until you check and accept it.</source>
-        <translation>Server esitas teistsuguse identiteedi kui see, mis on sellele kontole salvestatud. Varundamine on peatatud, kuni sa selle üle kontrollid ja sellega nõustud.</translation>
+        <source>The server key or certificate has changed. Backup is paused until you accept it.</source>
+        <translation>Serveri võti või sertifikaat on muutunud. Varundamine on peatatud, kuni sa sellega nõustud.</translation>
     </message>
     <message id="settings-accounts-netvfs-la-attention_credentials_missing">
-        <source>The sign-in details for this account are missing, for example after restoring the device. Enter them again to continue backing up.</source>
-        <translation>Selle konto sisselogimisandmed puuduvad, näiteks pärast seadme taastamist. Varundamise jätkamiseks sisesta need uuesti.</translation>
+        <source>Sign-in credentials are missing. Sign in again to continue backing up.</source>
+        <translation>Kasutajaandmed puuduvad. Varundamise jätkamiseks logi uuesti sisse.</translation>
     </message>
     <message id="settings-accounts-netvfs-la-certificate_hint">
-        <source>To compare, run this command with the server&apos;s certificate: %1</source>
-        <translation>Võrdlemiseks käivita see käsk serveri sertifikaadiga: %1</translation>
+        <source>To see the fingerprint, run this on the server certificate: %1</source>
+        <translation>Sõrmejälje nägemiseks käivita serveri sertifikaadiga see käsk: %1</translation>
     </message>
     <message id="settings-accounts-netvfs-la-host_key_hint">
-        <source>To compare, run this command on the server: %1</source>
-        <translation>Võrdlemiseks käivita see käsk serveris: %1</translation>
+        <source>To see the fingerprint, run this on the server: %1</source>
+        <translation>Sõrmejälje nägemiseks käivita serveris see käsk: %1</translation>
     </message>
     <message id="settings-accounts-netvfs-la-auth_key">
         <source>SSH key</source>
         <translation>SSH-võti</translation>
     </message>
     <message id="settings-accounts-netvfs-la-auth_interactive">
-        <source>Asked each time</source>
-        <translation>Küsitakse iga kord</translation>
+        <source>Ask every time</source>
+        <translation>Küsi iga kord</translation>
     </message>
     <message id="settings-accounts-netvfs-la-auth_password">
         <source>Password</source>
@@ -788,8 +784,8 @@
         <translation>Ei</translation>
     </message>
     <message id="settings-accounts-netvfs-la-consent_missing">
-        <source>Confirm that you accept the risk to continue.</source>
-        <translation>Jätkamiseks kinnita, et nõustud riskiga.</translation>
+        <source>Accept the risk to continue</source>
+        <translation>Jätkamiseks nõustu riskiga</translation>
     </message>
 </context>
 </TS>

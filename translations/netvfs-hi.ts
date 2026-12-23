@@ -4,24 +4,24 @@
 <context>
     <name></name>
     <message id="settings-accounts-netvfs-la-access_asks_full">
-        <source>Asks for full access</source>
-        <translation>पूरी पहुँच माँगता है</translation>
+        <source>Requests full access</source>
+        <translation>पूरा एक्सेस मांगता है</translation>
     </message>
     <message id="settings-accounts-netvfs-la-access_asks_read_add">
-        <source>Asks to read and add</source>
-        <translation>पढ़ने और जोड़ने की अनुमति माँगता है</translation>
+        <source>Requests access to read and add</source>
+        <translation>पढ़ने और जोड़ने का एक्सेस मांगता है</translation>
     </message>
     <message id="settings-accounts-netvfs-la-access_asks_add">
-        <source>Asks to add only</source>
-        <translation>केवल जोड़ने की अनुमति माँगता है</translation>
+        <source>Requests access to add only</source>
+        <translation>केवल जोड़ने का एक्सेस मांगता है</translation>
     </message>
     <message id="settings-accounts-netvfs-la-access_asks_read">
-        <source>Asks to read only</source>
-        <translation>केवल पढ़ने की अनुमति माँगता है</translation>
+        <source>Requests read-only access</source>
+        <translation>केवल पढ़ने का एक्सेस मांगता है</translation>
     </message>
     <message id="settings-accounts-netvfs-la-access_save_failed">
-        <source>Could not save the change. The choices shown are the ones in effect.</source>
-        <translation>बदलाव सहेजा नहीं जा सका। दिखाए गए विकल्प ही लागू हैं।</translation>
+        <source>Could not save the change</source>
+        <translation>बदलाव सेव नहीं किया जा सका</translation>
     </message>
     <message id="settings-accounts-netvfs-he-access_accounts">
         <source>Accounts</source>
@@ -32,8 +32,8 @@
         <translation>नए खाते</translation>
     </message>
     <message id="settings-accounts-netvfs-la-access_level">
-        <source>Level</source>
-        <translation>स्तर</translation>
+        <source>Access</source>
+        <translation>एक्सेस</translation>
     </message>
     <message id="settings-accounts-netvfs-me-access_ask">
         <source>Ask me</source>
@@ -41,7 +41,7 @@
     </message>
     <message id="settings-accounts-netvfs-me-access_full">
         <source>Full access</source>
-        <translation>पूरी पहुँच</translation>
+        <translation>पूरा एक्सेस</translation>
     </message>
     <message id="settings-accounts-netvfs-me-access_read_add">
         <source>Read and add</source>
@@ -61,7 +61,7 @@
     </message>
     <message id="settings-accounts-netvfs-bt-sign_in">
         <source>Sign in</source>
-        <translation>साइन इन करें</translation>
+        <translation>साइन-इन</translation>
     </message>
     <message id="settings-accounts-netvfs-bt-connect">
         <source>Connect</source>
@@ -69,7 +69,7 @@
     </message>
     <message id="settings-accounts-netvfs-la-sign_in_to_refresh">
         <source>Sign in to refresh credentials</source>
-        <translation>साइन-इन विवरण अपडेट करने के लिए साइन इन करें</translation>
+        <translation>लॉग-इन विवरण अपडेट करने के लिए साइन-इन करें</translation>
     </message>
     <message id="settings-accounts-netvfs-la-sign_in_method">
         <source>Sign-in method</source>
@@ -81,83 +81,83 @@
     </message>
     <message id="settings-accounts-netvfs-he-services">
         <source>Services</source>
-        <translation>सेवाएँ</translation>
+        <translation>सेवाएं</translation>
     </message>
     <message id="settings-accounts-netvfs-la-no_service">
-        <source>Choose at least one use for this account.</source>
-        <translation>इस खाते के लिए कम से कम एक उपयोग चुनें।</translation>
+        <source>At least one service must be enabled</source>
+        <translation>कम से कम एक सेवा सक्रिय होनी चाहिए</translation>
     </message>
     <message id="settings-accounts-netvfs-he-advanced">
         <source>Advanced</source>
-        <translation>उन्नत</translation>
+        <translation>एडवांस</translation>
     </message>
     <message id="settings-accounts-netvfs-he-access_save">
         <source>Save</source>
-        <translation>सहेजें</translation>
+        <translation>सेव</translation>
     </message>
     <message id="settings-accounts-netvfs-la-access_new_account">
-        <source>New account since you last chose</source>
-        <translation>पिछली बार चुनने के बाद आया नया खाता</translation>
+        <source>New account</source>
+        <translation>नया खाता</translation>
     </message>
     <message id="settings-accounts-netvfs-la-access_new_accounts">
-        <source>New accounts since you last chose</source>
-        <translation>पिछली बार चुनने के बाद आए नए खाते</translation>
+        <source>New accounts</source>
+        <translation>नए खाते</translation>
     </message>
     <message id="settings-accounts-netvfs-la-access_request">
-        <source>Choose what %1 may do on each account. It never sees passwords or keys. You can change this later in Settings › Accounts › Apps using network locations.</source>
-        <translation>चुनें कि %1 हर खाते में क्या कर सकता है। यह कभी पासवर्ड या कुंजियाँ नहीं देखता। आप इसे बाद में सेटिंग्स › खाते › नेटवर्क स्थानों का उपयोग करने वाले ऐप में बदल सकते हैं।</translation>
+        <source>Choose what %1 can access. It cannot see your passwords or keys. You can change this later in Settings | Accounts | App access.</source>
+        <translation>चुनें कि %1 क्या-क्या एक्सेस कर सकता है. यह आपके पासवर्ड या कुंजियां नहीं देख सकता. आप इसे बाद में सेटिंग | खाते | ऐप एक्सेस में बदल सकते हैं.</translation>
     </message>
     <message id="settings-accounts-netvfs-la-setup_busy">
-        <source>Another account change is still being saved. Try again in a moment.</source>
-        <translation>खाते का एक और बदलाव अभी सहेजा जा रहा है। थोड़ी देर में फिर कोशिश करें।</translation>
+        <source>Another account is being saved. Please try again in a moment.</source>
+        <translation>एक और खाता सेव हो रहा है. कृपया थोड़ी देर बाद पुनः प्रयास करें.</translation>
     </message>
     <message id="settings-accounts-netvfs-la-setup_failed">
-        <source>The account could not be saved.</source>
-        <translation>खाता सहेजा नहीं जा सका।</translation>
+        <source>Could not save account</source>
+        <translation>खाता सेव नहीं किया जा सका</translation>
     </message>
     <message id="settings-accounts-netvfs-he-consent_page">
-        <source>Apps using network locations</source>
-        <translation>नेटवर्क स्थानों का उपयोग करने वाले ऐप</translation>
+        <source>App access</source>
+        <translation>ऐप एक्सेस</translation>
     </message>
     <message id="settings-accounts-netvfs-la-access_explanation">
-        <source>Allowed apps work in the accounts whose file browsing is on. They never see passwords or keys.</source>
-        <translation>अनुमति वाले ऐप उन खातों में काम करते हैं जिनमें फ़ाइल ब्राउज़िंग चालू है। वे कभी पासवर्ड या कुंजियाँ नहीं देखते।</translation>
+        <source>Allow apps to use accounts that have Files enabled. Apps cannot see your passwords or keys.</source>
+        <translation>ऐप्स को उन खातों का उपयोग करने की अनुमति दें जिनमें &quot;फाइलें&quot; सक्रिय है. ऐप्स आपके पासवर्ड या कुंजियां नहीं देख सकते.</translation>
     </message>
     <message id="settings-accounts-netvfs-la-consent_none">
-        <source>No apps use network locations</source>
-        <translation>कोई ऐप नेटवर्क स्थानों का उपयोग नहीं करता</translation>
+        <source>No apps</source>
+        <translation>कोई ऐप नहीं</translation>
     </message>
     <message id="settings-accounts-netvfs-la-identity_unexpected">
-        <source>The server&apos;s identity could not be checked.</source>
-        <translation>सर्वर की पहचान जाँची नहीं जा सकी।</translation>
+        <source>Could not verify the server</source>
+        <translation>सर्वर सत्यापित नहीं किया जा सका</translation>
     </message>
     <message id="settings-accounts-netvfs-la-creating_account">
-        <source>Adding the account</source>
-        <translation>खाता जोड़ा जा रहा है</translation>
+        <source>Creating account...</source>
+        <translation>खाता बन रहा है</translation>
     </message>
     <message id="settings-accounts-netvfs-he-setup_failed">
-        <source>The account could not be added</source>
+        <source>Could not add account</source>
         <translation>खाता जोड़ा नहीं जा सका</translation>
     </message>
     <message id="settings-accounts-netvfs-he-verify_failed">
-        <source>Signing in failed</source>
-        <translation>साइन-इन विफल</translation>
+        <source>Could not sign in</source>
+        <translation>साइन-इन नहीं किया जा सका</translation>
     </message>
     <message id="settings-accounts-netvfs-he-identify_failed">
-        <source>Connecting failed</source>
-        <translation>कनेक्ट नहीं हो सका</translation>
+        <source>Could not connect</source>
+        <translation>कनेक्ट नहीं किया जा सका</translation>
     </message>
     <message id="settings-accounts-netvfs-la-verifying">
-        <source>Signing in and checking the backups folder</source>
-        <translation>साइन इन करके बैकअप फ़ोल्डर जाँचा जा रहा है</translation>
+        <source>Signing in...</source>
+        <translation>साइन-इन हो रहा है</translation>
     </message>
     <message id="settings-accounts-netvfs-la-verifying_files">
-        <source>Signing in and checking the start folder</source>
-        <translation>साइन इन करके शुरुआती फ़ोल्डर जाँचा जा रहा है</translation>
+        <source>Signing in...</source>
+        <translation>साइन-इन हो रहा है</translation>
     </message>
     <message id="settings-accounts-netvfs-la-identifying">
-        <source>Contacting the server</source>
-        <translation>सर्वर से संपर्क किया जा रहा है</translation>
+        <source>Connecting to server...</source>
+        <translation>सर्वर से संपर्क हो रहा है</translation>
     </message>
     <message id="settings-accounts-netvfs-bt-done">
         <source>Done</source>
@@ -173,51 +173,47 @@
     </message>
     <message id="settings-accounts-netvfs-bt-choose_apps">
         <source>Choose apps</source>
-        <translation>ऐप चुनें</translation>
+        <translation>ऐप्स चुनें</translation>
     </message>
     <message id="settings-accounts-netvfs-la-test_key_changed">
-        <source>The server presented a different key than the one stored for this account. Use Update sign-in details to check it.</source>
-        <translation>सर्वर ने इस खाते के लिए सहेजी गई कुंजी से अलग कुंजी दिखाई। इसे जाँचने के लिए &quot;साइन-इन विवरण अपडेट करें&quot; का उपयोग करें।</translation>
+        <source>The server key has changed. Update sign-in credentials to check the new key.</source>
+        <translation>सर्वर की कुंजी बदल गई है. नई कुंजी जांचने के लिए लॉग-इन विवरणों को अपडेट करें.</translation>
     </message>
     <message id="settings-accounts-netvfs-la-test_identity_unknown">
-        <source>The server&apos;s identity has not been confirmed for this account. Use Update sign-in details to check it.</source>
-        <translation>इस खाते के लिए सर्वर की पहचान की पुष्टि नहीं हुई है। इसे जाँचने के लिए &quot;साइन-इन विवरण अपडेट करें&quot; का उपयोग करें।</translation>
-    </message>
-    <message id="settings-accounts-netvfs-la-test_ok_space">
-        <source>The connection works. Free space on the server: %1</source>
-        <translation>कनेक्शन काम कर रहा है। सर्वर पर खाली जगह: %1</translation>
+        <source>The server key has not been checked. Update sign-in credentials to check it.</source>
+        <translation>सर्वर की कुंजी की जांच नहीं हुई है. इसे जांचने के लिए लॉग-इन विवरणों को अपडेट करें.</translation>
     </message>
     <message id="settings-accounts-netvfs-la-test_ok">
-        <source>The connection works.</source>
-        <translation>कनेक्शन काम कर रहा है।</translation>
+        <source>Connection works</source>
+        <translation>कनेक्शन काम कर रहा है</translation>
     </message>
     <message id="settings-accounts-netvfs-me-consent_page">
-        <source>Apps using network locations</source>
-        <translation>नेटवर्क स्थानों का उपयोग करने वाले ऐप</translation>
+        <source>App access</source>
+        <translation>ऐप एक्सेस</translation>
     </message>
     <message id="settings-accounts-netvfs-bt-update_credentials">
-        <source>Update sign-in details</source>
-        <translation>साइन-इन विवरण अपडेट करें</translation>
+        <source>Update sign-in credentials</source>
+        <translation>लॉग-इन विवरणों को अपडेट करें</translation>
     </message>
     <message id="settings-accounts-netvfs-la-backups_folder">
-        <source>Backups folder</source>
-        <translation>बैकअप फ़ोल्डर</translation>
+        <source>Backup folder</source>
+        <translation>बैकअप फोल्डर</translation>
     </message>
     <message id="settings-accounts-netvfs-la-files_root">
         <source>Start folder</source>
-        <translation>शुरुआती फ़ोल्डर</translation>
+        <translation>शुरुआती फोल्डर</translation>
     </message>
     <message id="settings-accounts-netvfs-ph-files_root">
         <source>Default folder</source>
-        <translation>डिफ़ॉल्ट फ़ोल्डर</translation>
+        <translation>डिफॉल्ट फोल्डर</translation>
     </message>
     <message id="settings-accounts-netvfs-bt-test_connection">
         <source>Test connection</source>
-        <translation>कनेक्शन जाँचें</translation>
+        <translation>कनेक्शन जांचें</translation>
     </message>
     <message id="settings-accounts-netvfs-la-testing">
-        <source>Testing the connection</source>
-        <translation>कनेक्शन जाँचा जा रहा है</translation>
+        <source>Testing connection...</source>
+        <translation>कनेक्शन की जांच हो रही है</translation>
     </message>
     <message id="settings-accounts-netvfs-he-server">
         <source>Server</source>
@@ -233,27 +229,27 @@
     </message>
     <message id="settings-accounts-netvfs-bt-copy_public_key">
         <source>Copy to clipboard</source>
-        <translation>क्लिपबोर्ड पर कॉपी करें</translation>
+        <translation>क्लिपबोर्ड में कॉपी करें</translation>
     </message>
     <message id="settings-accounts-netvfs-he-update_failed">
-        <source>The sign-in details could not be saved</source>
-        <translation>साइन-इन विवरण सहेजे नहीं जा सके</translation>
+        <source>Could not update account</source>
+        <translation>खाता अपडेट नहीं किया जा सका</translation>
     </message>
     <message id="settings-accounts-netvfs-he-check_failed">
-        <source>Checking the server failed</source>
-        <translation>सर्वर की जाँच विफल</translation>
+        <source>Could not update account</source>
+        <translation>खाता अपडेट नहीं किया जा सका</translation>
     </message>
     <message id="settings-accounts-netvfs-la-verifying_credentials">
-        <source>Verifying credentials</source>
-        <translation>साइन-इन विवरण जाँचे जा रहे हैं</translation>
+        <source>Verifying credentials...</source>
+        <translation>लॉग-इन विवरणों की जांच हो रही है</translation>
     </message>
     <message id="settings-accounts-netvfs-bt-go_back">
-        <source>Go back and edit</source>
-        <translation>वापस जाकर बदलें</translation>
+        <source>Go back</source>
+        <translation>वापस जाएं</translation>
     </message>
     <message id="settings-accounts-netvfs-bt-accept_new_certificate">
         <source>Accept new certificate</source>
-        <translation>नया प्रमाणपत्र स्वीकार करें</translation>
+        <translation>नया सर्टिफिकेट स्वीकार करें</translation>
     </message>
     <message id="settings-accounts-netvfs-bt-accept_new_key">
         <source>Accept new key</source>
@@ -272,164 +268,164 @@
         <translation>सुरक्षा चेतावनी</translation>
     </message>
     <message id="settings-accounts-netvfs-he-certificate_changed">
-        <source>The server&apos;s certificate has changed</source>
-        <translation>सर्वर का प्रमाणपत्र बदल गया है</translation>
+        <source>Server certificate has changed</source>
+        <translation>सर्वर का सर्टिफिकेट बदल गया है</translation>
     </message>
     <message id="settings-accounts-netvfs-he-key_changed">
-        <source>The server&apos;s key has changed</source>
+        <source>Server key has changed</source>
         <translation>सर्वर की कुंजी बदल गई है</translation>
     </message>
     <message id="settings-accounts-netvfs-he-check_certificate">
-        <source>Check the server&apos;s certificate</source>
-        <translation>सर्वर का प्रमाणपत्र जाँचें</translation>
+        <source>Check server certificate</source>
+        <translation>सर्वर सर्टिफिकेट जांचें</translation>
     </message>
     <message id="settings-accounts-netvfs-he-check_identity">
-        <source>Check the server&apos;s identity</source>
-        <translation>सर्वर की पहचान जाँचें</translation>
+        <source>Check server key</source>
+        <translation>सर्वर कुंजी जांचें</translation>
     </message>
     <message id="settings-accounts-netvfs-la-trust_lost_explanation">
-        <source>This device trusted the certificate of %1 before, but does not trust the one it presents now. If you did not change this server&apos;s certificate, someone may be intercepting the connection.</source>
-        <translation>यह डिवाइस पहले %1 के प्रमाणपत्र पर भरोसा करता था, लेकिन अभी दिखाए जा रहे प्रमाणपत्र पर भरोसा नहीं करता। अगर आपने इस सर्वर का प्रमाणपत्र नहीं बदला है, तो हो सकता है कोई कनेक्शन को बीच में पकड़ रहा हो।</translation>
+        <source>The certificate of %1 is no longer trusted. If you did not change it, someone may be intercepting the connection.</source>
+        <translation>%1 का सर्टिफिकेट अब विश्वसनीय नहीं है. यदि आपने इसे नहीं बदला है, तो हो सकता है कि कोई कनेक्शन को इंटरसेप्ट कर रहा हो.</translation>
     </message>
     <message id="settings-accounts-netvfs-la-certificate_changed_explanation">
-        <source>%1 is not presenting the certificate saved for it. If you did not renew or change this server&apos;s certificate, someone may be intercepting the connection.</source>
-        <translation>%1 वह प्रमाणपत्र नहीं दिखा रहा है जो उसके लिए सहेजा गया था। अगर आपने इस सर्वर का प्रमाणपत्र नवीनीकृत नहीं किया या बदला नहीं है, तो हो सकता है कोई कनेक्शन को बीच में पकड़ रहा हो।</translation>
+        <source>%1 is using a different certificate than before. If you did not renew it, someone may be intercepting the connection.</source>
+        <translation>%1 पहले से अलग सर्टिफिकेट का उपयोग कर रहा है. यदि आपने इसे रीन्यू नहीं किया है, तो हो सकता है कि कोई कनेक्शन को इंटरसेप्ट कर रहा हो.</translation>
     </message>
     <message id="settings-accounts-netvfs-la-key_changed_explanation">
-        <source>%1 is not presenting the key saved for it. If you did not reinstall or change this server, someone may be intercepting the connection.</source>
-        <translation>%1 वह कुंजी नहीं दिखा रहा है जो उसके लिए सहेजी गई थी। अगर आपने यह सर्वर दोबारा इंस्टॉल नहीं किया या बदला नहीं है, तो हो सकता है कोई कनेक्शन को बीच में पकड़ रहा हो।</translation>
+        <source>%1 is using a different key than before. If you did not reinstall the server, someone may be intercepting the connection.</source>
+        <translation>%1 पहले से अलग कुंजी का उपयोग कर रहा है. यदि आपने सर्वर को दोबारा इंस्टाल नहीं किया है, तो हो सकता है कि कोई कनेक्शन को इंटरसेप्ट कर रहा हो.</translation>
     </message>
     <message id="settings-accounts-netvfs-la-check_certificate_explanation">
-        <source>This device cannot check this certificate by itself. That is normal for a server that you set up yourself. Trust it only if the details below match your server.</source>
-        <translation>यह डिवाइस इस प्रमाणपत्र को खुद नहीं जाँच सकता। आपके खुद सेट अप किए गए सर्वर के लिए यह सामान्य है। इस पर तभी भरोसा करें जब नीचे दिया गया विवरण आपके सर्वर से मेल खाता हो।</translation>
+        <source>This certificate cannot be verified automatically. That is normal for self-signed certificates. Trust it only if the fingerprint matches your server.</source>
+        <translation>इस सर्टिफिकेट को ऑटोमैटिक रूप से सत्यापित नहीं किया जा सकता. स्व-हस्ताक्षरित सर्टिफिकेट के लिए यह सामान्य है. इस पर केवल तभी भरोसा करें जब फिंगरप्रिंट आपके सर्वर से मेल खाता हो.</translation>
     </message>
     <message id="settings-accounts-netvfs-la-check_identity_explanation">
-        <source>This is the first connection to this server. Accept its key only if the fingerprint matches the one on the server. The key is stored with the account and checked on every connection.</source>
-        <translation>यह इस सर्वर से पहला कनेक्शन है। इसकी कुंजी तभी स्वीकार करें जब फ़िंगरप्रिंट सर्वर पर दिखने वाले फ़िंगरप्रिंट से मेल खाता हो। कुंजी खाते के साथ सहेजी जाती है और हर कनेक्शन पर जाँची जाती है।</translation>
+        <source>You are connecting to this server for the first time. Trust its key only if the fingerprint matches the one on the server.</source>
+        <translation>आप इस सर्वर से पहली बार कनेक्ट कर रहे हैं. इसकी कुंजी पर केवल तभी भरोसा करें जब फिंगरप्रिंट सर्वर के फिंगरप्रिंट से मेल खाता हो.</translation>
     </message>
     <message id="settings-accounts-netvfs-la-certificate_changed_advice">
-        <source>Accept the new certificate only if you know why it changed and the details below match your server.</source>
-        <translation>नया प्रमाणपत्र तभी स्वीकार करें जब आपको पता हो कि यह क्यों बदला और नीचे दिया गया विवरण आपके सर्वर से मेल खाता हो।</translation>
+        <source>Accept the new certificate only if you know why it changed and the fingerprint matches your server.</source>
+        <translation>नया सर्टिफिकेट केवल तभी स्वीकार करें जब आपको पता हो कि यह क्यों बदला है और फिंगरप्रिंट आपके सर्वर से मेल खाता हो.</translation>
     </message>
     <message id="settings-accounts-netvfs-la-key_changed_advice">
-        <source>Accept the new key only if you know why it changed and the fingerprint below matches the one on the server.</source>
-        <translation>नई कुंजी तभी स्वीकार करें जब आपको पता हो कि यह क्यों बदली और नीचे दिया गया फ़िंगरप्रिंट सर्वर पर दिखने वाले फ़िंगरप्रिंट से मेल खाता हो।</translation>
+        <source>Accept the new key only if you know why it changed and the fingerprint matches the one on the server.</source>
+        <translation>नई कुंजी केवल तभी स्वीकार करें जब आपको पता हो कि यह क्यों बदली है और फिंगरप्रिंट सर्वर के फिंगरप्रिंट से मेल खाता हो.</translation>
     </message>
     <message id="settings-accounts-netvfs-he-seen_certificate">
-        <source>Certificate presented now</source>
-        <translation>अभी दिखाया गया प्रमाणपत्र</translation>
+        <source>New certificate</source>
+        <translation>नया सर्टिफिकेट</translation>
     </message>
     <message id="settings-accounts-netvfs-he-certificate">
         <source>Certificate</source>
-        <translation>प्रमाणपत्र</translation>
+        <translation>सर्टिफिकेट</translation>
     </message>
     <message id="settings-accounts-netvfs-la-certificate_name">
         <source>Issued to</source>
-        <translation>किसे जारी किया गया</translation>
+        <translation>इसे जारी किया गया</translation>
     </message>
     <message id="settings-accounts-netvfs-la-certificate_expires">
         <source>Valid until</source>
-        <translation>कब तक मान्य</translation>
+        <translation>इस तिथि तक वैध</translation>
     </message>
     <message id="settings-accounts-netvfs-he-fingerprint">
         <source>Fingerprint</source>
-        <translation>फ़िंगरप्रिंट</translation>
+        <translation>फिंगरप्रिंट</translation>
     </message>
     <message id="settings-accounts-netvfs-la-browser_fingerprint_hint">
-        <source>A web browser shows the same fingerprint when you open the server&apos;s address and look at its certificate.</source>
-        <translation>वेब ब्राउज़र में सर्वर का पता खोलकर उसका प्रमाणपत्र देखने पर भी यही फ़िंगरप्रिंट दिखता है।</translation>
+        <source>Web browsers show the same fingerprint in the certificate details.</source>
+        <translation>वेब ब्राउजर सर्टिफिकेट विवरण में यही फिंगरप्रिंट दिखाते हैं.</translation>
     </message>
     <message id="settings-accounts-netvfs-he-stored_certificate">
         <source>Saved certificate</source>
-        <translation>सहेजा गया प्रमाणपत्र</translation>
+        <translation>सेव किया गया सर्टिफिकेट</translation>
     </message>
     <message id="settings-accounts-netvfs-he-stored_key">
         <source>Saved key</source>
-        <translation>सहेजी गई कुंजी</translation>
+        <translation>सेव की गई कुंजी</translation>
     </message>
     <message id="settings-accounts-netvfs-he-server_certificate">
         <source>Server certificate</source>
-        <translation>सर्वर प्रमाणपत्र</translation>
+        <translation>सर्वर सर्टिफिकेट</translation>
     </message>
     <message id="settings-accounts-netvfs-he-seen_key">
-        <source>Key presented now</source>
-        <translation>अभी दिखाई गई कुंजी</translation>
+        <source>New key</source>
+        <translation>नई कुंजी</translation>
     </message>
     <message id="settings-accounts-netvfs-bt-cancel">
         <source>Cancel</source>
         <translation>रद्द करें</translation>
     </message>
     <message id="settings-accounts-netvfs-la-service_backup">
-        <source>Backups</source>
+        <source>Backup</source>
         <translation>बैकअप</translation>
     </message>
     <message id="settings-accounts-netvfs-la-service_files">
         <source>Files</source>
-        <translation>फ़ाइलें</translation>
+        <translation>फाइलें</translation>
     </message>
     <message id="settings-accounts-netvfs-la-service_backup_description">
-        <source>Store backups of this device on this server.</source>
-        <translation>इस डिवाइस के बैकअप इस सर्वर पर रखें।</translation>
+        <source>Back up this device to the server</source>
+        <translation>इस डिवाइस का बैकअप सर्वर पर लें</translation>
     </message>
     <message id="settings-accounts-netvfs-la-service_files_description">
-        <source>Allow apps that you choose to browse, open and save files on this server.</source>
-        <translation>आपके चुने हुए ऐप को इस सर्वर पर फ़ाइलें ब्राउज़ करने, खोलने और सहेजने दें।</translation>
+        <source>Allow apps to browse, open and save files on the server</source>
+        <translation>ऐप्स को सर्वर पर फाइलें ब्राउज करने, खोलने और सेव करने की अनुमति दें</translation>
     </message>
     <message id="settings-accounts-netvfs-he-choose_key_file">
-        <source>Choose the private key file</source>
-        <translation>निजी कुंजी फ़ाइल चुनें</translation>
+        <source>Choose private key file</source>
+        <translation>व्यक्तिगत कुंजी फाइल चुनें</translation>
     </message>
     <message id="settings-accounts-netvfs-bt-continue">
         <source>Continue</source>
-        <translation>जारी रखें</translation>
+        <translation>आगे बढ़ें</translation>
     </message>
     <message id="settings-accounts-netvfs-bt-choose_other_key_file">
-        <source>Choose another key file</source>
-        <translation>दूसरी कुंजी फ़ाइल चुनें</translation>
+        <source>Choose another file</source>
+        <translation>दूसरी फाइल चुनें</translation>
     </message>
     <message id="settings-accounts-netvfs-bt-choose_key_file">
         <source>Choose key file</source>
-        <translation>कुंजी फ़ाइल चुनें</translation>
+        <translation>कुंजी फाइल चुनें</translation>
     </message>
     <message id="settings-accounts-netvfs-la-preparing_key">
-        <source>Preparing the key</source>
-        <translation>कुंजी तैयार की जा रही है</translation>
+        <source>Preparing key...</source>
+        <translation>कुंजी तैयार हो रही है</translation>
     </message>
     <message id="settings-accounts-netvfs-la-key_passphrase">
-        <source>Passphrase of the key file</source>
-        <translation>कुंजी फ़ाइल का पासफ़्रेज़</translation>
+        <source>Key passphrase</source>
+        <translation>कुंजी का पासफ्रेज</translation>
     </message>
     <message id="settings-accounts-netvfs-la-public_key_explanation">
-        <source>Add this line to ~/.ssh/authorized_keys on the server, or install it below with the account&apos;s password.</source>
-        <translation>यह पंक्ति सर्वर पर ~/.ssh/authorized_keys में जोड़ें, या खाते के पासवर्ड से इसे नीचे इंस्टॉल करें।</translation>
+        <source>Add this key to ~/.ssh/authorized_keys on the server, or install it below with your password.</source>
+        <translation>इस कुंजी को सर्वर पर ~/.ssh/authorized_keys में जोड़ें या नीचे अपने पासवर्ड से इंस्टाल करें.</translation>
     </message>
     <message id="settings-accounts-netvfs-he-install_key">
         <source>Install on server</source>
-        <translation>सर्वर पर इंस्टॉल करें</translation>
+        <translation>सर्वर पर इंस्टाल करें</translation>
     </message>
     <message id="settings-accounts-netvfs-la-install_password">
         <source>Server password</source>
-        <translation>सर्वर पासवर्ड</translation>
+        <translation>सर्वर का पासवर्ड</translation>
     </message>
     <message id="settings-accounts-netvfs-la-install_password_description">
-        <source>Used once to install the key, not stored</source>
-        <translation>कुंजी इंस्टॉल करने के लिए एक बार उपयोग होता है, सहेजा नहीं जाता</translation>
+        <source>Used only once and not saved</source>
+        <translation>केवल एक बार उपयोग होगा और सेव नहीं होगा</translation>
     </message>
     <message id="settings-accounts-netvfs-bt-install_key">
-        <source>Install on server using password</source>
-        <translation>पासवर्ड से सर्वर पर इंस्टॉल करें</translation>
+        <source>Install key</source>
+        <translation>कुंजी इंस्टाल करें</translation>
     </message>
     <message id="settings-accounts-netvfs-la-installing_key">
-        <source>Installing the key</source>
-        <translation>कुंजी इंस्टॉल की जा रही है</translation>
+        <source>Installing key...</source>
+        <translation>कुंजी इंस्टाल हो रही है</translation>
     </message>
     <message id="settings-accounts-netvfs-la-key_installed">
-        <source>The key was added to ~/.ssh/authorized_keys on the server.</source>
-        <translation>कुंजी सर्वर पर ~/.ssh/authorized_keys में जोड़ दी गई।</translation>
+        <source>Key installed on the server</source>
+        <translation>सर्वर पर कुंजी इंस्टाल हो गई</translation>
     </message>
     <message id="settings-accounts-netvfs-la-server">
-        <source>Server</source>
-        <translation>सर्वर</translation>
+        <source>Server address</source>
+        <translation>सर्वर का पता</translation>
     </message>
     <message id="settings-accounts-netvfs-ph-server">
         <source>Server name or IP address</source>
@@ -441,339 +437,339 @@
     </message>
     <message id="settings-accounts-netvfs-la-share">
         <source>Share</source>
-        <translation>साझा फ़ोल्डर</translation>
+        <translation>साझा फोल्डर</translation>
     </message>
     <message id="settings-accounts-netvfs-ph-share">
-        <source>Name of the shared folder on the server</source>
-        <translation>सर्वर पर साझा फ़ोल्डर का नाम</translation>
+        <source>Shared folder name</source>
+        <translation>साझा फोल्डर का नाम</translation>
     </message>
     <message id="settings-accounts-netvfs-la-share_optional">
-        <source>Leave empty to see all shares of the server. Backups need a share.</source>
-        <translation>सर्वर के सभी साझा फ़ोल्डर देखने के लिए खाली छोड़ें। बैकअप के लिए साझा फ़ोल्डर ज़रूरी है।</translation>
+        <source>Leave empty to show all shares. Required for backup.</source>
+        <translation>सभी साझा फोल्डर दिखाने के लिए खाली छोड़ें. बैकअप के लिए आवश्यक है.</translation>
     </message>
     <message id="settings-accounts-netvfs-la-user">
-        <source>User name</source>
-        <translation>उपयोगकर्ता नाम</translation>
+        <source>Username</source>
+        <translation>यूजरनेम</translation>
     </message>
     <message id="settings-accounts-netvfs-la-domain">
         <source>Domain or workgroup (optional)</source>
         <translation>डोमेन या वर्कग्रुप (वैकल्पिक)</translation>
     </message>
     <message id="settings-accounts-netvfs-la-folder_in_share">
-        <source>Inside the share.</source>
-        <translation>साझा फ़ोल्डर के अंदर।</translation>
+        <source>Folder inside the share</source>
+        <translation>साझा फोल्डर के अंदर का फोल्डर</translation>
     </message>
     <message id="settings-accounts-netvfs-la-folder_in_home">
-        <source>Relative to the home folder, or starting with / for an absolute path.</source>
-        <translation>होम फ़ोल्डर के सापेक्ष, या पूरे पथ के लिए / से शुरू करें।</translation>
+        <source>Folder inside your home folder, or a full path starting with /</source>
+        <translation>आपके होम फोल्डर के अंदर का फोल्डर या / से शुरू होने वाला पूरा पाथ</translation>
     </message>
     <message id="settings-accounts-netvfs-la-folder_in_base">
-        <source>Relative to the server path.</source>
-        <translation>सर्वर पर पथ के सापेक्ष।</translation>
+        <source>Folder inside the WebDAV path</source>
+        <translation>WebDAV पाथ के अंदर का फोल्डर</translation>
     </message>
     <message id="settings-accounts-netvfs-la-base_path">
-        <source>Path on the server</source>
-        <translation>सर्वर पर पथ</translation>
+        <source>WebDAV path (optional)</source>
+        <translation>WebDAV पाथ (वैकल्पिक)</translation>
     </message>
     <message id="settings-accounts-netvfs-la-base_path_description">
-        <source>The WebDAV folder, for example /remote.php/dav/files/&lt;user&gt;/ on Nextcloud. Leave empty for the server&apos;s root.</source>
-        <translation>WebDAV फ़ोल्डर, जैसे Nextcloud पर /remote.php/dav/files/&lt;उपयोगकर्ता&gt;/ फ़ोल्डर। सर्वर के रूट के लिए खाली छोड़ें।</translation>
+        <source>On Nextcloud: /remote.php/dav/files/&lt;username&gt;/</source>
+        <translation>Nextcloud पर: /remote.php/dav/files/&lt;यूजरनेम&gt;/</translation>
     </message>
     <message id="settings-accounts-netvfs-la-webdav_password_hint">
-        <source>Ask the server&apos;s administrator for an account. If the server uses two-step verification, create an app password for this device.</source>
-        <translation>खाते के लिए सर्वर के व्यवस्थापक से पूछें। अगर सर्वर दो-चरणीय सत्यापन का उपयोग करता है, तो इस डिवाइस के लिए ऐप पासवर्ड बनाएँ।</translation>
+        <source>If the server uses two-step verification, create an app password for this device.</source>
+        <translation>यदि सर्वर दो-चरणीय सत्यापन का उपयोग करता है, तो इस डिवाइस के लिए ऐप पासवर्ड बनाएं.</translation>
     </message>
     <message id="settings-accounts-netvfs-me-password">
         <source>Password</source>
         <translation>पासवर्ड</translation>
     </message>
     <message id="settings-accounts-netvfs-me-key_generate">
-        <source>SSH key: generate a new key</source>
-        <translation>SSH कुंजी: नई कुंजी बनाएँ</translation>
+        <source>New SSH key</source>
+        <translation>नई SSH कुंजी</translation>
     </message>
     <message id="settings-accounts-netvfs-me-key_import">
-        <source>SSH key: import a key file</source>
-        <translation>SSH कुंजी: कुंजी फ़ाइल आयात करें</translation>
+        <source>SSH key from file</source>
+        <translation>फाइल से SSH कुंजी</translation>
     </message>
     <message id="settings-accounts-netvfs-la-password_warning">
-        <source>Use a password that you use nowhere else. A server you connect to could try to guess it.</source>
-        <translation>ऐसा पासवर्ड उपयोग करें जो आप कहीं और उपयोग नहीं करते। जिस सर्वर से आप कनेक्ट करते हैं, वह इसका अनुमान लगाने की कोशिश कर सकता है।</translation>
+        <source>Use a password you do not use anywhere else.</source>
+        <translation>ऐसा पासवर्ड रखें जिसका उपयोग आप कहीं और नहीं करते.</translation>
     </message>
     <message id="settings-accounts-netvfs-la-key_mode_hint">
-        <source>After checking the server&apos;s identity you can copy the public key, or install it on the server with your password.</source>
-        <translation>सर्वर की पहचान जाँचने के बाद आप सार्वजनिक कुंजी कॉपी कर सकते हैं, या अपने पासवर्ड से उसे सर्वर पर इंस्टॉल कर सकते हैं।</translation>
+        <source>After connecting, you can copy the public key or install it on the server with your password.</source>
+        <translation>कनेक्ट करने के बाद आप सार्वजनिक कुंजी को कॉपी कर सकते हैं या अपने पासवर्ड से सर्वर पर इंस्टाल कर सकते हैं.</translation>
     </message>
     <message id="settings-accounts-netvfs-la-security_profile">
         <source>Connection security</source>
-        <translation>कनेक्शन सुरक्षा</translation>
+        <translation>कनेक्शन की सुरक्षा</translation>
     </message>
     <message id="settings-accounts-netvfs-me-profile_strict">
         <source>Signed and encrypted (SMB 3)</source>
         <translation>हस्ताक्षरित और एन्क्रिप्टेड (SMB 3)</translation>
     </message>
     <message id="settings-accounts-netvfs-me-profile_signed">
-        <source>Signed, encrypted when the server offers it (SMB 3)</source>
-        <translation>हस्ताक्षरित, सर्वर दे तो एन्क्रिप्टेड (SMB 3)</translation>
+        <source>Signed, encrypted if supported (SMB 3)</source>
+        <translation>हस्ताक्षरित, सपोर्ट होने पर एन्क्रिप्टेड (SMB 3)</translation>
     </message>
     <message id="settings-accounts-netvfs-me-profile_guest">
-        <source>Guest, without signing in</source>
-        <translation>अतिथि, बिना साइन इन किए</translation>
+        <source>Guest (no password)</source>
+        <translation>अतिथि (बिना पासवर्ड)</translation>
     </message>
     <message id="settings-accounts-netvfs-la-show_admin_shares">
         <source>Show administrative shares</source>
-        <translation>प्रशासनिक साझा फ़ोल्डर दिखाएँ</translation>
+        <translation>एडमिन साझा फोल्डर दिखाएं</translation>
     </message>
     <message id="settings-accounts-netvfs-la-show_admin_shares_description">
-        <source>Shares whose name ends in $, such as C$.</source>
-        <translation>वे साझा फ़ोल्डर जिनका नाम $ पर खत्म होता है, जैसे C$।</translation>
+        <source>Shares ending in $, such as C$</source>
+        <translation>$ पर समाप्त होने वाले साझा फोल्डर, जैसे C$</translation>
     </message>
     <message id="settings-accounts-netvfs-la-allow_insecure">
-        <source>Allow an insecure connection</source>
+        <source>Allow insecure connection</source>
         <translation>असुरक्षित कनेक्शन की अनुमति दें</translation>
     </message>
     <message id="settings-accounts-netvfs-la-allow_insecure_smb">
-        <source>Guest connections are neither signed nor encrypted: others on the network can read or change files. Never used for backups.</source>
-        <translation>अतिथि कनेक्शन न हस्ताक्षरित होते हैं न एन्क्रिप्टेड: नेटवर्क पर दूसरे लोग फ़ाइलें पढ़ या बदल सकते हैं। बैकअप के लिए कभी उपयोग नहीं होता।</translation>
+        <source>Others on the network may be able to read or change your files. Not available for backup.</source>
+        <translation>नेटवर्क पर अन्य लोग आपकी फाइलें पढ़ या बदल सकते हैं. बैकअप के लिए उपलब्ध नहीं है.</translation>
     </message>
     <message id="settings-accounts-netvfs-la-files_root_smb">
-        <source>Inside the share, or /share/folder when no share is set.</source>
-        <translation>साझा फ़ोल्डर के अंदर, या कोई साझा फ़ोल्डर सेट न होने पर /साझा-फ़ोल्डर/फ़ोल्डर।</translation>
+        <source>Folder inside the share, or /share/folder if no share is set</source>
+        <translation>साझा फोल्डर के अंदर का फोल्डर, या साझा फोल्डर सेट न होने पर /साझा/फोल्डर</translation>
     </message>
     <message id="settings-accounts-netvfs-la-files_root_home">
-        <source>Leave empty for the home folder.</source>
-        <translation>होम फ़ोल्डर के लिए खाली छोड़ें।</translation>
+        <source>Leave empty to use the home folder</source>
+        <translation>होम फोल्डर का उपयोग करने के लिए खाली छोड़ें</translation>
     </message>
     <message id="settings-accounts-netvfs-ph-files_root_home">
         <source>Home folder</source>
-        <translation>होम फ़ोल्डर</translation>
+        <translation>होम फोल्डर</translation>
     </message>
     <message id="settings-accounts-netvfs-ph-files_root_share">
-        <source>Top of the share</source>
-        <translation>साझा फ़ोल्डर का शीर्ष</translation>
+        <source>Top level of the share</source>
+        <translation>साझा फोल्डर का सबसे ऊपरी स्तर</translation>
     </message>
     <message id="settings-accounts-netvfs-la-guest_hint">
-        <source>Guests can only use shares that the server opens to everyone.</source>
-        <translation>अतिथि केवल वही साझा फ़ोल्डर उपयोग कर सकते हैं जिन्हें सर्वर सबके लिए खोलता है।</translation>
+        <source>Guests can only access public shares.</source>
+        <translation>अतिथि केवल सार्वजनिक साझा फोल्डर एक्सेस कर सकते हैं.</translation>
     </message>
     <message id="settings-accounts-netvfs-la-security_profile_description">
-        <source>Change this only if the server cannot do better.</source>
-        <translation>इसे तभी बदलें जब सर्वर इससे बेहतर न कर सके।</translation>
+        <source>Change only if the server does not support stronger security</source>
+        <translation>केवल तभी बदलें जब सर्वर इससे मजबूत सुरक्षा को सपोर्ट न करता हो</translation>
     </message>
     <message id="settings-accounts-netvfs-la-error_browse_permission">
-        <source>The server does not allow reading the start folder.</source>
-        <translation>सर्वर शुरुआती फ़ोल्डर पढ़ने की अनुमति नहीं देता।</translation>
+        <source>No permission to access the start folder</source>
+        <translation>शुरुआती फोल्डर को एक्सेस करने की अनुमति नहीं है</translation>
     </message>
     <message id="settings-accounts-netvfs-la-error_browse_not_found">
-        <source>The start folder was not found on the server.</source>
-        <translation>शुरुआती फ़ोल्डर सर्वर पर नहीं मिला।</translation>
+        <source>Start folder not found</source>
+        <translation>शुरुआती फोल्डर नहीं मिला</translation>
     </message>
     <message id="settings-accounts-netvfs-la-error_browse_not_a_folder">
-        <source>The start folder on the server is not a folder.</source>
-        <translation>सर्वर पर शुरुआती फ़ोल्डर कोई फ़ोल्डर नहीं है।</translation>
+        <source>Start folder is a file, not a folder</source>
+        <translation>शुरुआती फोल्डर एक फाइल है, फोल्डर नहीं</translation>
     </message>
     <message id="settings-accounts-netvfs-la-error_service_policy_backup">
-        <source>These settings cannot be used for backups. Backups need an encrypted and signed connection, a share and a sign-in that works without you.</source>
-        <translation>ये सेटिंग्स बैकअप के लिए उपयोग नहीं की जा सकतीं। बैकअप के लिए एन्क्रिप्टेड और हस्ताक्षरित कनेक्शन, साझा फ़ोल्डर और ऐसा साइन-इन चाहिए जो आपके बिना काम करे।</translation>
+        <source>Backup requires an encrypted connection, a share and a saved password or key.</source>
+        <translation>बैकअप के लिए एन्क्रिप्टेड कनेक्शन, साझा फोल्डर और सेव किया गया पासवर्ड या कुंजी आवश्यक है.</translation>
     </message>
     <message id="settings-accounts-netvfs-la-error_stored_secret">
-        <source>The sign-in details stored for this account could not be read. Update them.</source>
-        <translation>इस खाते के लिए सहेजे गए साइन-इन विवरण पढ़े नहीं जा सके। उन्हें अपडेट करें।</translation>
+        <source>Could not read the saved credentials. Update sign-in credentials.</source>
+        <translation>सेव किए गए लॉग-इन विवरण पढ़े नहीं जा सके. लॉग-इन विवरणों को अपडेट करें.</translation>
     </message>
     <message id="settings-accounts-netvfs-la-error_install_auth">
-        <source>The server did not accept the password, so the key could not be installed.</source>
-        <translation>सर्वर ने पासवर्ड स्वीकार नहीं किया, इसलिए कुंजी इंस्टॉल नहीं की जा सकी।</translation>
+        <source>Incorrect password. The key was not installed.</source>
+        <translation>पासवर्ड गलत है. कुंजी इंस्टाल नहीं हुई.</translation>
     </message>
     <message id="settings-accounts-netvfs-la-error_key_unsupported">
-        <source>This key type is not supported. Use an Ed25519 or ECDSA key without a certificate, or generate a new key.</source>
-        <translation>यह कुंजी प्रकार समर्थित नहीं है। बिना प्रमाणपत्र वाली Ed25519 या ECDSA कुंजी उपयोग करें, या नई कुंजी बनाएँ।</translation>
+        <source>This key type is not supported. Use an Ed25519 or ECDSA key, or create a new one.</source>
+        <translation>इस प्रकार की कुंजी सपोर्ट नहीं की जाती. Ed25519 या ECDSA कुंजी का उपयोग करें या नई कुंजी बनाएं.</translation>
     </message>
     <message id="settings-accounts-netvfs-la-error_key_passphrase">
-        <source>The passphrase is not correct.</source>
-        <translation>पासफ़्रेज़ सही नहीं है।</translation>
+        <source>Incorrect passphrase</source>
+        <translation>गलत पासफ्रेज</translation>
     </message>
     <message id="settings-accounts-netvfs-la-error_key_file">
-        <source>The file could not be read as a private key.</source>
-        <translation>फ़ाइल को निजी कुंजी के रूप में पढ़ा नहीं जा सका।</translation>
+        <source>This file is not a valid private key</source>
+        <translation>यह फाइल वैध व्यक्तिगत कुंजी नहीं है</translation>
     </message>
     <message id="settings-accounts-netvfs-la-error_canceled">
-        <source>The operation was canceled.</source>
-        <translation>कार्रवाई रद्द कर दी गई।</translation>
+        <source>Canceled</source>
+        <translation>रद्द किया गया</translation>
     </message>
     <message id="settings-accounts-netvfs-la-error_unreachable">
-        <source>Cannot reach the server. Check the server name, the port and the network connection.</source>
-        <translation>सर्वर तक नहीं पहुँचा जा सकता। सर्वर का नाम, पोर्ट और नेटवर्क कनेक्शन जाँचें।</translation>
+        <source>Could not connect to server. Check the server address, port and network connection.</source>
+        <translation>सर्वर से कनेक्ट नहीं किया जा सका. सर्वर का पता, पोर्ट और नेटवर्क कनेक्शन जांचें.</translation>
     </message>
     <message id="settings-accounts-netvfs-la-error_timeout">
-        <source>The server did not respond in time.</source>
-        <translation>सर्वर ने समय पर जवाब नहीं दिया।</translation>
+        <source>Server did not respond. Try again later.</source>
+        <translation>सर्वर ने जवाब नहीं दिया. बाद में पुनः प्रयास करें.</translation>
     </message>
     <message id="settings-accounts-netvfs-la-error_identity_unknown">
-        <source>The identity of the server has not been confirmed.</source>
-        <translation>सर्वर की पहचान की पुष्टि नहीं हुई है।</translation>
+        <source>The server has not been verified</source>
+        <translation>सर्वर सत्यापित नहीं किया गया है</translation>
     </message>
     <message id="settings-accounts-netvfs-la-error_identity_changed">
-        <source>The server presented a different identity than the one stored for this account. It may have been reinstalled, or someone may be intercepting the connection.</source>
-        <translation>सर्वर ने इस खाते के लिए सहेजी गई पहचान से अलग पहचान दिखाई। हो सकता है इसे दोबारा इंस्टॉल किया गया हो, या कोई कनेक्शन को बीच में पकड़ रहा हो।</translation>
+        <source>The server key or certificate has changed. If you did not change it, someone may be intercepting the connection.</source>
+        <translation>सर्वर की कुंजी या सर्टिफिकेट बदल गया है. यदि आपने इसे नहीं बदला है, तो हो सकता है कि कोई कनेक्शन को इंटरसेप्ट कर रहा हो.</translation>
     </message>
     <message id="settings-accounts-netvfs-la-error_auth_failed">
-        <source>The server refused the sign-in. Check the user name and the sign-in details.</source>
-        <translation>सर्वर ने साइन-इन अस्वीकार कर दिया। उपयोगकर्ता नाम और साइन-इन विवरण जाँचें।</translation>
+        <source>Could not sign in. Check your username and password or key.</source>
+        <translation>साइन-इन नहीं किया जा सका. अपना यूजरनेम और पासवर्ड या कुंजी जांचें.</translation>
     </message>
     <message id="settings-accounts-netvfs-la-error_security_policy">
-        <source>The server does not meet the security requirements of this account, for example because it offers no modern encryption.</source>
-        <translation>सर्वर इस खाते की सुरक्षा ज़रूरतें पूरी नहीं करता, उदाहरण के लिए क्योंकि यह कोई आधुनिक एन्क्रिप्शन नहीं देता।</translation>
+        <source>The server does not support a secure enough connection</source>
+        <translation>सर्वर पर्याप्त सुरक्षित कनेक्शन को सपोर्ट नहीं करता</translation>
     </message>
     <message id="settings-accounts-netvfs-la-error_permission">
-        <source>The server does not allow writing to the backups folder.</source>
-        <translation>सर्वर बैकअप फ़ोल्डर में लिखने की अनुमति नहीं देता।</translation>
+        <source>No permission to save to the backup folder</source>
+        <translation>बैकअप फोल्डर में सेव करने की अनुमति नहीं है</translation>
     </message>
     <message id="settings-accounts-netvfs-la-error_not_found">
-        <source>Not found on the server. Check the share name and the backups folder.</source>
-        <translation>सर्वर पर नहीं मिला। साझा फ़ोल्डर का नाम और बैकअप फ़ोल्डर जाँचें।</translation>
+        <source>Share or backup folder not found</source>
+        <translation>साझा फोल्डर या बैकअप फोल्डर नहीं मिला</translation>
     </message>
     <message id="settings-accounts-netvfs-la-error_exists">
-        <source>Something that is not a folder already exists in place of the backups folder.</source>
-        <translation>बैकअप फ़ोल्डर की जगह पहले से कुछ ऐसा मौजूद है जो फ़ोल्डर नहीं है।</translation>
+        <source>A file with the same name as the backup folder already exists</source>
+        <translation>बैकअप फोल्डर के नाम की एक फाइल पहले से मौजूद है</translation>
     </message>
     <message id="settings-accounts-netvfs-la-error_no_space">
-        <source>There is not enough free space on the server.</source>
-        <translation>सर्वर पर पर्याप्त खाली जगह नहीं है।</translation>
+        <source>Not enough space on the server</source>
+        <translation>सर्वर पर पर्याप्त स्पेस नहीं है</translation>
     </message>
     <message id="settings-accounts-netvfs-la-error_unsupported">
-        <source>The server does not support a feature that backups need.</source>
-        <translation>सर्वर ऐसी किसी सुविधा का समर्थन नहीं करता जो बैकअप के लिए ज़रूरी है।</translation>
+        <source>This server does not support backup</source>
+        <translation>यह सर्वर बैकअप को सपोर्ट नहीं करता</translation>
     </message>
     <message id="settings-accounts-netvfs-la-error_protocol">
-        <source>The server reported an error.</source>
-        <translation>सर्वर ने एक त्रुटि बताई।</translation>
+        <source>Server error</source>
+        <translation>सर्वर में त्रुटि</translation>
     </message>
     <message id="settings-accounts-netvfs-la-error_connection_lost">
-        <source>The connection to the server was lost.</source>
-        <translation>सर्वर से कनेक्शन टूट गया।</translation>
+        <source>Connection lost</source>
+        <translation>कनेक्शन टूट गया</translation>
     </message>
     <message id="settings-accounts-netvfs-la-error_not_a_directory">
-        <source>A part of the folder path on the server is not a folder.</source>
-        <translation>सर्वर पर फ़ोल्डर पथ का एक हिस्सा फ़ोल्डर नहीं है।</translation>
+        <source>Part of the folder path is a file, not a folder</source>
+        <translation>फोल्डर पाथ का एक हिस्सा फाइल है, फोल्डर नहीं</translation>
     </message>
     <message id="settings-accounts-netvfs-la-error_is_a_directory">
-        <source>A folder on the server is in the way of a file.</source>
-        <translation>सर्वर पर किसी फ़ाइल की जगह एक फ़ोल्डर मौजूद है।</translation>
+        <source>A folder with the same name already exists</source>
+        <translation>इस नाम का फोल्डर पहले से मौजूद है</translation>
     </message>
     <message id="settings-accounts-netvfs-la-error_directory_not_empty">
-        <source>The folder on the server is not empty.</source>
-        <translation>सर्वर पर फ़ोल्डर खाली नहीं है।</translation>
+        <source>Folder is not empty</source>
+        <translation>फोल्डर खाली नहीं है</translation>
     </message>
     <message id="settings-accounts-netvfs-la-error_invalid_name">
-        <source>The server does not accept this name.</source>
-        <translation>सर्वर यह नाम स्वीकार नहीं करता।</translation>
+        <source>The server does not allow this name</source>
+        <translation>सर्वर इस नाम की अनुमति नहीं देता</translation>
     </message>
     <message id="settings-accounts-netvfs-la-error_read_only">
-        <source>The storage on the server is read-only.</source>
-        <translation>सर्वर का स्टोरेज केवल पढ़ने के लिए है।</translation>
+        <source>Server storage is read-only</source>
+        <translation>सर्वर का स्टोरेज केवल पढ़ने के लिए है</translation>
     </message>
     <message id="settings-accounts-netvfs-la-error_locked">
-        <source>The file is in use on the server.</source>
-        <translation>फ़ाइल सर्वर पर उपयोग में है।</translation>
+        <source>File is in use</source>
+        <translation>फाइल उपयोग में है</translation>
     </message>
     <message id="settings-accounts-netvfs-la-error_too_many_connections">
-        <source>The server does not accept more connections right now.</source>
-        <translation>सर्वर अभी और कनेक्शन स्वीकार नहीं करता।</translation>
+        <source>Too many connections to the server. Try again later.</source>
+        <translation>सर्वर से बहुत अधिक कनेक्शन हैं. बाद में पुनः प्रयास करें.</translation>
     </message>
     <message id="settings-accounts-netvfs-la-error_rate_limited">
-        <source>The server asks to wait before trying again.</source>
-        <translation>सर्वर कह रहा है कि फिर कोशिश करने से पहले रुकें।</translation>
+        <source>Too many attempts. Try again later.</source>
+        <translation>बहुत अधिक प्रयास किए गए. बाद में पुनः प्रयास करें.</translation>
     </message>
     <message id="settings-accounts-netvfs-la-error_internal">
-        <source>Something went wrong on this device.</source>
-        <translation>इस डिवाइस पर कुछ गलत हो गया।</translation>
+        <source>An error has occurred</source>
+        <translation>एक त्रुटि हुई है</translation>
     </message>
     <message id="settings-accounts-netvfs-la-error_backend_missing">
-        <source>Support for this kind of server is not installed on this device.</source>
-        <translation>इस तरह के सर्वर का समर्थन इस डिवाइस पर इंस्टॉल नहीं है।</translation>
+        <source>Support for this server type is not installed</source>
+        <translation>इस प्रकार के सर्वर का सपोर्ट इंस्टाल नहीं है</translation>
     </message>
     <message id="settings-accounts-netvfs-la-error_key_too_costly">
-        <source>Opening this key would take too long on this device. Protect it with fewer rounds, or generate a new key.</source>
-        <translation>इस डिवाइस पर यह कुंजी खोलने में बहुत ज़्यादा समय लगेगा। इसे कम राउंड से सुरक्षित करें, या नई कुंजी बनाएँ।</translation>
+        <source>This key takes too long to unlock on this device. Create a new key.</source>
+        <translation>इस डिवाइस पर यह कुंजी अनलॉक करने में बहुत अधिक समय लगता है. नई कुंजी बनाएं.</translation>
     </message>
     <message id="settings-accounts-netvfs-la-host_empty">
-        <source>Enter the server name or IP address.</source>
-        <translation>सर्वर का नाम या IP पता डालें।</translation>
+        <source>Server address is required</source>
+        <translation>सर्वर का पता आवश्यक है</translation>
     </message>
     <message id="settings-accounts-netvfs-la-host_url">
-        <source>Enter only the server name, without a prefix such as sftp:// or smb://.</source>
-        <translation>केवल सर्वर का नाम डालें, sftp:// या smb:// जैसे उपसर्ग के बिना।</translation>
+        <source>Enter the address without sftp:// or smb://</source>
+        <translation>पता sftp:// या smb:// के बिना दर्ज करें</translation>
     </message>
     <message id="settings-accounts-netvfs-la-host_user">
-        <source>Enter the user name in its own field.</source>
-        <translation>उपयोगकर्ता नाम उसके अपने फ़ील्ड में डालें।</translation>
+        <source>Enter the username in its own field</source>
+        <translation>यूजरनेम उसके अपने फील्ड में दर्ज करें</translation>
     </message>
     <message id="settings-accounts-netvfs-la-host_invalid">
-        <source>This is not a valid server name or IP address.</source>
-        <translation>यह मान्य सर्वर नाम या IP पता नहीं है।</translation>
+        <source>Server address is not valid</source>
+        <translation>सर्वर का पता वैध नहीं है</translation>
     </message>
     <message id="settings-accounts-netvfs-la-port_invalid">
-        <source>The port must be a number from 1 to 65535.</source>
-        <translation>पोर्ट 1 से 65535 तक की कोई संख्या होना चाहिए।</translation>
+        <source>Port must be between 1 and 65535</source>
+        <translation>पोर्ट 1 और 65535 के बीच होना चाहिए</translation>
     </message>
     <message id="settings-accounts-netvfs-la-user_empty">
-        <source>Enter the user name.</source>
-        <translation>उपयोगकर्ता नाम डालें।</translation>
+        <source>Username is required</source>
+        <translation>यूजरनेम आवश्यक है</translation>
     </message>
     <message id="settings-accounts-netvfs-la-user_invalid">
-        <source>The user name contains characters that are not allowed.</source>
-        <translation>उपयोगकर्ता नाम में ऐसे अक्षर हैं जिनकी अनुमति नहीं है।</translation>
+        <source>Username contains invalid characters</source>
+        <translation>यूजरनेम में अवैध वर्ण हैं</translation>
     </message>
     <message id="settings-accounts-netvfs-la-share_empty">
-        <source>Enter the name of the share.</source>
-        <translation>साझा फ़ोल्डर का नाम डालें।</translation>
+        <source>Share is required</source>
+        <translation>साझा फोल्डर आवश्यक है</translation>
     </message>
     <message id="settings-accounts-netvfs-la-share_path">
-        <source>Enter only the share name. Put folders inside the share into the backups folder.</source>
-        <translation>केवल साझा फ़ोल्डर का नाम डालें। साझा फ़ोल्डर के अंदर के फ़ोल्डर बैकअप फ़ोल्डर में लिखें।</translation>
+        <source>Enter only the share name, without folders</source>
+        <translation>केवल साझा फोल्डर का नाम दर्ज करें, अंदर के फोल्डर नहीं</translation>
     </message>
     <message id="settings-accounts-netvfs-la-share_invalid">
-        <source>This is not a valid share name.</source>
-        <translation>यह मान्य साझा फ़ोल्डर नाम नहीं है।</translation>
+        <source>Share name is not valid</source>
+        <translation>साझा फोल्डर का नाम वैध नहीं है</translation>
     </message>
     <message id="settings-accounts-netvfs-la-folder_empty">
-        <source>Enter the folder for backups.</source>
-        <translation>बैकअप के लिए फ़ोल्डर डालें।</translation>
+        <source>Backup folder is required</source>
+        <translation>बैकअप फोल्डर आवश्यक है</translation>
     </message>
     <message id="settings-accounts-netvfs-la-folder_dots">
-        <source>Folder names &quot;.&quot; and &quot;..&quot; are not allowed.</source>
-        <translation>फ़ोल्डर नाम &quot;.&quot; और &quot;..&quot; की अनुमति नहीं है।</translation>
+        <source>&quot;.&quot; and &quot;..&quot; cannot be used as folder names</source>
+        <translation>&quot;.&quot; और &quot;..&quot; को फोल्डर के नाम के रूप में उपयोग नहीं किया जा सकता</translation>
     </message>
     <message id="settings-accounts-netvfs-la-folder_windows">
-        <source>&quot;%1&quot; cannot be used as a folder name on an SMB server: names must not contain \ : * ? &quot; &lt; &gt; | or end in a space or a dot.</source>
-        <translation>&quot;%1&quot; को SMB सर्वर पर फ़ोल्डर नाम के रूप में उपयोग नहीं किया जा सकता: नामों में \ : * ? &quot; &lt; &gt; | नहीं होने चाहिए और वे स्पेस या बिंदु पर खत्म नहीं होने चाहिए।</translation>
+        <source>&quot;%1&quot; is not a valid folder name. Names cannot contain \ : * ? &quot; &lt; &gt; | or end in a space or dot.</source>
+        <translation>&quot;%1&quot; फोल्डर का वैध नाम नहीं है. नाम में \ : * ? &quot; &lt; &gt; | नहीं हो सकते और नाम के अंत में स्पेस या डॉट नहीं हो सकता.</translation>
     </message>
     <message id="settings-accounts-netvfs-la-attention_auth_failed">
-        <source>The server refused the stored password or key. Update the sign-in details to continue backing up.</source>
-        <translation>सर्वर ने सहेजा गया पासवर्ड या कुंजी अस्वीकार कर दी। बैकअप जारी रखने के लिए साइन-इन विवरण अपडेट करें।</translation>
+        <source>Could not sign in. Update sign-in credentials to continue backing up.</source>
+        <translation>साइन-इन नहीं किया जा सका. बैकअप जारी रखने के लिए लॉग-इन विवरणों को अपडेट करें.</translation>
     </message>
     <message id="settings-accounts-netvfs-la-attention_identity_changed">
-        <source>The server presented a different identity than the one stored for this account. Backups are stopped until you check and accept it.</source>
-        <translation>सर्वर ने इस खाते के लिए सहेजी गई पहचान से अलग पहचान दिखाई। जब तक आप इसे जाँचकर स्वीकार नहीं करते, बैकअप रुके रहेंगे।</translation>
+        <source>The server key or certificate has changed. Backup is paused until you accept it.</source>
+        <translation>सर्वर की कुंजी या सर्टिफिकेट बदल गया है. जब तक आप इसे स्वीकार नहीं करते, बैकअप रुका रहेगा.</translation>
     </message>
     <message id="settings-accounts-netvfs-la-attention_credentials_missing">
-        <source>The sign-in details for this account are missing, for example after restoring the device. Enter them again to continue backing up.</source>
-        <translation>इस खाते के साइन-इन विवरण मौजूद नहीं हैं, उदाहरण के लिए डिवाइस को पुनर्स्थापित करने के बाद। बैकअप जारी रखने के लिए उन्हें फिर से डालें।</translation>
+        <source>Sign-in credentials are missing. Sign in again to continue backing up.</source>
+        <translation>लॉग-इन विवरण मौजूद नहीं हैं. बैकअप जारी रखने के लिए दोबारा साइन-इन करें.</translation>
     </message>
     <message id="settings-accounts-netvfs-la-certificate_hint">
-        <source>To compare, run this command with the server&apos;s certificate: %1</source>
-        <translation>तुलना करने के लिए, सर्वर के प्रमाणपत्र के साथ यह कमांड चलाएँ: %1</translation>
+        <source>To see the fingerprint, run this on the server certificate: %1</source>
+        <translation>फिंगरप्रिंट देखने के लिए सर्वर सर्टिफिकेट पर यह कमांड चलाएं: %1</translation>
     </message>
     <message id="settings-accounts-netvfs-la-host_key_hint">
-        <source>To compare, run this command on the server: %1</source>
-        <translation>तुलना करने के लिए, सर्वर पर यह कमांड चलाएँ: %1</translation>
+        <source>To see the fingerprint, run this on the server: %1</source>
+        <translation>फिंगरप्रिंट देखने के लिए सर्वर पर यह कमांड चलाएं: %1</translation>
     </message>
     <message id="settings-accounts-netvfs-la-auth_key">
         <source>SSH key</source>
         <translation>SSH कुंजी</translation>
     </message>
     <message id="settings-accounts-netvfs-la-auth_interactive">
-        <source>Asked each time</source>
-        <translation>हर बार पूछा जाता है</translation>
+        <source>Ask every time</source>
+        <translation>हर बार पूछें</translation>
     </message>
     <message id="settings-accounts-netvfs-la-auth_password">
         <source>Password</source>
@@ -781,15 +777,15 @@
     </message>
     <message id="settings-accounts-netvfs-la-yes">
         <source>Yes</source>
-        <translation>हाँ</translation>
+        <translation>हां</translation>
     </message>
     <message id="settings-accounts-netvfs-la-no">
         <source>No</source>
         <translation>नहीं</translation>
     </message>
     <message id="settings-accounts-netvfs-la-consent_missing">
-        <source>Confirm that you accept the risk to continue.</source>
-        <translation>जारी रखने के लिए पुष्टि करें कि आप जोखिम स्वीकार करते हैं।</translation>
+        <source>Accept the risk to continue</source>
+        <translation>आगे बढ़ने के लिए जोखिम स्वीकार करें</translation>
     </message>
 </context>
 </TS>

@@ -52,7 +52,7 @@ Page {
             width: list.width
 
             PageHeader {
-                //% "Apps using network locations"
+                //% "App access"
                 title: qsTrId("settings-accounts-netvfs-he-consent_page")
                 wrapMode: Text.Wrap
             }
@@ -63,7 +63,7 @@ Page {
                 wrapMode: Text.Wrap
                 color: Theme.secondaryHighlightColor
                 font.pixelSize: Theme.fontSizeSmall
-                //% "Allowed apps work in the accounts whose file browsing is on. They never see passwords or keys."
+                //% "Allow apps to use accounts that have Files enabled. Apps cannot see your passwords or keys."
                 text: qsTrId("settings-accounts-netvfs-la-access_explanation")
             }
 
@@ -104,7 +104,7 @@ Page {
 
         ViewPlaceholder {
             enabled: list.count === 0
-            //% "No apps use network locations"
+            //% "No apps"
             text: qsTrId("settings-accounts-netvfs-la-consent_none")
         }
 

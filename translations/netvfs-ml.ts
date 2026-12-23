@@ -4,36 +4,36 @@
 <context>
     <name></name>
     <message id="settings-accounts-netvfs-la-access_asks_full">
-        <source>Asks for full access</source>
-        <translation>പൂർണ്ണ ആക്സസ് ചോദിക്കുന്നു</translation>
+        <source>Requests full access</source>
+        <translation>പൂർണ്ണ ആക്സസ് ആവശ്യപ്പെടുന്നു</translation>
     </message>
     <message id="settings-accounts-netvfs-la-access_asks_read_add">
-        <source>Asks to read and add</source>
-        <translation>വായിക്കാനും ചേർക്കാനും ചോദിക്കുന്നു</translation>
+        <source>Requests access to read and add</source>
+        <translation>വായിക്കാനും ചേർക്കാനും അനുമതി ആവശ്യപ്പെടുന്നു</translation>
     </message>
     <message id="settings-accounts-netvfs-la-access_asks_add">
-        <source>Asks to add only</source>
-        <translation>ചേർക്കാൻ മാത്രം ചോദിക്കുന്നു</translation>
+        <source>Requests access to add only</source>
+        <translation>ചേർക്കാൻ മാത്രം അനുമതി ആവശ്യപ്പെടുന്നു</translation>
     </message>
     <message id="settings-accounts-netvfs-la-access_asks_read">
-        <source>Asks to read only</source>
-        <translation>വായിക്കാൻ മാത്രം ചോദിക്കുന്നു</translation>
+        <source>Requests read-only access</source>
+        <translation>വായിക്കാൻ മാത്രം അനുമതി ആവശ്യപ്പെടുന്നു</translation>
     </message>
     <message id="settings-accounts-netvfs-la-access_save_failed">
-        <source>Could not save the change. The choices shown are the ones in effect.</source>
-        <translation>മാറ്റം സൂക്ഷിക്കാനായില്ല. കാണിച്ചിരിക്കുന്ന തിരഞ്ഞെടുപ്പുകളാണ് പ്രാബല്യത്തിലുള്ളത്.</translation>
+        <source>Could not save the change</source>
+        <translation>മാറ്റം സേവ് ചെയ്യാൻ കഴിഞ്ഞില്ല</translation>
     </message>
     <message id="settings-accounts-netvfs-he-access_accounts">
         <source>Accounts</source>
-        <translation>അക്കൗണ്ടുകൾ</translation>
+        <translation>അക്കൗണ്ടുകള്‍</translation>
     </message>
     <message id="settings-accounts-netvfs-he-access_new_accounts">
         <source>New accounts</source>
         <translation>പുതിയ അക്കൗണ്ടുകൾ</translation>
     </message>
     <message id="settings-accounts-netvfs-la-access_level">
-        <source>Level</source>
-        <translation>നില</translation>
+        <source>Access</source>
+        <translation>ആക്സസ്</translation>
     </message>
     <message id="settings-accounts-netvfs-me-access_ask">
         <source>Ask me</source>
@@ -61,103 +61,103 @@
     </message>
     <message id="settings-accounts-netvfs-bt-sign_in">
         <source>Sign in</source>
-        <translation>സൈൻ ഇൻ ചെയ്യുക</translation>
+        <translation>ലോഗിൻ</translation>
     </message>
     <message id="settings-accounts-netvfs-bt-connect">
         <source>Connect</source>
-        <translation>കണക്റ്റ് ചെയ്യുക</translation>
+        <translation>കണക്ട് ചെയ്യുക</translation>
     </message>
     <message id="settings-accounts-netvfs-la-sign_in_to_refresh">
         <source>Sign in to refresh credentials</source>
-        <translation>സൈൻ-ഇൻ വിവരങ്ങൾ പുതുക്കാൻ സൈൻ ഇൻ ചെയ്യുക</translation>
+        <translation>ലോഗ്-ഇൻ വിശദാംശങ്ങൾ അപ്ഡേറ്റ് ചെയ്യാൻ സൈൻ ഇൻ ചെയ്യുക</translation>
     </message>
     <message id="settings-accounts-netvfs-la-sign_in_method">
         <source>Sign-in method</source>
-        <translation>സൈൻ-ഇൻ രീതി</translation>
+        <translation>സൈൻ ഇൻ രീതി</translation>
     </message>
     <message id="settings-accounts-netvfs-la-password">
         <source>Password</source>
-        <translation>പാസ്‌വേഡ്</translation>
+        <translation>പാസ്സ്‌വേര്‍ഡ്‌</translation>
     </message>
     <message id="settings-accounts-netvfs-he-services">
         <source>Services</source>
-        <translation>സേവനങ്ങൾ</translation>
+        <translation>സേവനങ്ങള്‍</translation>
     </message>
     <message id="settings-accounts-netvfs-la-no_service">
-        <source>Choose at least one use for this account.</source>
-        <translation>ഈ അക്കൗണ്ട് എന്തിന് ഉപയോഗിക്കണമെന്ന് കുറഞ്ഞത് ഒന്നെങ്കിലും തിരഞ്ഞെടുക്കുക.</translation>
+        <source>At least one service must be enabled</source>
+        <translation>ഒരു സേവനമെങ്കിലും സക്രിയമാക്കണം</translation>
     </message>
     <message id="settings-accounts-netvfs-he-advanced">
         <source>Advanced</source>
-        <translation>വിപുലമായത്</translation>
+        <translation>അഡ്വാൻസ്ഡ്</translation>
     </message>
     <message id="settings-accounts-netvfs-he-access_save">
         <source>Save</source>
-        <translation>സൂക്ഷിക്കുക</translation>
+        <translation>സേവ് ചെയ്യുക</translation>
     </message>
     <message id="settings-accounts-netvfs-la-access_new_account">
-        <source>New account since you last chose</source>
-        <translation>നിങ്ങൾ അവസാനം തിരഞ്ഞെടുത്തതിനുശേഷം വന്ന പുതിയ അക്കൗണ്ട്</translation>
+        <source>New account</source>
+        <translation>പുതിയ അക്കൗണ്ട്</translation>
     </message>
     <message id="settings-accounts-netvfs-la-access_new_accounts">
-        <source>New accounts since you last chose</source>
-        <translation>നിങ്ങൾ അവസാനം തിരഞ്ഞെടുത്തതിനുശേഷം വന്ന പുതിയ അക്കൗണ്ടുകൾ</translation>
+        <source>New accounts</source>
+        <translation>പുതിയ അക്കൗണ്ടുകൾ</translation>
     </message>
     <message id="settings-accounts-netvfs-la-access_request">
-        <source>Choose what %1 may do on each account. It never sees passwords or keys. You can change this later in Settings › Accounts › Apps using network locations.</source>
-        <translation>ഓരോ അക്കൗണ്ടിലും %1-ന് എന്തൊക്കെ ചെയ്യാമെന്ന് തിരഞ്ഞെടുക്കുക. അത് ഒരിക്കലും പാസ്‌വേഡുകളോ കീകളോ കാണില്ല. ഇത് പിന്നീട് ക്രമീകരണങ്ങൾ › അക്കൗണ്ടുകൾ › നെറ്റ്‌വർക്ക് ലൊക്കേഷനുകൾ ഉപയോഗിക്കുന്ന ആപ്പുകൾ എന്നതിൽ മാറ്റാം.</translation>
+        <source>Choose what %1 can access. It cannot see your passwords or keys. You can change this later in Settings | Accounts | App access.</source>
+        <translation>%1 എന്തെല്ലാം ആക്സസ് ചെയ്യാമെന്ന് തിരഞ്ഞെടുക്കുക. നിങ്ങളുടെ പാസ്സ്‌വേർഡുകളോ കീകളോ അതിന് കാണാൻ കഴിയില്ല. ഇത് പിന്നീട് സെറ്റിംഗ്സ് | അക്കൗണ്ടുകള്‍ | ആപ്പ് ആക്സസ് എന്നതിൽ മാറ്റാം.</translation>
     </message>
     <message id="settings-accounts-netvfs-la-setup_busy">
-        <source>Another account change is still being saved. Try again in a moment.</source>
-        <translation>മറ്റൊരു അക്കൗണ്ട് മാറ്റം ഇപ്പോഴും സൂക്ഷിച്ചുകൊണ്ടിരിക്കുന്നു. അൽപ്പസമയത്തിനുശേഷം വീണ്ടും ശ്രമിക്കുക.</translation>
+        <source>Another account is being saved. Please try again in a moment.</source>
+        <translation>മറ്റൊരു അക്കൗണ്ട് സേവ് ചെയ്യുന്നു. അൽപ്പസമയത്തിനു ശേഷം വീണ്ടും ശ്രമിക്കുക.</translation>
     </message>
     <message id="settings-accounts-netvfs-la-setup_failed">
-        <source>The account could not be saved.</source>
-        <translation>അക്കൗണ്ട് സൂക്ഷിക്കാനായില്ല.</translation>
+        <source>Could not save account</source>
+        <translation>അക്കൗണ്ട് സേവ് ചെയ്യാൻ കഴിഞ്ഞില്ല</translation>
     </message>
     <message id="settings-accounts-netvfs-he-consent_page">
-        <source>Apps using network locations</source>
-        <translation>നെറ്റ്‌വർക്ക് ലൊക്കേഷനുകൾ ഉപയോഗിക്കുന്ന ആപ്പുകൾ</translation>
+        <source>App access</source>
+        <translation>ആപ്പ് ആക്സസ്</translation>
     </message>
     <message id="settings-accounts-netvfs-la-access_explanation">
-        <source>Allowed apps work in the accounts whose file browsing is on. They never see passwords or keys.</source>
-        <translation>ഫയൽ ബ്രൗസിങ് ഓണായ അക്കൗണ്ടുകളിൽ അനുവദിച്ച ആപ്പുകൾ പ്രവർത്തിക്കും. അവ ഒരിക്കലും പാസ്‌വേഡുകളോ കീകളോ കാണില്ല.</translation>
+        <source>Allow apps to use accounts that have Files enabled. Apps cannot see your passwords or keys.</source>
+        <translation>“ഫയലുകൾ” സക്രിയമാക്കിയ അക്കൗണ്ടുകൾ ഉപയോഗിക്കാൻ ആപ്പുകളെ അനുവദിക്കുക. നിങ്ങളുടെ പാസ്സ്‌വേർഡുകളോ കീകളോ ആപ്പുകൾക്ക് കാണാൻ കഴിയില്ല.</translation>
     </message>
     <message id="settings-accounts-netvfs-la-consent_none">
-        <source>No apps use network locations</source>
-        <translation>ഒരു ആപ്പും നെറ്റ്‌വർക്ക് ലൊക്കേഷനുകൾ ഉപയോഗിക്കുന്നില്ല</translation>
+        <source>No apps</source>
+        <translation>ആപ്പുകൾ ഇല്ല</translation>
     </message>
     <message id="settings-accounts-netvfs-la-identity_unexpected">
-        <source>The server&apos;s identity could not be checked.</source>
-        <translation>സെർവറിന്റെ ഐഡന്റിറ്റി പരിശോധിക്കാനായില്ല.</translation>
+        <source>Could not verify the server</source>
+        <translation>സെർവർ പരിശോധിച്ചുറപ്പിക്കാൻ കഴിഞ്ഞില്ല</translation>
     </message>
     <message id="settings-accounts-netvfs-la-creating_account">
-        <source>Adding the account</source>
-        <translation>അക്കൗണ്ട് ചേർക്കുന്നു</translation>
+        <source>Creating account...</source>
+        <translation>അക്കൗണ്ട് ഉണ്ടാക്കുന്നു...</translation>
     </message>
     <message id="settings-accounts-netvfs-he-setup_failed">
-        <source>The account could not be added</source>
-        <translation>അക്കൗണ്ട് ചേർക്കാനായില്ല</translation>
+        <source>Could not add account</source>
+        <translation>അക്കൗണ്ട് ചേർക്കാൻ കഴിഞ്ഞില്ല</translation>
     </message>
     <message id="settings-accounts-netvfs-he-verify_failed">
-        <source>Signing in failed</source>
-        <translation>സൈൻ-ഇൻ പരാജയപ്പെട്ടു</translation>
+        <source>Could not sign in</source>
+        <translation>സൈൻ ഇൻ ചെയ്യാൻ കഴിഞ്ഞില്ല</translation>
     </message>
     <message id="settings-accounts-netvfs-he-identify_failed">
-        <source>Connecting failed</source>
-        <translation>കണക്റ്റ് ചെയ്യുന്നത് പരാജയപ്പെട്ടു</translation>
+        <source>Could not connect</source>
+        <translation>ബന്ധം സ്ഥാപിക്കാൻ കഴിഞ്ഞില്ല</translation>
     </message>
     <message id="settings-accounts-netvfs-la-verifying">
-        <source>Signing in and checking the backups folder</source>
-        <translation>സൈൻ ഇൻ ചെയ്ത് ബാക്കപ്പ് ഫോൾഡർ പരിശോധിക്കുന്നു</translation>
+        <source>Signing in...</source>
+        <translation>സൈൻ ഇൻ ചെയ്യുന്നു...</translation>
     </message>
     <message id="settings-accounts-netvfs-la-verifying_files">
-        <source>Signing in and checking the start folder</source>
-        <translation>സൈൻ ഇൻ ചെയ്ത് ആരംഭ ഫോൾഡർ പരിശോധിക്കുന്നു</translation>
+        <source>Signing in...</source>
+        <translation>സൈൻ ഇൻ ചെയ്യുന്നു...</translation>
     </message>
     <message id="settings-accounts-netvfs-la-identifying">
-        <source>Contacting the server</source>
-        <translation>സെർവറുമായി ബന്ധപ്പെടുന്നു</translation>
+        <source>Connecting to server...</source>
+        <translation>സെർവറുമായി ബന്ധപ്പെടുന്നു...</translation>
     </message>
     <message id="settings-accounts-netvfs-bt-done">
         <source>Done</source>
@@ -176,31 +176,27 @@
         <translation>ആപ്പുകൾ തിരഞ്ഞെടുക്കുക</translation>
     </message>
     <message id="settings-accounts-netvfs-la-test_key_changed">
-        <source>The server presented a different key than the one stored for this account. Use Update sign-in details to check it.</source>
-        <translation>ഈ അക്കൗണ്ടിനായി സൂക്ഷിച്ച കീയിൽനിന്ന് വ്യത്യസ്തമായ ഒരു കീ സെർവർ കാണിച്ചു. അത് പരിശോധിക്കാൻ &quot;സൈൻ-ഇൻ വിവരങ്ങൾ പുതുക്കുക&quot; ഉപയോഗിക്കുക.</translation>
+        <source>The server key has changed. Update sign-in credentials to check the new key.</source>
+        <translation>സെർവർ കീ മാറിയിട്ടുണ്ട്. പുതിയ കീ പരിശോധിക്കാൻ ലോഗ്-ഇൻ വിശദാംശങ്ങൾ അപ്ഡേറ്റ് ചെയ്യുക.</translation>
     </message>
     <message id="settings-accounts-netvfs-la-test_identity_unknown">
-        <source>The server&apos;s identity has not been confirmed for this account. Use Update sign-in details to check it.</source>
-        <translation>ഈ അക്കൗണ്ടിനായി സെർവറിന്റെ ഐഡന്റിറ്റി ഇതുവരെ സ്ഥിരീകരിച്ചിട്ടില്ല. അത് പരിശോധിക്കാൻ &quot;സൈൻ-ഇൻ വിവരങ്ങൾ പുതുക്കുക&quot; ഉപയോഗിക്കുക.</translation>
-    </message>
-    <message id="settings-accounts-netvfs-la-test_ok_space">
-        <source>The connection works. Free space on the server: %1</source>
-        <translation>കണക്ഷൻ പ്രവർത്തിക്കുന്നു. സെർവറിലെ ഒഴിവുള്ള സ്ഥലം: %1</translation>
+        <source>The server key has not been checked. Update sign-in credentials to check it.</source>
+        <translation>സെർവർ കീ പരിശോധിച്ചിട്ടില്ല. പരിശോധിക്കാൻ ലോഗ്-ഇൻ വിശദാംശങ്ങൾ അപ്ഡേറ്റ് ചെയ്യുക.</translation>
     </message>
     <message id="settings-accounts-netvfs-la-test_ok">
-        <source>The connection works.</source>
-        <translation>കണക്ഷൻ പ്രവർത്തിക്കുന്നു.</translation>
+        <source>Connection works</source>
+        <translation>കണക്ഷൻ പ്രവർത്തിക്കുന്നുണ്ട്</translation>
     </message>
     <message id="settings-accounts-netvfs-me-consent_page">
-        <source>Apps using network locations</source>
-        <translation>നെറ്റ്‌വർക്ക് ലൊക്കേഷനുകൾ ഉപയോഗിക്കുന്ന ആപ്പുകൾ</translation>
+        <source>App access</source>
+        <translation>ആപ്പ് ആക്സസ്</translation>
     </message>
     <message id="settings-accounts-netvfs-bt-update_credentials">
-        <source>Update sign-in details</source>
-        <translation>സൈൻ-ഇൻ വിവരങ്ങൾ പുതുക്കുക</translation>
+        <source>Update sign-in credentials</source>
+        <translation>ലോഗ്-ഇൻ വിശദാംശങ്ങൾ അപ്ഡേറ്റ് ചെയ്യുക</translation>
     </message>
     <message id="settings-accounts-netvfs-la-backups_folder">
-        <source>Backups folder</source>
+        <source>Backup folder</source>
         <translation>ബാക്കപ്പ് ഫോൾഡർ</translation>
     </message>
     <message id="settings-accounts-netvfs-la-files_root">
@@ -213,15 +209,15 @@
     </message>
     <message id="settings-accounts-netvfs-bt-test_connection">
         <source>Test connection</source>
-        <translation>കണക്ഷൻ പരിശോധിക്കുക</translation>
+        <translation>കണക്ഷൻ പരീക്ഷിക്കുക</translation>
     </message>
     <message id="settings-accounts-netvfs-la-testing">
-        <source>Testing the connection</source>
-        <translation>കണക്ഷൻ പരിശോധിക്കുന്നു</translation>
+        <source>Testing connection...</source>
+        <translation>കണക്ഷൻ പരീക്ഷിക്കുന്നു...</translation>
     </message>
     <message id="settings-accounts-netvfs-he-server">
         <source>Server</source>
-        <translation>സെർവർ</translation>
+        <translation>സെര്‍വര്‍</translation>
     </message>
     <message id="settings-accounts-netvfs-he-server_key">
         <source>Server key</source>
@@ -229,27 +225,27 @@
     </message>
     <message id="settings-accounts-netvfs-he-public_key">
         <source>Public key</source>
-        <translation>പബ്ലിക് കീ</translation>
+        <translation>പബ്ലിക്ക് കീ</translation>
     </message>
     <message id="settings-accounts-netvfs-bt-copy_public_key">
         <source>Copy to clipboard</source>
-        <translation>ക്ലിപ്പ്ബോർഡിലേക്ക് പകർത്തുക</translation>
+        <translation>ക്ലിപ്പ്ബോര്‍ഡിലേക്ക് പകർത്തുക</translation>
     </message>
     <message id="settings-accounts-netvfs-he-update_failed">
-        <source>The sign-in details could not be saved</source>
-        <translation>സൈൻ-ഇൻ വിവരങ്ങൾ സൂക്ഷിക്കാനായില്ല</translation>
+        <source>Could not update account</source>
+        <translation>അക്കൌണ്ട് അപ്ഡേറ്റ് ചെയ്യാൻ കഴിഞ്ഞില്ല</translation>
     </message>
     <message id="settings-accounts-netvfs-he-check_failed">
-        <source>Checking the server failed</source>
-        <translation>സെർവർ പരിശോധന പരാജയപ്പെട്ടു</translation>
+        <source>Could not update account</source>
+        <translation>അക്കൌണ്ട് അപ്ഡേറ്റ് ചെയ്യാൻ കഴിഞ്ഞില്ല</translation>
     </message>
     <message id="settings-accounts-netvfs-la-verifying_credentials">
-        <source>Verifying credentials</source>
-        <translation>സൈൻ-ഇൻ വിവരങ്ങൾ പരിശോധിക്കുന്നു</translation>
+        <source>Verifying credentials...</source>
+        <translation>ലോഗ്-ഇൻ വിശദാംശങ്ങൾ പരിശോധിക്കുന്നു...</translation>
     </message>
     <message id="settings-accounts-netvfs-bt-go_back">
-        <source>Go back and edit</source>
-        <translation>തിരികെ പോയി തിരുത്തുക</translation>
+        <source>Go back</source>
+        <translation>തിരിച്ച്‌ പോകുക</translation>
     </message>
     <message id="settings-accounts-netvfs-bt-accept_new_certificate">
         <source>Accept new certificate</source>
@@ -261,7 +257,7 @@
     </message>
     <message id="settings-accounts-netvfs-la-tls_public_key">
         <source>Public key %1</source>
-        <translation>പബ്ലിക് കീ %1</translation>
+        <translation>പബ്ലിക്ക് കീ %1</translation>
     </message>
     <message id="settings-accounts-netvfs-bt-trust_key">
         <source>Trust</source>
@@ -272,52 +268,52 @@
         <translation>സുരക്ഷാ മുന്നറിയിപ്പ്</translation>
     </message>
     <message id="settings-accounts-netvfs-he-certificate_changed">
-        <source>The server&apos;s certificate has changed</source>
-        <translation>സെർവറിന്റെ സർട്ടിഫിക്കറ്റ് മാറി</translation>
+        <source>Server certificate has changed</source>
+        <translation>സെർവർ സർട്ടിഫിക്കറ്റ് മാറിയിട്ടുണ്ട്</translation>
     </message>
     <message id="settings-accounts-netvfs-he-key_changed">
-        <source>The server&apos;s key has changed</source>
-        <translation>സെർവറിന്റെ കീ മാറി</translation>
+        <source>Server key has changed</source>
+        <translation>സെർവർ കീ മാറിയിട്ടുണ്ട്</translation>
     </message>
     <message id="settings-accounts-netvfs-he-check_certificate">
-        <source>Check the server&apos;s certificate</source>
-        <translation>സെർവറിന്റെ സർട്ടിഫിക്കറ്റ് പരിശോധിക്കുക</translation>
+        <source>Check server certificate</source>
+        <translation>സെർവർ സർട്ടിഫിക്കറ്റ് പരിശോധിക്കുക</translation>
     </message>
     <message id="settings-accounts-netvfs-he-check_identity">
-        <source>Check the server&apos;s identity</source>
-        <translation>സെർവറിന്റെ ഐഡന്റിറ്റി പരിശോധിക്കുക</translation>
+        <source>Check server key</source>
+        <translation>സെർവർ കീ പരിശോധിക്കുക</translation>
     </message>
     <message id="settings-accounts-netvfs-la-trust_lost_explanation">
-        <source>This device trusted the certificate of %1 before, but does not trust the one it presents now. If you did not change this server&apos;s certificate, someone may be intercepting the connection.</source>
-        <translation>ഈ ഉപകരണം മുമ്പ് %1-ന്റെ സർട്ടിഫിക്കറ്റ് വിശ്വസിച്ചിരുന്നു, എന്നാൽ അത് ഇപ്പോൾ കാണിക്കുന്ന സർട്ടിഫിക്കറ്റ് വിശ്വസിക്കുന്നില്ല. നിങ്ങൾ ഈ സെർവറിന്റെ സർട്ടിഫിക്കറ്റ് മാറ്റിയിട്ടില്ലെങ്കിൽ, ആരെങ്കിലും കണക്ഷൻ ചോർത്തുന്നുണ്ടാകാം.</translation>
+        <source>The certificate of %1 is no longer trusted. If you did not change it, someone may be intercepting the connection.</source>
+        <translation>%1 എന്നതിന്റെ സർട്ടിഫിക്കറ്റ് ഇപ്പോൾ വിശ്വസ്തമല്ല. നിങ്ങൾ അത് മാറ്റിയിട്ടില്ലെങ്കിൽ, ആരെങ്കിലും കണക്ഷൻ ചോർത്തുന്നുണ്ടാകാം.</translation>
     </message>
     <message id="settings-accounts-netvfs-la-certificate_changed_explanation">
-        <source>%1 is not presenting the certificate saved for it. If you did not renew or change this server&apos;s certificate, someone may be intercepting the connection.</source>
-        <translation>%1 അതിനായി സൂക്ഷിച്ച സർട്ടിഫിക്കറ്റ് കാണിക്കുന്നില്ല. നിങ്ങൾ ഈ സെർവറിന്റെ സർട്ടിഫിക്കറ്റ് പുതുക്കുകയോ മാറ്റുകയോ ചെയ്തിട്ടില്ലെങ്കിൽ, ആരെങ്കിലും കണക്ഷൻ ചോർത്തുന്നുണ്ടാകാം.</translation>
+        <source>%1 is using a different certificate than before. If you did not renew it, someone may be intercepting the connection.</source>
+        <translation>%1 മുമ്പത്തേതിൽ നിന്ന് വ്യത്യസ്തമായ സർട്ടിഫിക്കറ്റാണ് ഉപയോഗിക്കുന്നത്. നിങ്ങൾ അത് പുതുക്കിയിട്ടില്ലെങ്കിൽ, ആരെങ്കിലും കണക്ഷൻ ചോർത്തുന്നുണ്ടാകാം.</translation>
     </message>
     <message id="settings-accounts-netvfs-la-key_changed_explanation">
-        <source>%1 is not presenting the key saved for it. If you did not reinstall or change this server, someone may be intercepting the connection.</source>
-        <translation>%1 അതിനായി സൂക്ഷിച്ച കീ കാണിക്കുന്നില്ല. നിങ്ങൾ ഈ സെർവർ വീണ്ടും ഇൻസ്റ്റാൾ ചെയ്യുകയോ മാറ്റുകയോ ചെയ്തിട്ടില്ലെങ്കിൽ, ആരെങ്കിലും കണക്ഷൻ ചോർത്തുന്നുണ്ടാകാം.</translation>
+        <source>%1 is using a different key than before. If you did not reinstall the server, someone may be intercepting the connection.</source>
+        <translation>%1 മുമ്പത്തേതിൽ നിന്ന് വ്യത്യസ്തമായ കീയാണ് ഉപയോഗിക്കുന്നത്. നിങ്ങൾ സെർവർ വീണ്ടും ഇൻസ്റ്റോൾ ചെയ്തിട്ടില്ലെങ്കിൽ, ആരെങ്കിലും കണക്ഷൻ ചോർത്തുന്നുണ്ടാകാം.</translation>
     </message>
     <message id="settings-accounts-netvfs-la-check_certificate_explanation">
-        <source>This device cannot check this certificate by itself. That is normal for a server that you set up yourself. Trust it only if the details below match your server.</source>
-        <translation>ഈ ഉപകരണത്തിന് ഈ സർട്ടിഫിക്കറ്റ് സ്വയം പരിശോധിക്കാനാകില്ല. നിങ്ങൾ സ്വയം സജ്ജമാക്കിയ സെർവറിന് ഇത് സാധാരണമാണ്. താഴെയുള്ള വിവരങ്ങൾ നിങ്ങളുടെ സെർവറുമായി പൊരുത്തപ്പെടുന്നുണ്ടെങ്കിൽ മാത്രം ഇത് വിശ്വസിക്കുക.</translation>
+        <source>This certificate cannot be verified automatically. That is normal for self-signed certificates. Trust it only if the fingerprint matches your server.</source>
+        <translation>ഈ സർട്ടിഫിക്കറ്റ് തനിയെ പരിശോധിച്ചുറപ്പിക്കാൻ കഴിയില്ല. സ്വയം ഒപ്പിട്ട സർട്ടിഫിക്കറ്റുകൾക്ക് ഇത് സാധാരണമാണ്. ഫിംഗർപ്രിന്‍റ് നിങ്ങളുടെ സെർവറിന്റേതുമായി യോജിക്കുന്നുണ്ടെങ്കിൽ മാത്രം ഇത് വിശ്വസിക്കുക.</translation>
     </message>
     <message id="settings-accounts-netvfs-la-check_identity_explanation">
-        <source>This is the first connection to this server. Accept its key only if the fingerprint matches the one on the server. The key is stored with the account and checked on every connection.</source>
-        <translation>ഇത് ഈ സെർവറിലേക്കുള്ള ആദ്യ കണക്ഷനാണ്. ഫിംഗർപ്രിന്റ് സെർവറിലുള്ളതുമായി പൊരുത്തപ്പെടുന്നുണ്ടെങ്കിൽ മാത്രം അതിന്റെ കീ സ്വീകരിക്കുക. കീ അക്കൗണ്ടിനൊപ്പം സൂക്ഷിക്കുകയും ഓരോ കണക്ഷനിലും പരിശോധിക്കുകയും ചെയ്യും.</translation>
+        <source>You are connecting to this server for the first time. Trust its key only if the fingerprint matches the one on the server.</source>
+        <translation>നിങ്ങൾ ഈ സെർവറിലേക്ക് ആദ്യമായാണ് കണക്ട് ചെയ്യുന്നത്. ഫിംഗർപ്രിന്‍റ് സെർവറിലുള്ളതുമായി യോജിക്കുന്നുണ്ടെങ്കിൽ മാത്രം അതിന്റെ കീ വിശ്വസിക്കുക.</translation>
     </message>
     <message id="settings-accounts-netvfs-la-certificate_changed_advice">
-        <source>Accept the new certificate only if you know why it changed and the details below match your server.</source>
-        <translation>അത് മാറിയതിന്റെ കാരണം നിങ്ങൾക്ക് അറിയുകയും താഴെയുള്ള വിവരങ്ങൾ നിങ്ങളുടെ സെർവറുമായി പൊരുത്തപ്പെടുകയും ചെയ്യുന്നുവെങ്കിൽ മാത്രം പുതിയ സർട്ടിഫിക്കറ്റ് സ്വീകരിക്കുക.</translation>
+        <source>Accept the new certificate only if you know why it changed and the fingerprint matches your server.</source>
+        <translation>സർട്ടിഫിക്കറ്റ് മാറിയത് എന്തുകൊണ്ടാണെന്ന് നിങ്ങൾക്ക് അറിയുകയും ഫിംഗർപ്രിന്‍റ് നിങ്ങളുടെ സെർവറിന്റേതുമായി യോജിക്കുകയും ചെയ്താൽ മാത്രം പുതിയ സർട്ടിഫിക്കറ്റ് സ്വീകരിക്കുക.</translation>
     </message>
     <message id="settings-accounts-netvfs-la-key_changed_advice">
-        <source>Accept the new key only if you know why it changed and the fingerprint below matches the one on the server.</source>
-        <translation>അത് മാറിയതിന്റെ കാരണം നിങ്ങൾക്ക് അറിയുകയും താഴെയുള്ള ഫിംഗർപ്രിന്റ് സെർവറിലുള്ളതുമായി പൊരുത്തപ്പെടുകയും ചെയ്യുന്നുവെങ്കിൽ മാത്രം പുതിയ കീ സ്വീകരിക്കുക.</translation>
+        <source>Accept the new key only if you know why it changed and the fingerprint matches the one on the server.</source>
+        <translation>കീ മാറിയത് എന്തുകൊണ്ടാണെന്ന് നിങ്ങൾക്ക് അറിയുകയും ഫിംഗർപ്രിന്‍റ് സെർവറിലുള്ളതുമായി യോജിക്കുകയും ചെയ്താൽ മാത്രം പുതിയ കീ സ്വീകരിക്കുക.</translation>
     </message>
     <message id="settings-accounts-netvfs-he-seen_certificate">
-        <source>Certificate presented now</source>
-        <translation>ഇപ്പോൾ കാണിച്ച സർട്ടിഫിക്കറ്റ്</translation>
+        <source>New certificate</source>
+        <translation>പുതിയ സർട്ടിഫിക്കറ്റ്</translation>
     </message>
     <message id="settings-accounts-netvfs-he-certificate">
         <source>Certificate</source>
@@ -325,111 +321,111 @@
     </message>
     <message id="settings-accounts-netvfs-la-certificate_name">
         <source>Issued to</source>
-        <translation>ഇവർക്ക് നൽകിയത്</translation>
+        <translation>ആർക്ക് നൽകിയത്</translation>
     </message>
     <message id="settings-accounts-netvfs-la-certificate_expires">
         <source>Valid until</source>
-        <translation>കാലാവധി</translation>
+        <translation>കാലാവധി തീരുന്നത്</translation>
     </message>
     <message id="settings-accounts-netvfs-he-fingerprint">
         <source>Fingerprint</source>
-        <translation>ഫിംഗർപ്രിന്റ്</translation>
+        <translation>ഫിംഗര്‍പ്രിന്‍റ്</translation>
     </message>
     <message id="settings-accounts-netvfs-la-browser_fingerprint_hint">
-        <source>A web browser shows the same fingerprint when you open the server&apos;s address and look at its certificate.</source>
-        <translation>സെർവറിന്റെ വിലാസം തുറന്ന് അതിന്റെ സർട്ടിഫിക്കറ്റ് നോക്കുമ്പോൾ ഒരു വെബ് ബ്രൗസറും ഇതേ ഫിംഗർപ്രിന്റ് കാണിക്കും.</translation>
+        <source>Web browsers show the same fingerprint in the certificate details.</source>
+        <translation>വെബ് ബ്രൗസറുകൾ സർട്ടിഫിക്കറ്റ് വിശദാംശങ്ങളിൽ ഇതേ ഫിംഗർപ്രിന്‍റ് കാണിക്കും.</translation>
     </message>
     <message id="settings-accounts-netvfs-he-stored_certificate">
         <source>Saved certificate</source>
-        <translation>സൂക്ഷിച്ച സർട്ടിഫിക്കറ്റ്</translation>
+        <translation>സേവ് ചെയ്ത സർട്ടിഫിക്കറ്റ്</translation>
     </message>
     <message id="settings-accounts-netvfs-he-stored_key">
         <source>Saved key</source>
-        <translation>സൂക്ഷിച്ച കീ</translation>
+        <translation>സേവ് ചെയ്ത കീ</translation>
     </message>
     <message id="settings-accounts-netvfs-he-server_certificate">
         <source>Server certificate</source>
         <translation>സെർവർ സർട്ടിഫിക്കറ്റ്</translation>
     </message>
     <message id="settings-accounts-netvfs-he-seen_key">
-        <source>Key presented now</source>
-        <translation>ഇപ്പോൾ കാണിച്ച കീ</translation>
+        <source>New key</source>
+        <translation>പുതിയ കീ</translation>
     </message>
     <message id="settings-accounts-netvfs-bt-cancel">
         <source>Cancel</source>
         <translation>റദ്ദാക്കുക</translation>
     </message>
     <message id="settings-accounts-netvfs-la-service_backup">
-        <source>Backups</source>
-        <translation>ബാക്കപ്പുകൾ</translation>
+        <source>Backup</source>
+        <translation>ബാക്കപ്പ്</translation>
     </message>
     <message id="settings-accounts-netvfs-la-service_files">
         <source>Files</source>
         <translation>ഫയലുകൾ</translation>
     </message>
     <message id="settings-accounts-netvfs-la-service_backup_description">
-        <source>Store backups of this device on this server.</source>
-        <translation>ഈ ഉപകരണത്തിന്റെ ബാക്കപ്പുകൾ ഈ സെർവറിൽ സൂക്ഷിക്കുന്നു.</translation>
+        <source>Back up this device to the server</source>
+        <translation>ഈ ഡിവൈസ് സെർവറിലേക്ക് ബാക്കപ്പ് ചെയ്യുക</translation>
     </message>
     <message id="settings-accounts-netvfs-la-service_files_description">
-        <source>Allow apps that you choose to browse, open and save files on this server.</source>
-        <translation>നിങ്ങൾ തിരഞ്ഞെടുക്കുന്ന ആപ്പുകളെ ഈ സെർവറിലെ ഫയലുകൾ ബ്രൗസ് ചെയ്യാനും തുറക്കാനും സൂക്ഷിക്കാനും അനുവദിക്കുന്നു.</translation>
+        <source>Allow apps to browse, open and save files on the server</source>
+        <translation>സെർവറിലെ ഫയലുകൾ കാണാനും തുറക്കാനും സേവ് ചെയ്യാനും ആപ്പുകളെ അനുവദിക്കുക</translation>
     </message>
     <message id="settings-accounts-netvfs-he-choose_key_file">
-        <source>Choose the private key file</source>
-        <translation>പ്രൈവറ്റ് കീ ഫയൽ തിരഞ്ഞെടുക്കുക</translation>
+        <source>Choose private key file</source>
+        <translation>സ്വകാര്യ കീ ഫയൽ തിരഞ്ഞെടുക്കുക</translation>
     </message>
     <message id="settings-accounts-netvfs-bt-continue">
         <source>Continue</source>
         <translation>തുടരുക</translation>
     </message>
     <message id="settings-accounts-netvfs-bt-choose_other_key_file">
-        <source>Choose another key file</source>
-        <translation>മറ്റൊരു കീ ഫയൽ തിരഞ്ഞെടുക്കുക</translation>
+        <source>Choose another file</source>
+        <translation>മറ്റൊരു ഫയൽ തിരഞ്ഞെടുക്കുക</translation>
     </message>
     <message id="settings-accounts-netvfs-bt-choose_key_file">
         <source>Choose key file</source>
         <translation>കീ ഫയൽ തിരഞ്ഞെടുക്കുക</translation>
     </message>
     <message id="settings-accounts-netvfs-la-preparing_key">
-        <source>Preparing the key</source>
-        <translation>കീ തയ്യാറാക്കുന്നു</translation>
+        <source>Preparing key...</source>
+        <translation>കീ തയ്യാറാക്കുന്നു...</translation>
     </message>
     <message id="settings-accounts-netvfs-la-key_passphrase">
-        <source>Passphrase of the key file</source>
-        <translation>കീ ഫയലിന്റെ പാസ്‌ഫ്രേസ്</translation>
+        <source>Key passphrase</source>
+        <translation>കീ പാസ്സ്ഫ്രേസ്</translation>
     </message>
     <message id="settings-accounts-netvfs-la-public_key_explanation">
-        <source>Add this line to ~/.ssh/authorized_keys on the server, or install it below with the account&apos;s password.</source>
-        <translation>ഈ വരി സെർവറിലെ ~/.ssh/authorized_keys-ൽ ചേർക്കുക, അല്ലെങ്കിൽ അക്കൗണ്ടിന്റെ പാസ്‌വേഡ് ഉപയോഗിച്ച് താഴെ ഇത് ഇൻസ്റ്റാൾ ചെയ്യുക.</translation>
+        <source>Add this key to ~/.ssh/authorized_keys on the server, or install it below with your password.</source>
+        <translation>ഈ കീ സെർവറിലെ ~/.ssh/authorized_keys ഫയലിൽ ചേർക്കുക, അല്ലെങ്കിൽ നിങ്ങളുടെ പാസ്സ്‌വേർഡ് ഉപയോഗിച്ച് താഴെ ഇൻസ്റ്റോൾ ചെയ്യുക.</translation>
     </message>
     <message id="settings-accounts-netvfs-he-install_key">
         <source>Install on server</source>
-        <translation>സെർവറിൽ ഇൻസ്റ്റാൾ ചെയ്യുക</translation>
+        <translation>സെർവറിൽ ഇൻസ്റ്റോൾ ചെയ്യുക</translation>
     </message>
     <message id="settings-accounts-netvfs-la-install_password">
         <source>Server password</source>
-        <translation>സെർവർ പാസ്‌വേഡ്</translation>
+        <translation>സെർവർ പാസ്സ്‌വേർഡ്</translation>
     </message>
     <message id="settings-accounts-netvfs-la-install_password_description">
-        <source>Used once to install the key, not stored</source>
-        <translation>കീ ഇൻസ്റ്റാൾ ചെയ്യാൻ ഒരിക്കൽ മാത്രം ഉപയോഗിക്കുന്നു, സൂക്ഷിക്കില്ല</translation>
+        <source>Used only once and not saved</source>
+        <translation>ഒരു തവണ മാത്രം ഉപയോഗിക്കും, സേവ് ചെയ്യില്ല</translation>
     </message>
     <message id="settings-accounts-netvfs-bt-install_key">
-        <source>Install on server using password</source>
-        <translation>പാസ്‌വേഡ് ഉപയോഗിച്ച് സെർവറിൽ ഇൻസ്റ്റാൾ ചെയ്യുക</translation>
+        <source>Install key</source>
+        <translation>കീ ഇൻസ്റ്റോൾ ചെയ്യുക</translation>
     </message>
     <message id="settings-accounts-netvfs-la-installing_key">
-        <source>Installing the key</source>
-        <translation>കീ ഇൻസ്റ്റാൾ ചെയ്യുന്നു</translation>
+        <source>Installing key...</source>
+        <translation>കീ ഇൻസ്റ്റോൾ ചെയ്യുന്നു...</translation>
     </message>
     <message id="settings-accounts-netvfs-la-key_installed">
-        <source>The key was added to ~/.ssh/authorized_keys on the server.</source>
-        <translation>കീ സെർവറിലെ ~/.ssh/authorized_keys-ൽ ചേർത്തു.</translation>
+        <source>Key installed on the server</source>
+        <translation>സെർവറിൽ കീ ഇൻസ്റ്റോൾ ചെയ്തു</translation>
     </message>
     <message id="settings-accounts-netvfs-la-server">
-        <source>Server</source>
-        <translation>സെർവർ</translation>
+        <source>Server address</source>
+        <translation>സെര്‍വര്‍ വിലാസം</translation>
     </message>
     <message id="settings-accounts-netvfs-ph-server">
         <source>Server name or IP address</source>
@@ -437,71 +433,71 @@
     </message>
     <message id="settings-accounts-netvfs-la-port">
         <source>Port</source>
-        <translation>പോർട്ട്</translation>
+        <translation>പോര്‍ട്ട്</translation>
     </message>
     <message id="settings-accounts-netvfs-la-share">
         <source>Share</source>
         <translation>ഷെയർ</translation>
     </message>
     <message id="settings-accounts-netvfs-ph-share">
-        <source>Name of the shared folder on the server</source>
-        <translation>സെർവറിലെ ഷെയർ ചെയ്ത ഫോൾഡറിന്റെ പേര്</translation>
+        <source>Shared folder name</source>
+        <translation>ഷെയർ ചെയ്ത ഫോൾഡറിന്റെ പേര്</translation>
     </message>
     <message id="settings-accounts-netvfs-la-share_optional">
-        <source>Leave empty to see all shares of the server. Backups need a share.</source>
-        <translation>സെർവറിലെ എല്ലാ ഷെയറുകളും കാണാൻ ശൂന്യമായി വിടുക. ബാക്കപ്പുകൾക്ക് ഒരു ഷെയർ വേണം.</translation>
+        <source>Leave empty to show all shares. Required for backup.</source>
+        <translation>എല്ലാ ഷെയറുകളും കാണിക്കാൻ ഒഴിച്ചിടുക. ബാക്കപ്പിന് ഇത് ആവശ്യമാണ്.</translation>
     </message>
     <message id="settings-accounts-netvfs-la-user">
-        <source>User name</source>
-        <translation>ഉപയോക്തൃനാമം</translation>
+        <source>Username</source>
+        <translation>യൂസര്‍നെയിം</translation>
     </message>
     <message id="settings-accounts-netvfs-la-domain">
         <source>Domain or workgroup (optional)</source>
         <translation>ഡൊമെയ്ൻ അല്ലെങ്കിൽ വർക്ക്ഗ്രൂപ്പ് (ഓപ്ഷണൽ)</translation>
     </message>
     <message id="settings-accounts-netvfs-la-folder_in_share">
-        <source>Inside the share.</source>
-        <translation>ഷെയറിനുള്ളിൽ.</translation>
+        <source>Folder inside the share</source>
+        <translation>ഷെയറിനുള്ളിലെ ഫോൾഡർ</translation>
     </message>
     <message id="settings-accounts-netvfs-la-folder_in_home">
-        <source>Relative to the home folder, or starting with / for an absolute path.</source>
-        <translation>ഹോം ഫോൾഡറിൽനിന്ന് ആപേക്ഷികമായി, അല്ലെങ്കിൽ പൂർണ്ണ പാത്തിനായി / കൊണ്ട് തുടങ്ങി.</translation>
+        <source>Folder inside your home folder, or a full path starting with /</source>
+        <translation>നിങ്ങളുടെ ഹോം ഫോൾഡറിനുള്ളിലെ ഫോൾഡർ, അല്ലെങ്കിൽ /-ൽ തുടങ്ങുന്ന മുഴുവൻ പാത്ത്</translation>
     </message>
     <message id="settings-accounts-netvfs-la-folder_in_base">
-        <source>Relative to the server path.</source>
-        <translation>സെർവർ പാത്തിൽനിന്ന് ആപേക്ഷികമായി.</translation>
+        <source>Folder inside the WebDAV path</source>
+        <translation>WebDAV പാത്തിനുള്ളിലെ ഫോൾഡർ</translation>
     </message>
     <message id="settings-accounts-netvfs-la-base_path">
-        <source>Path on the server</source>
-        <translation>സെർവറിലെ പാത്ത്</translation>
+        <source>WebDAV path (optional)</source>
+        <translation>WebDAV പാത്ത് (ഓപ്ഷണൽ)</translation>
     </message>
     <message id="settings-accounts-netvfs-la-base_path_description">
-        <source>The WebDAV folder, for example /remote.php/dav/files/&lt;user&gt;/ on Nextcloud. Leave empty for the server&apos;s root.</source>
-        <translation>WebDAV ഫോൾഡർ, ഉദാഹരണത്തിന് Nextcloud-ൽ /remote.php/dav/files/&lt;ഉപയോക്താവ്&gt;/. സെർവറിന്റെ റൂട്ടിനായി ശൂന്യമായി വിടുക.</translation>
+        <source>On Nextcloud: /remote.php/dav/files/&lt;username&gt;/</source>
+        <translation>Nextcloud-ൽ: /remote.php/dav/files/&lt;യൂസർനെയിം&gt;/</translation>
     </message>
     <message id="settings-accounts-netvfs-la-webdav_password_hint">
-        <source>Ask the server&apos;s administrator for an account. If the server uses two-step verification, create an app password for this device.</source>
-        <translation>ഒരു അക്കൗണ്ടിനായി സെർവറിന്റെ അഡ്മിനിസ്ട്രേറ്ററോട് ചോദിക്കുക. സെർവർ ടു-സ്റ്റെപ്പ് വെരിഫിക്കേഷൻ ഉപയോഗിക്കുന്നുണ്ടെങ്കിൽ, ഈ ഉപകരണത്തിനായി ഒരു ആപ്പ് പാസ്‌വേഡ് സൃഷ്ടിക്കുക.</translation>
+        <source>If the server uses two-step verification, create an app password for this device.</source>
+        <translation>സെർവർ രണ്ട് ഘട്ട പരിശോധന ഉപയോഗിക്കുന്നുണ്ടെങ്കിൽ, ഈ ഡിവൈസിനായി ഒരു ആപ്പ് പാസ്സ്‌വേർഡ് ഉണ്ടാക്കുക.</translation>
     </message>
     <message id="settings-accounts-netvfs-me-password">
         <source>Password</source>
-        <translation>പാസ്‌വേഡ്</translation>
+        <translation>പാസ്സ്‌വേര്‍ഡ്‌</translation>
     </message>
     <message id="settings-accounts-netvfs-me-key_generate">
-        <source>SSH key: generate a new key</source>
-        <translation>SSH കീ: പുതിയ കീ സൃഷ്ടിക്കുക</translation>
+        <source>New SSH key</source>
+        <translation>പുതിയ SSH കീ</translation>
     </message>
     <message id="settings-accounts-netvfs-me-key_import">
-        <source>SSH key: import a key file</source>
-        <translation>SSH കീ: കീ ഫയൽ ഇമ്പോർട്ട് ചെയ്യുക</translation>
+        <source>SSH key from file</source>
+        <translation>ഫയലിൽ നിന്ന് SSH കീ</translation>
     </message>
     <message id="settings-accounts-netvfs-la-password_warning">
-        <source>Use a password that you use nowhere else. A server you connect to could try to guess it.</source>
-        <translation>മറ്റൊരിടത്തും ഉപയോഗിക്കാത്ത ഒരു പാസ്‌വേഡ് ഉപയോഗിക്കുക. നിങ്ങൾ കണക്റ്റ് ചെയ്യുന്ന സെർവർ അത് ഊഹിക്കാൻ ശ്രമിച്ചേക്കാം.</translation>
+        <source>Use a password you do not use anywhere else.</source>
+        <translation>മറ്റെവിടെയും ഉപയോഗിക്കാത്ത പാസ്സ്‌വേർഡ് ഉപയോഗിക്കുക.</translation>
     </message>
     <message id="settings-accounts-netvfs-la-key_mode_hint">
-        <source>After checking the server&apos;s identity you can copy the public key, or install it on the server with your password.</source>
-        <translation>സെർവറിന്റെ ഐഡന്റിറ്റി പരിശോധിച്ചശേഷം നിങ്ങൾക്ക് പബ്ലിക് കീ പകർത്താം, അല്ലെങ്കിൽ നിങ്ങളുടെ പാസ്‌വേഡ് ഉപയോഗിച്ച് അത് സെർവറിൽ ഇൻസ്റ്റാൾ ചെയ്യാം.</translation>
+        <source>After connecting, you can copy the public key or install it on the server with your password.</source>
+        <translation>കണക്ട് ചെയ്ത ശേഷം, പബ്ലിക്ക് കീ പകർത്തുകയോ നിങ്ങളുടെ പാസ്സ്‌വേർഡ് ഉപയോഗിച്ച് സെർവറിൽ ഇൻസ്റ്റോൾ ചെയ്യുകയോ ചെയ്യാം.</translation>
     </message>
     <message id="settings-accounts-netvfs-la-security_profile">
         <source>Connection security</source>
@@ -509,287 +505,287 @@
     </message>
     <message id="settings-accounts-netvfs-me-profile_strict">
         <source>Signed and encrypted (SMB 3)</source>
-        <translation>സൈൻ ചെയ്തതും എൻക്രിപ്റ്റ് ചെയ്തതും (SMB 3)</translation>
+        <translation>സൈനിംഗും എൻക്രിപ്ഷനും (SMB 3)</translation>
     </message>
     <message id="settings-accounts-netvfs-me-profile_signed">
-        <source>Signed, encrypted when the server offers it (SMB 3)</source>
-        <translation>സൈൻ ചെയ്തത്, സെർവർ നൽകുന്നുണ്ടെങ്കിൽ എൻക്രിപ്റ്റ് ചെയ്തത് (SMB 3)</translation>
+        <source>Signed, encrypted if supported (SMB 3)</source>
+        <translation>സൈനിംഗ്, പിന്തുണയുണ്ടെങ്കിൽ എൻക്രിപ്ഷനും (SMB 3)</translation>
     </message>
     <message id="settings-accounts-netvfs-me-profile_guest">
-        <source>Guest, without signing in</source>
-        <translation>അതിഥി, സൈൻ ഇൻ ചെയ്യാതെ</translation>
+        <source>Guest (no password)</source>
+        <translation>ഗസ്റ്റ് (പാസ്സ്‌വേർഡ് ഇല്ല)</translation>
     </message>
     <message id="settings-accounts-netvfs-la-show_admin_shares">
         <source>Show administrative shares</source>
         <translation>അഡ്മിനിസ്ട്രേറ്റീവ് ഷെയറുകൾ കാണിക്കുക</translation>
     </message>
     <message id="settings-accounts-netvfs-la-show_admin_shares_description">
-        <source>Shares whose name ends in $, such as C$.</source>
-        <translation>പേര് $-ൽ അവസാനിക്കുന്ന ഷെയറുകൾ, ഉദാഹരണത്തിന് C$.</translation>
+        <source>Shares ending in $, such as C$</source>
+        <translation>C$ പോലെ $-ൽ അവസാനിക്കുന്ന ഷെയറുകൾ</translation>
     </message>
     <message id="settings-accounts-netvfs-la-allow_insecure">
-        <source>Allow an insecure connection</source>
+        <source>Allow insecure connection</source>
         <translation>സുരക്ഷിതമല്ലാത്ത കണക്ഷൻ അനുവദിക്കുക</translation>
     </message>
     <message id="settings-accounts-netvfs-la-allow_insecure_smb">
-        <source>Guest connections are neither signed nor encrypted: others on the network can read or change files. Never used for backups.</source>
-        <translation>അതിഥി കണക്ഷനുകൾ സൈൻ ചെയ്തവയോ എൻക്രിപ്റ്റ് ചെയ്തവയോ അല്ല: നെറ്റ്‌വർക്കിലുള്ള മറ്റുള്ളവർക്ക് ഫയലുകൾ വായിക്കാനോ മാറ്റാനോ കഴിയും. ബാക്കപ്പുകൾക്ക് ഒരിക്കലും ഉപയോഗിക്കില്ല.</translation>
+        <source>Others on the network may be able to read or change your files. Not available for backup.</source>
+        <translation>നെറ്റ്‌വർക്കിലുള്ള മറ്റുള്ളവർക്ക് നിങ്ങളുടെ ഫയലുകൾ വായിക്കാനോ മാറ്റാനോ കഴിഞ്ഞേക്കാം. ബാക്കപ്പിന് ലഭ്യമല്ല.</translation>
     </message>
     <message id="settings-accounts-netvfs-la-files_root_smb">
-        <source>Inside the share, or /share/folder when no share is set.</source>
-        <translation>ഷെയറിനുള്ളിൽ, അല്ലെങ്കിൽ ഷെയർ സജ്ജമാക്കിയിട്ടില്ലെങ്കിൽ /ഷെയർ/ഫോൾഡർ.</translation>
+        <source>Folder inside the share, or /share/folder if no share is set</source>
+        <translation>ഷെയറിനുള്ളിലെ ഫോൾഡർ, അല്ലെങ്കിൽ ഷെയർ നൽകിയിട്ടില്ലെങ്കിൽ /ഷെയർ/ഫോൾഡർ</translation>
     </message>
     <message id="settings-accounts-netvfs-la-files_root_home">
-        <source>Leave empty for the home folder.</source>
-        <translation>ഹോം ഫോൾഡറിനായി ശൂന്യമായി വിടുക.</translation>
+        <source>Leave empty to use the home folder</source>
+        <translation>ഹോം ഫോൾഡർ ഉപയോഗിക്കാൻ ഒഴിച്ചിടുക</translation>
     </message>
     <message id="settings-accounts-netvfs-ph-files_root_home">
         <source>Home folder</source>
         <translation>ഹോം ഫോൾഡർ</translation>
     </message>
     <message id="settings-accounts-netvfs-ph-files_root_share">
-        <source>Top of the share</source>
-        <translation>ഷെയറിന്റെ മുകൾഭാഗം</translation>
+        <source>Top level of the share</source>
+        <translation>ഷെയറിന്റെ ഏറ്റവും മുകളിലെ തലം</translation>
     </message>
     <message id="settings-accounts-netvfs-la-guest_hint">
-        <source>Guests can only use shares that the server opens to everyone.</source>
-        <translation>സെർവർ എല്ലാവർക്കുമായി തുറന്നിട്ടുള്ള ഷെയറുകൾ മാത്രമേ അതിഥികൾക്ക് ഉപയോഗിക്കാനാകൂ.</translation>
+        <source>Guests can only access public shares.</source>
+        <translation>ഗസ്റ്റുകൾക്ക് പബ്ലിക്ക് ഷെയറുകൾ മാത്രമേ ആക്സസ് ചെയ്യാൻ കഴിയൂ.</translation>
     </message>
     <message id="settings-accounts-netvfs-la-security_profile_description">
-        <source>Change this only if the server cannot do better.</source>
-        <translation>സെർവറിന് ഇതിലും മെച്ചമായി ചെയ്യാൻ കഴിയില്ലെങ്കിൽ മാത്രം ഇത് മാറ്റുക.</translation>
+        <source>Change only if the server does not support stronger security</source>
+        <translation>സെർവർ ഇതിലും ശക്തമായ സുരക്ഷ പിന്തുണയ്ക്കുന്നില്ലെങ്കിൽ മാത്രം മാറ്റുക</translation>
     </message>
     <message id="settings-accounts-netvfs-la-error_browse_permission">
-        <source>The server does not allow reading the start folder.</source>
-        <translation>ആരംഭ ഫോൾഡർ വായിക്കാൻ സെർവർ അനുവദിക്കുന്നില്ല.</translation>
+        <source>No permission to access the start folder</source>
+        <translation>ആരംഭ ഫോൾഡർ ആക്സസ് ചെയ്യാൻ അനുമതി ഇല്ല</translation>
     </message>
     <message id="settings-accounts-netvfs-la-error_browse_not_found">
-        <source>The start folder was not found on the server.</source>
-        <translation>ആരംഭ ഫോൾഡർ സെർവറിൽ കണ്ടെത്തിയില്ല.</translation>
+        <source>Start folder not found</source>
+        <translation>ആരംഭ ഫോൾഡർ കണ്ടെത്തിയില്ല</translation>
     </message>
     <message id="settings-accounts-netvfs-la-error_browse_not_a_folder">
-        <source>The start folder on the server is not a folder.</source>
-        <translation>സെർവറിലെ ആരംഭ ഫോൾഡർ ഒരു ഫോൾഡറല്ല.</translation>
+        <source>Start folder is a file, not a folder</source>
+        <translation>ആരംഭ ഫോൾഡർ ഒരു ഫയലാണ്, ഫോൾഡർ അല്ല</translation>
     </message>
     <message id="settings-accounts-netvfs-la-error_service_policy_backup">
-        <source>These settings cannot be used for backups. Backups need an encrypted and signed connection, a share and a sign-in that works without you.</source>
-        <translation>ഈ ക്രമീകരണങ്ങൾ ബാക്കപ്പുകൾക്ക് ഉപയോഗിക്കാനാകില്ല. ബാക്കപ്പുകൾക്ക് എൻക്രിപ്റ്റ് ചെയ്തതും സൈൻ ചെയ്തതുമായ കണക്ഷൻ, ഒരു ഷെയർ, നിങ്ങളില്ലാതെ പ്രവർത്തിക്കുന്ന സൈൻ-ഇൻ എന്നിവ വേണം.</translation>
+        <source>Backup requires an encrypted connection, a share and a saved password or key.</source>
+        <translation>ബാക്കപ്പിന് എൻക്രിപ്ട് ചെയ്ത കണക്ഷനും ഷെയറും സേവ് ചെയ്ത പാസ്സ്‌വേർഡോ കീയോ ആവശ്യമാണ്.</translation>
     </message>
     <message id="settings-accounts-netvfs-la-error_stored_secret">
-        <source>The sign-in details stored for this account could not be read. Update them.</source>
-        <translation>ഈ അക്കൗണ്ടിനായി സൂക്ഷിച്ച സൈൻ-ഇൻ വിവരങ്ങൾ വായിക്കാനായില്ല. അവ പുതുക്കുക.</translation>
+        <source>Could not read the saved credentials. Update sign-in credentials.</source>
+        <translation>സേവ് ചെയ്ത വിശദാംശങ്ങൾ വായിക്കാൻ കഴിഞ്ഞില്ല. ലോഗ്-ഇൻ വിശദാംശങ്ങൾ അപ്ഡേറ്റ് ചെയ്യുക.</translation>
     </message>
     <message id="settings-accounts-netvfs-la-error_install_auth">
-        <source>The server did not accept the password, so the key could not be installed.</source>
-        <translation>സെർവർ പാസ്‌വേഡ് സ്വീകരിച്ചില്ല, അതിനാൽ കീ ഇൻസ്റ്റാൾ ചെയ്യാനായില്ല.</translation>
+        <source>Incorrect password. The key was not installed.</source>
+        <translation>പാസ്സ്‌വേർഡ് ശരിയല്ല. കീ ഇൻസ്റ്റോൾ ചെയ്തില്ല.</translation>
     </message>
     <message id="settings-accounts-netvfs-la-error_key_unsupported">
-        <source>This key type is not supported. Use an Ed25519 or ECDSA key without a certificate, or generate a new key.</source>
-        <translation>ഈ കീ തരം പിന്തുണയ്ക്കുന്നില്ല. സർട്ടിഫിക്കറ്റില്ലാത്ത Ed25519 അല്ലെങ്കിൽ ECDSA കീ ഉപയോഗിക്കുക, അല്ലെങ്കിൽ പുതിയ കീ സൃഷ്ടിക്കുക.</translation>
+        <source>This key type is not supported. Use an Ed25519 or ECDSA key, or create a new one.</source>
+        <translation>ഈ തരം കീ പിന്തുണയ്ക്കുന്നില്ല. Ed25519 അല്ലെങ്കിൽ ECDSA കീ ഉപയോഗിക്കുക, അല്ലെങ്കിൽ പുതിയത് ഉണ്ടാക്കുക.</translation>
     </message>
     <message id="settings-accounts-netvfs-la-error_key_passphrase">
-        <source>The passphrase is not correct.</source>
-        <translation>പാസ്‌ഫ്രേസ് ശരിയല്ല.</translation>
+        <source>Incorrect passphrase</source>
+        <translation>പാസ്സ്ഫ്രേസ് ശരിയല്ല</translation>
     </message>
     <message id="settings-accounts-netvfs-la-error_key_file">
-        <source>The file could not be read as a private key.</source>
-        <translation>ഫയൽ ഒരു പ്രൈവറ്റ് കീ ആയി വായിക്കാനായില്ല.</translation>
+        <source>This file is not a valid private key</source>
+        <translation>ഈ ഫയൽ സാധുവായ സ്വകാര്യ കീ അല്ല</translation>
     </message>
     <message id="settings-accounts-netvfs-la-error_canceled">
-        <source>The operation was canceled.</source>
-        <translation>പ്രവർത്തനം റദ്ദാക്കി.</translation>
+        <source>Canceled</source>
+        <translation>റദ്ദാക്കി</translation>
     </message>
     <message id="settings-accounts-netvfs-la-error_unreachable">
-        <source>Cannot reach the server. Check the server name, the port and the network connection.</source>
-        <translation>സെർവറിൽ എത്താനാകുന്നില്ല. സെർവറിന്റെ പേര്, പോർട്ട്, നെറ്റ്‌വർക്ക് കണക്ഷൻ എന്നിവ പരിശോധിക്കുക.</translation>
+        <source>Could not connect to server. Check the server address, port and network connection.</source>
+        <translation>സെർവറുമായി ബന്ധം സ്ഥാപിക്കാൻ കഴിഞ്ഞില്ല. സെർവർ വിലാസവും പോർട്ടും നെറ്റ്‌വർക്ക് കണക്ഷനും പരിശോധിക്കുക.</translation>
     </message>
     <message id="settings-accounts-netvfs-la-error_timeout">
-        <source>The server did not respond in time.</source>
-        <translation>സെർവർ സമയത്തിനുള്ളിൽ പ്രതികരിച്ചില്ല.</translation>
+        <source>Server did not respond. Try again later.</source>
+        <translation>സെർവർ പ്രതികരിച്ചില്ല. പിന്നീട് വീണ്ടും ശ്രമിക്കുക.</translation>
     </message>
     <message id="settings-accounts-netvfs-la-error_identity_unknown">
-        <source>The identity of the server has not been confirmed.</source>
-        <translation>സെർവറിന്റെ ഐഡന്റിറ്റി ഇതുവരെ സ്ഥിരീകരിച്ചിട്ടില്ല.</translation>
+        <source>The server has not been verified</source>
+        <translation>സെർവർ പരിശോധിച്ചുറപ്പിച്ചിട്ടില്ല</translation>
     </message>
     <message id="settings-accounts-netvfs-la-error_identity_changed">
-        <source>The server presented a different identity than the one stored for this account. It may have been reinstalled, or someone may be intercepting the connection.</source>
-        <translation>ഈ അക്കൗണ്ടിനായി സൂക്ഷിച്ച ഐഡന്റിറ്റിയിൽനിന്ന് വ്യത്യസ്തമായ ഒരു ഐഡന്റിറ്റി സെർവർ കാണിച്ചു. അത് വീണ്ടും ഇൻസ്റ്റാൾ ചെയ്തിട്ടുണ്ടാകാം, അല്ലെങ്കിൽ ആരെങ്കിലും കണക്ഷൻ ചോർത്തുന്നുണ്ടാകാം.</translation>
+        <source>The server key or certificate has changed. If you did not change it, someone may be intercepting the connection.</source>
+        <translation>സെർവർ കീ അല്ലെങ്കിൽ സർട്ടിഫിക്കറ്റ് മാറിയിട്ടുണ്ട്. നിങ്ങൾ അത് മാറ്റിയിട്ടില്ലെങ്കിൽ, ആരെങ്കിലും കണക്ഷൻ ചോർത്തുന്നുണ്ടാകാം.</translation>
     </message>
     <message id="settings-accounts-netvfs-la-error_auth_failed">
-        <source>The server refused the sign-in. Check the user name and the sign-in details.</source>
-        <translation>സെർവർ സൈൻ-ഇൻ നിരസിച്ചു. ഉപയോക്തൃനാമവും സൈൻ-ഇൻ വിവരങ്ങളും പരിശോധിക്കുക.</translation>
+        <source>Could not sign in. Check your username and password or key.</source>
+        <translation>സൈൻ ഇൻ ചെയ്യാൻ കഴിഞ്ഞില്ല. യൂസർനെയിമും പാസ്സ്‌വേർഡോ കീയോ പരിശോധിക്കുക.</translation>
     </message>
     <message id="settings-accounts-netvfs-la-error_security_policy">
-        <source>The server does not meet the security requirements of this account, for example because it offers no modern encryption.</source>
-        <translation>സെർവർ ഈ അക്കൗണ്ടിന്റെ സുരക്ഷാ ആവശ്യകതകൾ പാലിക്കുന്നില്ല, ഉദാഹരണത്തിന് അത് ആധുനിക എൻക്രിപ്ഷൻ ഒന്നും നൽകാത്തതിനാൽ.</translation>
+        <source>The server does not support a secure enough connection</source>
+        <translation>വേണ്ടത്ര സുരക്ഷിതമായ കണക്ഷൻ സെർവർ പിന്തുണയ്ക്കുന്നില്ല</translation>
     </message>
     <message id="settings-accounts-netvfs-la-error_permission">
-        <source>The server does not allow writing to the backups folder.</source>
-        <translation>ബാക്കപ്പ് ഫോൾഡറിലേക്ക് എഴുതാൻ സെർവർ അനുവദിക്കുന്നില്ല.</translation>
+        <source>No permission to save to the backup folder</source>
+        <translation>ബാക്കപ്പ് ഫോൾഡറിൽ സേവ് ചെയ്യാൻ അനുമതി ഇല്ല</translation>
     </message>
     <message id="settings-accounts-netvfs-la-error_not_found">
-        <source>Not found on the server. Check the share name and the backups folder.</source>
-        <translation>സെർവറിൽ കണ്ടെത്തിയില്ല. ഷെയറിന്റെ പേരും ബാക്കപ്പ് ഫോൾഡറും പരിശോധിക്കുക.</translation>
+        <source>Share or backup folder not found</source>
+        <translation>ഷെയർ അല്ലെങ്കിൽ ബാക്കപ്പ് ഫോൾഡർ കണ്ടെത്തിയില്ല</translation>
     </message>
     <message id="settings-accounts-netvfs-la-error_exists">
-        <source>Something that is not a folder already exists in place of the backups folder.</source>
-        <translation>ബാക്കപ്പ് ഫോൾഡറിന്റെ സ്ഥാനത്ത് ഫോൾഡറല്ലാത്ത മറ്റെന്തോ ഇതിനകം നിലവിലുണ്ട്.</translation>
+        <source>A file with the same name as the backup folder already exists</source>
+        <translation>ബാക്കപ്പ് ഫോൾഡറിന്റെ പേരിൽ ഒരു ഫയൽ ഇതിനകം ഉണ്ട്</translation>
     </message>
     <message id="settings-accounts-netvfs-la-error_no_space">
-        <source>There is not enough free space on the server.</source>
-        <translation>സെർവറിൽ മതിയായ ഒഴിവുള്ള സ്ഥലമില്ല.</translation>
+        <source>Not enough space on the server</source>
+        <translation>സെർവറിൽ മതിയായ സ്ഥലമില്ല</translation>
     </message>
     <message id="settings-accounts-netvfs-la-error_unsupported">
-        <source>The server does not support a feature that backups need.</source>
-        <translation>ബാക്കപ്പുകൾക്ക് ആവശ്യമായ ഒരു ഫീച്ചർ സെർവർ പിന്തുണയ്ക്കുന്നില്ല.</translation>
+        <source>This server does not support backup</source>
+        <translation>ഈ സെർവർ ബാക്കപ്പ് പിന്തുണയ്ക്കുന്നില്ല</translation>
     </message>
     <message id="settings-accounts-netvfs-la-error_protocol">
-        <source>The server reported an error.</source>
-        <translation>സെർവർ ഒരു പിശക് റിപ്പോർട്ട് ചെയ്തു.</translation>
+        <source>Server error</source>
+        <translation>സെർവർ പിശക്</translation>
     </message>
     <message id="settings-accounts-netvfs-la-error_connection_lost">
-        <source>The connection to the server was lost.</source>
-        <translation>സെർവറുമായുള്ള കണക്ഷൻ നഷ്ടമായി.</translation>
+        <source>Connection lost</source>
+        <translation>കണക്ഷൻ നഷ്ടമായി</translation>
     </message>
     <message id="settings-accounts-netvfs-la-error_not_a_directory">
-        <source>A part of the folder path on the server is not a folder.</source>
-        <translation>സെർവറിലെ ഫോൾഡർ പാത്തിന്റെ ഒരു ഭാഗം ഫോൾഡറല്ല.</translation>
+        <source>Part of the folder path is a file, not a folder</source>
+        <translation>ഫോൾഡർ പാത്തിന്റെ ഒരു ഭാഗം ഫയലാണ്, ഫോൾഡർ അല്ല</translation>
     </message>
     <message id="settings-accounts-netvfs-la-error_is_a_directory">
-        <source>A folder on the server is in the way of a file.</source>
-        <translation>സെർവറിൽ ഒരു ഫയൽ വരേണ്ടിടത്ത് ഒരു ഫോൾഡർ തടസ്സമായി നിൽക്കുന്നു.</translation>
+        <source>A folder with the same name already exists</source>
+        <translation>ഇതേ പേരിൽ ഒരു ഫോൾഡർ ഇതിനകം ഉണ്ട്</translation>
     </message>
     <message id="settings-accounts-netvfs-la-error_directory_not_empty">
-        <source>The folder on the server is not empty.</source>
-        <translation>സെർവറിലെ ഫോൾഡർ ശൂന്യമല്ല.</translation>
+        <source>Folder is not empty</source>
+        <translation>ഫോൾഡർ ശൂന്യമല്ല</translation>
     </message>
     <message id="settings-accounts-netvfs-la-error_invalid_name">
-        <source>The server does not accept this name.</source>
-        <translation>സെർവർ ഈ പേര് സ്വീകരിക്കുന്നില്ല.</translation>
+        <source>The server does not allow this name</source>
+        <translation>സെർവർ ഈ പേര് അനുവദിക്കുന്നില്ല</translation>
     </message>
     <message id="settings-accounts-netvfs-la-error_read_only">
-        <source>The storage on the server is read-only.</source>
-        <translation>സെർവറിലെ സ്റ്റോറേജ് വായിക്കാൻ മാത്രമുള്ളതാണ്.</translation>
+        <source>Server storage is read-only</source>
+        <translation>സെർവർ സ്റ്റോറേജ് വായിക്കാൻ മാത്രമുള്ളതാണ്</translation>
     </message>
     <message id="settings-accounts-netvfs-la-error_locked">
-        <source>The file is in use on the server.</source>
-        <translation>ഫയൽ സെർവറിൽ ഉപയോഗത്തിലാണ്.</translation>
+        <source>File is in use</source>
+        <translation>ഫയൽ ഉപയോഗത്തിലാണ്</translation>
     </message>
     <message id="settings-accounts-netvfs-la-error_too_many_connections">
-        <source>The server does not accept more connections right now.</source>
-        <translation>സെർവർ ഇപ്പോൾ കൂടുതൽ കണക്ഷനുകൾ സ്വീകരിക്കുന്നില്ല.</translation>
+        <source>Too many connections to the server. Try again later.</source>
+        <translation>സെർവറിലേക്ക് വളരെയധികം കണക്ഷനുകൾ ഉണ്ട്. പിന്നീട് വീണ്ടും ശ്രമിക്കുക.</translation>
     </message>
     <message id="settings-accounts-netvfs-la-error_rate_limited">
-        <source>The server asks to wait before trying again.</source>
-        <translation>വീണ്ടും ശ്രമിക്കുന്നതിന് മുമ്പ് കാത്തിരിക്കാൻ സെർവർ ആവശ്യപ്പെടുന്നു.</translation>
+        <source>Too many attempts. Try again later.</source>
+        <translation>വളരെയധികം തവണ ശ്രമിച്ചു. പിന്നീട് വീണ്ടും ശ്രമിക്കുക.</translation>
     </message>
     <message id="settings-accounts-netvfs-la-error_internal">
-        <source>Something went wrong on this device.</source>
-        <translation>ഈ ഉപകരണത്തിൽ എന്തോ പിശക് സംഭവിച്ചു.</translation>
+        <source>An error has occurred</source>
+        <translation>ഒരു പിശക് സംഭവിച്ചു</translation>
     </message>
     <message id="settings-accounts-netvfs-la-error_backend_missing">
-        <source>Support for this kind of server is not installed on this device.</source>
-        <translation>ഇത്തരം സെർവറിനുള്ള പിന്തുണ ഈ ഉപകരണത്തിൽ ഇൻസ്റ്റാൾ ചെയ്തിട്ടില്ല.</translation>
+        <source>Support for this server type is not installed</source>
+        <translation>ഈ തരം സെർവറിനുള്ള പിന്തുണ ഇൻസ്റ്റോൾ ചെയ്തിട്ടില്ല</translation>
     </message>
     <message id="settings-accounts-netvfs-la-error_key_too_costly">
-        <source>Opening this key would take too long on this device. Protect it with fewer rounds, or generate a new key.</source>
-        <translation>ഈ കീ തുറക്കാൻ ഈ ഉപകരണത്തിൽ വളരെയധികം സമയമെടുക്കും. കുറച്ച് റൗണ്ടുകൾ ഉപയോഗിച്ച് അത് സംരക്ഷിക്കുക, അല്ലെങ്കിൽ പുതിയ കീ സൃഷ്ടിക്കുക.</translation>
+        <source>This key takes too long to unlock on this device. Create a new key.</source>
+        <translation>ഈ ഡിവൈസിൽ ഈ കീ അൺലോക്ക് ചെയ്യാൻ വളരെയധികം സമയമെടുക്കും. പുതിയ കീ ഉണ്ടാക്കുക.</translation>
     </message>
     <message id="settings-accounts-netvfs-la-host_empty">
-        <source>Enter the server name or IP address.</source>
-        <translation>സെർവറിന്റെ പേര് അല്ലെങ്കിൽ IP വിലാസം നൽകുക.</translation>
+        <source>Server address is required</source>
+        <translation>സെർവർ വിലാസം ആവശ്യമാണ്</translation>
     </message>
     <message id="settings-accounts-netvfs-la-host_url">
-        <source>Enter only the server name, without a prefix such as sftp:// or smb://.</source>
-        <translation>sftp:// അല്ലെങ്കിൽ smb:// പോലുള്ള പ്രിഫിക്സ് ഇല്ലാതെ സെർവറിന്റെ പേര് മാത്രം നൽകുക.</translation>
+        <source>Enter the address without sftp:// or smb://</source>
+        <translation>sftp:// അല്ലെങ്കിൽ smb:// ഇല്ലാതെ വിലാസം നൽകുക</translation>
     </message>
     <message id="settings-accounts-netvfs-la-host_user">
-        <source>Enter the user name in its own field.</source>
-        <translation>ഉപയോക്തൃനാമം അതിനുള്ള പ്രത്യേക ഫീൽഡിൽ നൽകുക.</translation>
+        <source>Enter the username in its own field</source>
+        <translation>യൂസർനെയിം അതിനുള്ള ഫീൽഡിൽ നൽകുക</translation>
     </message>
     <message id="settings-accounts-netvfs-la-host_invalid">
-        <source>This is not a valid server name or IP address.</source>
-        <translation>ഇത് സാധുവായ സെർവർ പേരോ IP വിലാസമോ അല്ല.</translation>
+        <source>Server address is not valid</source>
+        <translation>സെർവർ വിലാസം അസാധുവാണ്</translation>
     </message>
     <message id="settings-accounts-netvfs-la-port_invalid">
-        <source>The port must be a number from 1 to 65535.</source>
-        <translation>പോർട്ട് 1 മുതൽ 65535 വരെയുള്ള ഒരു സംഖ്യയായിരിക്കണം.</translation>
+        <source>Port must be between 1 and 65535</source>
+        <translation>പോർട്ട് 1-നും 65535-നും ഇടയിലായിരിക്കണം</translation>
     </message>
     <message id="settings-accounts-netvfs-la-user_empty">
-        <source>Enter the user name.</source>
-        <translation>ഉപയോക്തൃനാമം നൽകുക.</translation>
+        <source>Username is required</source>
+        <translation>യൂസർനെയിം ആവശ്യമാണ്</translation>
     </message>
     <message id="settings-accounts-netvfs-la-user_invalid">
-        <source>The user name contains characters that are not allowed.</source>
-        <translation>ഉപയോക്തൃനാമത്തിൽ അനുവദനീയമല്ലാത്ത പ്രതീകങ്ങളുണ്ട്.</translation>
+        <source>Username contains invalid characters</source>
+        <translation>യൂസർനെയിമിൽ അസാധുവായ അക്ഷരങ്ങളുണ്ട്</translation>
     </message>
     <message id="settings-accounts-netvfs-la-share_empty">
-        <source>Enter the name of the share.</source>
-        <translation>ഷെയറിന്റെ പേര് നൽകുക.</translation>
+        <source>Share is required</source>
+        <translation>ഷെയർ ആവശ്യമാണ്</translation>
     </message>
     <message id="settings-accounts-netvfs-la-share_path">
-        <source>Enter only the share name. Put folders inside the share into the backups folder.</source>
-        <translation>ഷെയറിന്റെ പേര് മാത്രം നൽകുക. ഷെയറിനുള്ളിലെ ഫോൾഡറുകൾ ബാക്കപ്പ് ഫോൾഡറിൽ നൽകുക.</translation>
+        <source>Enter only the share name, without folders</source>
+        <translation>ഫോൾഡറുകൾ ഇല്ലാതെ ഷെയറിന്റെ പേര് മാത്രം നൽകുക</translation>
     </message>
     <message id="settings-accounts-netvfs-la-share_invalid">
-        <source>This is not a valid share name.</source>
-        <translation>ഇത് സാധുവായ ഷെയർ പേരല്ല.</translation>
+        <source>Share name is not valid</source>
+        <translation>ഷെയറിന്റെ പേര് അസാധുവാണ്</translation>
     </message>
     <message id="settings-accounts-netvfs-la-folder_empty">
-        <source>Enter the folder for backups.</source>
-        <translation>ബാക്കപ്പുകൾക്കുള്ള ഫോൾഡർ നൽകുക.</translation>
+        <source>Backup folder is required</source>
+        <translation>ബാക്കപ്പ് ഫോൾഡർ ആവശ്യമാണ്</translation>
     </message>
     <message id="settings-accounts-netvfs-la-folder_dots">
-        <source>Folder names &quot;.&quot; and &quot;..&quot; are not allowed.</source>
-        <translation>&quot;.&quot;, &quot;..&quot; എന്നീ ഫോൾഡർ പേരുകൾ അനുവദനീയമല്ല.</translation>
+        <source>&quot;.&quot; and &quot;..&quot; cannot be used as folder names</source>
+        <translation>“.”, “..” എന്നിവ ഫോൾഡർ പേരുകളായി ഉപയോഗിക്കാൻ കഴിയില്ല</translation>
     </message>
     <message id="settings-accounts-netvfs-la-folder_windows">
-        <source>&quot;%1&quot; cannot be used as a folder name on an SMB server: names must not contain \ : * ? &quot; &lt; &gt; | or end in a space or a dot.</source>
-        <translation>&quot;%1&quot; ഒരു SMB സെർവറിൽ ഫോൾഡർ പേരായി ഉപയോഗിക്കാനാകില്ല: പേരുകളിൽ \ : * ? &quot; &lt; &gt; | ഉണ്ടാകരുത്, സ്പേസിലോ ഡോട്ടിലോ അവസാനിക്കരുത്.</translation>
+        <source>&quot;%1&quot; is not a valid folder name. Names cannot contain \ : * ? &quot; &lt; &gt; | or end in a space or dot.</source>
+        <translation>“%1” സാധുവായ ഫോൾഡർ പേരല്ല. പേരുകളിൽ \ : * ? &quot; &lt; &gt; | പാടില്ല, അവസാനം സ്പേസോ കുത്തോ പാടില്ല.</translation>
     </message>
     <message id="settings-accounts-netvfs-la-attention_auth_failed">
-        <source>The server refused the stored password or key. Update the sign-in details to continue backing up.</source>
-        <translation>സൂക്ഷിച്ച പാസ്‌വേഡ് അല്ലെങ്കിൽ കീ സെർവർ നിരസിച്ചു. ബാക്കപ്പ് തുടരാൻ സൈൻ-ഇൻ വിവരങ്ങൾ പുതുക്കുക.</translation>
+        <source>Could not sign in. Update sign-in credentials to continue backing up.</source>
+        <translation>സൈൻ ഇൻ ചെയ്യാൻ കഴിഞ്ഞില്ല. ബാക്കപ്പ് തുടരാൻ ലോഗ്-ഇൻ വിശദാംശങ്ങൾ അപ്ഡേറ്റ് ചെയ്യുക.</translation>
     </message>
     <message id="settings-accounts-netvfs-la-attention_identity_changed">
-        <source>The server presented a different identity than the one stored for this account. Backups are stopped until you check and accept it.</source>
-        <translation>ഈ അക്കൗണ്ടിനായി സൂക്ഷിച്ച ഐഡന്റിറ്റിയിൽനിന്ന് വ്യത്യസ്തമായ ഒരു ഐഡന്റിറ്റി സെർവർ കാണിച്ചു. നിങ്ങൾ അത് പരിശോധിച്ച് സ്വീകരിക്കുന്നതുവരെ ബാക്കപ്പുകൾ നിർത്തിവച്ചിരിക്കുന്നു.</translation>
+        <source>The server key or certificate has changed. Backup is paused until you accept it.</source>
+        <translation>സെർവർ കീ അല്ലെങ്കിൽ സർട്ടിഫിക്കറ്റ് മാറിയിട്ടുണ്ട്. നിങ്ങൾ അത് സ്വീകരിക്കുന്നതുവരെ ബാക്കപ്പ് നിർത്തിവെച്ചിരിക്കുന്നു.</translation>
     </message>
     <message id="settings-accounts-netvfs-la-attention_credentials_missing">
-        <source>The sign-in details for this account are missing, for example after restoring the device. Enter them again to continue backing up.</source>
-        <translation>ഈ അക്കൗണ്ടിന്റെ സൈൻ-ഇൻ വിവരങ്ങൾ ഇല്ല, ഉദാഹരണത്തിന് ഉപകരണം പുനഃസ്ഥാപിച്ചശേഷം. ബാക്കപ്പ് തുടരാൻ അവ വീണ്ടും നൽകുക.</translation>
+        <source>Sign-in credentials are missing. Sign in again to continue backing up.</source>
+        <translation>ലോഗ്-ഇൻ വിശദാംശങ്ങൾ ഇല്ല. ബാക്കപ്പ് തുടരാൻ വീണ്ടും സൈൻ ഇൻ ചെയ്യുക.</translation>
     </message>
     <message id="settings-accounts-netvfs-la-certificate_hint">
-        <source>To compare, run this command with the server&apos;s certificate: %1</source>
-        <translation>താരതമ്യം ചെയ്യാൻ, സെർവറിന്റെ സർട്ടിഫിക്കറ്റ് ഉപയോഗിച്ച് ഈ കമാൻഡ് പ്രവർത്തിപ്പിക്കുക: %1</translation>
+        <source>To see the fingerprint, run this on the server certificate: %1</source>
+        <translation>ഫിംഗർപ്രിന്‍റ് കാണാൻ, സെർവർ സർട്ടിഫിക്കറ്റിൽ ഇത് റൺ ചെയ്യുക: %1</translation>
     </message>
     <message id="settings-accounts-netvfs-la-host_key_hint">
-        <source>To compare, run this command on the server: %1</source>
-        <translation>താരതമ്യം ചെയ്യാൻ, സെർവറിൽ ഈ കമാൻഡ് പ്രവർത്തിപ്പിക്കുക: %1</translation>
+        <source>To see the fingerprint, run this on the server: %1</source>
+        <translation>ഫിംഗർപ്രിന്‍റ് കാണാൻ, സെർവറിൽ ഇത് റൺ ചെയ്യുക: %1</translation>
     </message>
     <message id="settings-accounts-netvfs-la-auth_key">
         <source>SSH key</source>
         <translation>SSH കീ</translation>
     </message>
     <message id="settings-accounts-netvfs-la-auth_interactive">
-        <source>Asked each time</source>
-        <translation>ഓരോ തവണയും ചോദിക്കും</translation>
+        <source>Ask every time</source>
+        <translation>എല്ലാ തവണയും ചോദിക്കുക</translation>
     </message>
     <message id="settings-accounts-netvfs-la-auth_password">
         <source>Password</source>
-        <translation>പാസ്‌വേഡ്</translation>
+        <translation>പാസ്സ്‌വേര്‍ഡ്‌</translation>
     </message>
     <message id="settings-accounts-netvfs-la-yes">
         <source>Yes</source>
-        <translation>അതെ</translation>
+        <translation>ഉവ്വ്</translation>
     </message>
     <message id="settings-accounts-netvfs-la-no">
         <source>No</source>
         <translation>ഇല്ല</translation>
     </message>
     <message id="settings-accounts-netvfs-la-consent_missing">
-        <source>Confirm that you accept the risk to continue.</source>
-        <translation>തുടരാൻ, ഈ അപകടസാധ്യത നിങ്ങൾ അംഗീകരിക്കുന്നുവെന്ന് സ്ഥിരീകരിക്കുക.</translation>
+        <source>Accept the risk to continue</source>
+        <translation>തുടരാൻ റിസ്ക് സ്വീകരിക്കുക</translation>
     </message>
 </context>
 </TS>

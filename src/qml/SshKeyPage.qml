@@ -34,7 +34,7 @@ Dialog {
         id: filePickerComponent
 
         FilePickerPage {
-            //% "Choose the private key file"
+            //% "Choose private key file"
             title: qsTrId("settings-accounts-netvfs-he-choose_key_file")
             onSelectedContentPropertiesChanged: {
                 dialog._keyPath = selectedContentProperties.filePath
@@ -62,7 +62,7 @@ Dialog {
                 visible: dialog.keySource === "import" && dialog._state !== SshKeyTool.Working
                 anchors.horizontalCenter: parent.horizontalCenter
                 text: dialog._hasKey
-                      ? //% "Choose another key file"
+                      ? //% "Choose another file"
                         qsTrId("settings-accounts-netvfs-bt-choose_other_key_file")
                       : //% "Choose key file"
                         qsTrId("settings-accounts-netvfs-bt-choose_key_file")
@@ -83,7 +83,7 @@ Dialog {
                 Label {
                     anchors.verticalCenter: parent.verticalCenter
                     color: Theme.highlightColor
-                    //% "Preparing the key"
+                    //% "Preparing key..."
                     text: qsTrId("settings-accounts-netvfs-la-preparing_key")
                 }
             }
@@ -93,7 +93,7 @@ Dialog {
 
                 visible: dialog._state === SshKeyTool.NeedsPassphrase
                 width: parent.width
-                //% "Passphrase of the key file"
+                //% "Key passphrase"
                 label: qsTrId("settings-accounts-netvfs-la-key_passphrase")
                 placeholderText: label
                 errorHighlight: dialog._errorText !== ""
@@ -130,7 +130,7 @@ Dialog {
                     wrapMode: Text.Wrap
                     font.pixelSize: Theme.fontSizeExtraSmall
                     color: Theme.secondaryHighlightColor
-                    //% "Add this line to ~/.ssh/authorized_keys on the server, or install it below with the account's password."
+                    //% "Add this key to ~/.ssh/authorized_keys on the server, or install it below with your password."
                     text: qsTrId("settings-accounts-netvfs-la-public_key_explanation")
                 }
 
@@ -172,7 +172,7 @@ Dialog {
                     width: parent.width
                     //% "Server password"
                     label: qsTrId("settings-accounts-netvfs-la-install_password")
-                    //% "Used once to install the key, not stored"
+                    //% "Used only once and not saved"
                     description: qsTrId("settings-accounts-netvfs-la-install_password_description")
                     placeholderText: label
                     enabled: dialog._installState !== SshKeyTool.Installing
@@ -182,7 +182,7 @@ Dialog {
                     anchors.horizontalCenter: parent.horizontalCenter
                     enabled: installPasswordField.text.length > 0
                              && dialog._installState !== SshKeyTool.Installing
-                    //% "Install on server using password"
+                    //% "Install key"
                     text: qsTrId("settings-accounts-netvfs-bt-install_key")
                     onClicked: {
                         dialog.keyTool.installWithPassword(dialog.params, installPasswordField.text)
@@ -204,7 +204,7 @@ Dialog {
                     Label {
                         anchors.verticalCenter: parent.verticalCenter
                         color: Theme.highlightColor
-                        //% "Installing the key"
+                        //% "Installing key..."
                         text: qsTrId("settings-accounts-netvfs-la-installing_key")
                     }
                 }
@@ -218,7 +218,7 @@ Dialog {
                     color: dialog._installState === SshKeyTool.Installed ? Theme.highlightColor
                                                                                : Theme.errorColor
                     text: dialog._installState === SshKeyTool.Installed
-                          ? //% "The key was added to ~/.ssh/authorized_keys on the server."
+                          ? //% "Key installed on the server"
                             qsTrId("settings-accounts-netvfs-la-key_installed")
                           : dialog._installErrorText
                             + (dialog._installErrorDetail !== "" ? "\n" + dialog._installErrorDetail : "")

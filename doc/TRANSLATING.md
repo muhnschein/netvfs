@@ -28,9 +28,10 @@ Changed English string fails build until every catalogue has it again. Cost paid
 
 ## Filling a catalogue
 
-- Register, address form, button style, quotes: Lautta's catalogue of same language first (`translations/harbour-lautta-<lang>.ts` in [Lautta](https://github.com/muhnschein/lautta)), then Piirit's and Salama's. Their word where they translate same English (Cancel, Done, Server, Password, Settings); Lautta's access levels verbatim.
-- Sailfish OS words for Settings, Accounts, Backup, Sign in, Description, Advanced.
-- One term per concept: server, account, share, key, certificate, fingerprint, sign-in details, identity.
-- String naming another label uses that label's translation verbatim (*Settings › Accounts › Apps using network locations*, *Update sign-in details*).
+- Sailfish OS first: its account pages (`settings-accounts-<lang>.qm`, `settings-backup-<lang>.qm` in package `all-translations-pack`) decide terms, address form, button style, punctuation. Same English there → its translation verbatim. Similar English → same pattern.
+- No Sailfish OS text: Lautta's catalogue of same language (`translations/harbour-lautta-<lang>.ts` in [Lautta](https://github.com/muhnschein/lautta)); access levels verbatim from there.
+- Short, as Sailfish OS writes. No explanation English lacks.
+- One term per concept: server, account, share, key, certificate, fingerprint, sign-in credentials.
+- String naming another label uses that label's translation verbatim (*Settings | Accounts | App access*, *Update sign-in credentials*).
 - Kept as is: `%1`, `~/.ssh/authorized_keys`, `sftp://`, `smb://`, `C$`, `Ed25519`, `ECDSA`, `SMB 3`, SFTP, SMB, WebDAV, FTPS, Nextcloud.
 - Security warnings keep exact meaning: never softer, never stronger.

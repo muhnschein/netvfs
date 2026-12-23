@@ -389,7 +389,7 @@ QString ProviderDescriptors::ruleProblem(const QString &provider, const QString 
     if (rule == QLatin1String("folder"))
         return m_rules->backupsPathProblem(provider, text);
     if (rule == QLatin1String("consent") && !value.toBool()) {
-        //% "Confirm that you accept the risk to continue."
+        //% "Accept the risk to continue"
         return qtTrId("settings-accounts-netvfs-la-consent_missing");
     }
     return QString();

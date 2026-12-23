@@ -4,24 +4,24 @@
 <context>
     <name></name>
     <message id="settings-accounts-netvfs-la-access_asks_full">
-        <source>Asks for full access</source>
+        <source>Requests full access</source>
         <translation>Yêu cầu toàn quyền truy cập</translation>
     </message>
     <message id="settings-accounts-netvfs-la-access_asks_read_add">
-        <source>Asks to read and add</source>
-        <translation>Yêu cầu đọc và thêm</translation>
+        <source>Requests access to read and add</source>
+        <translation>Yêu cầu quyền đọc và thêm</translation>
     </message>
     <message id="settings-accounts-netvfs-la-access_asks_add">
-        <source>Asks to add only</source>
-        <translation>Yêu cầu chỉ thêm</translation>
+        <source>Requests access to add only</source>
+        <translation>Yêu cầu quyền chỉ thêm</translation>
     </message>
     <message id="settings-accounts-netvfs-la-access_asks_read">
-        <source>Asks to read only</source>
-        <translation>Yêu cầu chỉ đọc</translation>
+        <source>Requests read-only access</source>
+        <translation>Yêu cầu quyền chỉ đọc</translation>
     </message>
     <message id="settings-accounts-netvfs-la-access_save_failed">
-        <source>Could not save the change. The choices shown are the ones in effect.</source>
-        <translation>Không thể lưu thay đổi. Các lựa chọn đang hiển thị là các lựa chọn đang có hiệu lực.</translation>
+        <source>Could not save the change</source>
+        <translation>Không thể lưu thay đổi</translation>
     </message>
     <message id="settings-accounts-netvfs-he-access_accounts">
         <source>Accounts</source>
@@ -32,8 +32,8 @@
         <translation>Tài khoản mới</translation>
     </message>
     <message id="settings-accounts-netvfs-la-access_level">
-        <source>Level</source>
-        <translation>Mức</translation>
+        <source>Access</source>
+        <translation>Quyền truy cập</translation>
     </message>
     <message id="settings-accounts-netvfs-me-access_ask">
         <source>Ask me</source>
@@ -69,7 +69,7 @@
     </message>
     <message id="settings-accounts-netvfs-la-sign_in_to_refresh">
         <source>Sign in to refresh credentials</source>
-        <translation>Đăng nhập để cập nhật thông tin đăng nhập</translation>
+        <translation>Đăng nhập để làm mới thông tin</translation>
     </message>
     <message id="settings-accounts-netvfs-la-sign_in_method">
         <source>Sign-in method</source>
@@ -84,8 +84,8 @@
         <translation>Dịch vụ</translation>
     </message>
     <message id="settings-accounts-netvfs-la-no_service">
-        <source>Choose at least one use for this account.</source>
-        <translation>Hãy chọn ít nhất một mục đích sử dụng cho tài khoản này.</translation>
+        <source>At least one service must be enabled</source>
+        <translation>Phải kích hoạt ít nhất một dịch vụ</translation>
     </message>
     <message id="settings-accounts-netvfs-he-advanced">
         <source>Advanced</source>
@@ -96,68 +96,68 @@
         <translation>Lưu</translation>
     </message>
     <message id="settings-accounts-netvfs-la-access_new_account">
-        <source>New account since you last chose</source>
-        <translation>Tài khoản mới kể từ lần chọn trước</translation>
+        <source>New account</source>
+        <translation>Tài khoản mới</translation>
     </message>
     <message id="settings-accounts-netvfs-la-access_new_accounts">
-        <source>New accounts since you last chose</source>
-        <translation>Các tài khoản mới kể từ lần chọn trước</translation>
+        <source>New accounts</source>
+        <translation>Tài khoản mới</translation>
     </message>
     <message id="settings-accounts-netvfs-la-access_request">
-        <source>Choose what %1 may do on each account. It never sees passwords or keys. You can change this later in Settings › Accounts › Apps using network locations.</source>
-        <translation>Chọn những gì %1 được làm trên từng tài khoản. Ứng dụng này không bao giờ thấy mật khẩu hay khóa. Bạn có thể thay đổi sau trong Cài đặt › Tài khoản › Ứng dụng dùng vị trí mạng.</translation>
+        <source>Choose what %1 can access. It cannot see your passwords or keys. You can change this later in Settings | Accounts | App access.</source>
+        <translation>Chọn những gì %1 có thể truy cập. Ứng dụng không thể thấy mật khẩu hoặc khóa của bạn. Bạn có thể thay đổi sau trong Cài đặt | Tài khoản | Quyền truy cập của ứng dụng.</translation>
     </message>
     <message id="settings-accounts-netvfs-la-setup_busy">
-        <source>Another account change is still being saved. Try again in a moment.</source>
-        <translation>Một thay đổi tài khoản khác vẫn đang được lưu. Hãy thử lại sau giây lát.</translation>
+        <source>Another account is being saved. Please try again in a moment.</source>
+        <translation>Đang lưu một tài khoản khác. Hãy thử lại sau giây lát.</translation>
     </message>
     <message id="settings-accounts-netvfs-la-setup_failed">
-        <source>The account could not be saved.</source>
-        <translation>Không thể lưu tài khoản.</translation>
+        <source>Could not save account</source>
+        <translation>Không thể lưu tài khoản</translation>
     </message>
     <message id="settings-accounts-netvfs-he-consent_page">
-        <source>Apps using network locations</source>
-        <translation>Ứng dụng dùng vị trí mạng</translation>
+        <source>App access</source>
+        <translation>Quyền truy cập của ứng dụng</translation>
     </message>
     <message id="settings-accounts-netvfs-la-access_explanation">
-        <source>Allowed apps work in the accounts whose file browsing is on. They never see passwords or keys.</source>
-        <translation>Các ứng dụng được phép sẽ hoạt động trong những tài khoản đã bật duyệt tệp. Chúng không bao giờ thấy mật khẩu hay khóa.</translation>
+        <source>Allow apps to use accounts that have Files enabled. Apps cannot see your passwords or keys.</source>
+        <translation>Cho phép ứng dụng sử dụng các tài khoản đã kích hoạt &apos;Tệp&apos;. Ứng dụng không thể thấy mật khẩu hoặc khóa của bạn.</translation>
     </message>
     <message id="settings-accounts-netvfs-la-consent_none">
-        <source>No apps use network locations</source>
-        <translation>Không có ứng dụng nào dùng vị trí mạng</translation>
+        <source>No apps</source>
+        <translation>Không có ứng dụng nào</translation>
     </message>
     <message id="settings-accounts-netvfs-la-identity_unexpected">
-        <source>The server&apos;s identity could not be checked.</source>
-        <translation>Không thể kiểm tra danh tính của máy chủ.</translation>
+        <source>Could not verify the server</source>
+        <translation>Không thể xác thực máy chủ</translation>
     </message>
     <message id="settings-accounts-netvfs-la-creating_account">
-        <source>Adding the account</source>
-        <translation>Đang thêm tài khoản</translation>
+        <source>Creating account...</source>
+        <translation>Đang tạo tài khoản...</translation>
     </message>
     <message id="settings-accounts-netvfs-he-setup_failed">
-        <source>The account could not be added</source>
+        <source>Could not add account</source>
         <translation>Không thể thêm tài khoản</translation>
     </message>
     <message id="settings-accounts-netvfs-he-verify_failed">
-        <source>Signing in failed</source>
-        <translation>Đăng nhập không thành công</translation>
+        <source>Could not sign in</source>
+        <translation>Không thể đăng nhập</translation>
     </message>
     <message id="settings-accounts-netvfs-he-identify_failed">
-        <source>Connecting failed</source>
-        <translation>Kết nối không thành công</translation>
+        <source>Could not connect</source>
+        <translation>Không thể kết nối</translation>
     </message>
     <message id="settings-accounts-netvfs-la-verifying">
-        <source>Signing in and checking the backups folder</source>
-        <translation>Đang đăng nhập và kiểm tra thư mục sao lưu</translation>
+        <source>Signing in...</source>
+        <translation>Đang đăng nhập...</translation>
     </message>
     <message id="settings-accounts-netvfs-la-verifying_files">
-        <source>Signing in and checking the start folder</source>
-        <translation>Đang đăng nhập và kiểm tra thư mục bắt đầu</translation>
+        <source>Signing in...</source>
+        <translation>Đang đăng nhập...</translation>
     </message>
     <message id="settings-accounts-netvfs-la-identifying">
-        <source>Contacting the server</source>
-        <translation>Đang liên hệ với máy chủ</translation>
+        <source>Connecting to server...</source>
+        <translation>Kết nối đến máy chủ...</translation>
     </message>
     <message id="settings-accounts-netvfs-bt-done">
         <source>Done</source>
@@ -176,31 +176,27 @@
         <translation>Chọn ứng dụng</translation>
     </message>
     <message id="settings-accounts-netvfs-la-test_key_changed">
-        <source>The server presented a different key than the one stored for this account. Use Update sign-in details to check it.</source>
-        <translation>Máy chủ đưa ra một khóa khác với khóa đã lưu cho tài khoản này. Hãy dùng Cập nhật thông tin đăng nhập để kiểm tra.</translation>
+        <source>The server key has changed. Update sign-in credentials to check the new key.</source>
+        <translation>Khóa máy chủ đã thay đổi. Hãy cập nhật thông tin đăng nhập để kiểm tra khóa mới.</translation>
     </message>
     <message id="settings-accounts-netvfs-la-test_identity_unknown">
-        <source>The server&apos;s identity has not been confirmed for this account. Use Update sign-in details to check it.</source>
-        <translation>Danh tính của máy chủ chưa được xác nhận cho tài khoản này. Hãy dùng Cập nhật thông tin đăng nhập để kiểm tra.</translation>
-    </message>
-    <message id="settings-accounts-netvfs-la-test_ok_space">
-        <source>The connection works. Free space on the server: %1</source>
-        <translation>Kết nối hoạt động. Dung lượng trống trên máy chủ: %1</translation>
+        <source>The server key has not been checked. Update sign-in credentials to check it.</source>
+        <translation>Khóa máy chủ chưa được kiểm tra. Hãy cập nhật thông tin đăng nhập để kiểm tra.</translation>
     </message>
     <message id="settings-accounts-netvfs-la-test_ok">
-        <source>The connection works.</source>
-        <translation>Kết nối hoạt động.</translation>
+        <source>Connection works</source>
+        <translation>Kết nối hoạt động tốt</translation>
     </message>
     <message id="settings-accounts-netvfs-me-consent_page">
-        <source>Apps using network locations</source>
-        <translation>Ứng dụng dùng vị trí mạng</translation>
+        <source>App access</source>
+        <translation>Quyền truy cập của ứng dụng</translation>
     </message>
     <message id="settings-accounts-netvfs-bt-update_credentials">
-        <source>Update sign-in details</source>
+        <source>Update sign-in credentials</source>
         <translation>Cập nhật thông tin đăng nhập</translation>
     </message>
     <message id="settings-accounts-netvfs-la-backups_folder">
-        <source>Backups folder</source>
+        <source>Backup folder</source>
         <translation>Thư mục sao lưu</translation>
     </message>
     <message id="settings-accounts-netvfs-la-files_root">
@@ -216,8 +212,8 @@
         <translation>Kiểm tra kết nối</translation>
     </message>
     <message id="settings-accounts-netvfs-la-testing">
-        <source>Testing the connection</source>
-        <translation>Đang kiểm tra kết nối</translation>
+        <source>Testing connection...</source>
+        <translation>Đang kiểm tra kết nối...</translation>
     </message>
     <message id="settings-accounts-netvfs-he-server">
         <source>Server</source>
@@ -233,23 +229,23 @@
     </message>
     <message id="settings-accounts-netvfs-bt-copy_public_key">
         <source>Copy to clipboard</source>
-        <translation>Sao chép vào bộ nhớ tạm</translation>
+        <translation>Sao chép</translation>
     </message>
     <message id="settings-accounts-netvfs-he-update_failed">
-        <source>The sign-in details could not be saved</source>
-        <translation>Không thể lưu thông tin đăng nhập</translation>
+        <source>Could not update account</source>
+        <translation>Không thể cập nhật tài khoản</translation>
     </message>
     <message id="settings-accounts-netvfs-he-check_failed">
-        <source>Checking the server failed</source>
-        <translation>Kiểm tra máy chủ không thành công</translation>
+        <source>Could not update account</source>
+        <translation>Không thể cập nhật tài khoản</translation>
     </message>
     <message id="settings-accounts-netvfs-la-verifying_credentials">
-        <source>Verifying credentials</source>
-        <translation>Đang xác minh thông tin đăng nhập</translation>
+        <source>Verifying credentials...</source>
+        <translation>Xác thực thông tin...</translation>
     </message>
     <message id="settings-accounts-netvfs-bt-go_back">
-        <source>Go back and edit</source>
-        <translation>Quay lại sửa</translation>
+        <source>Go back</source>
+        <translation>Trở lại</translation>
     </message>
     <message id="settings-accounts-netvfs-bt-accept_new_certificate">
         <source>Accept new certificate</source>
@@ -272,52 +268,52 @@
         <translation>Cảnh báo bảo mật</translation>
     </message>
     <message id="settings-accounts-netvfs-he-certificate_changed">
-        <source>The server&apos;s certificate has changed</source>
-        <translation>Chứng chỉ của máy chủ đã thay đổi</translation>
+        <source>Server certificate has changed</source>
+        <translation>Chứng chỉ máy chủ đã thay đổi</translation>
     </message>
     <message id="settings-accounts-netvfs-he-key_changed">
-        <source>The server&apos;s key has changed</source>
-        <translation>Khóa của máy chủ đã thay đổi</translation>
+        <source>Server key has changed</source>
+        <translation>Khóa máy chủ đã thay đổi</translation>
     </message>
     <message id="settings-accounts-netvfs-he-check_certificate">
-        <source>Check the server&apos;s certificate</source>
-        <translation>Kiểm tra chứng chỉ của máy chủ</translation>
+        <source>Check server certificate</source>
+        <translation>Kiểm tra chứng chỉ máy chủ</translation>
     </message>
     <message id="settings-accounts-netvfs-he-check_identity">
-        <source>Check the server&apos;s identity</source>
-        <translation>Kiểm tra danh tính của máy chủ</translation>
+        <source>Check server key</source>
+        <translation>Kiểm tra khóa máy chủ</translation>
     </message>
     <message id="settings-accounts-netvfs-la-trust_lost_explanation">
-        <source>This device trusted the certificate of %1 before, but does not trust the one it presents now. If you did not change this server&apos;s certificate, someone may be intercepting the connection.</source>
-        <translation>Thiết bị này trước đây tin cậy chứng chỉ của %1, nhưng không tin cậy chứng chỉ mà máy chủ đưa ra bây giờ. Nếu bạn chưa thay đổi chứng chỉ của máy chủ này, có thể ai đó đang chặn kết nối.</translation>
+        <source>The certificate of %1 is no longer trusted. If you did not change it, someone may be intercepting the connection.</source>
+        <translation>Chứng chỉ của %1 không còn được tin cậy. Nếu bạn không thay đổi chứng chỉ, có thể có người đang xen vào kết nối.</translation>
     </message>
     <message id="settings-accounts-netvfs-la-certificate_changed_explanation">
-        <source>%1 is not presenting the certificate saved for it. If you did not renew or change this server&apos;s certificate, someone may be intercepting the connection.</source>
-        <translation>%1 không đưa ra chứng chỉ đã lưu cho nó. Nếu bạn chưa gia hạn hoặc thay đổi chứng chỉ của máy chủ này, có thể ai đó đang chặn kết nối.</translation>
+        <source>%1 is using a different certificate than before. If you did not renew it, someone may be intercepting the connection.</source>
+        <translation>%1 đang sử dụng chứng chỉ khác với trước đây. Nếu bạn không gia hạn chứng chỉ, có thể có người đang xen vào kết nối.</translation>
     </message>
     <message id="settings-accounts-netvfs-la-key_changed_explanation">
-        <source>%1 is not presenting the key saved for it. If you did not reinstall or change this server, someone may be intercepting the connection.</source>
-        <translation>%1 không đưa ra khóa đã lưu cho nó. Nếu bạn chưa cài lại hoặc thay đổi máy chủ này, có thể ai đó đang chặn kết nối.</translation>
+        <source>%1 is using a different key than before. If you did not reinstall the server, someone may be intercepting the connection.</source>
+        <translation>%1 đang sử dụng khóa khác với trước đây. Nếu bạn không cài đặt lại máy chủ, có thể có người đang xen vào kết nối.</translation>
     </message>
     <message id="settings-accounts-netvfs-la-check_certificate_explanation">
-        <source>This device cannot check this certificate by itself. That is normal for a server that you set up yourself. Trust it only if the details below match your server.</source>
-        <translation>Thiết bị này không thể tự kiểm tra chứng chỉ này. Điều này là bình thường với máy chủ do bạn tự thiết lập. Chỉ tin cậy nếu các chi tiết bên dưới khớp với máy chủ của bạn.</translation>
+        <source>This certificate cannot be verified automatically. That is normal for self-signed certificates. Trust it only if the fingerprint matches your server.</source>
+        <translation>Không thể tự động xác thực chứng chỉ này. Đây là điều bình thường với chứng chỉ tự ký. Chỉ tin cậy nếu dấu vân tay khớp với máy chủ của bạn.</translation>
     </message>
     <message id="settings-accounts-netvfs-la-check_identity_explanation">
-        <source>This is the first connection to this server. Accept its key only if the fingerprint matches the one on the server. The key is stored with the account and checked on every connection.</source>
-        <translation>Đây là lần kết nối đầu tiên tới máy chủ này. Chỉ chấp nhận khóa của nó nếu dấu vân tay khớp với dấu vân tay trên máy chủ. Khóa được lưu cùng tài khoản và được kiểm tra mỗi lần kết nối.</translation>
+        <source>You are connecting to this server for the first time. Trust its key only if the fingerprint matches the one on the server.</source>
+        <translation>Bạn đang kết nối với máy chủ này lần đầu tiên. Chỉ tin cậy khóa của máy chủ nếu dấu vân tay khớp với dấu vân tay trên máy chủ.</translation>
     </message>
     <message id="settings-accounts-netvfs-la-certificate_changed_advice">
-        <source>Accept the new certificate only if you know why it changed and the details below match your server.</source>
-        <translation>Chỉ chấp nhận chứng chỉ mới nếu bạn biết vì sao nó thay đổi và các chi tiết bên dưới khớp với máy chủ của bạn.</translation>
+        <source>Accept the new certificate only if you know why it changed and the fingerprint matches your server.</source>
+        <translation>Chỉ chấp nhận chứng chỉ mới nếu bạn biết vì sao chứng chỉ thay đổi và dấu vân tay khớp với máy chủ của bạn.</translation>
     </message>
     <message id="settings-accounts-netvfs-la-key_changed_advice">
-        <source>Accept the new key only if you know why it changed and the fingerprint below matches the one on the server.</source>
-        <translation>Chỉ chấp nhận khóa mới nếu bạn biết vì sao nó thay đổi và dấu vân tay bên dưới khớp với dấu vân tay trên máy chủ.</translation>
+        <source>Accept the new key only if you know why it changed and the fingerprint matches the one on the server.</source>
+        <translation>Chỉ chấp nhận khóa mới nếu bạn biết vì sao khóa thay đổi và dấu vân tay khớp với dấu vân tay trên máy chủ.</translation>
     </message>
     <message id="settings-accounts-netvfs-he-seen_certificate">
-        <source>Certificate presented now</source>
-        <translation>Chứng chỉ đưa ra lúc này</translation>
+        <source>New certificate</source>
+        <translation>Chứng chỉ mới</translation>
     </message>
     <message id="settings-accounts-netvfs-he-certificate">
         <source>Certificate</source>
@@ -336,8 +332,8 @@
         <translation>Dấu vân tay</translation>
     </message>
     <message id="settings-accounts-netvfs-la-browser_fingerprint_hint">
-        <source>A web browser shows the same fingerprint when you open the server&apos;s address and look at its certificate.</source>
-        <translation>Trình duyệt web cũng hiện cùng dấu vân tay này khi bạn mở địa chỉ của máy chủ và xem chứng chỉ của nó.</translation>
+        <source>Web browsers show the same fingerprint in the certificate details.</source>
+        <translation>Trình duyệt web hiển thị cùng dấu vân tay này trong chi tiết chứng chỉ.</translation>
     </message>
     <message id="settings-accounts-netvfs-he-stored_certificate">
         <source>Saved certificate</source>
@@ -352,15 +348,15 @@
         <translation>Chứng chỉ máy chủ</translation>
     </message>
     <message id="settings-accounts-netvfs-he-seen_key">
-        <source>Key presented now</source>
-        <translation>Khóa đưa ra lúc này</translation>
+        <source>New key</source>
+        <translation>Khóa mới</translation>
     </message>
     <message id="settings-accounts-netvfs-bt-cancel">
         <source>Cancel</source>
         <translation>Hủy</translation>
     </message>
     <message id="settings-accounts-netvfs-la-service_backup">
-        <source>Backups</source>
+        <source>Backup</source>
         <translation>Sao lưu</translation>
     </message>
     <message id="settings-accounts-netvfs-la-service_files">
@@ -368,40 +364,40 @@
         <translation>Tệp</translation>
     </message>
     <message id="settings-accounts-netvfs-la-service_backup_description">
-        <source>Store backups of this device on this server.</source>
-        <translation>Lưu bản sao lưu của thiết bị này trên máy chủ này.</translation>
+        <source>Back up this device to the server</source>
+        <translation>Sao lưu thiết bị này lên máy chủ</translation>
     </message>
     <message id="settings-accounts-netvfs-la-service_files_description">
-        <source>Allow apps that you choose to browse, open and save files on this server.</source>
-        <translation>Cho phép các ứng dụng bạn chọn duyệt, mở và lưu tệp trên máy chủ này.</translation>
+        <source>Allow apps to browse, open and save files on the server</source>
+        <translation>Cho phép ứng dụng duyệt, mở và lưu tệp trên máy chủ</translation>
     </message>
     <message id="settings-accounts-netvfs-he-choose_key_file">
-        <source>Choose the private key file</source>
-        <translation>Chọn tệp khóa riêng tư</translation>
+        <source>Choose private key file</source>
+        <translation>Chọn tệp khóa cá nhân</translation>
     </message>
     <message id="settings-accounts-netvfs-bt-continue">
         <source>Continue</source>
         <translation>Tiếp tục</translation>
     </message>
     <message id="settings-accounts-netvfs-bt-choose_other_key_file">
-        <source>Choose another key file</source>
-        <translation>Chọn tệp khóa khác</translation>
+        <source>Choose another file</source>
+        <translation>Chọn tệp khác</translation>
     </message>
     <message id="settings-accounts-netvfs-bt-choose_key_file">
         <source>Choose key file</source>
         <translation>Chọn tệp khóa</translation>
     </message>
     <message id="settings-accounts-netvfs-la-preparing_key">
-        <source>Preparing the key</source>
-        <translation>Đang chuẩn bị khóa</translation>
+        <source>Preparing key...</source>
+        <translation>Đang chuẩn bị khóa...</translation>
     </message>
     <message id="settings-accounts-netvfs-la-key_passphrase">
-        <source>Passphrase of the key file</source>
-        <translation>Cụm mật khẩu của tệp khóa</translation>
+        <source>Key passphrase</source>
+        <translation>Cụm mật khẩu của khóa</translation>
     </message>
     <message id="settings-accounts-netvfs-la-public_key_explanation">
-        <source>Add this line to ~/.ssh/authorized_keys on the server, or install it below with the account&apos;s password.</source>
-        <translation>Thêm dòng này vào ~/.ssh/authorized_keys trên máy chủ, hoặc cài đặt nó bên dưới bằng mật khẩu của tài khoản.</translation>
+        <source>Add this key to ~/.ssh/authorized_keys on the server, or install it below with your password.</source>
+        <translation>Thêm khóa này vào ~/.ssh/authorized_keys trên máy chủ, hoặc cài đặt bên dưới bằng mật khẩu của bạn.</translation>
     </message>
     <message id="settings-accounts-netvfs-he-install_key">
         <source>Install on server</source>
@@ -412,24 +408,24 @@
         <translation>Mật khẩu máy chủ</translation>
     </message>
     <message id="settings-accounts-netvfs-la-install_password_description">
-        <source>Used once to install the key, not stored</source>
-        <translation>Chỉ dùng một lần để cài đặt khóa, không được lưu</translation>
+        <source>Used only once and not saved</source>
+        <translation>Chỉ sử dụng một lần và không được lưu</translation>
     </message>
     <message id="settings-accounts-netvfs-bt-install_key">
-        <source>Install on server using password</source>
-        <translation>Cài đặt lên máy chủ bằng mật khẩu</translation>
+        <source>Install key</source>
+        <translation>Cài đặt khóa</translation>
     </message>
     <message id="settings-accounts-netvfs-la-installing_key">
-        <source>Installing the key</source>
-        <translation>Đang cài đặt khóa</translation>
+        <source>Installing key...</source>
+        <translation>Đang cài đặt khóa...</translation>
     </message>
     <message id="settings-accounts-netvfs-la-key_installed">
-        <source>The key was added to ~/.ssh/authorized_keys on the server.</source>
-        <translation>Khóa đã được thêm vào ~/.ssh/authorized_keys trên máy chủ.</translation>
+        <source>Key installed on the server</source>
+        <translation>Đã cài đặt khóa lên máy chủ</translation>
     </message>
     <message id="settings-accounts-netvfs-la-server">
-        <source>Server</source>
-        <translation>Máy chủ</translation>
+        <source>Server address</source>
+        <translation>Địa chỉ máy chủ</translation>
     </message>
     <message id="settings-accounts-netvfs-ph-server">
         <source>Server name or IP address</source>
@@ -444,64 +440,64 @@
         <translation>Thư mục chia sẻ</translation>
     </message>
     <message id="settings-accounts-netvfs-ph-share">
-        <source>Name of the shared folder on the server</source>
-        <translation>Tên thư mục chia sẻ trên máy chủ</translation>
+        <source>Shared folder name</source>
+        <translation>Tên thư mục chia sẻ</translation>
     </message>
     <message id="settings-accounts-netvfs-la-share_optional">
-        <source>Leave empty to see all shares of the server. Backups need a share.</source>
-        <translation>Để trống để xem tất cả thư mục chia sẻ của máy chủ. Sao lưu cần có thư mục chia sẻ.</translation>
+        <source>Leave empty to show all shares. Required for backup.</source>
+        <translation>Để trống để hiển thị tất cả thư mục chia sẻ. Bắt buộc khi sao lưu.</translation>
     </message>
     <message id="settings-accounts-netvfs-la-user">
-        <source>User name</source>
-        <translation>Tên người dùng</translation>
+        <source>Username</source>
+        <translation>Tên đăng nhập</translation>
     </message>
     <message id="settings-accounts-netvfs-la-domain">
         <source>Domain or workgroup (optional)</source>
-        <translation>Miền hoặc nhóm làm việc (không bắt buộc)</translation>
+        <translation>Miền hoặc nhóm làm việc (tùy chọn)</translation>
     </message>
     <message id="settings-accounts-netvfs-la-folder_in_share">
-        <source>Inside the share.</source>
-        <translation>Nằm trong thư mục chia sẻ.</translation>
+        <source>Folder inside the share</source>
+        <translation>Thư mục bên trong thư mục chia sẻ</translation>
     </message>
     <message id="settings-accounts-netvfs-la-folder_in_home">
-        <source>Relative to the home folder, or starting with / for an absolute path.</source>
-        <translation>Tính từ thư mục chính, hoặc bắt đầu bằng / để dùng đường dẫn tuyệt đối.</translation>
+        <source>Folder inside your home folder, or a full path starting with /</source>
+        <translation>Thư mục bên trong thư mục home, hoặc đường dẫn đầy đủ bắt đầu bằng /</translation>
     </message>
     <message id="settings-accounts-netvfs-la-folder_in_base">
-        <source>Relative to the server path.</source>
-        <translation>Tính từ đường dẫn trên máy chủ.</translation>
+        <source>Folder inside the WebDAV path</source>
+        <translation>Thư mục bên trong đường dẫn WebDAV</translation>
     </message>
     <message id="settings-accounts-netvfs-la-base_path">
-        <source>Path on the server</source>
-        <translation>Đường dẫn trên máy chủ</translation>
+        <source>WebDAV path (optional)</source>
+        <translation>Đường dẫn WebDAV (tùy chọn)</translation>
     </message>
     <message id="settings-accounts-netvfs-la-base_path_description">
-        <source>The WebDAV folder, for example /remote.php/dav/files/&lt;user&gt;/ on Nextcloud. Leave empty for the server&apos;s root.</source>
-        <translation>Thư mục WebDAV, ví dụ /remote.php/dav/files/&lt;tên người dùng&gt;/ trên Nextcloud. Để trống để dùng thư mục gốc của máy chủ.</translation>
+        <source>On Nextcloud: /remote.php/dav/files/&lt;username&gt;/</source>
+        <translation>Với Nextcloud: /remote.php/dav/files/&lt;tên đăng nhập&gt;/</translation>
     </message>
     <message id="settings-accounts-netvfs-la-webdav_password_hint">
-        <source>Ask the server&apos;s administrator for an account. If the server uses two-step verification, create an app password for this device.</source>
-        <translation>Hãy xin quản trị viên của máy chủ một tài khoản. Nếu máy chủ dùng xác minh hai bước, hãy tạo mật khẩu ứng dụng cho thiết bị này.</translation>
+        <source>If the server uses two-step verification, create an app password for this device.</source>
+        <translation>Nếu máy chủ sử dụng xác thực hai bước, hãy tạo mật khẩu ứng dụng cho thiết bị này.</translation>
     </message>
     <message id="settings-accounts-netvfs-me-password">
         <source>Password</source>
         <translation>Mật khẩu</translation>
     </message>
     <message id="settings-accounts-netvfs-me-key_generate">
-        <source>SSH key: generate a new key</source>
-        <translation>Khóa SSH: tạo khóa mới</translation>
+        <source>New SSH key</source>
+        <translation>Khóa SSH mới</translation>
     </message>
     <message id="settings-accounts-netvfs-me-key_import">
-        <source>SSH key: import a key file</source>
-        <translation>Khóa SSH: nhập tệp khóa</translation>
+        <source>SSH key from file</source>
+        <translation>Khóa SSH từ tệp</translation>
     </message>
     <message id="settings-accounts-netvfs-la-password_warning">
-        <source>Use a password that you use nowhere else. A server you connect to could try to guess it.</source>
-        <translation>Hãy dùng mật khẩu mà bạn không dùng ở bất kỳ đâu khác. Máy chủ bạn kết nối tới có thể thử đoán nó.</translation>
+        <source>Use a password you do not use anywhere else.</source>
+        <translation>Hãy sử dụng mật khẩu mà bạn không dùng ở bất kỳ nơi nào khác.</translation>
     </message>
     <message id="settings-accounts-netvfs-la-key_mode_hint">
-        <source>After checking the server&apos;s identity you can copy the public key, or install it on the server with your password.</source>
-        <translation>Sau khi kiểm tra danh tính của máy chủ, bạn có thể sao chép khóa công khai, hoặc cài đặt nó lên máy chủ bằng mật khẩu của bạn.</translation>
+        <source>After connecting, you can copy the public key or install it on the server with your password.</source>
+        <translation>Sau khi kết nối, bạn có thể sao chép khóa công khai hoặc cài đặt khóa lên máy chủ bằng mật khẩu của bạn.</translation>
     </message>
     <message id="settings-accounts-netvfs-la-security_profile">
         <source>Connection security</source>
@@ -509,270 +505,270 @@
     </message>
     <message id="settings-accounts-netvfs-me-profile_strict">
         <source>Signed and encrypted (SMB 3)</source>
-        <translation>Có ký và mã hóa (SMB 3)</translation>
+        <translation>Ký và mã hóa (SMB 3)</translation>
     </message>
     <message id="settings-accounts-netvfs-me-profile_signed">
-        <source>Signed, encrypted when the server offers it (SMB 3)</source>
-        <translation>Có ký, mã hóa khi máy chủ hỗ trợ (SMB 3)</translation>
+        <source>Signed, encrypted if supported (SMB 3)</source>
+        <translation>Ký, mã hóa nếu được hỗ trợ (SMB 3)</translation>
     </message>
     <message id="settings-accounts-netvfs-me-profile_guest">
-        <source>Guest, without signing in</source>
-        <translation>Khách, không đăng nhập</translation>
+        <source>Guest (no password)</source>
+        <translation>Khách (không có mật khẩu)</translation>
     </message>
     <message id="settings-accounts-netvfs-la-show_admin_shares">
         <source>Show administrative shares</source>
-        <translation>Hiện thư mục chia sẻ quản trị</translation>
+        <translation>Hiển thị thư mục chia sẻ quản trị</translation>
     </message>
     <message id="settings-accounts-netvfs-la-show_admin_shares_description">
-        <source>Shares whose name ends in $, such as C$.</source>
-        <translation>Các thư mục chia sẻ có tên kết thúc bằng $, ví dụ C$.</translation>
+        <source>Shares ending in $, such as C$</source>
+        <translation>Thư mục chia sẻ có tên kết thúc bằng $, ví dụ C$</translation>
     </message>
     <message id="settings-accounts-netvfs-la-allow_insecure">
-        <source>Allow an insecure connection</source>
+        <source>Allow insecure connection</source>
         <translation>Cho phép kết nối không an toàn</translation>
     </message>
     <message id="settings-accounts-netvfs-la-allow_insecure_smb">
-        <source>Guest connections are neither signed nor encrypted: others on the network can read or change files. Never used for backups.</source>
-        <translation>Kết nối khách không được ký cũng không được mã hóa: người khác trong mạng có thể đọc hoặc thay đổi tệp. Không bao giờ dùng cho sao lưu.</translation>
+        <source>Others on the network may be able to read or change your files. Not available for backup.</source>
+        <translation>Người khác trên mạng có thể đọc hoặc thay đổi tệp của bạn. Không dùng được cho sao lưu.</translation>
     </message>
     <message id="settings-accounts-netvfs-la-files_root_smb">
-        <source>Inside the share, or /share/folder when no share is set.</source>
-        <translation>Nằm trong thư mục chia sẻ, hoặc dạng /chia-sẻ/thư-mục khi chưa đặt thư mục chia sẻ.</translation>
+        <source>Folder inside the share, or /share/folder if no share is set</source>
+        <translation>Thư mục bên trong thư mục chia sẻ, hoặc /chia-sẻ/thư-mục nếu chưa đặt thư mục chia sẻ</translation>
     </message>
     <message id="settings-accounts-netvfs-la-files_root_home">
-        <source>Leave empty for the home folder.</source>
-        <translation>Để trống để dùng thư mục chính.</translation>
+        <source>Leave empty to use the home folder</source>
+        <translation>Để trống để sử dụng thư mục home</translation>
     </message>
     <message id="settings-accounts-netvfs-ph-files_root_home">
         <source>Home folder</source>
-        <translation>Thư mục chính</translation>
+        <translation>Thư mục home</translation>
     </message>
     <message id="settings-accounts-netvfs-ph-files_root_share">
-        <source>Top of the share</source>
-        <translation>Gốc của thư mục chia sẻ</translation>
+        <source>Top level of the share</source>
+        <translation>Cấp trên cùng của thư mục chia sẻ</translation>
     </message>
     <message id="settings-accounts-netvfs-la-guest_hint">
-        <source>Guests can only use shares that the server opens to everyone.</source>
-        <translation>Khách chỉ có thể dùng những thư mục chia sẻ mà máy chủ mở cho mọi người.</translation>
+        <source>Guests can only access public shares.</source>
+        <translation>Khách chỉ có thể truy cập thư mục chia sẻ công khai.</translation>
     </message>
     <message id="settings-accounts-netvfs-la-security_profile_description">
-        <source>Change this only if the server cannot do better.</source>
-        <translation>Chỉ thay đổi mục này nếu máy chủ không thể đáp ứng mức tốt hơn.</translation>
+        <source>Change only if the server does not support stronger security</source>
+        <translation>Chỉ thay đổi nếu máy chủ không hỗ trợ bảo mật mạnh hơn</translation>
     </message>
     <message id="settings-accounts-netvfs-la-error_browse_permission">
-        <source>The server does not allow reading the start folder.</source>
-        <translation>Máy chủ không cho phép đọc thư mục bắt đầu.</translation>
+        <source>No permission to access the start folder</source>
+        <translation>Không được phép truy cập thư mục bắt đầu</translation>
     </message>
     <message id="settings-accounts-netvfs-la-error_browse_not_found">
-        <source>The start folder was not found on the server.</source>
-        <translation>Không tìm thấy thư mục bắt đầu trên máy chủ.</translation>
+        <source>Start folder not found</source>
+        <translation>Không tìm thấy thư mục bắt đầu</translation>
     </message>
     <message id="settings-accounts-netvfs-la-error_browse_not_a_folder">
-        <source>The start folder on the server is not a folder.</source>
-        <translation>Thư mục bắt đầu trên máy chủ không phải là thư mục.</translation>
+        <source>Start folder is a file, not a folder</source>
+        <translation>Thư mục bắt đầu là tệp, không phải thư mục</translation>
     </message>
     <message id="settings-accounts-netvfs-la-error_service_policy_backup">
-        <source>These settings cannot be used for backups. Backups need an encrypted and signed connection, a share and a sign-in that works without you.</source>
-        <translation>Không thể dùng các cài đặt này cho sao lưu. Sao lưu cần kết nối được mã hóa và có ký, một thư mục chia sẻ và cách đăng nhập không cần đến bạn.</translation>
+        <source>Backup requires an encrypted connection, a share and a saved password or key.</source>
+        <translation>Sao lưu yêu cầu kết nối được mã hóa, thư mục chia sẻ và mật khẩu hoặc khóa đã lưu.</translation>
     </message>
     <message id="settings-accounts-netvfs-la-error_stored_secret">
-        <source>The sign-in details stored for this account could not be read. Update them.</source>
-        <translation>Không thể đọc thông tin đăng nhập đã lưu cho tài khoản này. Hãy cập nhật thông tin đăng nhập.</translation>
+        <source>Could not read the saved credentials. Update sign-in credentials.</source>
+        <translation>Không thể đọc thông tin đăng nhập đã lưu. Hãy cập nhật thông tin đăng nhập.</translation>
     </message>
     <message id="settings-accounts-netvfs-la-error_install_auth">
-        <source>The server did not accept the password, so the key could not be installed.</source>
-        <translation>Máy chủ không chấp nhận mật khẩu, nên không thể cài đặt khóa.</translation>
+        <source>Incorrect password. The key was not installed.</source>
+        <translation>Mật khẩu không chính xác. Khóa chưa được cài đặt.</translation>
     </message>
     <message id="settings-accounts-netvfs-la-error_key_unsupported">
-        <source>This key type is not supported. Use an Ed25519 or ECDSA key without a certificate, or generate a new key.</source>
-        <translation>Loại khóa này không được hỗ trợ. Hãy dùng khóa Ed25519 hoặc ECDSA không kèm chứng chỉ, hoặc tạo khóa mới.</translation>
+        <source>This key type is not supported. Use an Ed25519 or ECDSA key, or create a new one.</source>
+        <translation>Loại khóa này không được hỗ trợ. Hãy sử dụng khóa Ed25519 hoặc ECDSA, hoặc tạo khóa mới.</translation>
     </message>
     <message id="settings-accounts-netvfs-la-error_key_passphrase">
-        <source>The passphrase is not correct.</source>
-        <translation>Cụm mật khẩu không đúng.</translation>
+        <source>Incorrect passphrase</source>
+        <translation>Cụm mật khẩu không chính xác</translation>
     </message>
     <message id="settings-accounts-netvfs-la-error_key_file">
-        <source>The file could not be read as a private key.</source>
-        <translation>Không thể đọc tệp này dưới dạng khóa riêng tư.</translation>
+        <source>This file is not a valid private key</source>
+        <translation>Tệp này không phải khóa cá nhân hợp lệ</translation>
     </message>
     <message id="settings-accounts-netvfs-la-error_canceled">
-        <source>The operation was canceled.</source>
-        <translation>Thao tác đã bị hủy.</translation>
+        <source>Canceled</source>
+        <translation>Đã hủy</translation>
     </message>
     <message id="settings-accounts-netvfs-la-error_unreachable">
-        <source>Cannot reach the server. Check the server name, the port and the network connection.</source>
-        <translation>Không thể kết nối tới máy chủ. Hãy kiểm tra tên máy chủ, cổng và kết nối mạng.</translation>
+        <source>Could not connect to server. Check the server address, port and network connection.</source>
+        <translation>Không thể kết nối đến máy chủ. Hãy kiểm tra địa chỉ máy chủ, cổng và kết nối mạng.</translation>
     </message>
     <message id="settings-accounts-netvfs-la-error_timeout">
-        <source>The server did not respond in time.</source>
-        <translation>Máy chủ không phản hồi kịp thời.</translation>
+        <source>Server did not respond. Try again later.</source>
+        <translation>Máy chủ không phản hồi. Hãy thử lại sau.</translation>
     </message>
     <message id="settings-accounts-netvfs-la-error_identity_unknown">
-        <source>The identity of the server has not been confirmed.</source>
-        <translation>Danh tính của máy chủ chưa được xác nhận.</translation>
+        <source>The server has not been verified</source>
+        <translation>Máy chủ chưa được xác thực</translation>
     </message>
     <message id="settings-accounts-netvfs-la-error_identity_changed">
-        <source>The server presented a different identity than the one stored for this account. It may have been reinstalled, or someone may be intercepting the connection.</source>
-        <translation>Máy chủ đưa ra một danh tính khác với danh tính đã lưu cho tài khoản này. Có thể máy chủ đã được cài lại, hoặc có thể ai đó đang chặn kết nối.</translation>
+        <source>The server key or certificate has changed. If you did not change it, someone may be intercepting the connection.</source>
+        <translation>Khóa hoặc chứng chỉ máy chủ đã thay đổi. Nếu bạn không thay đổi, có thể có người đang xen vào kết nối.</translation>
     </message>
     <message id="settings-accounts-netvfs-la-error_auth_failed">
-        <source>The server refused the sign-in. Check the user name and the sign-in details.</source>
-        <translation>Máy chủ từ chối đăng nhập. Hãy kiểm tra tên người dùng và thông tin đăng nhập.</translation>
+        <source>Could not sign in. Check your username and password or key.</source>
+        <translation>Không thể đăng nhập. Hãy kiểm tra tên đăng nhập và mật khẩu hoặc khóa của bạn.</translation>
     </message>
     <message id="settings-accounts-netvfs-la-error_security_policy">
-        <source>The server does not meet the security requirements of this account, for example because it offers no modern encryption.</source>
-        <translation>Máy chủ không đáp ứng yêu cầu bảo mật của tài khoản này, ví dụ vì nó không hỗ trợ mã hóa hiện đại.</translation>
+        <source>The server does not support a secure enough connection</source>
+        <translation>Máy chủ không hỗ trợ kết nối đủ an toàn</translation>
     </message>
     <message id="settings-accounts-netvfs-la-error_permission">
-        <source>The server does not allow writing to the backups folder.</source>
-        <translation>Máy chủ không cho phép ghi vào thư mục sao lưu.</translation>
+        <source>No permission to save to the backup folder</source>
+        <translation>Không được phép lưu vào thư mục sao lưu</translation>
     </message>
     <message id="settings-accounts-netvfs-la-error_not_found">
-        <source>Not found on the server. Check the share name and the backups folder.</source>
-        <translation>Không tìm thấy trên máy chủ. Hãy kiểm tra tên thư mục chia sẻ và thư mục sao lưu.</translation>
+        <source>Share or backup folder not found</source>
+        <translation>Không tìm thấy thư mục chia sẻ hoặc thư mục sao lưu</translation>
     </message>
     <message id="settings-accounts-netvfs-la-error_exists">
-        <source>Something that is not a folder already exists in place of the backups folder.</source>
-        <translation>Đã có một mục không phải thư mục nằm ở vị trí của thư mục sao lưu.</translation>
+        <source>A file with the same name as the backup folder already exists</source>
+        <translation>Đã có tệp trùng tên với thư mục sao lưu</translation>
     </message>
     <message id="settings-accounts-netvfs-la-error_no_space">
-        <source>There is not enough free space on the server.</source>
-        <translation>Máy chủ không còn đủ dung lượng trống.</translation>
+        <source>Not enough space on the server</source>
+        <translation>Không đủ dung lượng trên máy chủ</translation>
     </message>
     <message id="settings-accounts-netvfs-la-error_unsupported">
-        <source>The server does not support a feature that backups need.</source>
-        <translation>Máy chủ không hỗ trợ một tính năng mà sao lưu cần.</translation>
+        <source>This server does not support backup</source>
+        <translation>Máy chủ này không hỗ trợ sao lưu</translation>
     </message>
     <message id="settings-accounts-netvfs-la-error_protocol">
-        <source>The server reported an error.</source>
-        <translation>Máy chủ báo lỗi.</translation>
+        <source>Server error</source>
+        <translation>Lỗi máy chủ</translation>
     </message>
     <message id="settings-accounts-netvfs-la-error_connection_lost">
-        <source>The connection to the server was lost.</source>
-        <translation>Mất kết nối với máy chủ.</translation>
+        <source>Connection lost</source>
+        <translation>Mất kết nối</translation>
     </message>
     <message id="settings-accounts-netvfs-la-error_not_a_directory">
-        <source>A part of the folder path on the server is not a folder.</source>
-        <translation>Một phần của đường dẫn thư mục trên máy chủ không phải là thư mục.</translation>
+        <source>Part of the folder path is a file, not a folder</source>
+        <translation>Một phần của đường dẫn thư mục là tệp, không phải thư mục</translation>
     </message>
     <message id="settings-accounts-netvfs-la-error_is_a_directory">
-        <source>A folder on the server is in the way of a file.</source>
-        <translation>Một thư mục trên máy chủ đang chiếm chỗ của một tệp.</translation>
+        <source>A folder with the same name already exists</source>
+        <translation>Đã có thư mục trùng tên</translation>
     </message>
     <message id="settings-accounts-netvfs-la-error_directory_not_empty">
-        <source>The folder on the server is not empty.</source>
-        <translation>Thư mục trên máy chủ không trống.</translation>
+        <source>Folder is not empty</source>
+        <translation>Thư mục không trống</translation>
     </message>
     <message id="settings-accounts-netvfs-la-error_invalid_name">
-        <source>The server does not accept this name.</source>
-        <translation>Máy chủ không chấp nhận tên này.</translation>
+        <source>The server does not allow this name</source>
+        <translation>Máy chủ không cho phép tên này</translation>
     </message>
     <message id="settings-accounts-netvfs-la-error_read_only">
-        <source>The storage on the server is read-only.</source>
-        <translation>Bộ nhớ trên máy chủ chỉ cho phép đọc.</translation>
+        <source>Server storage is read-only</source>
+        <translation>Lưu trữ trên máy chủ chỉ đọc</translation>
     </message>
     <message id="settings-accounts-netvfs-la-error_locked">
-        <source>The file is in use on the server.</source>
-        <translation>Tệp đang được sử dụng trên máy chủ.</translation>
+        <source>File is in use</source>
+        <translation>Tệp đang được sử dụng</translation>
     </message>
     <message id="settings-accounts-netvfs-la-error_too_many_connections">
-        <source>The server does not accept more connections right now.</source>
-        <translation>Hiện máy chủ không nhận thêm kết nối.</translation>
+        <source>Too many connections to the server. Try again later.</source>
+        <translation>Quá nhiều kết nối đến máy chủ. Hãy thử lại sau.</translation>
     </message>
     <message id="settings-accounts-netvfs-la-error_rate_limited">
-        <source>The server asks to wait before trying again.</source>
-        <translation>Máy chủ yêu cầu chờ một lúc rồi mới thử lại.</translation>
+        <source>Too many attempts. Try again later.</source>
+        <translation>Quá nhiều lần thử. Hãy thử lại sau.</translation>
     </message>
     <message id="settings-accounts-netvfs-la-error_internal">
-        <source>Something went wrong on this device.</source>
-        <translation>Đã xảy ra lỗi trên thiết bị này.</translation>
+        <source>An error has occurred</source>
+        <translation>Đã xảy ra lỗi</translation>
     </message>
     <message id="settings-accounts-netvfs-la-error_backend_missing">
-        <source>Support for this kind of server is not installed on this device.</source>
-        <translation>Thiết bị này chưa cài đặt hỗ trợ cho loại máy chủ này.</translation>
+        <source>Support for this server type is not installed</source>
+        <translation>Chưa cài đặt hỗ trợ cho loại máy chủ này</translation>
     </message>
     <message id="settings-accounts-netvfs-la-error_key_too_costly">
-        <source>Opening this key would take too long on this device. Protect it with fewer rounds, or generate a new key.</source>
-        <translation>Mở khóa này sẽ mất quá nhiều thời gian trên thiết bị này. Hãy bảo vệ nó với ít vòng hơn, hoặc tạo khóa mới.</translation>
+        <source>This key takes too long to unlock on this device. Create a new key.</source>
+        <translation>Mở khóa này trên thiết bị này mất quá nhiều thời gian. Hãy tạo khóa mới.</translation>
     </message>
     <message id="settings-accounts-netvfs-la-host_empty">
-        <source>Enter the server name or IP address.</source>
-        <translation>Nhập tên máy chủ hoặc địa chỉ IP.</translation>
+        <source>Server address is required</source>
+        <translation>Cần nhập địa chỉ máy chủ</translation>
     </message>
     <message id="settings-accounts-netvfs-la-host_url">
-        <source>Enter only the server name, without a prefix such as sftp:// or smb://.</source>
-        <translation>Chỉ nhập tên máy chủ, không kèm tiền tố như sftp:// hay smb://.</translation>
+        <source>Enter the address without sftp:// or smb://</source>
+        <translation>Nhập địa chỉ không kèm sftp:// hoặc smb://</translation>
     </message>
     <message id="settings-accounts-netvfs-la-host_user">
-        <source>Enter the user name in its own field.</source>
-        <translation>Nhập tên người dùng vào ô riêng của nó.</translation>
+        <source>Enter the username in its own field</source>
+        <translation>Nhập tên đăng nhập vào trường riêng</translation>
     </message>
     <message id="settings-accounts-netvfs-la-host_invalid">
-        <source>This is not a valid server name or IP address.</source>
-        <translation>Đây không phải là tên máy chủ hoặc địa chỉ IP hợp lệ.</translation>
+        <source>Server address is not valid</source>
+        <translation>Địa chỉ máy chủ không hợp lệ</translation>
     </message>
     <message id="settings-accounts-netvfs-la-port_invalid">
-        <source>The port must be a number from 1 to 65535.</source>
-        <translation>Cổng phải là một số từ 1 đến 65535.</translation>
+        <source>Port must be between 1 and 65535</source>
+        <translation>Cổng phải từ 1 đến 65535</translation>
     </message>
     <message id="settings-accounts-netvfs-la-user_empty">
-        <source>Enter the user name.</source>
-        <translation>Nhập tên người dùng.</translation>
+        <source>Username is required</source>
+        <translation>Cần nhập tên đăng nhập</translation>
     </message>
     <message id="settings-accounts-netvfs-la-user_invalid">
-        <source>The user name contains characters that are not allowed.</source>
-        <translation>Tên người dùng chứa ký tự không được phép.</translation>
+        <source>Username contains invalid characters</source>
+        <translation>Tên đăng nhập chứa ký tự không hợp lệ</translation>
     </message>
     <message id="settings-accounts-netvfs-la-share_empty">
-        <source>Enter the name of the share.</source>
-        <translation>Nhập tên thư mục chia sẻ.</translation>
+        <source>Share is required</source>
+        <translation>Cần nhập thư mục chia sẻ</translation>
     </message>
     <message id="settings-accounts-netvfs-la-share_path">
-        <source>Enter only the share name. Put folders inside the share into the backups folder.</source>
-        <translation>Chỉ nhập tên thư mục chia sẻ. Đặt các thư mục bên trong thư mục chia sẻ vào ô thư mục sao lưu.</translation>
+        <source>Enter only the share name, without folders</source>
+        <translation>Chỉ nhập tên thư mục chia sẻ, không kèm thư mục con</translation>
     </message>
     <message id="settings-accounts-netvfs-la-share_invalid">
-        <source>This is not a valid share name.</source>
-        <translation>Đây không phải là tên thư mục chia sẻ hợp lệ.</translation>
+        <source>Share name is not valid</source>
+        <translation>Tên thư mục chia sẻ không hợp lệ</translation>
     </message>
     <message id="settings-accounts-netvfs-la-folder_empty">
-        <source>Enter the folder for backups.</source>
-        <translation>Nhập thư mục dùng để sao lưu.</translation>
+        <source>Backup folder is required</source>
+        <translation>Cần nhập thư mục sao lưu</translation>
     </message>
     <message id="settings-accounts-netvfs-la-folder_dots">
-        <source>Folder names &quot;.&quot; and &quot;..&quot; are not allowed.</source>
-        <translation>Không được dùng tên thư mục “.” và “..”.</translation>
+        <source>&quot;.&quot; and &quot;..&quot; cannot be used as folder names</source>
+        <translation>Không thể dùng &apos;.&apos; và &apos;..&apos; làm tên thư mục</translation>
     </message>
     <message id="settings-accounts-netvfs-la-folder_windows">
-        <source>&quot;%1&quot; cannot be used as a folder name on an SMB server: names must not contain \ : * ? &quot; &lt; &gt; | or end in a space or a dot.</source>
-        <translation>Không thể dùng “%1” làm tên thư mục trên máy chủ SMB: tên không được chứa \ : * ? &quot; &lt; &gt; | hoặc kết thúc bằng dấu cách hay dấu chấm.</translation>
+        <source>&quot;%1&quot; is not a valid folder name. Names cannot contain \ : * ? &quot; &lt; &gt; | or end in a space or dot.</source>
+        <translation>&apos;%1&apos; không phải tên thư mục hợp lệ. Tên không được chứa \ : * ? &quot; &lt; &gt; | hoặc kết thúc bằng dấu cách hay dấu chấm.</translation>
     </message>
     <message id="settings-accounts-netvfs-la-attention_auth_failed">
-        <source>The server refused the stored password or key. Update the sign-in details to continue backing up.</source>
-        <translation>Máy chủ từ chối mật khẩu hoặc khóa đã lưu. Hãy cập nhật thông tin đăng nhập để tiếp tục sao lưu.</translation>
+        <source>Could not sign in. Update sign-in credentials to continue backing up.</source>
+        <translation>Không thể đăng nhập. Hãy cập nhật thông tin đăng nhập để tiếp tục sao lưu.</translation>
     </message>
     <message id="settings-accounts-netvfs-la-attention_identity_changed">
-        <source>The server presented a different identity than the one stored for this account. Backups are stopped until you check and accept it.</source>
-        <translation>Máy chủ đưa ra một danh tính khác với danh tính đã lưu cho tài khoản này. Việc sao lưu bị dừng cho đến khi bạn kiểm tra và chấp nhận nó.</translation>
+        <source>The server key or certificate has changed. Backup is paused until you accept it.</source>
+        <translation>Khóa hoặc chứng chỉ máy chủ đã thay đổi. Sao lưu tạm dừng cho đến khi bạn chấp nhận.</translation>
     </message>
     <message id="settings-accounts-netvfs-la-attention_credentials_missing">
-        <source>The sign-in details for this account are missing, for example after restoring the device. Enter them again to continue backing up.</source>
-        <translation>Thiếu thông tin đăng nhập của tài khoản này, ví dụ sau khi khôi phục thiết bị. Hãy nhập lại để tiếp tục sao lưu.</translation>
+        <source>Sign-in credentials are missing. Sign in again to continue backing up.</source>
+        <translation>Thiếu thông tin đăng nhập. Hãy đăng nhập lại để tiếp tục sao lưu.</translation>
     </message>
     <message id="settings-accounts-netvfs-la-certificate_hint">
-        <source>To compare, run this command with the server&apos;s certificate: %1</source>
-        <translation>Để so sánh, hãy chạy lệnh này với chứng chỉ của máy chủ: %1</translation>
+        <source>To see the fingerprint, run this on the server certificate: %1</source>
+        <translation>Để xem dấu vân tay, hãy chạy lệnh này với chứng chỉ máy chủ: %1</translation>
     </message>
     <message id="settings-accounts-netvfs-la-host_key_hint">
-        <source>To compare, run this command on the server: %1</source>
-        <translation>Để so sánh, hãy chạy lệnh này trên máy chủ: %1</translation>
+        <source>To see the fingerprint, run this on the server: %1</source>
+        <translation>Để xem dấu vân tay, hãy chạy lệnh này trên máy chủ: %1</translation>
     </message>
     <message id="settings-accounts-netvfs-la-auth_key">
         <source>SSH key</source>
         <translation>Khóa SSH</translation>
     </message>
     <message id="settings-accounts-netvfs-la-auth_interactive">
-        <source>Asked each time</source>
+        <source>Ask every time</source>
         <translation>Hỏi mỗi lần</translation>
     </message>
     <message id="settings-accounts-netvfs-la-auth_password">
@@ -788,8 +784,8 @@
         <translation>Không</translation>
     </message>
     <message id="settings-accounts-netvfs-la-consent_missing">
-        <source>Confirm that you accept the risk to continue.</source>
-        <translation>Xác nhận rằng bạn chấp nhận rủi ro để tiếp tục.</translation>
+        <source>Accept the risk to continue</source>
+        <translation>Chấp nhận rủi ro để tiếp tục</translation>
     </message>
 </context>
 </TS>

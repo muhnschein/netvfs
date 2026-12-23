@@ -4,24 +4,24 @@
 <context>
     <name></name>
     <message id="settings-accounts-netvfs-la-access_asks_full">
-        <source>Asks for full access</source>
+        <source>Requests full access</source>
         <translation>Žiada o úplný prístup</translation>
     </message>
     <message id="settings-accounts-netvfs-la-access_asks_read_add">
-        <source>Asks to read and add</source>
+        <source>Requests access to read and add</source>
         <translation>Žiada o čítanie a pridávanie</translation>
     </message>
     <message id="settings-accounts-netvfs-la-access_asks_add">
-        <source>Asks to add only</source>
+        <source>Requests access to add only</source>
         <translation>Žiada iba o pridávanie</translation>
     </message>
     <message id="settings-accounts-netvfs-la-access_asks_read">
-        <source>Asks to read only</source>
+        <source>Requests read-only access</source>
         <translation>Žiada iba o čítanie</translation>
     </message>
     <message id="settings-accounts-netvfs-la-access_save_failed">
-        <source>Could not save the change. The choices shown are the ones in effect.</source>
-        <translation>Zmenu sa nepodarilo uložiť. Platia zobrazené voľby.</translation>
+        <source>Could not save the change</source>
+        <translation>Zmenu sa nepodarilo uložiť</translation>
     </message>
     <message id="settings-accounts-netvfs-he-access_accounts">
         <source>Accounts</source>
@@ -32,12 +32,12 @@
         <translation>Nové účty</translation>
     </message>
     <message id="settings-accounts-netvfs-la-access_level">
-        <source>Level</source>
-        <translation>Úroveň</translation>
+        <source>Access</source>
+        <translation>Prístup</translation>
     </message>
     <message id="settings-accounts-netvfs-me-access_ask">
         <source>Ask me</source>
-        <translation>Opýtať sa ma</translation>
+        <translation>Opýtať sa</translation>
     </message>
     <message id="settings-accounts-netvfs-me-access_full">
         <source>Full access</source>
@@ -69,7 +69,7 @@
     </message>
     <message id="settings-accounts-netvfs-la-sign_in_to_refresh">
         <source>Sign in to refresh credentials</source>
-        <translation>Na obnovenie prihlasovacích údajov sa prihlás</translation>
+        <translation>Prihláste sa pre obnovenie poverení</translation>
     </message>
     <message id="settings-accounts-netvfs-la-sign_in_method">
         <source>Sign-in method</source>
@@ -84,80 +84,80 @@
         <translation>Služby</translation>
     </message>
     <message id="settings-accounts-netvfs-la-no_service">
-        <source>Choose at least one use for this account.</source>
-        <translation>Vyber pre tento účet aspoň jedno použitie.</translation>
+        <source>At least one service must be enabled</source>
+        <translation>Musí byť povolená aspoň jedna služba</translation>
     </message>
     <message id="settings-accounts-netvfs-he-advanced">
         <source>Advanced</source>
-        <translation>Rozšírené</translation>
+        <translation>Pokročilé</translation>
     </message>
     <message id="settings-accounts-netvfs-he-access_save">
         <source>Save</source>
         <translation>Uložiť</translation>
     </message>
     <message id="settings-accounts-netvfs-la-access_new_account">
-        <source>New account since you last chose</source>
-        <translation>Nový účet od tvojej poslednej voľby</translation>
+        <source>New account</source>
+        <translation>Nový účet</translation>
     </message>
     <message id="settings-accounts-netvfs-la-access_new_accounts">
-        <source>New accounts since you last chose</source>
-        <translation>Nové účty od tvojej poslednej voľby</translation>
+        <source>New accounts</source>
+        <translation>Nové účty</translation>
     </message>
     <message id="settings-accounts-netvfs-la-access_request">
-        <source>Choose what %1 may do on each account. It never sees passwords or keys. You can change this later in Settings › Accounts › Apps using network locations.</source>
-        <translation>Vyber, čo smie %1 robiť v jednotlivých účtoch. Nikdy neuvidí heslá ani kľúče. Neskôr to môžeš zmeniť v Nastavenia › Účty › Aplikácie používajúce sieťové umiestnenia.</translation>
+        <source>Choose what %1 can access. It cannot see your passwords or keys. You can change this later in Settings | Accounts | App access.</source>
+        <translation>Vyberte, k čomu bude mať %1 prístup. Vaše heslá ani kľúče neuvidí. Neskôr to môžete zmeniť v Nastavenia | Účty | Prístup aplikácií.</translation>
     </message>
     <message id="settings-accounts-netvfs-la-setup_busy">
-        <source>Another account change is still being saved. Try again in a moment.</source>
-        <translation>Ešte sa ukladá iná zmena účtu. Skús to o chvíľu znova.</translation>
+        <source>Another account is being saved. Please try again in a moment.</source>
+        <translation>Práve sa ukladá iný účet. Skúste to znova o chvíľu.</translation>
     </message>
     <message id="settings-accounts-netvfs-la-setup_failed">
-        <source>The account could not be saved.</source>
-        <translation>Účet sa nepodarilo uložiť.</translation>
+        <source>Could not save account</source>
+        <translation>Účet sa nepodarilo uložiť</translation>
     </message>
     <message id="settings-accounts-netvfs-he-consent_page">
-        <source>Apps using network locations</source>
-        <translation>Aplikácie používajúce sieťové umiestnenia</translation>
+        <source>App access</source>
+        <translation>Prístup aplikácií</translation>
     </message>
     <message id="settings-accounts-netvfs-la-access_explanation">
-        <source>Allowed apps work in the accounts whose file browsing is on. They never see passwords or keys.</source>
-        <translation>Povolené aplikácie pracujú v účtoch, ktoré majú zapnuté prehliadanie súborov. Nikdy nevidia heslá ani kľúče.</translation>
+        <source>Allow apps to use accounts that have Files enabled. Apps cannot see your passwords or keys.</source>
+        <translation>Povoľte aplikáciám používať účty, ktoré majú povolenú službu Súbory. Vaše heslá ani kľúče aplikácie nevidia.</translation>
     </message>
     <message id="settings-accounts-netvfs-la-consent_none">
-        <source>No apps use network locations</source>
-        <translation>Sieťové umiestnenia nepoužíva žiadna aplikácia</translation>
+        <source>No apps</source>
+        <translation>Žiadne aplikácie</translation>
     </message>
     <message id="settings-accounts-netvfs-la-identity_unexpected">
-        <source>The server&apos;s identity could not be checked.</source>
-        <translation>Identitu servera sa nepodarilo skontrolovať.</translation>
+        <source>Could not verify the server</source>
+        <translation>Server sa nepodarilo overiť</translation>
     </message>
     <message id="settings-accounts-netvfs-la-creating_account">
-        <source>Adding the account</source>
-        <translation>Pridáva sa účet</translation>
+        <source>Creating account...</source>
+        <translation>Vytvára sa účet...</translation>
     </message>
     <message id="settings-accounts-netvfs-he-setup_failed">
-        <source>The account could not be added</source>
+        <source>Could not add account</source>
         <translation>Účet sa nepodarilo pridať</translation>
     </message>
     <message id="settings-accounts-netvfs-he-verify_failed">
-        <source>Signing in failed</source>
+        <source>Could not sign in</source>
         <translation>Prihlásenie zlyhalo</translation>
     </message>
     <message id="settings-accounts-netvfs-he-identify_failed">
-        <source>Connecting failed</source>
+        <source>Could not connect</source>
         <translation>Pripojenie zlyhalo</translation>
     </message>
     <message id="settings-accounts-netvfs-la-verifying">
-        <source>Signing in and checking the backups folder</source>
-        <translation>Prihlasovanie a kontrola priečinka záloh</translation>
+        <source>Signing in...</source>
+        <translation>Prihlasuje sa...</translation>
     </message>
     <message id="settings-accounts-netvfs-la-verifying_files">
-        <source>Signing in and checking the start folder</source>
-        <translation>Prihlasovanie a kontrola počiatočného priečinka</translation>
+        <source>Signing in...</source>
+        <translation>Prihlasuje sa...</translation>
     </message>
     <message id="settings-accounts-netvfs-la-identifying">
-        <source>Contacting the server</source>
-        <translation>Nadväzuje sa spojenie so serverom</translation>
+        <source>Connecting to server...</source>
+        <translation>Pripájanie k serveru...</translation>
     </message>
     <message id="settings-accounts-netvfs-bt-done">
         <source>Done</source>
@@ -165,7 +165,7 @@
     </message>
     <message id="settings-accounts-netvfs-he-account_added">
         <source>Account added</source>
-        <translation>Účet pridaný</translation>
+        <translation>Účet bol pridaný</translation>
     </message>
     <message id="settings-accounts-netvfs-la-description">
         <source>Description</source>
@@ -176,31 +176,27 @@
         <translation>Vybrať aplikácie</translation>
     </message>
     <message id="settings-accounts-netvfs-la-test_key_changed">
-        <source>The server presented a different key than the one stored for this account. Use Update sign-in details to check it.</source>
-        <translation>Server predložil iný kľúč, než aký je pre tento účet uložený. Skontroluj ho pomocou Aktualizovať prihlasovacie údaje.</translation>
+        <source>The server key has changed. Update sign-in credentials to check the new key.</source>
+        <translation>Kľúč servera sa zmenil. Ak chcete skontrolovať nový kľúč, aktualizujte prihlasovacie údaje.</translation>
     </message>
     <message id="settings-accounts-netvfs-la-test_identity_unknown">
-        <source>The server&apos;s identity has not been confirmed for this account. Use Update sign-in details to check it.</source>
-        <translation>Identita servera nebola pre tento účet potvrdená. Skontroluj ju pomocou Aktualizovať prihlasovacie údaje.</translation>
-    </message>
-    <message id="settings-accounts-netvfs-la-test_ok_space">
-        <source>The connection works. Free space on the server: %1</source>
-        <translation>Pripojenie funguje. Voľné miesto na serveri: %1</translation>
+        <source>The server key has not been checked. Update sign-in credentials to check it.</source>
+        <translation>Kľúč servera nebol skontrolovaný. Ak ho chcete skontrolovať, aktualizujte prihlasovacie údaje.</translation>
     </message>
     <message id="settings-accounts-netvfs-la-test_ok">
-        <source>The connection works.</source>
-        <translation>Pripojenie funguje.</translation>
+        <source>Connection works</source>
+        <translation>Pripojenie funguje</translation>
     </message>
     <message id="settings-accounts-netvfs-me-consent_page">
-        <source>Apps using network locations</source>
-        <translation>Aplikácie používajúce sieťové umiestnenia</translation>
+        <source>App access</source>
+        <translation>Prístup aplikácií</translation>
     </message>
     <message id="settings-accounts-netvfs-bt-update_credentials">
-        <source>Update sign-in details</source>
+        <source>Update sign-in credentials</source>
         <translation>Aktualizovať prihlasovacie údaje</translation>
     </message>
     <message id="settings-accounts-netvfs-la-backups_folder">
-        <source>Backups folder</source>
+        <source>Backup folder</source>
         <translation>Priečinok záloh</translation>
     </message>
     <message id="settings-accounts-netvfs-la-files_root">
@@ -216,8 +212,8 @@
         <translation>Otestovať pripojenie</translation>
     </message>
     <message id="settings-accounts-netvfs-la-testing">
-        <source>Testing the connection</source>
-        <translation>Testuje sa pripojenie</translation>
+        <source>Testing connection...</source>
+        <translation>Testuje sa pripojenie...</translation>
     </message>
     <message id="settings-accounts-netvfs-he-server">
         <source>Server</source>
@@ -236,20 +232,20 @@
         <translation>Kopírovať do schránky</translation>
     </message>
     <message id="settings-accounts-netvfs-he-update_failed">
-        <source>The sign-in details could not be saved</source>
-        <translation>Prihlasovacie údaje sa nepodarilo uložiť</translation>
+        <source>Could not update account</source>
+        <translation>Účet sa nepodarilo aktualizovať</translation>
     </message>
     <message id="settings-accounts-netvfs-he-check_failed">
-        <source>Checking the server failed</source>
-        <translation>Kontrola servera zlyhala</translation>
+        <source>Could not update account</source>
+        <translation>Účet sa nepodarilo aktualizovať</translation>
     </message>
     <message id="settings-accounts-netvfs-la-verifying_credentials">
-        <source>Verifying credentials</source>
-        <translation>Overujú sa prihlasovacie údaje</translation>
+        <source>Verifying credentials...</source>
+        <translation>Overovanie poverení...</translation>
     </message>
     <message id="settings-accounts-netvfs-bt-go_back">
-        <source>Go back and edit</source>
-        <translation>Vrátiť sa a upraviť</translation>
+        <source>Go back</source>
+        <translation>Späť</translation>
     </message>
     <message id="settings-accounts-netvfs-bt-accept_new_certificate">
         <source>Accept new certificate</source>
@@ -272,52 +268,52 @@
         <translation>Bezpečnostné upozornenie</translation>
     </message>
     <message id="settings-accounts-netvfs-he-certificate_changed">
-        <source>The server&apos;s certificate has changed</source>
+        <source>Server certificate has changed</source>
         <translation>Certifikát servera sa zmenil</translation>
     </message>
     <message id="settings-accounts-netvfs-he-key_changed">
-        <source>The server&apos;s key has changed</source>
+        <source>Server key has changed</source>
         <translation>Kľúč servera sa zmenil</translation>
     </message>
     <message id="settings-accounts-netvfs-he-check_certificate">
-        <source>Check the server&apos;s certificate</source>
-        <translation>Skontrolovať certifikát servera</translation>
+        <source>Check server certificate</source>
+        <translation>Skontrolujte certifikát servera</translation>
     </message>
     <message id="settings-accounts-netvfs-he-check_identity">
-        <source>Check the server&apos;s identity</source>
-        <translation>Skontrolovať identitu servera</translation>
+        <source>Check server key</source>
+        <translation>Skontrolujte kľúč servera</translation>
     </message>
     <message id="settings-accounts-netvfs-la-trust_lost_explanation">
-        <source>This device trusted the certificate of %1 before, but does not trust the one it presents now. If you did not change this server&apos;s certificate, someone may be intercepting the connection.</source>
-        <translation>Toto zariadenie predtým dôverovalo certifikátu servera %1, ale certifikátu, ktorý predkladá teraz, nedôveruje. Ak sa certifikát tohto servera nezmenil, niekto môže zachytávať spojenie.</translation>
+        <source>The certificate of %1 is no longer trusted. If you did not change it, someone may be intercepting the connection.</source>
+        <translation>Certifikát servera %1 už nie je dôveryhodný. Ak ste ho nezmenili, niekto môže zachytávať komunikáciu.</translation>
     </message>
     <message id="settings-accounts-netvfs-la-certificate_changed_explanation">
-        <source>%1 is not presenting the certificate saved for it. If you did not renew or change this server&apos;s certificate, someone may be intercepting the connection.</source>
-        <translation>Server %1 nepredkladá certifikát, ktorý je preň uložený. Ak sa certifikát tohto servera neobnovil ani nezmenil, niekto môže zachytávať spojenie.</translation>
+        <source>%1 is using a different certificate than before. If you did not renew it, someone may be intercepting the connection.</source>
+        <translation>%1 používa iný certifikát ako predtým. Ak ste ho neobnovili, niekto môže zachytávať komunikáciu.</translation>
     </message>
     <message id="settings-accounts-netvfs-la-key_changed_explanation">
-        <source>%1 is not presenting the key saved for it. If you did not reinstall or change this server, someone may be intercepting the connection.</source>
-        <translation>Server %1 nepredkladá kľúč, ktorý je preň uložený. Ak sa tento server nepreinštaloval ani nezmenil, niekto môže zachytávať spojenie.</translation>
+        <source>%1 is using a different key than before. If you did not reinstall the server, someone may be intercepting the connection.</source>
+        <translation>%1 používa iný kľúč ako predtým. Ak ste server nepreinštalovali, niekto môže zachytávať komunikáciu.</translation>
     </message>
     <message id="settings-accounts-netvfs-la-check_certificate_explanation">
-        <source>This device cannot check this certificate by itself. That is normal for a server that you set up yourself. Trust it only if the details below match your server.</source>
-        <translation>Toto zariadenie nedokáže tento certifikát overiť samo. Pri vlastnom serveri je to bežné. Dôveruj mu, iba ak údaje nižšie zodpovedajú tvojmu serveru.</translation>
+        <source>This certificate cannot be verified automatically. That is normal for self-signed certificates. Trust it only if the fingerprint matches your server.</source>
+        <translation>Tento certifikát sa nedá overiť automaticky. Pri certifikátoch podpísaných samými sebou je to bežné. Dôverujte mu, iba ak sa odtlačok zhoduje s vaším serverom.</translation>
     </message>
     <message id="settings-accounts-netvfs-la-check_identity_explanation">
-        <source>This is the first connection to this server. Accept its key only if the fingerprint matches the one on the server. The key is stored with the account and checked on every connection.</source>
-        <translation>Toto je prvé pripojenie k tomuto serveru. Prijmi jeho kľúč, iba ak sa odtlačok zhoduje s odtlačkom na serveri. Kľúč sa uloží s účtom a skontroluje sa pri každom pripojení.</translation>
+        <source>You are connecting to this server for the first time. Trust its key only if the fingerprint matches the one on the server.</source>
+        <translation>K tomuto serveru sa pripájate prvýkrát. Jeho kľúču dôverujte, iba ak sa odtlačok zhoduje s odtlačkom na serveri.</translation>
     </message>
     <message id="settings-accounts-netvfs-la-certificate_changed_advice">
-        <source>Accept the new certificate only if you know why it changed and the details below match your server.</source>
-        <translation>Prijmi nový certifikát, iba ak vieš, prečo sa zmenil, a údaje nižšie zodpovedajú tvojmu serveru.</translation>
+        <source>Accept the new certificate only if you know why it changed and the fingerprint matches your server.</source>
+        <translation>Nový certifikát prijmite, iba ak viete, prečo sa zmenil, a odtlačok sa zhoduje s vaším serverom.</translation>
     </message>
     <message id="settings-accounts-netvfs-la-key_changed_advice">
-        <source>Accept the new key only if you know why it changed and the fingerprint below matches the one on the server.</source>
-        <translation>Prijmi nový kľúč, iba ak vieš, prečo sa zmenil, a odtlačok nižšie sa zhoduje s odtlačkom na serveri.</translation>
+        <source>Accept the new key only if you know why it changed and the fingerprint matches the one on the server.</source>
+        <translation>Nový kľúč prijmite, iba ak viete, prečo sa zmenil, a odtlačok sa zhoduje s odtlačkom na serveri.</translation>
     </message>
     <message id="settings-accounts-netvfs-he-seen_certificate">
-        <source>Certificate presented now</source>
-        <translation>Teraz predložený certifikát</translation>
+        <source>New certificate</source>
+        <translation>Nový certifikát</translation>
     </message>
     <message id="settings-accounts-netvfs-he-certificate">
         <source>Certificate</source>
@@ -336,8 +332,8 @@
         <translation>Odtlačok</translation>
     </message>
     <message id="settings-accounts-netvfs-la-browser_fingerprint_hint">
-        <source>A web browser shows the same fingerprint when you open the server&apos;s address and look at its certificate.</source>
-        <translation>Webový prehliadač zobrazí rovnaký odtlačok, keď otvoríš adresu servera a pozrieš si jeho certifikát.</translation>
+        <source>Web browsers show the same fingerprint in the certificate details.</source>
+        <translation>Webové prehliadače zobrazujú rovnaký odtlačok v podrobnostiach certifikátu.</translation>
     </message>
     <message id="settings-accounts-netvfs-he-stored_certificate">
         <source>Saved certificate</source>
@@ -352,84 +348,84 @@
         <translation>Certifikát servera</translation>
     </message>
     <message id="settings-accounts-netvfs-he-seen_key">
-        <source>Key presented now</source>
-        <translation>Teraz predložený kľúč</translation>
+        <source>New key</source>
+        <translation>Nový kľúč</translation>
     </message>
     <message id="settings-accounts-netvfs-bt-cancel">
         <source>Cancel</source>
         <translation>Zrušiť</translation>
     </message>
     <message id="settings-accounts-netvfs-la-service_backup">
-        <source>Backups</source>
-        <translation>Zálohy</translation>
+        <source>Backup</source>
+        <translation>Zálohovanie</translation>
     </message>
     <message id="settings-accounts-netvfs-la-service_files">
         <source>Files</source>
         <translation>Súbory</translation>
     </message>
     <message id="settings-accounts-netvfs-la-service_backup_description">
-        <source>Store backups of this device on this server.</source>
-        <translation>Ukladať zálohy tohto zariadenia na tento server.</translation>
+        <source>Back up this device to the server</source>
+        <translation>Zálohovať toto zariadenie na server</translation>
     </message>
     <message id="settings-accounts-netvfs-la-service_files_description">
-        <source>Allow apps that you choose to browse, open and save files on this server.</source>
-        <translation>Povoliť vybraným aplikáciám prehliadať, otvárať a ukladať súbory na tomto serveri.</translation>
+        <source>Allow apps to browse, open and save files on the server</source>
+        <translation>Povoliť aplikáciám prehliadať, otvárať a ukladať súbory na serveri</translation>
     </message>
     <message id="settings-accounts-netvfs-he-choose_key_file">
-        <source>Choose the private key file</source>
-        <translation>Vybrať súbor súkromného kľúča</translation>
+        <source>Choose private key file</source>
+        <translation>Vyberte súbor súkromného kľúča</translation>
     </message>
     <message id="settings-accounts-netvfs-bt-continue">
         <source>Continue</source>
         <translation>Pokračovať</translation>
     </message>
     <message id="settings-accounts-netvfs-bt-choose_other_key_file">
-        <source>Choose another key file</source>
-        <translation>Vybrať iný súbor kľúča</translation>
+        <source>Choose another file</source>
+        <translation>Vybrať iný súbor</translation>
     </message>
     <message id="settings-accounts-netvfs-bt-choose_key_file">
         <source>Choose key file</source>
         <translation>Vybrať súbor kľúča</translation>
     </message>
     <message id="settings-accounts-netvfs-la-preparing_key">
-        <source>Preparing the key</source>
-        <translation>Pripravuje sa kľúč</translation>
+        <source>Preparing key...</source>
+        <translation>Pripravuje sa kľúč...</translation>
     </message>
     <message id="settings-accounts-netvfs-la-key_passphrase">
-        <source>Passphrase of the key file</source>
-        <translation>Heslo k súboru kľúča</translation>
+        <source>Key passphrase</source>
+        <translation>Heslo ku kľúču</translation>
     </message>
     <message id="settings-accounts-netvfs-la-public_key_explanation">
-        <source>Add this line to ~/.ssh/authorized_keys on the server, or install it below with the account&apos;s password.</source>
-        <translation>Pridaj tento riadok do ~/.ssh/authorized_keys na serveri alebo ho nainštaluj nižšie pomocou hesla účtu.</translation>
+        <source>Add this key to ~/.ssh/authorized_keys on the server, or install it below with your password.</source>
+        <translation>Pridajte tento kľúč do ~/.ssh/authorized_keys na serveri alebo ho nižšie nainštalujte pomocou svojho hesla.</translation>
     </message>
     <message id="settings-accounts-netvfs-he-install_key">
         <source>Install on server</source>
-        <translation>Nainštalovať na server</translation>
+        <translation>Inštalácia na server</translation>
     </message>
     <message id="settings-accounts-netvfs-la-install_password">
         <source>Server password</source>
-        <translation>Heslo servera</translation>
+        <translation>Heslo k serveru</translation>
     </message>
     <message id="settings-accounts-netvfs-la-install_password_description">
-        <source>Used once to install the key, not stored</source>
-        <translation>Použije sa raz na inštaláciu kľúča, neukladá sa</translation>
+        <source>Used only once and not saved</source>
+        <translation>Použije sa iba raz a neuloží sa</translation>
     </message>
     <message id="settings-accounts-netvfs-bt-install_key">
-        <source>Install on server using password</source>
-        <translation>Nainštalovať na server pomocou hesla</translation>
+        <source>Install key</source>
+        <translation>Nainštalovať kľúč</translation>
     </message>
     <message id="settings-accounts-netvfs-la-installing_key">
-        <source>Installing the key</source>
-        <translation>Inštaluje sa kľúč</translation>
+        <source>Installing key...</source>
+        <translation>Inštaluje sa kľúč...</translation>
     </message>
     <message id="settings-accounts-netvfs-la-key_installed">
-        <source>The key was added to ~/.ssh/authorized_keys on the server.</source>
-        <translation>Kľúč bol pridaný do ~/.ssh/authorized_keys na serveri.</translation>
+        <source>Key installed on the server</source>
+        <translation>Kľúč bol nainštalovaný na server</translation>
     </message>
     <message id="settings-accounts-netvfs-la-server">
-        <source>Server</source>
-        <translation>Server</translation>
+        <source>Server address</source>
+        <translation>Adresa servera</translation>
     </message>
     <message id="settings-accounts-netvfs-ph-server">
         <source>Server name or IP address</source>
@@ -444,64 +440,64 @@
         <translation>Zdieľaný priečinok</translation>
     </message>
     <message id="settings-accounts-netvfs-ph-share">
-        <source>Name of the shared folder on the server</source>
-        <translation>Názov zdieľaného priečinka na serveri</translation>
+        <source>Shared folder name</source>
+        <translation>Názov zdieľaného priečinka</translation>
     </message>
     <message id="settings-accounts-netvfs-la-share_optional">
-        <source>Leave empty to see all shares of the server. Backups need a share.</source>
-        <translation>Ponechaj prázdne na zobrazenie všetkých zdieľaných priečinkov servera. Zálohy potrebujú zdieľaný priečinok.</translation>
+        <source>Leave empty to show all shares. Required for backup.</source>
+        <translation>Ak chcete zobraziť všetky zdieľané priečinky, nechajte prázdne. Pri zálohovaní sa vyžaduje.</translation>
     </message>
     <message id="settings-accounts-netvfs-la-user">
-        <source>User name</source>
-        <translation>Používateľské meno</translation>
+        <source>Username</source>
+        <translation>Meno používateľa</translation>
     </message>
     <message id="settings-accounts-netvfs-la-domain">
         <source>Domain or workgroup (optional)</source>
-        <translation>Doména alebo pracovná skupina (voliteľné)</translation>
+        <translation>Doména alebo pracovná skupina (nepovinné)</translation>
     </message>
     <message id="settings-accounts-netvfs-la-folder_in_share">
-        <source>Inside the share.</source>
-        <translation>Vnútri zdieľaného priečinka.</translation>
+        <source>Folder inside the share</source>
+        <translation>Priečinok v zdieľanom priečinku</translation>
     </message>
     <message id="settings-accounts-netvfs-la-folder_in_home">
-        <source>Relative to the home folder, or starting with / for an absolute path.</source>
-        <translation>Relatívne k domovskému priečinku alebo začínajúce / pre absolútnu cestu.</translation>
+        <source>Folder inside your home folder, or a full path starting with /</source>
+        <translation>Priečinok v domovskom priečinku alebo úplná cesta začínajúca sa znakom /</translation>
     </message>
     <message id="settings-accounts-netvfs-la-folder_in_base">
-        <source>Relative to the server path.</source>
-        <translation>Relatívne k ceste na serveri.</translation>
+        <source>Folder inside the WebDAV path</source>
+        <translation>Priečinok v rámci cesty k WebDAV</translation>
     </message>
     <message id="settings-accounts-netvfs-la-base_path">
-        <source>Path on the server</source>
-        <translation>Cesta na serveri</translation>
+        <source>WebDAV path (optional)</source>
+        <translation>Cesta k WebDAV (nepovinné)</translation>
     </message>
     <message id="settings-accounts-netvfs-la-base_path_description">
-        <source>The WebDAV folder, for example /remote.php/dav/files/&lt;user&gt;/ on Nextcloud. Leave empty for the server&apos;s root.</source>
-        <translation>Priečinok WebDAV, napríklad /remote.php/dav/files/&lt;používateľ&gt;/ v Nextcloude. Ponechaj prázdne pre koreň servera.</translation>
+        <source>On Nextcloud: /remote.php/dav/files/&lt;username&gt;/</source>
+        <translation>Pre Nextcloud: /remote.php/dav/files/&lt;používateľ&gt;/</translation>
     </message>
     <message id="settings-accounts-netvfs-la-webdav_password_hint">
-        <source>Ask the server&apos;s administrator for an account. If the server uses two-step verification, create an app password for this device.</source>
-        <translation>Požiadaj správcu servera o účet. Ak server používa dvojstupňové overenie, vytvor pre toto zariadenie heslo aplikácie.</translation>
+        <source>If the server uses two-step verification, create an app password for this device.</source>
+        <translation>Ak server používa dvojstupňové overenie, vytvorte pre toto zariadenie heslo aplikácie.</translation>
     </message>
     <message id="settings-accounts-netvfs-me-password">
         <source>Password</source>
         <translation>Heslo</translation>
     </message>
     <message id="settings-accounts-netvfs-me-key_generate">
-        <source>SSH key: generate a new key</source>
-        <translation>Kľúč SSH: vygenerovať nový kľúč</translation>
+        <source>New SSH key</source>
+        <translation>Nový kľúč SSH</translation>
     </message>
     <message id="settings-accounts-netvfs-me-key_import">
-        <source>SSH key: import a key file</source>
-        <translation>Kľúč SSH: importovať súbor kľúča</translation>
+        <source>SSH key from file</source>
+        <translation>Kľúč SSH zo súboru</translation>
     </message>
     <message id="settings-accounts-netvfs-la-password_warning">
-        <source>Use a password that you use nowhere else. A server you connect to could try to guess it.</source>
-        <translation>Použi heslo, ktoré nepoužívaš nikde inde. Server, ku ktorému sa pripájaš, by sa ho mohol pokúsiť uhádnuť.</translation>
+        <source>Use a password you do not use anywhere else.</source>
+        <translation>Použite heslo, ktoré nepoužívate nikde inde.</translation>
     </message>
     <message id="settings-accounts-netvfs-la-key_mode_hint">
-        <source>After checking the server&apos;s identity you can copy the public key, or install it on the server with your password.</source>
-        <translation>Po kontrole identity servera môžeš skopírovať verejný kľúč alebo ho nainštalovať na server pomocou svojho hesla.</translation>
+        <source>After connecting, you can copy the public key or install it on the server with your password.</source>
+        <translation>Po pripojení môžete verejný kľúč skopírovať alebo ho nainštalovať na server pomocou svojho hesla.</translation>
     </message>
     <message id="settings-accounts-netvfs-la-security_profile">
         <source>Connection security</source>
@@ -512,268 +508,268 @@
         <translation>Podpísané a šifrované (SMB 3)</translation>
     </message>
     <message id="settings-accounts-netvfs-me-profile_signed">
-        <source>Signed, encrypted when the server offers it (SMB 3)</source>
-        <translation>Podpísané, šifrované, ak to server ponúka (SMB 3)</translation>
+        <source>Signed, encrypted if supported (SMB 3)</source>
+        <translation>Podpísané, podľa možností aj šifrované (SMB 3)</translation>
     </message>
     <message id="settings-accounts-netvfs-me-profile_guest">
-        <source>Guest, without signing in</source>
-        <translation>Hosť, bez prihlásenia</translation>
+        <source>Guest (no password)</source>
+        <translation>Hosť (bez hesla)</translation>
     </message>
     <message id="settings-accounts-netvfs-la-show_admin_shares">
         <source>Show administrative shares</source>
-        <translation>Zobraziť administratívne zdieľané priečinky</translation>
+        <translation>Zobraziť zdieľané priečinky na správu</translation>
     </message>
     <message id="settings-accounts-netvfs-la-show_admin_shares_description">
-        <source>Shares whose name ends in $, such as C$.</source>
-        <translation>Zdieľané priečinky, ktorých názov končí na $, napríklad C$.</translation>
+        <source>Shares ending in $, such as C$</source>
+        <translation>Zdieľané priečinky končiace sa znakom $, napríklad C$</translation>
     </message>
     <message id="settings-accounts-netvfs-la-allow_insecure">
-        <source>Allow an insecure connection</source>
+        <source>Allow insecure connection</source>
         <translation>Povoliť nezabezpečené pripojenie</translation>
     </message>
     <message id="settings-accounts-netvfs-la-allow_insecure_smb">
-        <source>Guest connections are neither signed nor encrypted: others on the network can read or change files. Never used for backups.</source>
-        <translation>Pripojenia hosťa nie sú podpísané ani šifrované: ostatní v sieti môžu čítať alebo meniť súbory. Nikdy sa nepoužívajú na zálohy.</translation>
+        <source>Others on the network may be able to read or change your files. Not available for backup.</source>
+        <translation>Ostatní v sieti môžu čítať alebo meniť vaše súbory. Nedá sa použiť na zálohovanie.</translation>
     </message>
     <message id="settings-accounts-netvfs-la-files_root_smb">
-        <source>Inside the share, or /share/folder when no share is set.</source>
-        <translation>Vnútri zdieľaného priečinka alebo /zdieľaný-priečinok/priečinok, keď nie je nastavený zdieľaný priečinok.</translation>
+        <source>Folder inside the share, or /share/folder if no share is set</source>
+        <translation>Priečinok v zdieľanom priečinku alebo /zdieľaný/priečinok, ak zdieľaný priečinok nie je zadaný</translation>
     </message>
     <message id="settings-accounts-netvfs-la-files_root_home">
-        <source>Leave empty for the home folder.</source>
-        <translation>Ponechaj prázdne pre domovský priečinok.</translation>
+        <source>Leave empty to use the home folder</source>
+        <translation>Ak chcete použiť domovský priečinok, nechajte prázdne</translation>
     </message>
     <message id="settings-accounts-netvfs-ph-files_root_home">
         <source>Home folder</source>
         <translation>Domovský priečinok</translation>
     </message>
     <message id="settings-accounts-netvfs-ph-files_root_share">
-        <source>Top of the share</source>
-        <translation>Koreň zdieľaného priečinka</translation>
+        <source>Top level of the share</source>
+        <translation>Najvyššia úroveň zdieľaného priečinka</translation>
     </message>
     <message id="settings-accounts-netvfs-la-guest_hint">
-        <source>Guests can only use shares that the server opens to everyone.</source>
-        <translation>Hostia môžu používať iba zdieľané priečinky, ktoré server sprístupňuje všetkým.</translation>
+        <source>Guests can only access public shares.</source>
+        <translation>Hostia majú prístup iba k verejným zdieľaným priečinkom.</translation>
     </message>
     <message id="settings-accounts-netvfs-la-security_profile_description">
-        <source>Change this only if the server cannot do better.</source>
-        <translation>Zmeň to, iba ak server nedokáže nič lepšie.</translation>
+        <source>Change only if the server does not support stronger security</source>
+        <translation>Zmeňte, iba ak server nepodporuje lepšie zabezpečenie</translation>
     </message>
     <message id="settings-accounts-netvfs-la-error_browse_permission">
-        <source>The server does not allow reading the start folder.</source>
-        <translation>Server nepovoľuje čítanie počiatočného priečinka.</translation>
+        <source>No permission to access the start folder</source>
+        <translation>Nie je povolený prístup k počiatočnému priečinku</translation>
     </message>
     <message id="settings-accounts-netvfs-la-error_browse_not_found">
-        <source>The start folder was not found on the server.</source>
-        <translation>Počiatočný priečinok sa na serveri nenašiel.</translation>
+        <source>Start folder not found</source>
+        <translation>Počiatočný priečinok sa nenašiel</translation>
     </message>
     <message id="settings-accounts-netvfs-la-error_browse_not_a_folder">
-        <source>The start folder on the server is not a folder.</source>
-        <translation>Počiatočný priečinok na serveri nie je priečinok.</translation>
+        <source>Start folder is a file, not a folder</source>
+        <translation>Počiatočný priečinok je súbor, nie priečinok</translation>
     </message>
     <message id="settings-accounts-netvfs-la-error_service_policy_backup">
-        <source>These settings cannot be used for backups. Backups need an encrypted and signed connection, a share and a sign-in that works without you.</source>
-        <translation>Tieto nastavenia sa nedajú použiť na zálohy. Zálohy potrebujú šifrované a podpísané pripojenie, zdieľaný priečinok a prihlásenie, ktoré funguje bez teba.</translation>
+        <source>Backup requires an encrypted connection, a share and a saved password or key.</source>
+        <translation>Zálohovanie vyžaduje šifrované pripojenie, zdieľaný priečinok a uložené heslo alebo kľúč.</translation>
     </message>
     <message id="settings-accounts-netvfs-la-error_stored_secret">
-        <source>The sign-in details stored for this account could not be read. Update them.</source>
-        <translation>Prihlasovacie údaje uložené pre tento účet sa nedajú prečítať. Aktualizuj ich.</translation>
+        <source>Could not read the saved credentials. Update sign-in credentials.</source>
+        <translation>Uložené prihlasovacie údaje sa nedajú načítať. Aktualizujte prihlasovacie údaje.</translation>
     </message>
     <message id="settings-accounts-netvfs-la-error_install_auth">
-        <source>The server did not accept the password, so the key could not be installed.</source>
-        <translation>Server neprijal heslo, takže kľúč sa nepodarilo nainštalovať.</translation>
+        <source>Incorrect password. The key was not installed.</source>
+        <translation>Nesprávne heslo. Kľúč nebol nainštalovaný.</translation>
     </message>
     <message id="settings-accounts-netvfs-la-error_key_unsupported">
-        <source>This key type is not supported. Use an Ed25519 or ECDSA key without a certificate, or generate a new key.</source>
-        <translation>Tento typ kľúča nie je podporovaný. Použi kľúč Ed25519 alebo ECDSA bez certifikátu alebo vygeneruj nový kľúč.</translation>
+        <source>This key type is not supported. Use an Ed25519 or ECDSA key, or create a new one.</source>
+        <translation>Tento typ kľúča nie je podporovaný. Použite kľúč Ed25519 alebo ECDSA alebo vytvorte nový.</translation>
     </message>
     <message id="settings-accounts-netvfs-la-error_key_passphrase">
-        <source>The passphrase is not correct.</source>
-        <translation>Heslo ku kľúču nie je správne.</translation>
+        <source>Incorrect passphrase</source>
+        <translation>Nesprávne heslo ku kľúču</translation>
     </message>
     <message id="settings-accounts-netvfs-la-error_key_file">
-        <source>The file could not be read as a private key.</source>
-        <translation>Súbor sa nedá prečítať ako súkromný kľúč.</translation>
+        <source>This file is not a valid private key</source>
+        <translation>Tento súbor nie je platný súkromný kľúč</translation>
     </message>
     <message id="settings-accounts-netvfs-la-error_canceled">
-        <source>The operation was canceled.</source>
-        <translation>Operácia bola zrušená.</translation>
+        <source>Canceled</source>
+        <translation>Zrušené</translation>
     </message>
     <message id="settings-accounts-netvfs-la-error_unreachable">
-        <source>Cannot reach the server. Check the server name, the port and the network connection.</source>
-        <translation>Nedá sa spojiť so serverom. Skontroluj názov servera, port a sieťové pripojenie.</translation>
+        <source>Could not connect to server. Check the server address, port and network connection.</source>
+        <translation>Pripojenie k serveru zlyhalo. Skontrolujte adresu servera, port a sieťové pripojenie.</translation>
     </message>
     <message id="settings-accounts-netvfs-la-error_timeout">
-        <source>The server did not respond in time.</source>
-        <translation>Server neodpovedal včas.</translation>
+        <source>Server did not respond. Try again later.</source>
+        <translation>Server neodpovedal. Skúste neskôr.</translation>
     </message>
     <message id="settings-accounts-netvfs-la-error_identity_unknown">
-        <source>The identity of the server has not been confirmed.</source>
-        <translation>Identita servera nebola potvrdená.</translation>
+        <source>The server has not been verified</source>
+        <translation>Server nebol overený</translation>
     </message>
     <message id="settings-accounts-netvfs-la-error_identity_changed">
-        <source>The server presented a different identity than the one stored for this account. It may have been reinstalled, or someone may be intercepting the connection.</source>
-        <translation>Server predložil inú identitu, než aká je pre tento účet uložená. Mohol byť preinštalovaný alebo niekto môže zachytávať spojenie.</translation>
+        <source>The server key or certificate has changed. If you did not change it, someone may be intercepting the connection.</source>
+        <translation>Kľúč alebo certifikát servera sa zmenil. Ak ste ho nezmenili vy, niekto môže zachytávať komunikáciu.</translation>
     </message>
     <message id="settings-accounts-netvfs-la-error_auth_failed">
-        <source>The server refused the sign-in. Check the user name and the sign-in details.</source>
-        <translation>Server odmietol prihlásenie. Skontroluj používateľské meno a prihlasovacie údaje.</translation>
+        <source>Could not sign in. Check your username and password or key.</source>
+        <translation>Prihlásenie zlyhalo. Skontrolujte meno používateľa a heslo alebo kľúč.</translation>
     </message>
     <message id="settings-accounts-netvfs-la-error_security_policy">
-        <source>The server does not meet the security requirements of this account, for example because it offers no modern encryption.</source>
-        <translation>Server nespĺňa bezpečnostné požiadavky tohto účtu, napríklad preto, že neponúka moderné šifrovanie.</translation>
+        <source>The server does not support a secure enough connection</source>
+        <translation>Server nepodporuje dostatočne zabezpečené pripojenie</translation>
     </message>
     <message id="settings-accounts-netvfs-la-error_permission">
-        <source>The server does not allow writing to the backups folder.</source>
-        <translation>Server nepovoľuje zápis do priečinka záloh.</translation>
+        <source>No permission to save to the backup folder</source>
+        <translation>Nie je povolené ukladať do priečinka záloh</translation>
     </message>
     <message id="settings-accounts-netvfs-la-error_not_found">
-        <source>Not found on the server. Check the share name and the backups folder.</source>
-        <translation>Na serveri sa nenašlo. Skontroluj názov zdieľaného priečinka a priečinok záloh.</translation>
+        <source>Share or backup folder not found</source>
+        <translation>Zdieľaný priečinok alebo priečinok záloh sa nenašiel</translation>
     </message>
     <message id="settings-accounts-netvfs-la-error_exists">
-        <source>Something that is not a folder already exists in place of the backups folder.</source>
-        <translation>Na mieste priečinka záloh už existuje niečo, čo nie je priečinok.</translation>
+        <source>A file with the same name as the backup folder already exists</source>
+        <translation>Súbor s rovnakým názvom, ako má priečinok záloh, už existuje</translation>
     </message>
     <message id="settings-accounts-netvfs-la-error_no_space">
-        <source>There is not enough free space on the server.</source>
-        <translation>Na serveri nie je dosť voľného miesta.</translation>
+        <source>Not enough space on the server</source>
+        <translation>Na serveri nie je dostatok miesta</translation>
     </message>
     <message id="settings-accounts-netvfs-la-error_unsupported">
-        <source>The server does not support a feature that backups need.</source>
-        <translation>Server nepodporuje funkciu, ktorú zálohy potrebujú.</translation>
+        <source>This server does not support backup</source>
+        <translation>Tento server nepodporuje zálohovanie</translation>
     </message>
     <message id="settings-accounts-netvfs-la-error_protocol">
-        <source>The server reported an error.</source>
-        <translation>Server nahlásil chybu.</translation>
+        <source>Server error</source>
+        <translation>Chyba servera</translation>
     </message>
     <message id="settings-accounts-netvfs-la-error_connection_lost">
-        <source>The connection to the server was lost.</source>
-        <translation>Spojenie so serverom sa stratilo.</translation>
+        <source>Connection lost</source>
+        <translation>Spojenie sa prerušilo</translation>
     </message>
     <message id="settings-accounts-netvfs-la-error_not_a_directory">
-        <source>A part of the folder path on the server is not a folder.</source>
-        <translation>Časť cesty k priečinku na serveri nie je priečinok.</translation>
+        <source>Part of the folder path is a file, not a folder</source>
+        <translation>Časť cesty k priečinku je súbor, nie priečinok</translation>
     </message>
     <message id="settings-accounts-netvfs-la-error_is_a_directory">
-        <source>A folder on the server is in the way of a file.</source>
-        <translation>Na serveri je na mieste súboru priečinok.</translation>
+        <source>A folder with the same name already exists</source>
+        <translation>Priečinok s rovnakým názvom už existuje</translation>
     </message>
     <message id="settings-accounts-netvfs-la-error_directory_not_empty">
-        <source>The folder on the server is not empty.</source>
-        <translation>Priečinok na serveri nie je prázdny.</translation>
+        <source>Folder is not empty</source>
+        <translation>Priečinok nie je prázdny</translation>
     </message>
     <message id="settings-accounts-netvfs-la-error_invalid_name">
-        <source>The server does not accept this name.</source>
-        <translation>Server tento názov neprijíma.</translation>
+        <source>The server does not allow this name</source>
+        <translation>Server nepovoľuje tento názov</translation>
     </message>
     <message id="settings-accounts-netvfs-la-error_read_only">
-        <source>The storage on the server is read-only.</source>
-        <translation>Úložisko na serveri je iba na čítanie.</translation>
+        <source>Server storage is read-only</source>
+        <translation>Ukladací priestor servera je iba na čítanie</translation>
     </message>
     <message id="settings-accounts-netvfs-la-error_locked">
-        <source>The file is in use on the server.</source>
-        <translation>Súbor sa na serveri používa.</translation>
+        <source>File is in use</source>
+        <translation>Súbor sa používa</translation>
     </message>
     <message id="settings-accounts-netvfs-la-error_too_many_connections">
-        <source>The server does not accept more connections right now.</source>
-        <translation>Server teraz neprijíma ďalšie pripojenia.</translation>
+        <source>Too many connections to the server. Try again later.</source>
+        <translation>Príliš veľa pripojení k serveru. Skúste neskôr.</translation>
     </message>
     <message id="settings-accounts-netvfs-la-error_rate_limited">
-        <source>The server asks to wait before trying again.</source>
-        <translation>Server žiada počkať pred ďalším pokusom.</translation>
+        <source>Too many attempts. Try again later.</source>
+        <translation>Príliš veľa pokusov. Skúste neskôr.</translation>
     </message>
     <message id="settings-accounts-netvfs-la-error_internal">
-        <source>Something went wrong on this device.</source>
-        <translation>V tomto zariadení sa niečo pokazilo.</translation>
+        <source>An error has occurred</source>
+        <translation>Vyskytla sa chyba</translation>
     </message>
     <message id="settings-accounts-netvfs-la-error_backend_missing">
-        <source>Support for this kind of server is not installed on this device.</source>
-        <translation>Podpora tohto druhu servera nie je v tomto zariadení nainštalovaná.</translation>
+        <source>Support for this server type is not installed</source>
+        <translation>Podpora pre tento typ servera nie je nainštalovaná</translation>
     </message>
     <message id="settings-accounts-netvfs-la-error_key_too_costly">
-        <source>Opening this key would take too long on this device. Protect it with fewer rounds, or generate a new key.</source>
-        <translation>Otvorenie tohto kľúča by v tomto zariadení trvalo príliš dlho. Chráň ho menším počtom kôl alebo vygeneruj nový kľúč.</translation>
+        <source>This key takes too long to unlock on this device. Create a new key.</source>
+        <translation>Odomknutie tohto kľúča trvá na tomto zariadení príliš dlho. Vytvorte nový kľúč.</translation>
     </message>
     <message id="settings-accounts-netvfs-la-host_empty">
-        <source>Enter the server name or IP address.</source>
-        <translation>Zadaj názov servera alebo IP adresu.</translation>
+        <source>Server address is required</source>
+        <translation>Vyžaduje sa adresa servera</translation>
     </message>
     <message id="settings-accounts-netvfs-la-host_url">
-        <source>Enter only the server name, without a prefix such as sftp:// or smb://.</source>
-        <translation>Zadaj iba názov servera, bez predpony ako sftp:// alebo smb://.</translation>
+        <source>Enter the address without sftp:// or smb://</source>
+        <translation>Zadajte adresu bez sftp:// alebo smb://</translation>
     </message>
     <message id="settings-accounts-netvfs-la-host_user">
-        <source>Enter the user name in its own field.</source>
-        <translation>Zadaj používateľské meno do samostatného poľa.</translation>
+        <source>Enter the username in its own field</source>
+        <translation>Meno používateľa zadajte do samostatného poľa</translation>
     </message>
     <message id="settings-accounts-netvfs-la-host_invalid">
-        <source>This is not a valid server name or IP address.</source>
-        <translation>Toto nie je platný názov servera ani IP adresa.</translation>
+        <source>Server address is not valid</source>
+        <translation>Neplatná adresa servera</translation>
     </message>
     <message id="settings-accounts-netvfs-la-port_invalid">
-        <source>The port must be a number from 1 to 65535.</source>
-        <translation>Port musí byť číslo od 1 do 65535.</translation>
+        <source>Port must be between 1 and 65535</source>
+        <translation>Port musí byť od 1 do 65535</translation>
     </message>
     <message id="settings-accounts-netvfs-la-user_empty">
-        <source>Enter the user name.</source>
-        <translation>Zadaj používateľské meno.</translation>
+        <source>Username is required</source>
+        <translation>Vyžaduje sa používateľské meno</translation>
     </message>
     <message id="settings-accounts-netvfs-la-user_invalid">
-        <source>The user name contains characters that are not allowed.</source>
-        <translation>Používateľské meno obsahuje nepovolené znaky.</translation>
+        <source>Username contains invalid characters</source>
+        <translation>Meno používateľa obsahuje neplatné znaky</translation>
     </message>
     <message id="settings-accounts-netvfs-la-share_empty">
-        <source>Enter the name of the share.</source>
-        <translation>Zadaj názov zdieľaného priečinka.</translation>
+        <source>Share is required</source>
+        <translation>Vyžaduje sa zdieľaný priečinok</translation>
     </message>
     <message id="settings-accounts-netvfs-la-share_path">
-        <source>Enter only the share name. Put folders inside the share into the backups folder.</source>
-        <translation>Zadaj iba názov zdieľaného priečinka. Priečinky vnútri zdieľaného priečinka uveď v priečinku záloh.</translation>
+        <source>Enter only the share name, without folders</source>
+        <translation>Zadajte iba názov zdieľaného priečinka, bez podpriečinkov</translation>
     </message>
     <message id="settings-accounts-netvfs-la-share_invalid">
-        <source>This is not a valid share name.</source>
-        <translation>Toto nie je platný názov zdieľaného priečinka.</translation>
+        <source>Share name is not valid</source>
+        <translation>Neplatný názov zdieľaného priečinka</translation>
     </message>
     <message id="settings-accounts-netvfs-la-folder_empty">
-        <source>Enter the folder for backups.</source>
-        <translation>Zadaj priečinok na zálohy.</translation>
+        <source>Backup folder is required</source>
+        <translation>Vyžaduje sa priečinok záloh</translation>
     </message>
     <message id="settings-accounts-netvfs-la-folder_dots">
-        <source>Folder names &quot;.&quot; and &quot;..&quot; are not allowed.</source>
-        <translation>Názvy priečinkov „.“ a „..“ nie sú povolené.</translation>
+        <source>&quot;.&quot; and &quot;..&quot; cannot be used as folder names</source>
+        <translation>„.“ a „..“ sa nedajú použiť ako názvy priečinkov</translation>
     </message>
     <message id="settings-accounts-netvfs-la-folder_windows">
-        <source>&quot;%1&quot; cannot be used as a folder name on an SMB server: names must not contain \ : * ? &quot; &lt; &gt; | or end in a space or a dot.</source>
-        <translation>„%1“ sa nedá použiť ako názov priečinka na serveri SMB: názvy nesmú obsahovať \ : * ? &quot; &lt; &gt; | ani končiť medzerou alebo bodkou.</translation>
+        <source>&quot;%1&quot; is not a valid folder name. Names cannot contain \ : * ? &quot; &lt; &gt; | or end in a space or dot.</source>
+        <translation>„%1“ nie je platný názov priečinka. Názvy nesmú obsahovať \ : * ? &quot; &lt; &gt; | ani sa končiť medzerou alebo bodkou.</translation>
     </message>
     <message id="settings-accounts-netvfs-la-attention_auth_failed">
-        <source>The server refused the stored password or key. Update the sign-in details to continue backing up.</source>
-        <translation>Server odmietol uložené heslo alebo kľúč. Aktualizuj prihlasovacie údaje, aby zálohovanie mohlo pokračovať.</translation>
+        <source>Could not sign in. Update sign-in credentials to continue backing up.</source>
+        <translation>Prihlásenie zlyhalo. Ak chcete pokračovať v zálohovaní, aktualizujte prihlasovacie údaje.</translation>
     </message>
     <message id="settings-accounts-netvfs-la-attention_identity_changed">
-        <source>The server presented a different identity than the one stored for this account. Backups are stopped until you check and accept it.</source>
-        <translation>Server predložil inú identitu, než aká je pre tento účet uložená. Zálohovanie je zastavené, kým ju neskontroluješ a neprijmeš.</translation>
+        <source>The server key or certificate has changed. Backup is paused until you accept it.</source>
+        <translation>Kľúč alebo certifikát servera sa zmenil. Zálohovanie je pozastavené, kým ho neprijmete.</translation>
     </message>
     <message id="settings-accounts-netvfs-la-attention_credentials_missing">
-        <source>The sign-in details for this account are missing, for example after restoring the device. Enter them again to continue backing up.</source>
-        <translation>Prihlasovacie údaje pre tento účet chýbajú, napríklad po obnovení zariadenia. Zadaj ich znova, aby zálohovanie mohlo pokračovať.</translation>
+        <source>Sign-in credentials are missing. Sign in again to continue backing up.</source>
+        <translation>Chýbajú prihlasovacie údaje. Ak chcete pokračovať v zálohovaní, znova sa prihláste.</translation>
     </message>
     <message id="settings-accounts-netvfs-la-certificate_hint">
-        <source>To compare, run this command with the server&apos;s certificate: %1</source>
-        <translation>Na porovnanie spusti tento príkaz s certifikátom servera: %1</translation>
+        <source>To see the fingerprint, run this on the server certificate: %1</source>
+        <translation>Odtlačok zobrazíte spustením tohto príkazu s certifikátom servera: %1</translation>
     </message>
     <message id="settings-accounts-netvfs-la-host_key_hint">
-        <source>To compare, run this command on the server: %1</source>
-        <translation>Na porovnanie spusti tento príkaz na serveri: %1</translation>
+        <source>To see the fingerprint, run this on the server: %1</source>
+        <translation>Odtlačok zobrazíte spustením tohto príkazu na serveri: %1</translation>
     </message>
     <message id="settings-accounts-netvfs-la-auth_key">
         <source>SSH key</source>
         <translation>Kľúč SSH</translation>
     </message>
     <message id="settings-accounts-netvfs-la-auth_interactive">
-        <source>Asked each time</source>
-        <translation>Zadáva sa zakaždým</translation>
+        <source>Ask every time</source>
+        <translation>Vždy sa opýtať</translation>
     </message>
     <message id="settings-accounts-netvfs-la-auth_password">
         <source>Password</source>
@@ -788,8 +784,8 @@
         <translation>Nie</translation>
     </message>
     <message id="settings-accounts-netvfs-la-consent_missing">
-        <source>Confirm that you accept the risk to continue.</source>
-        <translation>Na pokračovanie potvrď, že prijímaš riziko.</translation>
+        <source>Accept the risk to continue</source>
+        <translation>Ak chcete pokračovať, prijmite riziko</translation>
     </message>
 </context>
 </TS>

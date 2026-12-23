@@ -4,24 +4,24 @@
 <context>
     <name></name>
     <message id="settings-accounts-netvfs-la-access_asks_full">
-        <source>Asks for full access</source>
-        <translation>Тулы керү хокукы сорый</translation>
+        <source>Requests full access</source>
+        <translation>Тулы рөхсәт сорый</translation>
     </message>
     <message id="settings-accounts-netvfs-la-access_asks_read_add">
-        <source>Asks to read and add</source>
-        <translation>Уку һәм өстәү хокукы сорый</translation>
+        <source>Requests access to read and add</source>
+        <translation>Уку һәм өстәү рөхсәтен сорый</translation>
     </message>
     <message id="settings-accounts-netvfs-la-access_asks_add">
-        <source>Asks to add only</source>
-        <translation>Өстәү өчен генә хокук сорый</translation>
+        <source>Requests access to add only</source>
+        <translation>Өстәү рөхсәтен генә сорый</translation>
     </message>
     <message id="settings-accounts-netvfs-la-access_asks_read">
-        <source>Asks to read only</source>
-        <translation>Уку өчен генә хокук сорый</translation>
+        <source>Requests read-only access</source>
+        <translation>Уку рөхсәтен генә сорый</translation>
     </message>
     <message id="settings-accounts-netvfs-la-access_save_failed">
-        <source>Could not save the change. The choices shown are the ones in effect.</source>
-        <translation>Үзгәрешне саклап булмады. Күрсәтелгән сайлаулар гамәлдә.</translation>
+        <source>Could not save the change</source>
+        <translation>Үзгәрешне саклап булмады</translation>
     </message>
     <message id="settings-accounts-netvfs-he-access_accounts">
         <source>Accounts</source>
@@ -32,16 +32,16 @@
         <translation>Яңа хисап язмалары</translation>
     </message>
     <message id="settings-accounts-netvfs-la-access_level">
-        <source>Level</source>
-        <translation>Дәрәҗә</translation>
+        <source>Access</source>
+        <translation>Рөхсәт</translation>
     </message>
     <message id="settings-accounts-netvfs-me-access_ask">
         <source>Ask me</source>
-        <translation>Миннән сорарга</translation>
+        <translation>Миннән сорау</translation>
     </message>
     <message id="settings-accounts-netvfs-me-access_full">
         <source>Full access</source>
-        <translation>Тулы керү хокукы</translation>
+        <translation>Тулы рөхсәт</translation>
     </message>
     <message id="settings-accounts-netvfs-me-access_read_add">
         <source>Read and add</source>
@@ -61,15 +61,15 @@
     </message>
     <message id="settings-accounts-netvfs-bt-sign_in">
         <source>Sign in</source>
-        <translation>Керергә</translation>
+        <translation>Керү</translation>
     </message>
     <message id="settings-accounts-netvfs-bt-connect">
         <source>Connect</source>
-        <translation>Тоташырга</translation>
+        <translation>Тоташу</translation>
     </message>
     <message id="settings-accounts-netvfs-la-sign_in_to_refresh">
         <source>Sign in to refresh credentials</source>
-        <translation>Керү мәгълүматларын яңарту өчен керегез</translation>
+        <translation>Хисап язмасы мәгълүматын яңарту</translation>
     </message>
     <message id="settings-accounts-netvfs-la-sign_in_method">
         <source>Sign-in method</source>
@@ -84,8 +84,8 @@
         <translation>Хезмәтләр</translation>
     </message>
     <message id="settings-accounts-netvfs-la-no_service">
-        <source>Choose at least one use for this account.</source>
-        <translation>Бу хисап язмасы нәрсә өчен кулланылачагын ким дигәндә берне сайлагыз.</translation>
+        <source>At least one service must be enabled</source>
+        <translation>Кимендә бер хезмәт ялганган булырга тиеш</translation>
     </message>
     <message id="settings-accounts-netvfs-he-advanced">
         <source>Advanced</source>
@@ -96,68 +96,68 @@
         <translation>Саклау</translation>
     </message>
     <message id="settings-accounts-netvfs-la-access_new_account">
-        <source>New account since you last chose</source>
-        <translation>Соңгы тапкыр сайлаганнан соң өстәлгән яңа хисап язмасы</translation>
+        <source>New account</source>
+        <translation>Яңа хисап язмасы</translation>
     </message>
     <message id="settings-accounts-netvfs-la-access_new_accounts">
-        <source>New accounts since you last chose</source>
-        <translation>Соңгы тапкыр сайлаганнан соң өстәлгән яңа хисап язмалары</translation>
+        <source>New accounts</source>
+        <translation>Яңа хисап язмалары</translation>
     </message>
     <message id="settings-accounts-netvfs-la-access_request">
-        <source>Choose what %1 may do on each account. It never sees passwords or keys. You can change this later in Settings › Accounts › Apps using network locations.</source>
-        <translation>%1 һәр хисап язмасында нәрсә эшли алганын сайлагыз. Ул беркайчан да серсүзләрне яки ачкычларны күрми. Моны соңрак Көйләүләр › Хисап язмалары › Челтәр урыннарын кулланучы кушымталар бүлегендә үзгәртә аласыз.</translation>
+        <source>Choose what %1 can access. It cannot see your passwords or keys. You can change this later in Settings | Accounts | App access.</source>
+        <translation>%1 кушымтасы нәрсәләргә керә алуын сайлагыз. Ул серсүзләрегезне һәм ачкычларыгызны күрми. Моны соңрак Көйләүләр | Хисап язмалары | Кушымта рөхсәтләре эчендә үзгәртергә мөмкин.</translation>
     </message>
     <message id="settings-accounts-netvfs-la-setup_busy">
-        <source>Another account change is still being saved. Try again in a moment.</source>
-        <translation>Хисап язмасының башка үзгәреше әле саклана. Бераздан кабатлап карагыз.</translation>
+        <source>Another account is being saved. Please try again in a moment.</source>
+        <translation>Башка хисап язмасы саклана. Бераздан кабатлап карагыз.</translation>
     </message>
     <message id="settings-accounts-netvfs-la-setup_failed">
-        <source>The account could not be saved.</source>
-        <translation>Хисап язмасын саклап булмады.</translation>
+        <source>Could not save account</source>
+        <translation>Хисап язмасын саклап булмады</translation>
     </message>
     <message id="settings-accounts-netvfs-he-consent_page">
-        <source>Apps using network locations</source>
-        <translation>Челтәр урыннарын кулланучы кушымталар</translation>
+        <source>App access</source>
+        <translation>Кушымта рөхсәтләре</translation>
     </message>
     <message id="settings-accounts-netvfs-la-access_explanation">
-        <source>Allowed apps work in the accounts whose file browsing is on. They never see passwords or keys.</source>
-        <translation>Рөхсәт ителгән кушымталар файлларны карау кабызылган хисап язмаларында эшли. Алар беркайчан да серсүзләрне яки ачкычларны күрми.</translation>
+        <source>Allow apps to use accounts that have Files enabled. Apps cannot see your passwords or keys.</source>
+        <translation>Кушымталарга &apos;Файллар&apos; хезмәте ялганган хисап язмаларын кулланырга рөхсәт итегез. Кушымталар серсүзләрегезне һәм ачкычларыгызны күрми.</translation>
     </message>
     <message id="settings-accounts-netvfs-la-consent_none">
-        <source>No apps use network locations</source>
-        <translation>Челтәр урыннарын бер кушымта да кулланмый</translation>
+        <source>No apps</source>
+        <translation>Кушымталар юк</translation>
     </message>
     <message id="settings-accounts-netvfs-la-identity_unexpected">
-        <source>The server&apos;s identity could not be checked.</source>
-        <translation>Сервер таныклыгын тикшереп булмады.</translation>
+        <source>Could not verify the server</source>
+        <translation>Серверны тикшереп булмады</translation>
     </message>
     <message id="settings-accounts-netvfs-la-creating_account">
-        <source>Adding the account</source>
-        <translation>Хисап язмасы өстәлә</translation>
+        <source>Creating account...</source>
+        <translation>Хисап язмасы төзелә...</translation>
     </message>
     <message id="settings-accounts-netvfs-he-setup_failed">
-        <source>The account could not be added</source>
+        <source>Could not add account</source>
         <translation>Хисап язмасын өстәп булмады</translation>
     </message>
     <message id="settings-accounts-netvfs-he-verify_failed">
-        <source>Signing in failed</source>
-        <translation>Керү барып чыкмады</translation>
+        <source>Could not sign in</source>
+        <translation>Кереп булмады</translation>
     </message>
     <message id="settings-accounts-netvfs-he-identify_failed">
-        <source>Connecting failed</source>
-        <translation>Тоташу барып чыкмады</translation>
+        <source>Could not connect</source>
+        <translation>Тоташып булмады</translation>
     </message>
     <message id="settings-accounts-netvfs-la-verifying">
-        <source>Signing in and checking the backups folder</source>
-        <translation>Керелә һәм резерв күчермәләр папкасы тикшерелә</translation>
+        <source>Signing in...</source>
+        <translation>Керү башкарыла...</translation>
     </message>
     <message id="settings-accounts-netvfs-la-verifying_files">
-        <source>Signing in and checking the start folder</source>
-        <translation>Керелә һәм башлангыч папка тикшерелә</translation>
+        <source>Signing in...</source>
+        <translation>Керү башкарыла...</translation>
     </message>
     <message id="settings-accounts-netvfs-la-identifying">
-        <source>Contacting the server</source>
-        <translation>Сервер белән элемтәгә керелә</translation>
+        <source>Connecting to server...</source>
+        <translation>Серверга тоташу бара...</translation>
     </message>
     <message id="settings-accounts-netvfs-bt-done">
         <source>Done</source>
@@ -173,34 +173,30 @@
     </message>
     <message id="settings-accounts-netvfs-bt-choose_apps">
         <source>Choose apps</source>
-        <translation>Кушымталарны сайларга</translation>
+        <translation>Кушымталарны сайлау</translation>
     </message>
     <message id="settings-accounts-netvfs-la-test_key_changed">
-        <source>The server presented a different key than the one stored for this account. Use Update sign-in details to check it.</source>
-        <translation>Сервер бу хисап язмасы өчен сакланганнан башка ачкыч күрсәтте. Аны тикшерү өчен «Керү мәгълүматларын яңартырга» кулланыгыз.</translation>
+        <source>The server key has changed. Update sign-in credentials to check the new key.</source>
+        <translation>Сервер ачкычы үзгәргән. Яңа ачкычны тикшерү өчен хисап мәгълүматларын яңартыгыз.</translation>
     </message>
     <message id="settings-accounts-netvfs-la-test_identity_unknown">
-        <source>The server&apos;s identity has not been confirmed for this account. Use Update sign-in details to check it.</source>
-        <translation>Бу хисап язмасы өчен сервер таныклыгы әле расланмаган. Аны тикшерү өчен «Керү мәгълүматларын яңартырга» кулланыгыз.</translation>
-    </message>
-    <message id="settings-accounts-netvfs-la-test_ok_space">
-        <source>The connection works. Free space on the server: %1</source>
-        <translation>Тоташу эшли. Серверда буш урын: %1</translation>
+        <source>The server key has not been checked. Update sign-in credentials to check it.</source>
+        <translation>Сервер ачкычы тикшерелмәгән. Аны тикшерү өчен хисап мәгълүматларын яңартыгыз.</translation>
     </message>
     <message id="settings-accounts-netvfs-la-test_ok">
-        <source>The connection works.</source>
-        <translation>Тоташу эшли.</translation>
+        <source>Connection works</source>
+        <translation>Тоташу эшли</translation>
     </message>
     <message id="settings-accounts-netvfs-me-consent_page">
-        <source>Apps using network locations</source>
-        <translation>Челтәр урыннарын кулланучы кушымталар</translation>
+        <source>App access</source>
+        <translation>Кушымта рөхсәтләре</translation>
     </message>
     <message id="settings-accounts-netvfs-bt-update_credentials">
-        <source>Update sign-in details</source>
-        <translation>Керү мәгълүматларын яңартырга</translation>
+        <source>Update sign-in credentials</source>
+        <translation>Хисап мәгълүматларын яңарту</translation>
     </message>
     <message id="settings-accounts-netvfs-la-backups_folder">
-        <source>Backups folder</source>
+        <source>Backup folder</source>
         <translation>Резерв күчермәләр папкасы</translation>
     </message>
     <message id="settings-accounts-netvfs-la-files_root">
@@ -213,11 +209,11 @@
     </message>
     <message id="settings-accounts-netvfs-bt-test_connection">
         <source>Test connection</source>
-        <translation>Тоташуны тикшерергә</translation>
+        <translation>Тоташуны тикшерү</translation>
     </message>
     <message id="settings-accounts-netvfs-la-testing">
-        <source>Testing the connection</source>
-        <translation>Тоташу тикшерелә</translation>
+        <source>Testing connection...</source>
+        <translation>Тоташу тикшерелә...</translation>
     </message>
     <message id="settings-accounts-netvfs-he-server">
         <source>Server</source>
@@ -229,95 +225,95 @@
     </message>
     <message id="settings-accounts-netvfs-he-public_key">
         <source>Public key</source>
-        <translation>Ачык ачкыч</translation>
+        <translation>Гомуми ачык ачкыч</translation>
     </message>
     <message id="settings-accounts-netvfs-bt-copy_public_key">
         <source>Copy to clipboard</source>
-        <translation>Алмашу буферына күчерергә</translation>
+        <translation>Алмашу буферына күчереп алу</translation>
     </message>
     <message id="settings-accounts-netvfs-he-update_failed">
-        <source>The sign-in details could not be saved</source>
-        <translation>Керү мәгълүматларын саклап булмады</translation>
+        <source>Could not update account</source>
+        <translation>Хисап язмасын яңартып булмады</translation>
     </message>
     <message id="settings-accounts-netvfs-he-check_failed">
-        <source>Checking the server failed</source>
-        <translation>Серверны тикшерү барып чыкмады</translation>
+        <source>Could not update account</source>
+        <translation>Хисап язмасын яңартып булмады</translation>
     </message>
     <message id="settings-accounts-netvfs-la-verifying_credentials">
-        <source>Verifying credentials</source>
-        <translation>Керү мәгълүматлары тикшерелә</translation>
+        <source>Verifying credentials...</source>
+        <translation>Хисап мәгълүматы тикшерелә...</translation>
     </message>
     <message id="settings-accounts-netvfs-bt-go_back">
-        <source>Go back and edit</source>
-        <translation>Кире кайтып төзәтергә</translation>
+        <source>Go back</source>
+        <translation>Кире кайту</translation>
     </message>
     <message id="settings-accounts-netvfs-bt-accept_new_certificate">
         <source>Accept new certificate</source>
-        <translation>Яңа сертификатны кабул итәргә</translation>
+        <translation>Яңа сертификатны кабул итү</translation>
     </message>
     <message id="settings-accounts-netvfs-bt-accept_new_key">
         <source>Accept new key</source>
-        <translation>Яңа ачкычны кабул итәргә</translation>
+        <translation>Яңа ачкычны кабул итү</translation>
     </message>
     <message id="settings-accounts-netvfs-la-tls_public_key">
         <source>Public key %1</source>
-        <translation>Ачык ачкыч %1</translation>
+        <translation>Гомуми ачык ачкыч %1</translation>
     </message>
     <message id="settings-accounts-netvfs-bt-trust_key">
         <source>Trust</source>
-        <translation>Ышанырга</translation>
+        <translation>Ышану</translation>
     </message>
     <message id="settings-accounts-netvfs-la-security_warning">
         <source>Security warning</source>
-        <translation>Куркынычсызлык кисәтүе</translation>
+        <translation>Иминлек кисәтүе</translation>
     </message>
     <message id="settings-accounts-netvfs-he-certificate_changed">
-        <source>The server&apos;s certificate has changed</source>
-        <translation>Сервер сертификаты үзгәрде</translation>
+        <source>Server certificate has changed</source>
+        <translation>Сервер сертификаты үзгәргән</translation>
     </message>
     <message id="settings-accounts-netvfs-he-key_changed">
-        <source>The server&apos;s key has changed</source>
-        <translation>Сервер ачкычы үзгәрде</translation>
+        <source>Server key has changed</source>
+        <translation>Сервер ачкычы үзгәргән</translation>
     </message>
     <message id="settings-accounts-netvfs-he-check_certificate">
-        <source>Check the server&apos;s certificate</source>
+        <source>Check server certificate</source>
         <translation>Сервер сертификатын тикшерегез</translation>
     </message>
     <message id="settings-accounts-netvfs-he-check_identity">
-        <source>Check the server&apos;s identity</source>
-        <translation>Сервер таныклыгын тикшерегез</translation>
+        <source>Check server key</source>
+        <translation>Сервер ачкычын тикшерегез</translation>
     </message>
     <message id="settings-accounts-netvfs-la-trust_lost_explanation">
-        <source>This device trusted the certificate of %1 before, but does not trust the one it presents now. If you did not change this server&apos;s certificate, someone may be intercepting the connection.</source>
-        <translation>Бу җайланма элек %1 сертификатына ышанган иде, ләкин хәзер ул күрсәткән сертификатка ышанмый. Бу сервер сертификатын сез үзгәртмәгән булсагыз, кемдер тоташуны тотып алырга мөмкин.</translation>
+        <source>The certificate of %1 is no longer trusted. If you did not change it, someone may be intercepting the connection.</source>
+        <translation>%1 сертификаты инде ышанычлы түгел. Аны үзегез үзгәртмәгән булсагыз, тоташуны кемдер тотып алырга мөмкин.</translation>
     </message>
     <message id="settings-accounts-netvfs-la-certificate_changed_explanation">
-        <source>%1 is not presenting the certificate saved for it. If you did not renew or change this server&apos;s certificate, someone may be intercepting the connection.</source>
-        <translation>%1 аның өчен сакланган сертификатны күрсәтми. Бу сервер сертификатын яңартмаган яки үзгәртмәгән булсагыз, кемдер тоташуны тотып алырга мөмкин.</translation>
+        <source>%1 is using a different certificate than before. If you did not renew it, someone may be intercepting the connection.</source>
+        <translation>%1 элеккегесеннән башка сертификат куллана. Аны үзегез яңартмаган булсагыз, тоташуны кемдер тотып алырга мөмкин.</translation>
     </message>
     <message id="settings-accounts-netvfs-la-key_changed_explanation">
-        <source>%1 is not presenting the key saved for it. If you did not reinstall or change this server, someone may be intercepting the connection.</source>
-        <translation>%1 аның өчен сакланган ачкычны күрсәтми. Бу серверны яңадан урнаштырмаган яки үзгәртмәгән булсагыз, кемдер тоташуны тотып алырга мөмкин.</translation>
+        <source>%1 is using a different key than before. If you did not reinstall the server, someone may be intercepting the connection.</source>
+        <translation>%1 элеккегесеннән башка ачкыч куллана. Серверны яңадан урнаштырмаган булсагыз, тоташуны кемдер тотып алырга мөмкин.</translation>
     </message>
     <message id="settings-accounts-netvfs-la-check_certificate_explanation">
-        <source>This device cannot check this certificate by itself. That is normal for a server that you set up yourself. Trust it only if the details below match your server.</source>
-        <translation>Бу җайланма бу сертификатны үзе тикшерә алмый. Үзегез көйләгән сервер өчен бу гадәти хәл. Түбәндәге мәгълүматлар серверыгызга туры килсә генә аңа ышаныгыз.</translation>
+        <source>This certificate cannot be verified automatically. That is normal for self-signed certificates. Trust it only if the fingerprint matches your server.</source>
+        <translation>Бу сертификатны автомат рәвештә тикшереп булмый. Үзлектән раслана торган сертификатлар өчен бу гадәти хәл. Бармак эзе серверыгызныкына туры килсә генә аңа ышаныгыз.</translation>
     </message>
     <message id="settings-accounts-netvfs-la-check_identity_explanation">
-        <source>This is the first connection to this server. Accept its key only if the fingerprint matches the one on the server. The key is stored with the account and checked on every connection.</source>
-        <translation>Бу әлеге серверга беренче тоташу. Бармак эзе серверындагысына туры килсә генә аның ачкычын кабул итегез. Ачкыч хисап язмасы белән саклана һәм һәр тоташуда тикшерелә.</translation>
+        <source>You are connecting to this server for the first time. Trust its key only if the fingerprint matches the one on the server.</source>
+        <translation>Сез бу серверга беренче тапкыр тоташасыз. Бармак эзе сервердагысына туры килсә генә аның ачкычына ышаныгыз.</translation>
     </message>
     <message id="settings-accounts-netvfs-la-certificate_changed_advice">
-        <source>Accept the new certificate only if you know why it changed and the details below match your server.</source>
-        <translation>Яңа сертификатны аның ни өчен үзгәргәнен белсәгез һәм түбәндәге мәгълүматлар серверыгызга туры килсә генә кабул итегез.</translation>
+        <source>Accept the new certificate only if you know why it changed and the fingerprint matches your server.</source>
+        <translation>Яңа сертификатны ни өчен үзгәргәнен белсәгез һәм бармак эзе серверыгызныкына туры килсә генә кабул итегез.</translation>
     </message>
     <message id="settings-accounts-netvfs-la-key_changed_advice">
-        <source>Accept the new key only if you know why it changed and the fingerprint below matches the one on the server.</source>
-        <translation>Яңа ачкычны аның ни өчен үзгәргәнен белсәгез һәм түбәндәге бармак эзе серверындагысына туры килсә генә кабул итегез.</translation>
+        <source>Accept the new key only if you know why it changed and the fingerprint matches the one on the server.</source>
+        <translation>Яңа ачкычны ни өчен үзгәргәнен белсәгез һәм бармак эзе сервердагысына туры килсә генә кабул итегез.</translation>
     </message>
     <message id="settings-accounts-netvfs-he-seen_certificate">
-        <source>Certificate presented now</source>
-        <translation>Хәзер күрсәтелгән сертификат</translation>
+        <source>New certificate</source>
+        <translation>Яңа сертификат</translation>
     </message>
     <message id="settings-accounts-netvfs-he-certificate">
         <source>Certificate</source>
@@ -329,15 +325,15 @@
     </message>
     <message id="settings-accounts-netvfs-la-certificate_expires">
         <source>Valid until</source>
-        <translation>Кайчанга кадәр гамәлдә</translation>
+        <translation>Гамәлдән чыга</translation>
     </message>
     <message id="settings-accounts-netvfs-he-fingerprint">
         <source>Fingerprint</source>
         <translation>Бармак эзе</translation>
     </message>
     <message id="settings-accounts-netvfs-la-browser_fingerprint_hint">
-        <source>A web browser shows the same fingerprint when you open the server&apos;s address and look at its certificate.</source>
-        <translation>Сервер адресын ачып, аның сертификатын карасагыз, веб-браузер да шул ук бармак эзен күрсәтә.</translation>
+        <source>Web browsers show the same fingerprint in the certificate details.</source>
+        <translation>Веб-браузерлар сертификат мәгълүматында шул ук бармак эзен күрсәтә.</translation>
     </message>
     <message id="settings-accounts-netvfs-he-stored_certificate">
         <source>Saved certificate</source>
@@ -352,56 +348,56 @@
         <translation>Сервер сертификаты</translation>
     </message>
     <message id="settings-accounts-netvfs-he-seen_key">
-        <source>Key presented now</source>
-        <translation>Хәзер күрсәтелгән ачкыч</translation>
+        <source>New key</source>
+        <translation>Яңа ачкыч</translation>
     </message>
     <message id="settings-accounts-netvfs-bt-cancel">
         <source>Cancel</source>
-        <translation>Баш тартырга</translation>
+        <translation>Баш тарту</translation>
     </message>
     <message id="settings-accounts-netvfs-la-service_backup">
-        <source>Backups</source>
-        <translation>Резерв күчермәләр</translation>
+        <source>Backup</source>
+        <translation>Резерв күчермә</translation>
     </message>
     <message id="settings-accounts-netvfs-la-service_files">
         <source>Files</source>
         <translation>Файллар</translation>
     </message>
     <message id="settings-accounts-netvfs-la-service_backup_description">
-        <source>Store backups of this device on this server.</source>
-        <translation>Бу җайланманың резерв күчермәләрен шушы серверда саклый.</translation>
+        <source>Back up this device to the server</source>
+        <translation>Бу җайланманың резерв күчермәләрен серверда саклау</translation>
     </message>
     <message id="settings-accounts-netvfs-la-service_files_description">
-        <source>Allow apps that you choose to browse, open and save files on this server.</source>
-        <translation>Сез сайлаган кушымталарга бу серверда файлларны карарга, ачарга һәм сакларга рөхсәт итә.</translation>
+        <source>Allow apps to browse, open and save files on the server</source>
+        <translation>Кушымталарга сервердагы файлларны карарга, ачарга һәм сакларга рөхсәт итү</translation>
     </message>
     <message id="settings-accounts-netvfs-he-choose_key_file">
-        <source>Choose the private key file</source>
-        <translation>Шәхси ачкыч файлын сайлагыз</translation>
+        <source>Choose private key file</source>
+        <translation>Ябык ачкыч файлын сайлагыз</translation>
     </message>
     <message id="settings-accounts-netvfs-bt-continue">
         <source>Continue</source>
-        <translation>Дәвам итәргә</translation>
+        <translation>Дәвам итү</translation>
     </message>
     <message id="settings-accounts-netvfs-bt-choose_other_key_file">
-        <source>Choose another key file</source>
-        <translation>Башка ачкыч файлын сайларга</translation>
+        <source>Choose another file</source>
+        <translation>Башка файл сайлау</translation>
     </message>
     <message id="settings-accounts-netvfs-bt-choose_key_file">
         <source>Choose key file</source>
-        <translation>Ачкыч файлын сайларга</translation>
+        <translation>Ачкыч файлын сайлау</translation>
     </message>
     <message id="settings-accounts-netvfs-la-preparing_key">
-        <source>Preparing the key</source>
-        <translation>Ачкыч әзерләнә</translation>
+        <source>Preparing key...</source>
+        <translation>Ачкыч әзерләнә...</translation>
     </message>
     <message id="settings-accounts-netvfs-la-key_passphrase">
-        <source>Passphrase of the key file</source>
-        <translation>Ачкыч файлының серле фразасы</translation>
+        <source>Key passphrase</source>
+        <translation>Ачкычның серсүз фразасы</translation>
     </message>
     <message id="settings-accounts-netvfs-la-public_key_explanation">
-        <source>Add this line to ~/.ssh/authorized_keys on the server, or install it below with the account&apos;s password.</source>
-        <translation>Бу юлны серверда ~/.ssh/authorized_keys файлына өстәгез яки түбәндә хисап язмасы серсүзе белән урнаштырыгыз.</translation>
+        <source>Add this key to ~/.ssh/authorized_keys on the server, or install it below with your password.</source>
+        <translation>Бу ачкычны сервердагы ~/.ssh/authorized_keys файлына өстәгез яки түбәндә серсүзегез белән урнаштырыгыз.</translation>
     </message>
     <message id="settings-accounts-netvfs-he-install_key">
         <source>Install on server</source>
@@ -412,28 +408,28 @@
         <translation>Сервер серсүзе</translation>
     </message>
     <message id="settings-accounts-netvfs-la-install_password_description">
-        <source>Used once to install the key, not stored</source>
-        <translation>Ачкычны урнаштыру өчен бер тапкыр гына кулланыла, сакланмый</translation>
+        <source>Used only once and not saved</source>
+        <translation>Бер тапкыр гына кулланыла һәм сакланмый</translation>
     </message>
     <message id="settings-accounts-netvfs-bt-install_key">
-        <source>Install on server using password</source>
-        <translation>Серсүз белән серверга урнаштырырга</translation>
+        <source>Install key</source>
+        <translation>Ачкычны урнаштыру</translation>
     </message>
     <message id="settings-accounts-netvfs-la-installing_key">
-        <source>Installing the key</source>
-        <translation>Ачкыч урнаштырыла</translation>
+        <source>Installing key...</source>
+        <translation>Ачкыч урнаштырыла...</translation>
     </message>
     <message id="settings-accounts-netvfs-la-key_installed">
-        <source>The key was added to ~/.ssh/authorized_keys on the server.</source>
-        <translation>Ачкыч серверда ~/.ssh/authorized_keys файлына өстәлде.</translation>
+        <source>Key installed on the server</source>
+        <translation>Ачкыч серверга урнаштырылды</translation>
     </message>
     <message id="settings-accounts-netvfs-la-server">
-        <source>Server</source>
-        <translation>Сервер</translation>
+        <source>Server address</source>
+        <translation>Сервер адресы</translation>
     </message>
     <message id="settings-accounts-netvfs-ph-server">
         <source>Server name or IP address</source>
-        <translation>Сервер исеме яки IP адресы</translation>
+        <translation>Сервер исеме яки IP-адресы</translation>
     </message>
     <message id="settings-accounts-netvfs-la-port">
         <source>Port</source>
@@ -444,336 +440,336 @@
         <translation>Уртак папка</translation>
     </message>
     <message id="settings-accounts-netvfs-ph-share">
-        <source>Name of the shared folder on the server</source>
-        <translation>Сервердагы уртак папканың исеме</translation>
+        <source>Shared folder name</source>
+        <translation>Уртак папка исеме</translation>
     </message>
     <message id="settings-accounts-netvfs-la-share_optional">
-        <source>Leave empty to see all shares of the server. Backups need a share.</source>
-        <translation>Серверның барлык уртак папкаларын күрү өчен буш калдырыгыз. Резерв күчермәләргә уртак папка кирәк.</translation>
+        <source>Leave empty to show all shares. Required for backup.</source>
+        <translation>Барлык уртак папкаларны күрсәтү өчен буш калдырыгыз. Резерв күчермә өчен кирәк.</translation>
     </message>
     <message id="settings-accounts-netvfs-la-user">
-        <source>User name</source>
+        <source>Username</source>
         <translation>Кулланучы исеме</translation>
     </message>
     <message id="settings-accounts-netvfs-la-domain">
         <source>Domain or workgroup (optional)</source>
-        <translation>Домен яки эш төркеме (мәҗбүри түгел)</translation>
+        <translation>Домен яки эш төркеме (ирекле)</translation>
     </message>
     <message id="settings-accounts-netvfs-la-folder_in_share">
-        <source>Inside the share.</source>
-        <translation>Уртак папка эчендә.</translation>
+        <source>Folder inside the share</source>
+        <translation>Уртак папка эчендәге папка</translation>
     </message>
     <message id="settings-accounts-netvfs-la-folder_in_home">
-        <source>Relative to the home folder, or starting with / for an absolute path.</source>
-        <translation>Өй папкасына карата, яки тулы юл өчен / белән башлап.</translation>
+        <source>Folder inside your home folder, or a full path starting with /</source>
+        <translation>Өй папкасы эчендәге папка яки / белән башланган тулы юл</translation>
     </message>
     <message id="settings-accounts-netvfs-la-folder_in_base">
-        <source>Relative to the server path.</source>
-        <translation>Сервердагы юлга карата.</translation>
+        <source>Folder inside the WebDAV path</source>
+        <translation>WebDAV юлы эчендәге папка</translation>
     </message>
     <message id="settings-accounts-netvfs-la-base_path">
-        <source>Path on the server</source>
-        <translation>Сервердагы юл</translation>
+        <source>WebDAV path (optional)</source>
+        <translation>WebDAV юлы (ирекле)</translation>
     </message>
     <message id="settings-accounts-netvfs-la-base_path_description">
-        <source>The WebDAV folder, for example /remote.php/dav/files/&lt;user&gt;/ on Nextcloud. Leave empty for the server&apos;s root.</source>
-        <translation>WebDAV папкасы, мәсәлән, Nextcloud өчен /remote.php/dav/files/&lt;кулланучы&gt;/. Серверның тамыры өчен буш калдырыгыз.</translation>
+        <source>On Nextcloud: /remote.php/dav/files/&lt;username&gt;/</source>
+        <translation>Nextcloud өчен: /remote.php/dav/files/&lt;кулланучы исеме&gt;/</translation>
     </message>
     <message id="settings-accounts-netvfs-la-webdav_password_hint">
-        <source>Ask the server&apos;s administrator for an account. If the server uses two-step verification, create an app password for this device.</source>
-        <translation>Хисап язмасы өчен сервер администраторына мөрәҗәгать итегез. Сервер ике адымлы тикшерү кулланса, бу җайланма өчен кушымта серсүзе ясагыз.</translation>
+        <source>If the server uses two-step verification, create an app password for this device.</source>
+        <translation>Сервер ике адымлы тикшерү кулланса, бу җайланма өчен кушымта серсүзен төзегез.</translation>
     </message>
     <message id="settings-accounts-netvfs-me-password">
         <source>Password</source>
         <translation>Серсүз</translation>
     </message>
     <message id="settings-accounts-netvfs-me-key_generate">
-        <source>SSH key: generate a new key</source>
-        <translation>SSH ачкычы: яңа ачкыч ясарга</translation>
+        <source>New SSH key</source>
+        <translation>Яңа SSH ачкычы</translation>
     </message>
     <message id="settings-accounts-netvfs-me-key_import">
-        <source>SSH key: import a key file</source>
-        <translation>SSH ачкычы: ачкыч файлын импортларга</translation>
+        <source>SSH key from file</source>
+        <translation>Файлдан SSH ачкычы</translation>
     </message>
     <message id="settings-accounts-netvfs-la-password_warning">
-        <source>Use a password that you use nowhere else. A server you connect to could try to guess it.</source>
-        <translation>Башка беркайда да кулланмаган серсүз кулланыгыз. Сез тоташкан сервер аны чамаларга тырышырга мөмкин.</translation>
+        <source>Use a password you do not use anywhere else.</source>
+        <translation>Башка беркайда да кулланмаган серсүзне кулланыгыз.</translation>
     </message>
     <message id="settings-accounts-netvfs-la-key_mode_hint">
-        <source>After checking the server&apos;s identity you can copy the public key, or install it on the server with your password.</source>
-        <translation>Сервер таныклыгын тикшергәннән соң, ачык ачкычны күчереп ала яки аны серсүзегез белән серверга урнаштыра аласыз.</translation>
+        <source>After connecting, you can copy the public key or install it on the server with your password.</source>
+        <translation>Тоташканнан соң гомуми ачык ачкычны күчереп ала яки серсүзегез белән серверга урнаштыра аласыз.</translation>
     </message>
     <message id="settings-accounts-netvfs-la-security_profile">
         <source>Connection security</source>
-        <translation>Тоташу куркынычсызлыгы</translation>
+        <translation>Тоташу иминлеге</translation>
     </message>
     <message id="settings-accounts-netvfs-me-profile_strict">
         <source>Signed and encrypted (SMB 3)</source>
         <translation>Имзаланган һәм шифрланган (SMB 3)</translation>
     </message>
     <message id="settings-accounts-netvfs-me-profile_signed">
-        <source>Signed, encrypted when the server offers it (SMB 3)</source>
-        <translation>Имзаланган, сервер тәкъдим итсә шифрланган (SMB 3)</translation>
+        <source>Signed, encrypted if supported (SMB 3)</source>
+        <translation>Имзаланган, мөмкин булса шифрланган (SMB 3)</translation>
     </message>
     <message id="settings-accounts-netvfs-me-profile_guest">
-        <source>Guest, without signing in</source>
-        <translation>Кунак, кермичә</translation>
+        <source>Guest (no password)</source>
+        <translation>Кунак (серсүзсез)</translation>
     </message>
     <message id="settings-accounts-netvfs-la-show_admin_shares">
         <source>Show administrative shares</source>
-        <translation>Административ уртак папкаларны күрсәтергә</translation>
+        <translation>Административ уртак папкаларны күрсәтү</translation>
     </message>
     <message id="settings-accounts-netvfs-la-show_admin_shares_description">
-        <source>Shares whose name ends in $, such as C$.</source>
-        <translation>Исеме $ белән беткән уртак папкалар, мәсәлән, C$.</translation>
+        <source>Shares ending in $, such as C$</source>
+        <translation>Исеме $ белән беткән уртак папкалар, мәсәлән, C$</translation>
     </message>
     <message id="settings-accounts-netvfs-la-allow_insecure">
-        <source>Allow an insecure connection</source>
-        <translation>Куркынычсыз булмаган тоташуга рөхсәт итәргә</translation>
+        <source>Allow insecure connection</source>
+        <translation>Имин булмаган тоташуны рөхсәт итү</translation>
     </message>
     <message id="settings-accounts-netvfs-la-allow_insecure_smb">
-        <source>Guest connections are neither signed nor encrypted: others on the network can read or change files. Never used for backups.</source>
-        <translation>Кунак тоташулары имзаланмый да, шифрланмый да: челтәрдәге башкалар файлларны укый яки үзгәртә ала. Резерв күчермәләр өчен беркайчан да кулланылмый.</translation>
+        <source>Others on the network may be able to read or change your files. Not available for backup.</source>
+        <translation>Челтәрдәге башка кешеләр файлларыгызны укый яки үзгәртә алырга мөмкин. Резерв күчермә өчен кулланып булмый.</translation>
     </message>
     <message id="settings-accounts-netvfs-la-files_root_smb">
-        <source>Inside the share, or /share/folder when no share is set.</source>
-        <translation>Уртак папка эчендә, яки уртак папка күрсәтелмәгәндә /уртак_папка/папка.</translation>
+        <source>Folder inside the share, or /share/folder if no share is set</source>
+        <translation>Уртак папка эчендәге папка яки, уртак папка күрсәтелмәсә, /уртак/папка</translation>
     </message>
     <message id="settings-accounts-netvfs-la-files_root_home">
-        <source>Leave empty for the home folder.</source>
-        <translation>Өй папкасы өчен буш калдырыгыз.</translation>
+        <source>Leave empty to use the home folder</source>
+        <translation>Өй папкасын куллану өчен буш калдырыгыз</translation>
     </message>
     <message id="settings-accounts-netvfs-ph-files_root_home">
         <source>Home folder</source>
         <translation>Өй папкасы</translation>
     </message>
     <message id="settings-accounts-netvfs-ph-files_root_share">
-        <source>Top of the share</source>
+        <source>Top level of the share</source>
         <translation>Уртак папканың өске дәрәҗәсе</translation>
     </message>
     <message id="settings-accounts-netvfs-la-guest_hint">
-        <source>Guests can only use shares that the server opens to everyone.</source>
-        <translation>Кунаклар сервер һәркемгә ачкан уртак папкаларны гына куллана ала.</translation>
+        <source>Guests can only access public shares.</source>
+        <translation>Кунаклар һәркемгә ачык уртак папкаларга гына керә ала.</translation>
     </message>
     <message id="settings-accounts-netvfs-la-security_profile_description">
-        <source>Change this only if the server cannot do better.</source>
-        <translation>Моны сервер моннан яхшырак эшли алмаганда гына үзгәртегез.</translation>
+        <source>Change only if the server does not support stronger security</source>
+        <translation>Сервер көчлерәк иминлекне хупламаса гына үзгәртегез</translation>
     </message>
     <message id="settings-accounts-netvfs-la-error_browse_permission">
-        <source>The server does not allow reading the start folder.</source>
-        <translation>Сервер башлангыч папканы укырга рөхсәт итми.</translation>
+        <source>No permission to access the start folder</source>
+        <translation>Башлангыч папка өчен керү хокуклары юк</translation>
     </message>
     <message id="settings-accounts-netvfs-la-error_browse_not_found">
-        <source>The start folder was not found on the server.</source>
-        <translation>Башлангыч папка серверда табылмады.</translation>
+        <source>Start folder not found</source>
+        <translation>Башлангыч папка табылмады</translation>
     </message>
     <message id="settings-accounts-netvfs-la-error_browse_not_a_folder">
-        <source>The start folder on the server is not a folder.</source>
-        <translation>Сервердагы башлангыч папка папка түгел.</translation>
+        <source>Start folder is a file, not a folder</source>
+        <translation>Башлангыч папка — файл, папка түгел</translation>
     </message>
     <message id="settings-accounts-netvfs-la-error_service_policy_backup">
-        <source>These settings cannot be used for backups. Backups need an encrypted and signed connection, a share and a sign-in that works without you.</source>
-        <translation>Бу көйләүләрне резерв күчермәләр өчен кулланып булмый. Резерв күчермәләргә шифрланган һәм имзаланган тоташу, уртак папка һәм сезнең катнашусыз эшли торган керү кирәк.</translation>
+        <source>Backup requires an encrypted connection, a share and a saved password or key.</source>
+        <translation>Резерв күчермә өчен шифрланган тоташу, уртак папка һәм сакланган серсүз яки ачкыч кирәк.</translation>
     </message>
     <message id="settings-accounts-netvfs-la-error_stored_secret">
-        <source>The sign-in details stored for this account could not be read. Update them.</source>
-        <translation>Бу хисап язмасы өчен сакланган керү мәгълүматларын укып булмады. Аларны яңартыгыз.</translation>
+        <source>Could not read the saved credentials. Update sign-in credentials.</source>
+        <translation>Сакланган хисап мәгълүматларын укып булмады. Аларны яңартыгыз.</translation>
     </message>
     <message id="settings-accounts-netvfs-la-error_install_auth">
-        <source>The server did not accept the password, so the key could not be installed.</source>
-        <translation>Сервер серсүзне кабул итмәде, шуңа күрә ачкычны урнаштырып булмады.</translation>
+        <source>Incorrect password. The key was not installed.</source>
+        <translation>Серсүз дөрес түгел. Ачкыч урнаштырылмады.</translation>
     </message>
     <message id="settings-accounts-netvfs-la-error_key_unsupported">
-        <source>This key type is not supported. Use an Ed25519 or ECDSA key without a certificate, or generate a new key.</source>
-        <translation>Бу төр ачкыч хупланмый. Сертификатсыз Ed25519 яки ECDSA ачкычын кулланыгыз, яки яңа ачкыч ясагыз.</translation>
+        <source>This key type is not supported. Use an Ed25519 or ECDSA key, or create a new one.</source>
+        <translation>Бу ачкыч тибы хупланмый. Ed25519 яки ECDSA ачкычын кулланыгыз яки яңасын төзегез.</translation>
     </message>
     <message id="settings-accounts-netvfs-la-error_key_passphrase">
-        <source>The passphrase is not correct.</source>
-        <translation>Серле фраза дөрес түгел.</translation>
+        <source>Incorrect passphrase</source>
+        <translation>Серсүз фразасы дөрес түгел</translation>
     </message>
     <message id="settings-accounts-netvfs-la-error_key_file">
-        <source>The file could not be read as a private key.</source>
-        <translation>Файлны шәхси ачкыч итеп укып булмады.</translation>
+        <source>This file is not a valid private key</source>
+        <translation>Бу файл ярашлы ябык ачкыч түгел</translation>
     </message>
     <message id="settings-accounts-netvfs-la-error_canceled">
-        <source>The operation was canceled.</source>
-        <translation>Гамәл юкка чыгарылды.</translation>
+        <source>Canceled</source>
+        <translation>Баш тартылган</translation>
     </message>
     <message id="settings-accounts-netvfs-la-error_unreachable">
-        <source>Cannot reach the server. Check the server name, the port and the network connection.</source>
-        <translation>Сервер белән бәйләнеп булмый. Сервер исемен, портны һәм челтәргә тоташуны тикшерегез.</translation>
+        <source>Could not connect to server. Check the server address, port and network connection.</source>
+        <translation>Серверга тоташып булмады. Сервер адресын, портны һәм челтәргә тоташуны тикшерегез.</translation>
     </message>
     <message id="settings-accounts-netvfs-la-error_timeout">
-        <source>The server did not respond in time.</source>
-        <translation>Сервер вакытында җавап бирмәде.</translation>
+        <source>Server did not respond. Try again later.</source>
+        <translation>Сервер җавап бирмәде. Соңрак кабатлап карагыз.</translation>
     </message>
     <message id="settings-accounts-netvfs-la-error_identity_unknown">
-        <source>The identity of the server has not been confirmed.</source>
-        <translation>Сервер таныклыгы әле расланмаган.</translation>
+        <source>The server has not been verified</source>
+        <translation>Сервер тикшерелмәгән</translation>
     </message>
     <message id="settings-accounts-netvfs-la-error_identity_changed">
-        <source>The server presented a different identity than the one stored for this account. It may have been reinstalled, or someone may be intercepting the connection.</source>
-        <translation>Сервер бу хисап язмасы өчен сакланганнан башка таныклык күрсәтте. Ул яңадан урнаштырылган булырга мөмкин, яки кемдер тоташуны тотып алырга мөмкин.</translation>
+        <source>The server key or certificate has changed. If you did not change it, someone may be intercepting the connection.</source>
+        <translation>Сервер ачкычы яки сертификаты үзгәргән. Аны үзегез үзгәртмәгән булсагыз, тоташуны кемдер тотып алырга мөмкин.</translation>
     </message>
     <message id="settings-accounts-netvfs-la-error_auth_failed">
-        <source>The server refused the sign-in. Check the user name and the sign-in details.</source>
-        <translation>Сервер керүне кире какты. Кулланучы исемен һәм керү мәгълүматларын тикшерегез.</translation>
+        <source>Could not sign in. Check your username and password or key.</source>
+        <translation>Кереп булмады. Кулланучы исемен һәм серсүзне яки ачкычны тикшерегез.</translation>
     </message>
     <message id="settings-accounts-netvfs-la-error_security_policy">
-        <source>The server does not meet the security requirements of this account, for example because it offers no modern encryption.</source>
-        <translation>Сервер бу хисап язмасының куркынычсызлык таләпләренә туры килми, мәсәлән, ул заманча шифрлау тәкъдим итмәгәнгә.</translation>
+        <source>The server does not support a secure enough connection</source>
+        <translation>Сервер җитәрлек имин тоташуны хупламый</translation>
     </message>
     <message id="settings-accounts-netvfs-la-error_permission">
-        <source>The server does not allow writing to the backups folder.</source>
-        <translation>Сервер резерв күчермәләр папкасына язарга рөхсәт итми.</translation>
+        <source>No permission to save to the backup folder</source>
+        <translation>Резерв күчермәләр папкасына саклау хокуклары юк</translation>
     </message>
     <message id="settings-accounts-netvfs-la-error_not_found">
-        <source>Not found on the server. Check the share name and the backups folder.</source>
-        <translation>Серверда табылмады. Уртак папка исемен һәм резерв күчермәләр папкасын тикшерегез.</translation>
+        <source>Share or backup folder not found</source>
+        <translation>Уртак папка яки резерв күчермәләр папкасы табылмады</translation>
     </message>
     <message id="settings-accounts-netvfs-la-error_exists">
-        <source>Something that is not a folder already exists in place of the backups folder.</source>
-        <translation>Резерв күчермәләр папкасы урынында инде папка булмаган нәрсәдер бар.</translation>
+        <source>A file with the same name as the backup folder already exists</source>
+        <translation>Резерв күчермәләр папкасы белән бер исемдәге файл инде бар</translation>
     </message>
     <message id="settings-accounts-netvfs-la-error_no_space">
-        <source>There is not enough free space on the server.</source>
-        <translation>Серверда буш урын җитми.</translation>
+        <source>Not enough space on the server</source>
+        <translation>Серверда урын җитми</translation>
     </message>
     <message id="settings-accounts-netvfs-la-error_unsupported">
-        <source>The server does not support a feature that backups need.</source>
-        <translation>Сервер резерв күчермәләргә кирәк булган мөмкинлекне хупламый.</translation>
+        <source>This server does not support backup</source>
+        <translation>Бу сервер резерв күчермәне хупламый</translation>
     </message>
     <message id="settings-accounts-netvfs-la-error_protocol">
-        <source>The server reported an error.</source>
-        <translation>Сервер хата турында хәбәр итте.</translation>
+        <source>Server error</source>
+        <translation>Сервер хатасы</translation>
     </message>
     <message id="settings-accounts-netvfs-la-error_connection_lost">
-        <source>The connection to the server was lost.</source>
-        <translation>Сервер белән тоташу өзелде.</translation>
+        <source>Connection lost</source>
+        <translation>Тоташу өзелде</translation>
     </message>
     <message id="settings-accounts-netvfs-la-error_not_a_directory">
-        <source>A part of the folder path on the server is not a folder.</source>
-        <translation>Сервердагы папка юлының бер өлеше папка түгел.</translation>
+        <source>Part of the folder path is a file, not a folder</source>
+        <translation>Папка юлының бер өлеше — файл, папка түгел</translation>
     </message>
     <message id="settings-accounts-netvfs-la-error_is_a_directory">
-        <source>A folder on the server is in the way of a file.</source>
-        <translation>Серверда файл урынында папка тора.</translation>
+        <source>A folder with the same name already exists</source>
+        <translation>Мондый исемле папка инде бар</translation>
     </message>
     <message id="settings-accounts-netvfs-la-error_directory_not_empty">
-        <source>The folder on the server is not empty.</source>
-        <translation>Сервердагы папка буш түгел.</translation>
+        <source>Folder is not empty</source>
+        <translation>Папка буш түгел</translation>
     </message>
     <message id="settings-accounts-netvfs-la-error_invalid_name">
-        <source>The server does not accept this name.</source>
-        <translation>Сервер бу исемне кабул итми.</translation>
+        <source>The server does not allow this name</source>
+        <translation>Сервер бу исемне рөхсәт итми</translation>
     </message>
     <message id="settings-accounts-netvfs-la-error_read_only">
-        <source>The storage on the server is read-only.</source>
-        <translation>Сервердагы саклагыч уку өчен генә.</translation>
+        <source>Server storage is read-only</source>
+        <translation>Сервер саклагычы уку өчен генә</translation>
     </message>
     <message id="settings-accounts-netvfs-la-error_locked">
-        <source>The file is in use on the server.</source>
-        <translation>Файл серверда кулланыла.</translation>
+        <source>File is in use</source>
+        <translation>Файл кулланыла</translation>
     </message>
     <message id="settings-accounts-netvfs-la-error_too_many_connections">
-        <source>The server does not accept more connections right now.</source>
-        <translation>Сервер хәзерге вакытта башка тоташуларны кабул итми.</translation>
+        <source>Too many connections to the server. Try again later.</source>
+        <translation>Серверга тоташулар артык күп. Соңрак кабатлап карагыз.</translation>
     </message>
     <message id="settings-accounts-netvfs-la-error_rate_limited">
-        <source>The server asks to wait before trying again.</source>
-        <translation>Сервер кабатлап караганчы көтеп торырга сорый.</translation>
+        <source>Too many attempts. Try again later.</source>
+        <translation>Омтылышлар артык күп. Соңрак кабатлап карагыз.</translation>
     </message>
     <message id="settings-accounts-netvfs-la-error_internal">
-        <source>Something went wrong on this device.</source>
-        <translation>Бу җайланмада нәрсәдер хата китте.</translation>
+        <source>An error has occurred</source>
+        <translation>Хата чыкты</translation>
     </message>
     <message id="settings-accounts-netvfs-la-error_backend_missing">
-        <source>Support for this kind of server is not installed on this device.</source>
-        <translation>Мондый серверга ярдәм бу җайланмада урнаштырылмаган.</translation>
+        <source>Support for this server type is not installed</source>
+        <translation>Бу сервер тибын хуплау урнаштырылмаган</translation>
     </message>
     <message id="settings-accounts-netvfs-la-error_key_too_costly">
-        <source>Opening this key would take too long on this device. Protect it with fewer rounds, or generate a new key.</source>
-        <translation>Бу ачкычны ачу бу җайланмада артык озак дәвам итәчәк. Аны азрак раунд белән саклагыз яки яңа ачкыч ясагыз.</translation>
+        <source>This key takes too long to unlock on this device. Create a new key.</source>
+        <translation>Бу ачкычны әлеге җайланмада биктән ачу артык озакка сузыла. Яңа ачкыч төзегез.</translation>
     </message>
     <message id="settings-accounts-netvfs-la-host_empty">
-        <source>Enter the server name or IP address.</source>
-        <translation>Сервер исемен яки IP адресын кертегез.</translation>
+        <source>Server address is required</source>
+        <translation>Сервер адресы кирәк</translation>
     </message>
     <message id="settings-accounts-netvfs-la-host_url">
-        <source>Enter only the server name, without a prefix such as sftp:// or smb://.</source>
-        <translation>Сервер исемен генә кертегез, sftp:// яки smb:// кебек алкушымчасыз.</translation>
+        <source>Enter the address without sftp:// or smb://</source>
+        <translation>Адресны sftp:// яки smb:// язмыйча кертегез</translation>
     </message>
     <message id="settings-accounts-netvfs-la-host_user">
-        <source>Enter the user name in its own field.</source>
-        <translation>Кулланучы исемен аның үз кырына кертегез.</translation>
+        <source>Enter the username in its own field</source>
+        <translation>Кулланучы исемен үз кырына кертегез</translation>
     </message>
     <message id="settings-accounts-netvfs-la-host_invalid">
-        <source>This is not a valid server name or IP address.</source>
-        <translation>Бу дөрес сервер исеме яки IP адресы түгел.</translation>
+        <source>Server address is not valid</source>
+        <translation>Сервер адресы дөрес түгел</translation>
     </message>
     <message id="settings-accounts-netvfs-la-port_invalid">
-        <source>The port must be a number from 1 to 65535.</source>
-        <translation>Порт 1 дән 65535 кә кадәр сан булырга тиеш.</translation>
+        <source>Port must be between 1 and 65535</source>
+        <translation>Порт 1 белән 65535 арасында булырга тиеш</translation>
     </message>
     <message id="settings-accounts-netvfs-la-user_empty">
-        <source>Enter the user name.</source>
-        <translation>Кулланучы исемен кертегез.</translation>
+        <source>Username is required</source>
+        <translation>Кулланучы исеме кирәк</translation>
     </message>
     <message id="settings-accounts-netvfs-la-user_invalid">
-        <source>The user name contains characters that are not allowed.</source>
-        <translation>Кулланучы исемендә рөхсәт ителмәгән билгеләр бар.</translation>
+        <source>Username contains invalid characters</source>
+        <translation>Кулланучы исемендә ярашсыз билгеләр бар</translation>
     </message>
     <message id="settings-accounts-netvfs-la-share_empty">
-        <source>Enter the name of the share.</source>
-        <translation>Уртак папка исемен кертегез.</translation>
+        <source>Share is required</source>
+        <translation>Уртак папка кирәк</translation>
     </message>
     <message id="settings-accounts-netvfs-la-share_path">
-        <source>Enter only the share name. Put folders inside the share into the backups folder.</source>
-        <translation>Уртак папка исемен генә кертегез. Аның эчендәге папкаларны резерв күчермәләр папкасында күрсәтегез.</translation>
+        <source>Enter only the share name, without folders</source>
+        <translation>Уртак папка исемен генә кертегез, эчке папкаларсыз</translation>
     </message>
     <message id="settings-accounts-netvfs-la-share_invalid">
-        <source>This is not a valid share name.</source>
-        <translation>Бу дөрес уртак папка исеме түгел.</translation>
+        <source>Share name is not valid</source>
+        <translation>Уртак папка исеме дөрес түгел</translation>
     </message>
     <message id="settings-accounts-netvfs-la-folder_empty">
-        <source>Enter the folder for backups.</source>
-        <translation>Резерв күчермәләр өчен папканы кертегез.</translation>
+        <source>Backup folder is required</source>
+        <translation>Резерв күчермәләр папкасы кирәк</translation>
     </message>
     <message id="settings-accounts-netvfs-la-folder_dots">
-        <source>Folder names &quot;.&quot; and &quot;..&quot; are not allowed.</source>
-        <translation>«.» һәм «..» папка исемнәре рөхсәт ителми.</translation>
+        <source>&quot;.&quot; and &quot;..&quot; cannot be used as folder names</source>
+        <translation>&apos;.&apos; һәм &apos;..&apos; папка исеме була алмый</translation>
     </message>
     <message id="settings-accounts-netvfs-la-folder_windows">
-        <source>&quot;%1&quot; cannot be used as a folder name on an SMB server: names must not contain \ : * ? &quot; &lt; &gt; | or end in a space or a dot.</source>
-        <translation>«%1» SMB серверында папка исеме була алмый: исемнәрдә \ : * ? &quot; &lt; &gt; | булмаска, алар бушлык яки нокта белән бетмәскә тиеш.</translation>
+        <source>&quot;%1&quot; is not a valid folder name. Names cannot contain \ : * ? &quot; &lt; &gt; | or end in a space or dot.</source>
+        <translation>&apos;%1&apos; папка исеме була алмый. Исемнәрдә \ : * ? &quot; &lt; &gt; | булырга тиеш түгел, алар буш ара яки нокта белән бетә алмый.</translation>
     </message>
     <message id="settings-accounts-netvfs-la-attention_auth_failed">
-        <source>The server refused the stored password or key. Update the sign-in details to continue backing up.</source>
-        <translation>Сервер сакланган серсүзне яки ачкычны кире какты. Резерв күчермәләр ясауны дәвам итү өчен керү мәгълүматларын яңартыгыз.</translation>
+        <source>Could not sign in. Update sign-in credentials to continue backing up.</source>
+        <translation>Кереп булмады. Резерв күчермәләр ясауны дәвам итү өчен хисап мәгълүматларын яңартыгыз.</translation>
     </message>
     <message id="settings-accounts-netvfs-la-attention_identity_changed">
-        <source>The server presented a different identity than the one stored for this account. Backups are stopped until you check and accept it.</source>
-        <translation>Сервер бу хисап язмасы өчен сакланганнан башка таныклык күрсәтте. Сез аны тикшереп кабул иткәнче, резерв күчермәләр туктатылды.</translation>
+        <source>The server key or certificate has changed. Backup is paused until you accept it.</source>
+        <translation>Сервер ачкычы яки сертификаты үзгәргән. Сез аны кабул иткәнче, резерв күчермәләр ясау туктатылды.</translation>
     </message>
     <message id="settings-accounts-netvfs-la-attention_credentials_missing">
-        <source>The sign-in details for this account are missing, for example after restoring the device. Enter them again to continue backing up.</source>
-        <translation>Бу хисап язмасының керү мәгълүматлары юк, мәсәлән, җайланманы торгызганнан соң. Резерв күчермәләр ясауны дәвам итү өчен аларны яңадан кертегез.</translation>
+        <source>Sign-in credentials are missing. Sign in again to continue backing up.</source>
+        <translation>Хисап мәгълүматлары юк. Резерв күчермәләр ясауны дәвам итү өчен яңадан керегез.</translation>
     </message>
     <message id="settings-accounts-netvfs-la-certificate_hint">
-        <source>To compare, run this command with the server&apos;s certificate: %1</source>
-        <translation>Чагыштыру өчен бу боерыкны сервер сертификаты белән эшләтеп җибәрегез: %1</translation>
+        <source>To see the fingerprint, run this on the server certificate: %1</source>
+        <translation>Бармак эзен күрү өчен бу боерыкны сервер сертификаты белән башкарыгыз: %1</translation>
     </message>
     <message id="settings-accounts-netvfs-la-host_key_hint">
-        <source>To compare, run this command on the server: %1</source>
-        <translation>Чагыштыру өчен бу боерыкны серверда эшләтеп җибәрегез: %1</translation>
+        <source>To see the fingerprint, run this on the server: %1</source>
+        <translation>Бармак эзен күрү өчен бу боерыкны серверда башкарыгыз: %1</translation>
     </message>
     <message id="settings-accounts-netvfs-la-auth_key">
         <source>SSH key</source>
         <translation>SSH ачкычы</translation>
     </message>
     <message id="settings-accounts-netvfs-la-auth_interactive">
-        <source>Asked each time</source>
-        <translation>Һәр тапкыр сорала</translation>
+        <source>Ask every time</source>
+        <translation>Һәр тапкыр сорау</translation>
     </message>
     <message id="settings-accounts-netvfs-la-auth_password">
         <source>Password</source>
@@ -788,8 +784,8 @@
         <translation>Юк</translation>
     </message>
     <message id="settings-accounts-netvfs-la-consent_missing">
-        <source>Confirm that you accept the risk to continue.</source>
-        <translation>Дәвам итү өчен бу куркынычны кабул итүегезне раслагыз.</translation>
+        <source>Accept the risk to continue</source>
+        <translation>Дәвам итү өчен куркынычны кабул итегез</translation>
     </message>
 </context>
 </TS>

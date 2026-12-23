@@ -13,16 +13,16 @@ Column {
     function askedText(level) {
         switch (level) {
         case "full":
-            //% "Asks for full access"
+            //% "Requests full access"
             return qsTrId("settings-accounts-netvfs-la-access_asks_full")
         case "read-add":
-            //% "Asks to read and add"
+            //% "Requests access to read and add"
             return qsTrId("settings-accounts-netvfs-la-access_asks_read_add")
         case "add":
-            //% "Asks to add only"
+            //% "Requests access to add only"
             return qsTrId("settings-accounts-netvfs-la-access_asks_add")
         }
-        //% "Asks to read only"
+        //% "Requests read-only access"
         return qsTrId("settings-accounts-netvfs-la-access_asks_read")
     }
 
@@ -48,7 +48,7 @@ Column {
         wrapMode: Text.Wrap
         color: Theme.errorColor
         font.pixelSize: Theme.fontSizeSmall
-        //% "Could not save the change. The choices shown are the ones in effect."
+        //% "Could not save the change"
         text: qsTrId("settings-accounts-netvfs-la-access_save_failed")
     }
 
@@ -77,7 +77,7 @@ Column {
 
     AccessComboBox {
         withAsk: true
-        //% "Level"
+        //% "Access"
         label: qsTrId("settings-accounts-netvfs-la-access_level")
         choice: column.access ? column.access.newAccounts : ""
         onChosen: column.access.setNewAccounts(picked)

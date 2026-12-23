@@ -4,24 +4,24 @@
 <context>
     <name></name>
     <message id="settings-accounts-netvfs-la-access_asks_full">
-        <source>Asks for full access</source>
+        <source>Requests full access</source>
         <translation>Begär full åtkomst</translation>
     </message>
     <message id="settings-accounts-netvfs-la-access_asks_read_add">
-        <source>Asks to read and add</source>
-        <translation>Begär att läsa och lägga till</translation>
+        <source>Requests access to read and add</source>
+        <translation>Begär åtkomst för att läsa och lägga till</translation>
     </message>
     <message id="settings-accounts-netvfs-la-access_asks_add">
-        <source>Asks to add only</source>
-        <translation>Begär att bara lägga till</translation>
+        <source>Requests access to add only</source>
+        <translation>Begär åtkomst för att bara lägga till</translation>
     </message>
     <message id="settings-accounts-netvfs-la-access_asks_read">
-        <source>Asks to read only</source>
-        <translation>Begär att bara läsa</translation>
+        <source>Requests read-only access</source>
+        <translation>Begär åtkomst för att bara läsa</translation>
     </message>
     <message id="settings-accounts-netvfs-la-access_save_failed">
-        <source>Could not save the change. The choices shown are the ones in effect.</source>
-        <translation>Ändringen kunde inte sparas. De val som visas är de som gäller.</translation>
+        <source>Could not save the change</source>
+        <translation>Kunde inte spara ändringen</translation>
     </message>
     <message id="settings-accounts-netvfs-he-access_accounts">
         <source>Accounts</source>
@@ -32,8 +32,8 @@
         <translation>Nya konton</translation>
     </message>
     <message id="settings-accounts-netvfs-la-access_level">
-        <source>Level</source>
-        <translation>Nivå</translation>
+        <source>Access</source>
+        <translation>Åtkomst</translation>
     </message>
     <message id="settings-accounts-netvfs-me-access_ask">
         <source>Ask me</source>
@@ -69,7 +69,7 @@
     </message>
     <message id="settings-accounts-netvfs-la-sign_in_to_refresh">
         <source>Sign in to refresh credentials</source>
-        <translation>Logga in för att uppdatera inloggningsuppgifterna</translation>
+        <translation>Logga in för att uppdatera inloggningsuppgifter</translation>
     </message>
     <message id="settings-accounts-netvfs-la-sign_in_method">
         <source>Sign-in method</source>
@@ -84,8 +84,8 @@
         <translation>Tjänster</translation>
     </message>
     <message id="settings-accounts-netvfs-la-no_service">
-        <source>Choose at least one use for this account.</source>
-        <translation>Välj minst en användning för det här kontot.</translation>
+        <source>At least one service must be enabled</source>
+        <translation>Minst en tjänst måste vara aktiverad</translation>
     </message>
     <message id="settings-accounts-netvfs-he-advanced">
         <source>Advanced</source>
@@ -96,68 +96,68 @@
         <translation>Spara</translation>
     </message>
     <message id="settings-accounts-netvfs-la-access_new_account">
-        <source>New account since you last chose</source>
-        <translation>Nytt konto sedan du senast valde</translation>
+        <source>New account</source>
+        <translation>Nytt konto</translation>
     </message>
     <message id="settings-accounts-netvfs-la-access_new_accounts">
-        <source>New accounts since you last chose</source>
-        <translation>Nya konton sedan du senast valde</translation>
+        <source>New accounts</source>
+        <translation>Nya konton</translation>
     </message>
     <message id="settings-accounts-netvfs-la-access_request">
-        <source>Choose what %1 may do on each account. It never sees passwords or keys. You can change this later in Settings › Accounts › Apps using network locations.</source>
-        <translation>Välj vad %1 får göra på varje konto. Den ser aldrig lösenord eller nycklar. Du kan ändra detta senare i Inställningar › Konton › Appar som använder nätverksplatser.</translation>
+        <source>Choose what %1 can access. It cannot see your passwords or keys. You can change this later in Settings | Accounts | App access.</source>
+        <translation>Välj vad %1 ska ha åtkomst till. Appen kan inte se dina lösenord eller nycklar. Du kan ändra detta senare i Inställningar | Konton | Appåtkomst.</translation>
     </message>
     <message id="settings-accounts-netvfs-la-setup_busy">
-        <source>Another account change is still being saved. Try again in a moment.</source>
-        <translation>En annan kontoändring håller fortfarande på att sparas. Försök igen om en stund.</translation>
+        <source>Another account is being saved. Please try again in a moment.</source>
+        <translation>Ett annat konto håller på att sparas. Försök igen om en stund.</translation>
     </message>
     <message id="settings-accounts-netvfs-la-setup_failed">
-        <source>The account could not be saved.</source>
-        <translation>Kontot kunde inte sparas.</translation>
+        <source>Could not save account</source>
+        <translation>Kunde inte spara kontot</translation>
     </message>
     <message id="settings-accounts-netvfs-he-consent_page">
-        <source>Apps using network locations</source>
-        <translation>Appar som använder nätverksplatser</translation>
+        <source>App access</source>
+        <translation>Appåtkomst</translation>
     </message>
     <message id="settings-accounts-netvfs-la-access_explanation">
-        <source>Allowed apps work in the accounts whose file browsing is on. They never see passwords or keys.</source>
-        <translation>Tillåtna appar arbetar i de konton där filbläddring är på. De ser aldrig lösenord eller nycklar.</translation>
+        <source>Allow apps to use accounts that have Files enabled. Apps cannot see your passwords or keys.</source>
+        <translation>Tillåt appar att använda konton där Filer är aktiverat. Appar kan inte se dina lösenord eller nycklar.</translation>
     </message>
     <message id="settings-accounts-netvfs-la-consent_none">
-        <source>No apps use network locations</source>
-        <translation>Inga appar använder nätverksplatser</translation>
+        <source>No apps</source>
+        <translation>Inga appar</translation>
     </message>
     <message id="settings-accounts-netvfs-la-identity_unexpected">
-        <source>The server&apos;s identity could not be checked.</source>
-        <translation>Serverns identitet kunde inte kontrolleras.</translation>
+        <source>Could not verify the server</source>
+        <translation>Kunde inte verifiera servern</translation>
     </message>
     <message id="settings-accounts-netvfs-la-creating_account">
-        <source>Adding the account</source>
-        <translation>Lägger till kontot</translation>
+        <source>Creating account...</source>
+        <translation>Lägger till konto ...</translation>
     </message>
     <message id="settings-accounts-netvfs-he-setup_failed">
-        <source>The account could not be added</source>
-        <translation>Kontot kunde inte läggas till</translation>
+        <source>Could not add account</source>
+        <translation>Kunde inte lägga till kontot</translation>
     </message>
     <message id="settings-accounts-netvfs-he-verify_failed">
-        <source>Signing in failed</source>
-        <translation>Inloggningen misslyckades</translation>
+        <source>Could not sign in</source>
+        <translation>Kunde inte logga in</translation>
     </message>
     <message id="settings-accounts-netvfs-he-identify_failed">
-        <source>Connecting failed</source>
-        <translation>Anslutningen misslyckades</translation>
+        <source>Could not connect</source>
+        <translation>Kunde inte ansluta</translation>
     </message>
     <message id="settings-accounts-netvfs-la-verifying">
-        <source>Signing in and checking the backups folder</source>
-        <translation>Loggar in och kontrollerar mappen för säkerhetskopior</translation>
+        <source>Signing in...</source>
+        <translation>Loggar in ...</translation>
     </message>
     <message id="settings-accounts-netvfs-la-verifying_files">
-        <source>Signing in and checking the start folder</source>
-        <translation>Loggar in och kontrollerar startmappen</translation>
+        <source>Signing in...</source>
+        <translation>Loggar in ...</translation>
     </message>
     <message id="settings-accounts-netvfs-la-identifying">
-        <source>Contacting the server</source>
-        <translation>Kontaktar servern</translation>
+        <source>Connecting to server...</source>
+        <translation>Ansluter till servern ...</translation>
     </message>
     <message id="settings-accounts-netvfs-bt-done">
         <source>Done</source>
@@ -165,7 +165,7 @@
     </message>
     <message id="settings-accounts-netvfs-he-account_added">
         <source>Account added</source>
-        <translation>Kontot har lagts till</translation>
+        <translation>Kontot tillagt</translation>
     </message>
     <message id="settings-accounts-netvfs-la-description">
         <source>Description</source>
@@ -176,31 +176,27 @@
         <translation>Välj appar</translation>
     </message>
     <message id="settings-accounts-netvfs-la-test_key_changed">
-        <source>The server presented a different key than the one stored for this account. Use Update sign-in details to check it.</source>
-        <translation>Servern visade en annan nyckel än den som sparats för det här kontot. Använd Uppdatera inloggningsuppgifter för att kontrollera den.</translation>
+        <source>The server key has changed. Update sign-in credentials to check the new key.</source>
+        <translation>Servernyckeln har ändrats. Uppdatera inloggningsuppgifterna för att kontrollera den nya nyckeln.</translation>
     </message>
     <message id="settings-accounts-netvfs-la-test_identity_unknown">
-        <source>The server&apos;s identity has not been confirmed for this account. Use Update sign-in details to check it.</source>
-        <translation>Serverns identitet har inte bekräftats för det här kontot. Använd Uppdatera inloggningsuppgifter för att kontrollera den.</translation>
-    </message>
-    <message id="settings-accounts-netvfs-la-test_ok_space">
-        <source>The connection works. Free space on the server: %1</source>
-        <translation>Anslutningen fungerar. Ledigt utrymme på servern: %1</translation>
+        <source>The server key has not been checked. Update sign-in credentials to check it.</source>
+        <translation>Servernyckeln har inte kontrollerats. Uppdatera inloggningsuppgifterna för att kontrollera den.</translation>
     </message>
     <message id="settings-accounts-netvfs-la-test_ok">
-        <source>The connection works.</source>
-        <translation>Anslutningen fungerar.</translation>
+        <source>Connection works</source>
+        <translation>Anslutningen fungerar</translation>
     </message>
     <message id="settings-accounts-netvfs-me-consent_page">
-        <source>Apps using network locations</source>
-        <translation>Appar som använder nätverksplatser</translation>
+        <source>App access</source>
+        <translation>Appåtkomst</translation>
     </message>
     <message id="settings-accounts-netvfs-bt-update_credentials">
-        <source>Update sign-in details</source>
+        <source>Update sign-in credentials</source>
         <translation>Uppdatera inloggningsuppgifter</translation>
     </message>
     <message id="settings-accounts-netvfs-la-backups_folder">
-        <source>Backups folder</source>
+        <source>Backup folder</source>
         <translation>Mapp för säkerhetskopior</translation>
     </message>
     <message id="settings-accounts-netvfs-la-files_root">
@@ -213,11 +209,11 @@
     </message>
     <message id="settings-accounts-netvfs-bt-test_connection">
         <source>Test connection</source>
-        <translation>Testa anslutningen</translation>
+        <translation>Testa anslutning</translation>
     </message>
     <message id="settings-accounts-netvfs-la-testing">
-        <source>Testing the connection</source>
-        <translation>Testar anslutningen</translation>
+        <source>Testing connection...</source>
+        <translation>Testar anslutning ...</translation>
     </message>
     <message id="settings-accounts-netvfs-he-server">
         <source>Server</source>
@@ -225,31 +221,31 @@
     </message>
     <message id="settings-accounts-netvfs-he-server_key">
         <source>Server key</source>
-        <translation>Serverns nyckel</translation>
+        <translation>Servernyckel</translation>
     </message>
     <message id="settings-accounts-netvfs-he-public_key">
         <source>Public key</source>
-        <translation>Offentlig nyckel</translation>
+        <translation>Publik nyckel</translation>
     </message>
     <message id="settings-accounts-netvfs-bt-copy_public_key">
         <source>Copy to clipboard</source>
         <translation>Kopiera till urklipp</translation>
     </message>
     <message id="settings-accounts-netvfs-he-update_failed">
-        <source>The sign-in details could not be saved</source>
-        <translation>Inloggningsuppgifterna kunde inte sparas</translation>
+        <source>Could not update account</source>
+        <translation>Kunde inte uppdatera kontot</translation>
     </message>
     <message id="settings-accounts-netvfs-he-check_failed">
-        <source>Checking the server failed</source>
-        <translation>Kontrollen av servern misslyckades</translation>
+        <source>Could not update account</source>
+        <translation>Kunde inte uppdatera kontot</translation>
     </message>
     <message id="settings-accounts-netvfs-la-verifying_credentials">
-        <source>Verifying credentials</source>
-        <translation>Verifierar inloggningsuppgifter</translation>
+        <source>Verifying credentials...</source>
+        <translation>Verifierar kontouppgifter ...</translation>
     </message>
     <message id="settings-accounts-netvfs-bt-go_back">
-        <source>Go back and edit</source>
-        <translation>Gå tillbaka och redigera</translation>
+        <source>Go back</source>
+        <translation>Gå tillbaka</translation>
     </message>
     <message id="settings-accounts-netvfs-bt-accept_new_certificate">
         <source>Accept new certificate</source>
@@ -261,7 +257,7 @@
     </message>
     <message id="settings-accounts-netvfs-la-tls_public_key">
         <source>Public key %1</source>
-        <translation>Offentlig nyckel %1</translation>
+        <translation>Publik nyckel %1</translation>
     </message>
     <message id="settings-accounts-netvfs-bt-trust_key">
         <source>Trust</source>
@@ -272,52 +268,52 @@
         <translation>Säkerhetsvarning</translation>
     </message>
     <message id="settings-accounts-netvfs-he-certificate_changed">
-        <source>The server&apos;s certificate has changed</source>
-        <translation>Serverns certifikat har ändrats</translation>
+        <source>Server certificate has changed</source>
+        <translation>Servercertifikatet har ändrats</translation>
     </message>
     <message id="settings-accounts-netvfs-he-key_changed">
-        <source>The server&apos;s key has changed</source>
-        <translation>Serverns nyckel har ändrats</translation>
+        <source>Server key has changed</source>
+        <translation>Servernyckeln har ändrats</translation>
     </message>
     <message id="settings-accounts-netvfs-he-check_certificate">
-        <source>Check the server&apos;s certificate</source>
-        <translation>Kontrollera serverns certifikat</translation>
+        <source>Check server certificate</source>
+        <translation>Kontrollera servercertifikat</translation>
     </message>
     <message id="settings-accounts-netvfs-he-check_identity">
-        <source>Check the server&apos;s identity</source>
-        <translation>Kontrollera serverns identitet</translation>
+        <source>Check server key</source>
+        <translation>Kontrollera servernyckel</translation>
     </message>
     <message id="settings-accounts-netvfs-la-trust_lost_explanation">
-        <source>This device trusted the certificate of %1 before, but does not trust the one it presents now. If you did not change this server&apos;s certificate, someone may be intercepting the connection.</source>
-        <translation>Den här enheten litade tidigare på certifikatet för %1, men litar inte på det som visas nu. Om du inte har ändrat den här serverns certifikat kan någon avlyssna anslutningen.</translation>
+        <source>The certificate of %1 is no longer trusted. If you did not change it, someone may be intercepting the connection.</source>
+        <translation>Certifikatet för %1 är inte längre betrott. Om du inte har ändrat det kan det vara någon som avlyssnar anslutningen.</translation>
     </message>
     <message id="settings-accounts-netvfs-la-certificate_changed_explanation">
-        <source>%1 is not presenting the certificate saved for it. If you did not renew or change this server&apos;s certificate, someone may be intercepting the connection.</source>
-        <translation>%1 visar inte det certifikat som sparats för den. Om du inte har förnyat eller ändrat den här serverns certifikat kan någon avlyssna anslutningen.</translation>
+        <source>%1 is using a different certificate than before. If you did not renew it, someone may be intercepting the connection.</source>
+        <translation>%1 använder ett annat certifikat än tidigare. Om du inte har förnyat det kan det vara någon som avlyssnar anslutningen.</translation>
     </message>
     <message id="settings-accounts-netvfs-la-key_changed_explanation">
-        <source>%1 is not presenting the key saved for it. If you did not reinstall or change this server, someone may be intercepting the connection.</source>
-        <translation>%1 visar inte den nyckel som sparats för den. Om du inte har installerat om eller ändrat den här servern kan någon avlyssna anslutningen.</translation>
+        <source>%1 is using a different key than before. If you did not reinstall the server, someone may be intercepting the connection.</source>
+        <translation>%1 använder en annan nyckel än tidigare. Om du inte har installerat om servern kan det vara någon som avlyssnar anslutningen.</translation>
     </message>
     <message id="settings-accounts-netvfs-la-check_certificate_explanation">
-        <source>This device cannot check this certificate by itself. That is normal for a server that you set up yourself. Trust it only if the details below match your server.</source>
-        <translation>Den här enheten kan inte kontrollera certifikatet på egen hand. Det är normalt för en server som du har konfigurerat själv. Lita bara på det om uppgifterna nedan stämmer med din server.</translation>
+        <source>This certificate cannot be verified automatically. That is normal for self-signed certificates. Trust it only if the fingerprint matches your server.</source>
+        <translation>Det här certifikatet kan inte verifieras automatiskt. Det är normalt för självsignerade certifikat. Lita bara på det om fingeravtrycket stämmer med din servers.</translation>
     </message>
     <message id="settings-accounts-netvfs-la-check_identity_explanation">
-        <source>This is the first connection to this server. Accept its key only if the fingerprint matches the one on the server. The key is stored with the account and checked on every connection.</source>
-        <translation>Det här är den första anslutningen till servern. Acceptera nyckeln bara om fingeravtrycket stämmer med det på servern. Nyckeln sparas med kontot och kontrolleras vid varje anslutning.</translation>
+        <source>You are connecting to this server for the first time. Trust its key only if the fingerprint matches the one on the server.</source>
+        <translation>Du ansluter till den här servern för första gången. Lita bara på dess nyckel om fingeravtrycket stämmer med det på servern.</translation>
     </message>
     <message id="settings-accounts-netvfs-la-certificate_changed_advice">
-        <source>Accept the new certificate only if you know why it changed and the details below match your server.</source>
-        <translation>Acceptera det nya certifikatet bara om du vet varför det har ändrats och uppgifterna nedan stämmer med din server.</translation>
+        <source>Accept the new certificate only if you know why it changed and the fingerprint matches your server.</source>
+        <translation>Acceptera det nya certifikatet bara om du vet varför det har ändrats och fingeravtrycket stämmer med din servers.</translation>
     </message>
     <message id="settings-accounts-netvfs-la-key_changed_advice">
-        <source>Accept the new key only if you know why it changed and the fingerprint below matches the one on the server.</source>
-        <translation>Acceptera den nya nyckeln bara om du vet varför den har ändrats och fingeravtrycket nedan stämmer med det på servern.</translation>
+        <source>Accept the new key only if you know why it changed and the fingerprint matches the one on the server.</source>
+        <translation>Acceptera den nya nyckeln bara om du vet varför den har ändrats och fingeravtrycket stämmer med det på servern.</translation>
     </message>
     <message id="settings-accounts-netvfs-he-seen_certificate">
-        <source>Certificate presented now</source>
-        <translation>Certifikat som visas nu</translation>
+        <source>New certificate</source>
+        <translation>Nytt certifikat</translation>
     </message>
     <message id="settings-accounts-netvfs-he-certificate">
         <source>Certificate</source>
@@ -336,8 +332,8 @@
         <translation>Fingeravtryck</translation>
     </message>
     <message id="settings-accounts-netvfs-la-browser_fingerprint_hint">
-        <source>A web browser shows the same fingerprint when you open the server&apos;s address and look at its certificate.</source>
-        <translation>En webbläsare visar samma fingeravtryck när du öppnar serverns adress och tittar på dess certifikat.</translation>
+        <source>Web browsers show the same fingerprint in the certificate details.</source>
+        <translation>Webbläsare visar samma fingeravtryck i certifikatinformationen.</translation>
     </message>
     <message id="settings-accounts-netvfs-he-stored_certificate">
         <source>Saved certificate</source>
@@ -349,59 +345,59 @@
     </message>
     <message id="settings-accounts-netvfs-he-server_certificate">
         <source>Server certificate</source>
-        <translation>Serverns certifikat</translation>
+        <translation>Servercertifikat</translation>
     </message>
     <message id="settings-accounts-netvfs-he-seen_key">
-        <source>Key presented now</source>
-        <translation>Nyckel som visas nu</translation>
+        <source>New key</source>
+        <translation>Ny nyckel</translation>
     </message>
     <message id="settings-accounts-netvfs-bt-cancel">
         <source>Cancel</source>
         <translation>Avbryt</translation>
     </message>
     <message id="settings-accounts-netvfs-la-service_backup">
-        <source>Backups</source>
-        <translation>Säkerhetskopior</translation>
+        <source>Backup</source>
+        <translation>Säkerhetskopia</translation>
     </message>
     <message id="settings-accounts-netvfs-la-service_files">
         <source>Files</source>
         <translation>Filer</translation>
     </message>
     <message id="settings-accounts-netvfs-la-service_backup_description">
-        <source>Store backups of this device on this server.</source>
-        <translation>Spara säkerhetskopior av den här enheten på den här servern.</translation>
+        <source>Back up this device to the server</source>
+        <translation>Säkerhetskopiera enheten till servern</translation>
     </message>
     <message id="settings-accounts-netvfs-la-service_files_description">
-        <source>Allow apps that you choose to browse, open and save files on this server.</source>
-        <translation>Låt appar som du väljer bläddra bland, öppna och spara filer på den här servern.</translation>
+        <source>Allow apps to browse, open and save files on the server</source>
+        <translation>Tillåt appar att bläddra bland, öppna och spara filer på servern</translation>
     </message>
     <message id="settings-accounts-netvfs-he-choose_key_file">
-        <source>Choose the private key file</source>
-        <translation>Välj filen med den privata nyckeln</translation>
+        <source>Choose private key file</source>
+        <translation>Välj privat nyckelfil</translation>
     </message>
     <message id="settings-accounts-netvfs-bt-continue">
         <source>Continue</source>
         <translation>Fortsätt</translation>
     </message>
     <message id="settings-accounts-netvfs-bt-choose_other_key_file">
-        <source>Choose another key file</source>
-        <translation>Välj en annan nyckelfil</translation>
+        <source>Choose another file</source>
+        <translation>Välj en annan fil</translation>
     </message>
     <message id="settings-accounts-netvfs-bt-choose_key_file">
         <source>Choose key file</source>
         <translation>Välj nyckelfil</translation>
     </message>
     <message id="settings-accounts-netvfs-la-preparing_key">
-        <source>Preparing the key</source>
-        <translation>Förbereder nyckeln</translation>
+        <source>Preparing key...</source>
+        <translation>Förbereder nyckel ...</translation>
     </message>
     <message id="settings-accounts-netvfs-la-key_passphrase">
-        <source>Passphrase of the key file</source>
-        <translation>Lösenfras för nyckelfilen</translation>
+        <source>Key passphrase</source>
+        <translation>Nyckelns lösenfras</translation>
     </message>
     <message id="settings-accounts-netvfs-la-public_key_explanation">
-        <source>Add this line to ~/.ssh/authorized_keys on the server, or install it below with the account&apos;s password.</source>
-        <translation>Lägg till den här raden i ~/.ssh/authorized_keys på servern, eller installera den nedan med kontots lösenord.</translation>
+        <source>Add this key to ~/.ssh/authorized_keys on the server, or install it below with your password.</source>
+        <translation>Lägg till den här nyckeln i ~/.ssh/authorized_keys på servern, eller installera den nedan med ditt lösenord.</translation>
     </message>
     <message id="settings-accounts-netvfs-he-install_key">
         <source>Install on server</source>
@@ -412,24 +408,24 @@
         <translation>Serverns lösenord</translation>
     </message>
     <message id="settings-accounts-netvfs-la-install_password_description">
-        <source>Used once to install the key, not stored</source>
-        <translation>Används en gång för att installera nyckeln, sparas inte</translation>
+        <source>Used only once and not saved</source>
+        <translation>Används bara en gång och sparas inte</translation>
     </message>
     <message id="settings-accounts-netvfs-bt-install_key">
-        <source>Install on server using password</source>
-        <translation>Installera på servern med lösenord</translation>
+        <source>Install key</source>
+        <translation>Installera nyckel</translation>
     </message>
     <message id="settings-accounts-netvfs-la-installing_key">
-        <source>Installing the key</source>
-        <translation>Installerar nyckeln</translation>
+        <source>Installing key...</source>
+        <translation>Installerar nyckel ...</translation>
     </message>
     <message id="settings-accounts-netvfs-la-key_installed">
-        <source>The key was added to ~/.ssh/authorized_keys on the server.</source>
-        <translation>Nyckeln lades till i ~/.ssh/authorized_keys på servern.</translation>
+        <source>Key installed on the server</source>
+        <translation>Nyckeln har installerats på servern</translation>
     </message>
     <message id="settings-accounts-netvfs-la-server">
-        <source>Server</source>
-        <translation>Server</translation>
+        <source>Server address</source>
+        <translation>Serveradress</translation>
     </message>
     <message id="settings-accounts-netvfs-ph-server">
         <source>Server name or IP address</source>
@@ -441,18 +437,18 @@
     </message>
     <message id="settings-accounts-netvfs-la-share">
         <source>Share</source>
-        <translation>Delad resurs</translation>
+        <translation>Delad mapp</translation>
     </message>
     <message id="settings-accounts-netvfs-ph-share">
-        <source>Name of the shared folder on the server</source>
-        <translation>Namnet på den delade mappen på servern</translation>
+        <source>Shared folder name</source>
+        <translation>Namn på delad mapp</translation>
     </message>
     <message id="settings-accounts-netvfs-la-share_optional">
-        <source>Leave empty to see all shares of the server. Backups need a share.</source>
-        <translation>Lämna tomt för att se alla delade resurser på servern. Säkerhetskopior kräver en delad resurs.</translation>
+        <source>Leave empty to show all shares. Required for backup.</source>
+        <translation>Lämna tomt för att visa alla delade mappar. Krävs för säkerhetskopiering.</translation>
     </message>
     <message id="settings-accounts-netvfs-la-user">
-        <source>User name</source>
+        <source>Username</source>
         <translation>Användarnamn</translation>
     </message>
     <message id="settings-accounts-netvfs-la-domain">
@@ -460,48 +456,48 @@
         <translation>Domän eller arbetsgrupp (valfritt)</translation>
     </message>
     <message id="settings-accounts-netvfs-la-folder_in_share">
-        <source>Inside the share.</source>
-        <translation>Inuti den delade resursen.</translation>
+        <source>Folder inside the share</source>
+        <translation>Mapp i den delade mappen</translation>
     </message>
     <message id="settings-accounts-netvfs-la-folder_in_home">
-        <source>Relative to the home folder, or starting with / for an absolute path.</source>
-        <translation>Relativt till hemmappen, eller börja med / för en absolut sökväg.</translation>
+        <source>Folder inside your home folder, or a full path starting with /</source>
+        <translation>Mapp i din hemmapp, eller en fullständig sökväg som börjar med /</translation>
     </message>
     <message id="settings-accounts-netvfs-la-folder_in_base">
-        <source>Relative to the server path.</source>
-        <translation>Relativt till sökvägen på servern.</translation>
+        <source>Folder inside the WebDAV path</source>
+        <translation>Mapp i WebDAV-sökvägen</translation>
     </message>
     <message id="settings-accounts-netvfs-la-base_path">
-        <source>Path on the server</source>
-        <translation>Sökväg på servern</translation>
+        <source>WebDAV path (optional)</source>
+        <translation>WebDAV-sökväg (valfri)</translation>
     </message>
     <message id="settings-accounts-netvfs-la-base_path_description">
-        <source>The WebDAV folder, for example /remote.php/dav/files/&lt;user&gt;/ on Nextcloud. Leave empty for the server&apos;s root.</source>
-        <translation>WebDAV-mappen, till exempel /remote.php/dav/files/&lt;användare&gt;/ på Nextcloud. Lämna tomt för serverns rot.</translation>
+        <source>On Nextcloud: /remote.php/dav/files/&lt;username&gt;/</source>
+        <translation>På Nextcloud: /remote.php/dav/files/&lt;användarnamn&gt;/</translation>
     </message>
     <message id="settings-accounts-netvfs-la-webdav_password_hint">
-        <source>Ask the server&apos;s administrator for an account. If the server uses two-step verification, create an app password for this device.</source>
-        <translation>Be serverns administratör om ett konto. Om servern använder tvåstegsverifiering skapar du ett applösenord för den här enheten.</translation>
+        <source>If the server uses two-step verification, create an app password for this device.</source>
+        <translation>Om servern använder tvåstegsverifiering, skapa ett app-lösenord för den här enheten.</translation>
     </message>
     <message id="settings-accounts-netvfs-me-password">
         <source>Password</source>
         <translation>Lösenord</translation>
     </message>
     <message id="settings-accounts-netvfs-me-key_generate">
-        <source>SSH key: generate a new key</source>
-        <translation>SSH-nyckel: skapa en ny nyckel</translation>
+        <source>New SSH key</source>
+        <translation>Ny SSH-nyckel</translation>
     </message>
     <message id="settings-accounts-netvfs-me-key_import">
-        <source>SSH key: import a key file</source>
-        <translation>SSH-nyckel: importera en nyckelfil</translation>
+        <source>SSH key from file</source>
+        <translation>SSH-nyckel från fil</translation>
     </message>
     <message id="settings-accounts-netvfs-la-password_warning">
-        <source>Use a password that you use nowhere else. A server you connect to could try to guess it.</source>
-        <translation>Använd ett lösenord som du inte använder någon annanstans. En server som du ansluter till kan försöka gissa det.</translation>
+        <source>Use a password you do not use anywhere else.</source>
+        <translation>Använd ett lösenord som du inte använder någon annanstans.</translation>
     </message>
     <message id="settings-accounts-netvfs-la-key_mode_hint">
-        <source>After checking the server&apos;s identity you can copy the public key, or install it on the server with your password.</source>
-        <translation>När serverns identitet har kontrollerats kan du kopiera den offentliga nyckeln eller installera den på servern med ditt lösenord.</translation>
+        <source>After connecting, you can copy the public key or install it on the server with your password.</source>
+        <translation>När du har anslutit kan du kopiera den publika nyckeln eller installera den på servern med ditt lösenord.</translation>
     </message>
     <message id="settings-accounts-netvfs-la-security_profile">
         <source>Connection security</source>
@@ -512,268 +508,268 @@
         <translation>Signerad och krypterad (SMB 3)</translation>
     </message>
     <message id="settings-accounts-netvfs-me-profile_signed">
-        <source>Signed, encrypted when the server offers it (SMB 3)</source>
-        <translation>Signerad, krypterad när servern erbjuder det (SMB 3)</translation>
+        <source>Signed, encrypted if supported (SMB 3)</source>
+        <translation>Signerad, krypterad om det stöds (SMB 3)</translation>
     </message>
     <message id="settings-accounts-netvfs-me-profile_guest">
-        <source>Guest, without signing in</source>
-        <translation>Gäst, utan inloggning</translation>
+        <source>Guest (no password)</source>
+        <translation>Gäst (inget lösenord)</translation>
     </message>
     <message id="settings-accounts-netvfs-la-show_admin_shares">
         <source>Show administrative shares</source>
-        <translation>Visa administrativa delade resurser</translation>
+        <translation>Visa administrativa delade mappar</translation>
     </message>
     <message id="settings-accounts-netvfs-la-show_admin_shares_description">
-        <source>Shares whose name ends in $, such as C$.</source>
-        <translation>Delade resurser vars namn slutar på $, till exempel C$.</translation>
+        <source>Shares ending in $, such as C$</source>
+        <translation>Delade mappar som slutar på $, t.ex. C$</translation>
     </message>
     <message id="settings-accounts-netvfs-la-allow_insecure">
-        <source>Allow an insecure connection</source>
-        <translation>Tillåt en osäker anslutning</translation>
+        <source>Allow insecure connection</source>
+        <translation>Tillåt osäker anslutning</translation>
     </message>
     <message id="settings-accounts-netvfs-la-allow_insecure_smb">
-        <source>Guest connections are neither signed nor encrypted: others on the network can read or change files. Never used for backups.</source>
-        <translation>Gästanslutningar är varken signerade eller krypterade: andra i nätverket kan läsa eller ändra filer. Används aldrig för säkerhetskopior.</translation>
+        <source>Others on the network may be able to read or change your files. Not available for backup.</source>
+        <translation>Andra i nätverket kan eventuellt läsa eller ändra dina filer. Inte tillgängligt för säkerhetskopiering.</translation>
     </message>
     <message id="settings-accounts-netvfs-la-files_root_smb">
-        <source>Inside the share, or /share/folder when no share is set.</source>
-        <translation>Inuti den delade resursen, eller /resurs/mapp när ingen delad resurs har angetts.</translation>
+        <source>Folder inside the share, or /share/folder if no share is set</source>
+        <translation>Mapp i den delade mappen, eller /delad/mapp om ingen delad mapp har angetts</translation>
     </message>
     <message id="settings-accounts-netvfs-la-files_root_home">
-        <source>Leave empty for the home folder.</source>
-        <translation>Lämna tomt för hemmappen.</translation>
+        <source>Leave empty to use the home folder</source>
+        <translation>Lämna tomt för att använda hemmappen</translation>
     </message>
     <message id="settings-accounts-netvfs-ph-files_root_home">
         <source>Home folder</source>
         <translation>Hemmapp</translation>
     </message>
     <message id="settings-accounts-netvfs-ph-files_root_share">
-        <source>Top of the share</source>
-        <translation>Översta nivån i den delade resursen</translation>
+        <source>Top level of the share</source>
+        <translation>Översta nivån i den delade mappen</translation>
     </message>
     <message id="settings-accounts-netvfs-la-guest_hint">
-        <source>Guests can only use shares that the server opens to everyone.</source>
-        <translation>Gäster kan bara använda delade resurser som servern har öppnat för alla.</translation>
+        <source>Guests can only access public shares.</source>
+        <translation>Gäster kommer bara åt offentliga delade mappar.</translation>
     </message>
     <message id="settings-accounts-netvfs-la-security_profile_description">
-        <source>Change this only if the server cannot do better.</source>
-        <translation>Ändra detta bara om servern inte klarar bättre.</translation>
+        <source>Change only if the server does not support stronger security</source>
+        <translation>Ändra bara om servern inte stöder bättre säkerhet</translation>
     </message>
     <message id="settings-accounts-netvfs-la-error_browse_permission">
-        <source>The server does not allow reading the start folder.</source>
-        <translation>Servern tillåter inte läsning av startmappen.</translation>
+        <source>No permission to access the start folder</source>
+        <translation>Ingen behörighet till startmappen</translation>
     </message>
     <message id="settings-accounts-netvfs-la-error_browse_not_found">
-        <source>The start folder was not found on the server.</source>
-        <translation>Startmappen hittades inte på servern.</translation>
+        <source>Start folder not found</source>
+        <translation>Startmappen hittades inte</translation>
     </message>
     <message id="settings-accounts-netvfs-la-error_browse_not_a_folder">
-        <source>The start folder on the server is not a folder.</source>
-        <translation>Startmappen på servern är inte en mapp.</translation>
+        <source>Start folder is a file, not a folder</source>
+        <translation>Startmappen är en fil, inte en mapp</translation>
     </message>
     <message id="settings-accounts-netvfs-la-error_service_policy_backup">
-        <source>These settings cannot be used for backups. Backups need an encrypted and signed connection, a share and a sign-in that works without you.</source>
-        <translation>De här inställningarna kan inte användas för säkerhetskopior. Säkerhetskopior kräver en krypterad och signerad anslutning, en delad resurs och en inloggning som fungerar utan dig.</translation>
+        <source>Backup requires an encrypted connection, a share and a saved password or key.</source>
+        <translation>Säkerhetskopiering kräver en krypterad anslutning, en delad mapp och ett sparat lösenord eller en sparad nyckel.</translation>
     </message>
     <message id="settings-accounts-netvfs-la-error_stored_secret">
-        <source>The sign-in details stored for this account could not be read. Update them.</source>
-        <translation>Inloggningsuppgifterna som sparats för det här kontot kunde inte läsas. Uppdatera dem.</translation>
+        <source>Could not read the saved credentials. Update sign-in credentials.</source>
+        <translation>Kunde inte läsa de sparade inloggningsuppgifterna. Uppdatera inloggningsuppgifterna.</translation>
     </message>
     <message id="settings-accounts-netvfs-la-error_install_auth">
-        <source>The server did not accept the password, so the key could not be installed.</source>
-        <translation>Servern godtog inte lösenordet, så nyckeln kunde inte installeras.</translation>
+        <source>Incorrect password. The key was not installed.</source>
+        <translation>Fel lösenord. Nyckeln installerades inte.</translation>
     </message>
     <message id="settings-accounts-netvfs-la-error_key_unsupported">
-        <source>This key type is not supported. Use an Ed25519 or ECDSA key without a certificate, or generate a new key.</source>
-        <translation>Den här nyckeltypen stöds inte. Använd en Ed25519- eller ECDSA-nyckel utan certifikat, eller skapa en ny nyckel.</translation>
+        <source>This key type is not supported. Use an Ed25519 or ECDSA key, or create a new one.</source>
+        <translation>Den här nyckeltypen stöds inte. Använd en Ed25519- eller ECDSA-nyckel, eller skapa en ny.</translation>
     </message>
     <message id="settings-accounts-netvfs-la-error_key_passphrase">
-        <source>The passphrase is not correct.</source>
-        <translation>Lösenfrasen är inte korrekt.</translation>
+        <source>Incorrect passphrase</source>
+        <translation>Fel lösenfras</translation>
     </message>
     <message id="settings-accounts-netvfs-la-error_key_file">
-        <source>The file could not be read as a private key.</source>
-        <translation>Filen kunde inte läsas som en privat nyckel.</translation>
+        <source>This file is not a valid private key</source>
+        <translation>Den här filen är inte en giltig privat nyckel</translation>
     </message>
     <message id="settings-accounts-netvfs-la-error_canceled">
-        <source>The operation was canceled.</source>
-        <translation>Åtgärden avbröts.</translation>
+        <source>Canceled</source>
+        <translation>Avbruten</translation>
     </message>
     <message id="settings-accounts-netvfs-la-error_unreachable">
-        <source>Cannot reach the server. Check the server name, the port and the network connection.</source>
-        <translation>Kan inte nå servern. Kontrollera servernamnet, porten och nätverksanslutningen.</translation>
+        <source>Could not connect to server. Check the server address, port and network connection.</source>
+        <translation>Kunde inte ansluta till servern. Kontrollera serveradressen, porten och nätverksanslutningen.</translation>
     </message>
     <message id="settings-accounts-netvfs-la-error_timeout">
-        <source>The server did not respond in time.</source>
-        <translation>Servern svarade inte i tid.</translation>
+        <source>Server did not respond. Try again later.</source>
+        <translation>Servern svarade inte. Försök igen senare.</translation>
     </message>
     <message id="settings-accounts-netvfs-la-error_identity_unknown">
-        <source>The identity of the server has not been confirmed.</source>
-        <translation>Serverns identitet har inte bekräftats.</translation>
+        <source>The server has not been verified</source>
+        <translation>Servern har inte verifierats</translation>
     </message>
     <message id="settings-accounts-netvfs-la-error_identity_changed">
-        <source>The server presented a different identity than the one stored for this account. It may have been reinstalled, or someone may be intercepting the connection.</source>
-        <translation>Servern visade en annan identitet än den som sparats för det här kontot. Den kan ha installerats om, eller så kan någon avlyssna anslutningen.</translation>
+        <source>The server key or certificate has changed. If you did not change it, someone may be intercepting the connection.</source>
+        <translation>Serverns nyckel eller certifikat har ändrats. Om du inte har ändrat något kan det vara någon som avlyssnar anslutningen.</translation>
     </message>
     <message id="settings-accounts-netvfs-la-error_auth_failed">
-        <source>The server refused the sign-in. Check the user name and the sign-in details.</source>
-        <translation>Servern nekade inloggningen. Kontrollera användarnamnet och inloggningsuppgifterna.</translation>
+        <source>Could not sign in. Check your username and password or key.</source>
+        <translation>Kunde inte logga in. Kontrollera användarnamnet och lösenordet eller nyckeln.</translation>
     </message>
     <message id="settings-accounts-netvfs-la-error_security_policy">
-        <source>The server does not meet the security requirements of this account, for example because it offers no modern encryption.</source>
-        <translation>Servern uppfyller inte säkerhetskraven för det här kontot, till exempel för att den inte erbjuder någon modern kryptering.</translation>
+        <source>The server does not support a secure enough connection</source>
+        <translation>Servern stöder inte en tillräckligt säker anslutning</translation>
     </message>
     <message id="settings-accounts-netvfs-la-error_permission">
-        <source>The server does not allow writing to the backups folder.</source>
-        <translation>Servern tillåter inte skrivning till mappen för säkerhetskopior.</translation>
+        <source>No permission to save to the backup folder</source>
+        <translation>Ingen behörighet att spara i mappen för säkerhetskopior</translation>
     </message>
     <message id="settings-accounts-netvfs-la-error_not_found">
-        <source>Not found on the server. Check the share name and the backups folder.</source>
-        <translation>Hittades inte på servern. Kontrollera namnet på den delade resursen och mappen för säkerhetskopior.</translation>
+        <source>Share or backup folder not found</source>
+        <translation>Den delade mappen eller mappen för säkerhetskopior hittades inte</translation>
     </message>
     <message id="settings-accounts-netvfs-la-error_exists">
-        <source>Something that is not a folder already exists in place of the backups folder.</source>
-        <translation>Något som inte är en mapp finns redan där mappen för säkerhetskopior ska ligga.</translation>
+        <source>A file with the same name as the backup folder already exists</source>
+        <translation>En fil med samma namn som mappen för säkerhetskopior finns redan</translation>
     </message>
     <message id="settings-accounts-netvfs-la-error_no_space">
-        <source>There is not enough free space on the server.</source>
-        <translation>Det finns inte tillräckligt med ledigt utrymme på servern.</translation>
+        <source>Not enough space on the server</source>
+        <translation>Inte tillräckligt med utrymme på servern</translation>
     </message>
     <message id="settings-accounts-netvfs-la-error_unsupported">
-        <source>The server does not support a feature that backups need.</source>
-        <translation>Servern stöder inte en funktion som säkerhetskopior behöver.</translation>
+        <source>This server does not support backup</source>
+        <translation>Den här servern stöder inte säkerhetskopiering</translation>
     </message>
     <message id="settings-accounts-netvfs-la-error_protocol">
-        <source>The server reported an error.</source>
-        <translation>Servern rapporterade ett fel.</translation>
+        <source>Server error</source>
+        <translation>Serverfel</translation>
     </message>
     <message id="settings-accounts-netvfs-la-error_connection_lost">
-        <source>The connection to the server was lost.</source>
-        <translation>Anslutningen till servern bröts.</translation>
+        <source>Connection lost</source>
+        <translation>Anslutningen bröts</translation>
     </message>
     <message id="settings-accounts-netvfs-la-error_not_a_directory">
-        <source>A part of the folder path on the server is not a folder.</source>
-        <translation>En del av mappsökvägen på servern är inte en mapp.</translation>
+        <source>Part of the folder path is a file, not a folder</source>
+        <translation>En del av mappsökvägen är en fil, inte en mapp</translation>
     </message>
     <message id="settings-accounts-netvfs-la-error_is_a_directory">
-        <source>A folder on the server is in the way of a file.</source>
-        <translation>En mapp på servern är i vägen för en fil.</translation>
+        <source>A folder with the same name already exists</source>
+        <translation>En mapp med samma namn finns redan</translation>
     </message>
     <message id="settings-accounts-netvfs-la-error_directory_not_empty">
-        <source>The folder on the server is not empty.</source>
-        <translation>Mappen på servern är inte tom.</translation>
+        <source>Folder is not empty</source>
+        <translation>Mappen är inte tom</translation>
     </message>
     <message id="settings-accounts-netvfs-la-error_invalid_name">
-        <source>The server does not accept this name.</source>
-        <translation>Servern godtar inte det här namnet.</translation>
+        <source>The server does not allow this name</source>
+        <translation>Servern tillåter inte det här namnet</translation>
     </message>
     <message id="settings-accounts-netvfs-la-error_read_only">
-        <source>The storage on the server is read-only.</source>
-        <translation>Lagringen på servern är skrivskyddad.</translation>
+        <source>Server storage is read-only</source>
+        <translation>Serverns lagring är skrivskyddad</translation>
     </message>
     <message id="settings-accounts-netvfs-la-error_locked">
-        <source>The file is in use on the server.</source>
-        <translation>Filen används på servern.</translation>
+        <source>File is in use</source>
+        <translation>Filen används</translation>
     </message>
     <message id="settings-accounts-netvfs-la-error_too_many_connections">
-        <source>The server does not accept more connections right now.</source>
-        <translation>Servern tar inte emot fler anslutningar just nu.</translation>
+        <source>Too many connections to the server. Try again later.</source>
+        <translation>För många anslutningar till servern. Försök igen senare.</translation>
     </message>
     <message id="settings-accounts-netvfs-la-error_rate_limited">
-        <source>The server asks to wait before trying again.</source>
-        <translation>Servern ber dig vänta innan du försöker igen.</translation>
+        <source>Too many attempts. Try again later.</source>
+        <translation>För många försök. Försök igen senare.</translation>
     </message>
     <message id="settings-accounts-netvfs-la-error_internal">
-        <source>Something went wrong on this device.</source>
-        <translation>Något gick fel på den här enheten.</translation>
+        <source>An error has occurred</source>
+        <translation>Ett fel inträffade</translation>
     </message>
     <message id="settings-accounts-netvfs-la-error_backend_missing">
-        <source>Support for this kind of server is not installed on this device.</source>
-        <translation>Stöd för den här typen av server är inte installerat på den här enheten.</translation>
+        <source>Support for this server type is not installed</source>
+        <translation>Stöd för den här servertypen är inte installerat</translation>
     </message>
     <message id="settings-accounts-netvfs-la-error_key_too_costly">
-        <source>Opening this key would take too long on this device. Protect it with fewer rounds, or generate a new key.</source>
-        <translation>Det skulle ta för lång tid att öppna den här nyckeln på den här enheten. Skydda den med färre rundor, eller skapa en ny nyckel.</translation>
+        <source>This key takes too long to unlock on this device. Create a new key.</source>
+        <translation>Det tar för lång tid att låsa upp den här nyckeln på enheten. Skapa en ny nyckel.</translation>
     </message>
     <message id="settings-accounts-netvfs-la-host_empty">
-        <source>Enter the server name or IP address.</source>
-        <translation>Ange servernamnet eller IP-adressen.</translation>
+        <source>Server address is required</source>
+        <translation>Serveradress krävs</translation>
     </message>
     <message id="settings-accounts-netvfs-la-host_url">
-        <source>Enter only the server name, without a prefix such as sftp:// or smb://.</source>
-        <translation>Ange bara servernamnet, utan prefix som sftp:// eller smb://.</translation>
+        <source>Enter the address without sftp:// or smb://</source>
+        <translation>Ange adressen utan sftp:// eller smb://</translation>
     </message>
     <message id="settings-accounts-netvfs-la-host_user">
-        <source>Enter the user name in its own field.</source>
-        <translation>Ange användarnamnet i sitt eget fält.</translation>
+        <source>Enter the username in its own field</source>
+        <translation>Ange användarnamnet i fältet &quot;Användarnamn&quot;</translation>
     </message>
     <message id="settings-accounts-netvfs-la-host_invalid">
-        <source>This is not a valid server name or IP address.</source>
-        <translation>Det här är inte ett giltigt servernamn eller en giltig IP-adress.</translation>
+        <source>Server address is not valid</source>
+        <translation>Serveradressen är ogiltig</translation>
     </message>
     <message id="settings-accounts-netvfs-la-port_invalid">
-        <source>The port must be a number from 1 to 65535.</source>
-        <translation>Porten måste vara ett tal från 1 till 65535.</translation>
+        <source>Port must be between 1 and 65535</source>
+        <translation>Porten måste vara mellan 1 och 65535</translation>
     </message>
     <message id="settings-accounts-netvfs-la-user_empty">
-        <source>Enter the user name.</source>
-        <translation>Ange användarnamnet.</translation>
+        <source>Username is required</source>
+        <translation>Användarnamn krävs</translation>
     </message>
     <message id="settings-accounts-netvfs-la-user_invalid">
-        <source>The user name contains characters that are not allowed.</source>
-        <translation>Användarnamnet innehåller tecken som inte är tillåtna.</translation>
+        <source>Username contains invalid characters</source>
+        <translation>Användarnamnet innehåller ogiltiga tecken</translation>
     </message>
     <message id="settings-accounts-netvfs-la-share_empty">
-        <source>Enter the name of the share.</source>
-        <translation>Ange namnet på den delade resursen.</translation>
+        <source>Share is required</source>
+        <translation>Delad mapp krävs</translation>
     </message>
     <message id="settings-accounts-netvfs-la-share_path">
-        <source>Enter only the share name. Put folders inside the share into the backups folder.</source>
-        <translation>Ange bara namnet på den delade resursen. Ange mappar inuti den delade resursen i mappen för säkerhetskopior.</translation>
+        <source>Enter only the share name, without folders</source>
+        <translation>Ange bara namnet på den delade mappen, utan undermappar</translation>
     </message>
     <message id="settings-accounts-netvfs-la-share_invalid">
-        <source>This is not a valid share name.</source>
-        <translation>Det här är inte ett giltigt namn på en delad resurs.</translation>
+        <source>Share name is not valid</source>
+        <translation>Namnet på den delade mappen är ogiltigt</translation>
     </message>
     <message id="settings-accounts-netvfs-la-folder_empty">
-        <source>Enter the folder for backups.</source>
-        <translation>Ange mappen för säkerhetskopior.</translation>
+        <source>Backup folder is required</source>
+        <translation>Mapp för säkerhetskopior krävs</translation>
     </message>
     <message id="settings-accounts-netvfs-la-folder_dots">
-        <source>Folder names &quot;.&quot; and &quot;..&quot; are not allowed.</source>
-        <translation>Mappnamnen ”.” och ”..” är inte tillåtna.</translation>
+        <source>&quot;.&quot; and &quot;..&quot; cannot be used as folder names</source>
+        <translation>&quot;.&quot; och &quot;..&quot; kan inte användas som mappnamn</translation>
     </message>
     <message id="settings-accounts-netvfs-la-folder_windows">
-        <source>&quot;%1&quot; cannot be used as a folder name on an SMB server: names must not contain \ : * ? &quot; &lt; &gt; | or end in a space or a dot.</source>
-        <translation>”%1” kan inte användas som mappnamn på en SMB-server: namn får inte innehålla \ : * ? &quot; &lt; &gt; | eller sluta med ett mellanslag eller en punkt.</translation>
+        <source>&quot;%1&quot; is not a valid folder name. Names cannot contain \ : * ? &quot; &lt; &gt; | or end in a space or dot.</source>
+        <translation>&quot;%1&quot; är inte ett giltigt mappnamn. Namn får inte innehålla \ : * ? &quot; &lt; &gt; | eller sluta med ett blanksteg eller en punkt.</translation>
     </message>
     <message id="settings-accounts-netvfs-la-attention_auth_failed">
-        <source>The server refused the stored password or key. Update the sign-in details to continue backing up.</source>
-        <translation>Servern nekade det sparade lösenordet eller den sparade nyckeln. Uppdatera inloggningsuppgifterna för att fortsätta säkerhetskopiera.</translation>
+        <source>Could not sign in. Update sign-in credentials to continue backing up.</source>
+        <translation>Kunde inte logga in. Uppdatera inloggningsuppgifterna för att fortsätta säkerhetskopiera.</translation>
     </message>
     <message id="settings-accounts-netvfs-la-attention_identity_changed">
-        <source>The server presented a different identity than the one stored for this account. Backups are stopped until you check and accept it.</source>
-        <translation>Servern visade en annan identitet än den som sparats för det här kontot. Säkerhetskopieringen är stoppad tills du kontrollerar och accepterar den.</translation>
+        <source>The server key or certificate has changed. Backup is paused until you accept it.</source>
+        <translation>Serverns nyckel eller certifikat har ändrats. Säkerhetskopieringen är pausad tills du accepterar ändringen.</translation>
     </message>
     <message id="settings-accounts-netvfs-la-attention_credentials_missing">
-        <source>The sign-in details for this account are missing, for example after restoring the device. Enter them again to continue backing up.</source>
-        <translation>Inloggningsuppgifterna för det här kontot saknas, till exempel efter att enheten har återställts. Ange dem igen för att fortsätta säkerhetskopiera.</translation>
+        <source>Sign-in credentials are missing. Sign in again to continue backing up.</source>
+        <translation>Inloggningsuppgifterna saknas. Logga in igen för att fortsätta säkerhetskopiera.</translation>
     </message>
     <message id="settings-accounts-netvfs-la-certificate_hint">
-        <source>To compare, run this command with the server&apos;s certificate: %1</source>
-        <translation>Jämför genom att köra det här kommandot med serverns certifikat: %1</translation>
+        <source>To see the fingerprint, run this on the server certificate: %1</source>
+        <translation>Kör detta på servercertifikatet för att se fingeravtrycket: %1</translation>
     </message>
     <message id="settings-accounts-netvfs-la-host_key_hint">
-        <source>To compare, run this command on the server: %1</source>
-        <translation>Jämför genom att köra det här kommandot på servern: %1</translation>
+        <source>To see the fingerprint, run this on the server: %1</source>
+        <translation>Kör detta på servern för att se fingeravtrycket: %1</translation>
     </message>
     <message id="settings-accounts-netvfs-la-auth_key">
         <source>SSH key</source>
         <translation>SSH-nyckel</translation>
     </message>
     <message id="settings-accounts-netvfs-la-auth_interactive">
-        <source>Asked each time</source>
-        <translation>Frågas varje gång</translation>
+        <source>Ask every time</source>
+        <translation>Fråga varje gång</translation>
     </message>
     <message id="settings-accounts-netvfs-la-auth_password">
         <source>Password</source>
@@ -788,8 +784,8 @@
         <translation>Nej</translation>
     </message>
     <message id="settings-accounts-netvfs-la-consent_missing">
-        <source>Confirm that you accept the risk to continue.</source>
-        <translation>Bekräfta att du accepterar risken för att fortsätta.</translation>
+        <source>Accept the risk to continue</source>
+        <translation>Acceptera risken för att fortsätta</translation>
     </message>
 </context>
 </TS>

@@ -205,7 +205,7 @@ private slots:
         QVERIFY(label.hasMatch());
         QVERIFY(description.hasMatch());
         QVERIFY2(label.captured(1).size() <= 20, qPrintable(label.captured(1)));
-        QVERIFY2(description.captured(1).contains(QStringLiteral("not stored")), qPrintable(description.captured(1)));
+        QVERIFY2(description.captured(1).contains(QStringLiteral("not saved")), qPrintable(description.captured(1)));
         QVERIFY(body.contains(QStringLiteral("placeholderText: label")));
     }
 

@@ -310,15 +310,15 @@
   {
     "name": "install password field has no not-stored description",
     "file": "src/qml/SshKeyPage.qml",
-    "search": "                    //% \"Used once to install the key, not stored\"\n                    description: qsTrId(\"settings-accounts-netvfs-la-install_password_description\")\n",
+    "search": "                    //% \"Used only once and not saved\"\n                    description: qsTrId(\"settings-accounts-netvfs-la-install_password_description\")\n",
     "replace": "",
     "test": "build/tests/unit/qml/module/tst_qmlmodule"
   },
   {
     "name": "install password description does not say not stored",
     "file": "src/qml/SshKeyPage.qml",
-    "search": "//% \"Used once to install the key, not stored\"",
-    "replace": "//% \"Used to install the key\"",
+    "search": "//% \"Used only once and not saved\"",
+    "replace": "//% \"Used only once\"",
     "test": "build/tests/unit/qml/module/tst_qmlmodule"
   },
   {
@@ -534,8 +534,8 @@
   {
     "name": "catalogue drops a placeholder",
     "file": "translations/netvfs-fr.ts",
-    "search": "Espace libre sur le serveur&#xa0;: %1</translation>",
-    "replace": "Espace libre sur le serveur</translation>",
+    "search": "Clé publique %1</translation>",
+    "replace": "Clé publique</translation>",
     "test": "build/tests/unit/qml/translations/tst_qmltranslations"
   },
   {

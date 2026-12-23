@@ -4,24 +4,24 @@
 <context>
     <name></name>
     <message id="settings-accounts-netvfs-la-access_asks_full">
-        <source>Asks for full access</source>
-        <translation>Vraagt om volledige toegang</translation>
+        <source>Requests full access</source>
+        <translation>Vraagt volledige toegang</translation>
     </message>
     <message id="settings-accounts-netvfs-la-access_asks_read_add">
-        <source>Asks to read and add</source>
-        <translation>Vraagt om lezen en toevoegen</translation>
+        <source>Requests access to read and add</source>
+        <translation>Vraagt toegang om te lezen en toe te voegen</translation>
     </message>
     <message id="settings-accounts-netvfs-la-access_asks_add">
-        <source>Asks to add only</source>
-        <translation>Vraagt om alleen toevoegen</translation>
+        <source>Requests access to add only</source>
+        <translation>Vraagt toegang om alleen toe te voegen</translation>
     </message>
     <message id="settings-accounts-netvfs-la-access_asks_read">
-        <source>Asks to read only</source>
-        <translation>Vraagt om alleen lezen</translation>
+        <source>Requests read-only access</source>
+        <translation>Vraagt toegang om alleen te lezen</translation>
     </message>
     <message id="settings-accounts-netvfs-la-access_save_failed">
-        <source>Could not save the change. The choices shown are the ones in effect.</source>
-        <translation>Kan de wijziging niet opslaan. De getoonde keuzes zijn de keuzes die nu gelden.</translation>
+        <source>Could not save the change</source>
+        <translation>Kon de wijziging niet opslaan</translation>
     </message>
     <message id="settings-accounts-netvfs-he-access_accounts">
         <source>Accounts</source>
@@ -32,12 +32,12 @@
         <translation>Nieuwe accounts</translation>
     </message>
     <message id="settings-accounts-netvfs-la-access_level">
-        <source>Level</source>
+        <source>Access</source>
         <translation>Toegang</translation>
     </message>
     <message id="settings-accounts-netvfs-me-access_ask">
         <source>Ask me</source>
-        <translation>Mij vragen</translation>
+        <translation>Vraag het mij</translation>
     </message>
     <message id="settings-accounts-netvfs-me-access_full">
         <source>Full access</source>
@@ -84,8 +84,8 @@
         <translation>Diensten</translation>
     </message>
     <message id="settings-accounts-netvfs-la-no_service">
-        <source>Choose at least one use for this account.</source>
-        <translation>Kies minstens één gebruik voor dit account.</translation>
+        <source>At least one service must be enabled</source>
+        <translation>Minstens één dienst moet ingeschakeld zijn</translation>
     </message>
     <message id="settings-accounts-netvfs-he-advanced">
         <source>Advanced</source>
@@ -96,68 +96,68 @@
         <translation>Opslaan</translation>
     </message>
     <message id="settings-accounts-netvfs-la-access_new_account">
-        <source>New account since you last chose</source>
-        <translation>Nieuw account sinds je laatste keuze</translation>
+        <source>New account</source>
+        <translation>Nieuw account</translation>
     </message>
     <message id="settings-accounts-netvfs-la-access_new_accounts">
-        <source>New accounts since you last chose</source>
-        <translation>Nieuwe accounts sinds je laatste keuze</translation>
+        <source>New accounts</source>
+        <translation>Nieuwe accounts</translation>
     </message>
     <message id="settings-accounts-netvfs-la-access_request">
-        <source>Choose what %1 may do on each account. It never sees passwords or keys. You can change this later in Settings › Accounts › Apps using network locations.</source>
-        <translation>Kies wat %1 mag doen in elk account. De app ziet nooit wachtwoorden of sleutels. Je kunt dit later wijzigen in Instellingen › Accounts › Apps met toegang tot netwerklocaties.</translation>
+        <source>Choose what %1 can access. It cannot see your passwords or keys. You can change this later in Settings | Accounts | App access.</source>
+        <translation>Kies waartoe %1 toegang heeft. De app kan je wachtwoorden en sleutels niet zien. Je kunt dit later wijzigen in Instellingen | Accounts | App-toegang.</translation>
     </message>
     <message id="settings-accounts-netvfs-la-setup_busy">
-        <source>Another account change is still being saved. Try again in a moment.</source>
-        <translation>Er wordt nog een andere accountwijziging opgeslagen. Probeer het zo opnieuw.</translation>
+        <source>Another account is being saved. Please try again in a moment.</source>
+        <translation>Er wordt een ander account opgeslagen. Probeer het zo opnieuw.</translation>
     </message>
     <message id="settings-accounts-netvfs-la-setup_failed">
-        <source>The account could not be saved.</source>
-        <translation>Kan het account niet opslaan.</translation>
+        <source>Could not save account</source>
+        <translation>Kon account niet opslaan</translation>
     </message>
     <message id="settings-accounts-netvfs-he-consent_page">
-        <source>Apps using network locations</source>
-        <translation>Apps met toegang tot netwerklocaties</translation>
+        <source>App access</source>
+        <translation>App-toegang</translation>
     </message>
     <message id="settings-accounts-netvfs-la-access_explanation">
-        <source>Allowed apps work in the accounts whose file browsing is on. They never see passwords or keys.</source>
-        <translation>Toegestane apps werken in de accounts waarvoor bestandstoegang aan staat. Ze zien nooit wachtwoorden of sleutels.</translation>
+        <source>Allow apps to use accounts that have Files enabled. Apps cannot see your passwords or keys.</source>
+        <translation>Sta apps toe accounts te gebruiken waarvoor Bestanden is ingeschakeld. Apps kunnen je wachtwoorden en sleutels niet zien.</translation>
     </message>
     <message id="settings-accounts-netvfs-la-consent_none">
-        <source>No apps use network locations</source>
-        <translation>Geen apps gebruiken netwerklocaties</translation>
+        <source>No apps</source>
+        <translation>Geen apps</translation>
     </message>
     <message id="settings-accounts-netvfs-la-identity_unexpected">
-        <source>The server&apos;s identity could not be checked.</source>
-        <translation>Kan de identiteit van de server niet controleren.</translation>
+        <source>Could not verify the server</source>
+        <translation>Kon de server niet verifiëren</translation>
     </message>
     <message id="settings-accounts-netvfs-la-creating_account">
-        <source>Adding the account</source>
-        <translation>Account wordt toegevoegd</translation>
+        <source>Creating account...</source>
+        <translation>Account wordt aangemaakt…</translation>
     </message>
     <message id="settings-accounts-netvfs-he-setup_failed">
-        <source>The account could not be added</source>
-        <translation>Kan het account niet toevoegen</translation>
+        <source>Could not add account</source>
+        <translation>Kon account niet toevoegen</translation>
     </message>
     <message id="settings-accounts-netvfs-he-verify_failed">
-        <source>Signing in failed</source>
+        <source>Could not sign in</source>
         <translation>Aanmelden mislukt</translation>
     </message>
     <message id="settings-accounts-netvfs-he-identify_failed">
-        <source>Connecting failed</source>
-        <translation>Verbinden mislukt</translation>
+        <source>Could not connect</source>
+        <translation>Kon niet verbinden</translation>
     </message>
     <message id="settings-accounts-netvfs-la-verifying">
-        <source>Signing in and checking the backups folder</source>
-        <translation>Aanmelden en back-upmap controleren</translation>
+        <source>Signing in...</source>
+        <translation>Aanmelden…</translation>
     </message>
     <message id="settings-accounts-netvfs-la-verifying_files">
-        <source>Signing in and checking the start folder</source>
-        <translation>Aanmelden en startmap controleren</translation>
+        <source>Signing in...</source>
+        <translation>Aanmelden…</translation>
     </message>
     <message id="settings-accounts-netvfs-la-identifying">
-        <source>Contacting the server</source>
-        <translation>Verbinding maken met de server</translation>
+        <source>Connecting to server...</source>
+        <translation>Verbinden met server…</translation>
     </message>
     <message id="settings-accounts-netvfs-bt-done">
         <source>Done</source>
@@ -176,31 +176,27 @@
         <translation>Apps kiezen</translation>
     </message>
     <message id="settings-accounts-netvfs-la-test_key_changed">
-        <source>The server presented a different key than the one stored for this account. Use Update sign-in details to check it.</source>
-        <translation>De server toonde een andere sleutel dan de sleutel die voor dit account is opgeslagen. Controleer hem met “Aanmeldgegevens bijwerken”.</translation>
+        <source>The server key has changed. Update sign-in credentials to check the new key.</source>
+        <translation>De serversleutel is gewijzigd. Werk je aanmeldgegevens bij om de nieuwe sleutel te controleren.</translation>
     </message>
     <message id="settings-accounts-netvfs-la-test_identity_unknown">
-        <source>The server&apos;s identity has not been confirmed for this account. Use Update sign-in details to check it.</source>
-        <translation>De identiteit van de server is voor dit account nog niet bevestigd. Controleer hem met “Aanmeldgegevens bijwerken”.</translation>
-    </message>
-    <message id="settings-accounts-netvfs-la-test_ok_space">
-        <source>The connection works. Free space on the server: %1</source>
-        <translation>De verbinding werkt. Vrije ruimte op de server: %1</translation>
+        <source>The server key has not been checked. Update sign-in credentials to check it.</source>
+        <translation>De serversleutel is niet gecontroleerd. Werk je aanmeldgegevens bij om dat te doen.</translation>
     </message>
     <message id="settings-accounts-netvfs-la-test_ok">
-        <source>The connection works.</source>
-        <translation>De verbinding werkt.</translation>
+        <source>Connection works</source>
+        <translation>Verbinding werkt</translation>
     </message>
     <message id="settings-accounts-netvfs-me-consent_page">
-        <source>Apps using network locations</source>
-        <translation>Apps met toegang tot netwerklocaties</translation>
+        <source>App access</source>
+        <translation>App-toegang</translation>
     </message>
     <message id="settings-accounts-netvfs-bt-update_credentials">
-        <source>Update sign-in details</source>
+        <source>Update sign-in credentials</source>
         <translation>Aanmeldgegevens bijwerken</translation>
     </message>
     <message id="settings-accounts-netvfs-la-backups_folder">
-        <source>Backups folder</source>
+        <source>Backup folder</source>
         <translation>Back-upmap</translation>
     </message>
     <message id="settings-accounts-netvfs-la-files_root">
@@ -216,8 +212,8 @@
         <translation>Verbinding testen</translation>
     </message>
     <message id="settings-accounts-netvfs-la-testing">
-        <source>Testing the connection</source>
-        <translation>Verbinding wordt getest</translation>
+        <source>Testing connection...</source>
+        <translation>Verbinding wordt getest…</translation>
     </message>
     <message id="settings-accounts-netvfs-he-server">
         <source>Server</source>
@@ -229,27 +225,27 @@
     </message>
     <message id="settings-accounts-netvfs-he-public_key">
         <source>Public key</source>
-        <translation>Openbare sleutel</translation>
+        <translation>Publieke sleutel</translation>
     </message>
     <message id="settings-accounts-netvfs-bt-copy_public_key">
         <source>Copy to clipboard</source>
         <translation>Kopiëren naar klembord</translation>
     </message>
     <message id="settings-accounts-netvfs-he-update_failed">
-        <source>The sign-in details could not be saved</source>
-        <translation>Kan de aanmeldgegevens niet opslaan</translation>
+        <source>Could not update account</source>
+        <translation>Kon account niet bijwerken</translation>
     </message>
     <message id="settings-accounts-netvfs-he-check_failed">
-        <source>Checking the server failed</source>
-        <translation>Controleren van de server mislukt</translation>
+        <source>Could not update account</source>
+        <translation>Kon account niet bijwerken</translation>
     </message>
     <message id="settings-accounts-netvfs-la-verifying_credentials">
-        <source>Verifying credentials</source>
-        <translation>Aanmeldgegevens worden gecontroleerd</translation>
+        <source>Verifying credentials...</source>
+        <translation>Aanmeldgegevens worden geverifieerd…</translation>
     </message>
     <message id="settings-accounts-netvfs-bt-go_back">
-        <source>Go back and edit</source>
-        <translation>Terug en bewerken</translation>
+        <source>Go back</source>
+        <translation>Terug</translation>
     </message>
     <message id="settings-accounts-netvfs-bt-accept_new_certificate">
         <source>Accept new certificate</source>
@@ -261,7 +257,7 @@
     </message>
     <message id="settings-accounts-netvfs-la-tls_public_key">
         <source>Public key %1</source>
-        <translation>Openbare sleutel %1</translation>
+        <translation>Publieke sleutel %1</translation>
     </message>
     <message id="settings-accounts-netvfs-bt-trust_key">
         <source>Trust</source>
@@ -272,52 +268,52 @@
         <translation>Beveiligingswaarschuwing</translation>
     </message>
     <message id="settings-accounts-netvfs-he-certificate_changed">
-        <source>The server&apos;s certificate has changed</source>
-        <translation>Het certificaat van de server is gewijzigd</translation>
+        <source>Server certificate has changed</source>
+        <translation>Servercertificaat is gewijzigd</translation>
     </message>
     <message id="settings-accounts-netvfs-he-key_changed">
-        <source>The server&apos;s key has changed</source>
-        <translation>De sleutel van de server is gewijzigd</translation>
+        <source>Server key has changed</source>
+        <translation>Serversleutel is gewijzigd</translation>
     </message>
     <message id="settings-accounts-netvfs-he-check_certificate">
-        <source>Check the server&apos;s certificate</source>
-        <translation>Certificaat van de server controleren</translation>
+        <source>Check server certificate</source>
+        <translation>Servercertificaat controleren</translation>
     </message>
     <message id="settings-accounts-netvfs-he-check_identity">
-        <source>Check the server&apos;s identity</source>
-        <translation>Identiteit van de server controleren</translation>
+        <source>Check server key</source>
+        <translation>Serversleutel controleren</translation>
     </message>
     <message id="settings-accounts-netvfs-la-trust_lost_explanation">
-        <source>This device trusted the certificate of %1 before, but does not trust the one it presents now. If you did not change this server&apos;s certificate, someone may be intercepting the connection.</source>
-        <translation>Dit apparaat vertrouwde eerder het certificaat van %1, maar vertrouwt het certificaat dat de server nu toont niet. Als je het certificaat van deze server niet hebt gewijzigd, onderschept iemand mogelijk de verbinding.</translation>
+        <source>The certificate of %1 is no longer trusted. If you did not change it, someone may be intercepting the connection.</source>
+        <translation>Het certificaat van %1 wordt niet meer vertrouwd. Als je het niet hebt gewijzigd, onderschept iemand mogelijk de verbinding.</translation>
     </message>
     <message id="settings-accounts-netvfs-la-certificate_changed_explanation">
-        <source>%1 is not presenting the certificate saved for it. If you did not renew or change this server&apos;s certificate, someone may be intercepting the connection.</source>
-        <translation>%1 toont niet het certificaat dat ervoor is opgeslagen. Als je het certificaat van deze server niet hebt vernieuwd of gewijzigd, onderschept iemand mogelijk de verbinding.</translation>
+        <source>%1 is using a different certificate than before. If you did not renew it, someone may be intercepting the connection.</source>
+        <translation>%1 gebruikt een ander certificaat dan voorheen. Als je het niet hebt vernieuwd, onderschept iemand mogelijk de verbinding.</translation>
     </message>
     <message id="settings-accounts-netvfs-la-key_changed_explanation">
-        <source>%1 is not presenting the key saved for it. If you did not reinstall or change this server, someone may be intercepting the connection.</source>
-        <translation>%1 toont niet de sleutel die ervoor is opgeslagen. Als je deze server niet opnieuw hebt geïnstalleerd of gewijzigd, onderschept iemand mogelijk de verbinding.</translation>
+        <source>%1 is using a different key than before. If you did not reinstall the server, someone may be intercepting the connection.</source>
+        <translation>%1 gebruikt een andere sleutel dan voorheen. Als je de server niet opnieuw hebt geïnstalleerd, onderschept iemand mogelijk de verbinding.</translation>
     </message>
     <message id="settings-accounts-netvfs-la-check_certificate_explanation">
-        <source>This device cannot check this certificate by itself. That is normal for a server that you set up yourself. Trust it only if the details below match your server.</source>
-        <translation>Dit apparaat kan dit certificaat niet zelf controleren. Dat is normaal voor een server die je zelf hebt ingesteld. Vertrouw het alleen als de gegevens hieronder overeenkomen met je server.</translation>
+        <source>This certificate cannot be verified automatically. That is normal for self-signed certificates. Trust it only if the fingerprint matches your server.</source>
+        <translation>Dit certificaat kan niet automatisch worden geverifieerd. Dat is normaal bij zelfondertekende certificaten. Vertrouw het alleen als de vingerafdruk overeenkomt met die van je server.</translation>
     </message>
     <message id="settings-accounts-netvfs-la-check_identity_explanation">
-        <source>This is the first connection to this server. Accept its key only if the fingerprint matches the one on the server. The key is stored with the account and checked on every connection.</source>
-        <translation>Dit is de eerste verbinding met deze server. Accepteer de sleutel alleen als de vingerafdruk overeenkomt met die op de server. De sleutel wordt bij het account opgeslagen en bij elke verbinding gecontroleerd.</translation>
+        <source>You are connecting to this server for the first time. Trust its key only if the fingerprint matches the one on the server.</source>
+        <translation>Je maakt voor het eerst verbinding met deze server. Vertrouw de sleutel alleen als de vingerafdruk overeenkomt met die op de server.</translation>
     </message>
     <message id="settings-accounts-netvfs-la-certificate_changed_advice">
-        <source>Accept the new certificate only if you know why it changed and the details below match your server.</source>
-        <translation>Accepteer het nieuwe certificaat alleen als je weet waarom het is gewijzigd en de gegevens hieronder overeenkomen met je server.</translation>
+        <source>Accept the new certificate only if you know why it changed and the fingerprint matches your server.</source>
+        <translation>Accepteer het nieuwe certificaat alleen als je weet waarom het is gewijzigd en de vingerafdruk overeenkomt met die van je server.</translation>
     </message>
     <message id="settings-accounts-netvfs-la-key_changed_advice">
-        <source>Accept the new key only if you know why it changed and the fingerprint below matches the one on the server.</source>
-        <translation>Accepteer de nieuwe sleutel alleen als je weet waarom hij is gewijzigd en de vingerafdruk hieronder overeenkomt met die op de server.</translation>
+        <source>Accept the new key only if you know why it changed and the fingerprint matches the one on the server.</source>
+        <translation>Accepteer de nieuwe sleutel alleen als je weet waarom die is gewijzigd en de vingerafdruk overeenkomt met die op de server.</translation>
     </message>
     <message id="settings-accounts-netvfs-he-seen_certificate">
-        <source>Certificate presented now</source>
-        <translation>Nu getoond certificaat</translation>
+        <source>New certificate</source>
+        <translation>Nieuw certificaat</translation>
     </message>
     <message id="settings-accounts-netvfs-he-certificate">
         <source>Certificate</source>
@@ -336,8 +332,8 @@
         <translation>Vingerafdruk</translation>
     </message>
     <message id="settings-accounts-netvfs-la-browser_fingerprint_hint">
-        <source>A web browser shows the same fingerprint when you open the server&apos;s address and look at its certificate.</source>
-        <translation>Een webbrowser toont dezelfde vingerafdruk als je het adres van de server opent en het certificaat bekijkt.</translation>
+        <source>Web browsers show the same fingerprint in the certificate details.</source>
+        <translation>Webbrowsers tonen dezelfde vingerafdruk in de certificaatdetails.</translation>
     </message>
     <message id="settings-accounts-netvfs-he-stored_certificate">
         <source>Saved certificate</source>
@@ -352,84 +348,84 @@
         <translation>Servercertificaat</translation>
     </message>
     <message id="settings-accounts-netvfs-he-seen_key">
-        <source>Key presented now</source>
-        <translation>Nu getoonde sleutel</translation>
+        <source>New key</source>
+        <translation>Nieuwe sleutel</translation>
     </message>
     <message id="settings-accounts-netvfs-bt-cancel">
         <source>Cancel</source>
         <translation>Annuleren</translation>
     </message>
     <message id="settings-accounts-netvfs-la-service_backup">
-        <source>Backups</source>
-        <translation>Back-ups</translation>
+        <source>Backup</source>
+        <translation>Back-up</translation>
     </message>
     <message id="settings-accounts-netvfs-la-service_files">
         <source>Files</source>
         <translation>Bestanden</translation>
     </message>
     <message id="settings-accounts-netvfs-la-service_backup_description">
-        <source>Store backups of this device on this server.</source>
-        <translation>Back-ups van dit apparaat op deze server bewaren.</translation>
+        <source>Back up this device to the server</source>
+        <translation>Maak een back-up van dit apparaat op de server</translation>
     </message>
     <message id="settings-accounts-netvfs-la-service_files_description">
-        <source>Allow apps that you choose to browse, open and save files on this server.</source>
-        <translation>Apps die je kiest bestanden op deze server laten bekijken, openen en opslaan.</translation>
+        <source>Allow apps to browse, open and save files on the server</source>
+        <translation>Sta apps toe bestanden op de server te bekijken, te openen en op te slaan</translation>
     </message>
     <message id="settings-accounts-netvfs-he-choose_key_file">
-        <source>Choose the private key file</source>
+        <source>Choose private key file</source>
         <translation>Privésleutelbestand kiezen</translation>
     </message>
     <message id="settings-accounts-netvfs-bt-continue">
         <source>Continue</source>
-        <translation>Doorgaan</translation>
+        <translation>Verder</translation>
     </message>
     <message id="settings-accounts-netvfs-bt-choose_other_key_file">
-        <source>Choose another key file</source>
-        <translation>Ander sleutelbestand kiezen</translation>
+        <source>Choose another file</source>
+        <translation>Ander bestand kiezen</translation>
     </message>
     <message id="settings-accounts-netvfs-bt-choose_key_file">
         <source>Choose key file</source>
         <translation>Sleutelbestand kiezen</translation>
     </message>
     <message id="settings-accounts-netvfs-la-preparing_key">
-        <source>Preparing the key</source>
-        <translation>Sleutel wordt voorbereid</translation>
+        <source>Preparing key...</source>
+        <translation>Sleutel wordt voorbereid…</translation>
     </message>
     <message id="settings-accounts-netvfs-la-key_passphrase">
-        <source>Passphrase of the key file</source>
-        <translation>Wachtwoordzin van het sleutelbestand</translation>
+        <source>Key passphrase</source>
+        <translation>Wachtwoord van sleutel</translation>
     </message>
     <message id="settings-accounts-netvfs-la-public_key_explanation">
-        <source>Add this line to ~/.ssh/authorized_keys on the server, or install it below with the account&apos;s password.</source>
-        <translation>Voeg deze regel toe aan ~/.ssh/authorized_keys op de server, of installeer hem hieronder met het wachtwoord van het account.</translation>
+        <source>Add this key to ~/.ssh/authorized_keys on the server, or install it below with your password.</source>
+        <translation>Voeg deze sleutel toe aan ~/.ssh/authorized_keys op de server, of installeer hem hieronder met je wachtwoord.</translation>
     </message>
     <message id="settings-accounts-netvfs-he-install_key">
         <source>Install on server</source>
-        <translation>Installeren op server</translation>
+        <translation>Op server installeren</translation>
     </message>
     <message id="settings-accounts-netvfs-la-install_password">
         <source>Server password</source>
         <translation>Serverwachtwoord</translation>
     </message>
     <message id="settings-accounts-netvfs-la-install_password_description">
-        <source>Used once to install the key, not stored</source>
-        <translation>Eenmalig gebruikt om de sleutel te installeren, niet opgeslagen</translation>
+        <source>Used only once and not saved</source>
+        <translation>Wordt maar één keer gebruikt en niet opgeslagen</translation>
     </message>
     <message id="settings-accounts-netvfs-bt-install_key">
-        <source>Install on server using password</source>
-        <translation>Installeren op server met wachtwoord</translation>
+        <source>Install key</source>
+        <translation>Sleutel installeren</translation>
     </message>
     <message id="settings-accounts-netvfs-la-installing_key">
-        <source>Installing the key</source>
-        <translation>Sleutel wordt geïnstalleerd</translation>
+        <source>Installing key...</source>
+        <translation>Sleutel wordt geïnstalleerd…</translation>
     </message>
     <message id="settings-accounts-netvfs-la-key_installed">
-        <source>The key was added to ~/.ssh/authorized_keys on the server.</source>
-        <translation>De sleutel is toegevoegd aan ~/.ssh/authorized_keys op de server.</translation>
+        <source>Key installed on the server</source>
+        <translation>Sleutel geïnstalleerd op de server</translation>
     </message>
     <message id="settings-accounts-netvfs-la-server">
-        <source>Server</source>
-        <translation>Server</translation>
+        <source>Server address</source>
+        <translation>Serveradres</translation>
     </message>
     <message id="settings-accounts-netvfs-ph-server">
         <source>Server name or IP address</source>
@@ -444,15 +440,15 @@
         <translation>Share</translation>
     </message>
     <message id="settings-accounts-netvfs-ph-share">
-        <source>Name of the shared folder on the server</source>
-        <translation>Naam van de gedeelde map op de server</translation>
+        <source>Shared folder name</source>
+        <translation>Naam van gedeelde map</translation>
     </message>
     <message id="settings-accounts-netvfs-la-share_optional">
-        <source>Leave empty to see all shares of the server. Backups need a share.</source>
-        <translation>Laat leeg om alle shares van de server te zien. Back-ups hebben een share nodig.</translation>
+        <source>Leave empty to show all shares. Required for backup.</source>
+        <translation>Laat leeg om alle shares te tonen. Vereist voor back-ups.</translation>
     </message>
     <message id="settings-accounts-netvfs-la-user">
-        <source>User name</source>
+        <source>Username</source>
         <translation>Gebruikersnaam</translation>
     </message>
     <message id="settings-accounts-netvfs-la-domain">
@@ -460,48 +456,48 @@
         <translation>Domein of werkgroep (optioneel)</translation>
     </message>
     <message id="settings-accounts-netvfs-la-folder_in_share">
-        <source>Inside the share.</source>
-        <translation>Binnen de share.</translation>
+        <source>Folder inside the share</source>
+        <translation>Map in de share</translation>
     </message>
     <message id="settings-accounts-netvfs-la-folder_in_home">
-        <source>Relative to the home folder, or starting with / for an absolute path.</source>
-        <translation>Ten opzichte van de thuismap, of beginnend met / voor een absoluut pad.</translation>
+        <source>Folder inside your home folder, or a full path starting with /</source>
+        <translation>Map in je thuismap, of een volledig pad dat met / begint</translation>
     </message>
     <message id="settings-accounts-netvfs-la-folder_in_base">
-        <source>Relative to the server path.</source>
-        <translation>Ten opzichte van het pad op de server.</translation>
+        <source>Folder inside the WebDAV path</source>
+        <translation>Map in het WebDAV-pad</translation>
     </message>
     <message id="settings-accounts-netvfs-la-base_path">
-        <source>Path on the server</source>
-        <translation>Pad op de server</translation>
+        <source>WebDAV path (optional)</source>
+        <translation>WebDAV-pad (optioneel)</translation>
     </message>
     <message id="settings-accounts-netvfs-la-base_path_description">
-        <source>The WebDAV folder, for example /remote.php/dav/files/&lt;user&gt;/ on Nextcloud. Leave empty for the server&apos;s root.</source>
-        <translation>De WebDAV-map, bijvoorbeeld /remote.php/dav/files/&lt;gebruiker&gt;/ bij Nextcloud. Laat leeg voor de hoofdmap van de server.</translation>
+        <source>On Nextcloud: /remote.php/dav/files/&lt;username&gt;/</source>
+        <translation>Bij Nextcloud: /remote.php/dav/files/&lt;gebruikersnaam&gt;/</translation>
     </message>
     <message id="settings-accounts-netvfs-la-webdav_password_hint">
-        <source>Ask the server&apos;s administrator for an account. If the server uses two-step verification, create an app password for this device.</source>
-        <translation>Vraag de beheerder van de server om een account. Gebruikt de server verificatie in twee stappen, maak dan een app-wachtwoord voor dit apparaat.</translation>
+        <source>If the server uses two-step verification, create an app password for this device.</source>
+        <translation>Als de server verificatie in twee stappen gebruikt, maak dan een appwachtwoord aan voor dit apparaat.</translation>
     </message>
     <message id="settings-accounts-netvfs-me-password">
         <source>Password</source>
         <translation>Wachtwoord</translation>
     </message>
     <message id="settings-accounts-netvfs-me-key_generate">
-        <source>SSH key: generate a new key</source>
-        <translation>SSH-sleutel: nieuwe sleutel maken</translation>
+        <source>New SSH key</source>
+        <translation>Nieuwe SSH-sleutel</translation>
     </message>
     <message id="settings-accounts-netvfs-me-key_import">
-        <source>SSH key: import a key file</source>
-        <translation>SSH-sleutel: sleutelbestand importeren</translation>
+        <source>SSH key from file</source>
+        <translation>SSH-sleutel uit bestand</translation>
     </message>
     <message id="settings-accounts-netvfs-la-password_warning">
-        <source>Use a password that you use nowhere else. A server you connect to could try to guess it.</source>
-        <translation>Gebruik een wachtwoord dat je nergens anders gebruikt. Een server waarmee je verbindt, kan proberen het te raden.</translation>
+        <source>Use a password you do not use anywhere else.</source>
+        <translation>Gebruik een wachtwoord dat je nergens anders gebruikt.</translation>
     </message>
     <message id="settings-accounts-netvfs-la-key_mode_hint">
-        <source>After checking the server&apos;s identity you can copy the public key, or install it on the server with your password.</source>
-        <translation>Nadat de identiteit van de server is gecontroleerd, kun je de openbare sleutel kopiëren of hem met je wachtwoord op de server installeren.</translation>
+        <source>After connecting, you can copy the public key or install it on the server with your password.</source>
+        <translation>Nadat je verbinding hebt gemaakt, kun je de publieke sleutel kopiëren of met je wachtwoord op de server installeren.</translation>
     </message>
     <message id="settings-accounts-netvfs-la-security_profile">
         <source>Connection security</source>
@@ -512,268 +508,268 @@
         <translation>Ondertekend en versleuteld (SMB 3)</translation>
     </message>
     <message id="settings-accounts-netvfs-me-profile_signed">
-        <source>Signed, encrypted when the server offers it (SMB 3)</source>
-        <translation>Ondertekend, versleuteld als de server het aanbiedt (SMB 3)</translation>
+        <source>Signed, encrypted if supported (SMB 3)</source>
+        <translation>Ondertekend, versleuteld indien ondersteund (SMB 3)</translation>
     </message>
     <message id="settings-accounts-netvfs-me-profile_guest">
-        <source>Guest, without signing in</source>
-        <translation>Gast, zonder aanmelden</translation>
+        <source>Guest (no password)</source>
+        <translation>Gast (geen wachtwoord)</translation>
     </message>
     <message id="settings-accounts-netvfs-la-show_admin_shares">
         <source>Show administrative shares</source>
         <translation>Administratieve shares tonen</translation>
     </message>
     <message id="settings-accounts-netvfs-la-show_admin_shares_description">
-        <source>Shares whose name ends in $, such as C$.</source>
-        <translation>Shares waarvan de naam eindigt op $, zoals C$.</translation>
+        <source>Shares ending in $, such as C$</source>
+        <translation>Shares die eindigen op $, zoals C$</translation>
     </message>
     <message id="settings-accounts-netvfs-la-allow_insecure">
-        <source>Allow an insecure connection</source>
-        <translation>Onveilige verbinding toestaan</translation>
+        <source>Allow insecure connection</source>
+        <translation>Onbeveiligde verbinding toestaan</translation>
     </message>
     <message id="settings-accounts-netvfs-la-allow_insecure_smb">
-        <source>Guest connections are neither signed nor encrypted: others on the network can read or change files. Never used for backups.</source>
-        <translation>Gastverbindingen zijn niet ondertekend en niet versleuteld: anderen op het netwerk kunnen bestanden lezen of wijzigen. Nooit gebruikt voor back-ups.</translation>
+        <source>Others on the network may be able to read or change your files. Not available for backup.</source>
+        <translation>Anderen op het netwerk kunnen je bestanden mogelijk lezen of wijzigen. Niet beschikbaar voor back-ups.</translation>
     </message>
     <message id="settings-accounts-netvfs-la-files_root_smb">
-        <source>Inside the share, or /share/folder when no share is set.</source>
-        <translation>Binnen de share, of /share/map als er geen share is ingesteld.</translation>
+        <source>Folder inside the share, or /share/folder if no share is set</source>
+        <translation>Map in de share, of /share/map als er geen share is ingesteld</translation>
     </message>
     <message id="settings-accounts-netvfs-la-files_root_home">
-        <source>Leave empty for the home folder.</source>
-        <translation>Laat leeg voor de thuismap.</translation>
+        <source>Leave empty to use the home folder</source>
+        <translation>Laat leeg om de thuismap te gebruiken</translation>
     </message>
     <message id="settings-accounts-netvfs-ph-files_root_home">
         <source>Home folder</source>
         <translation>Thuismap</translation>
     </message>
     <message id="settings-accounts-netvfs-ph-files_root_share">
-        <source>Top of the share</source>
+        <source>Top level of the share</source>
         <translation>Bovenste niveau van de share</translation>
     </message>
     <message id="settings-accounts-netvfs-la-guest_hint">
-        <source>Guests can only use shares that the server opens to everyone.</source>
-        <translation>Gasten kunnen alleen shares gebruiken die de server voor iedereen openstelt.</translation>
+        <source>Guests can only access public shares.</source>
+        <translation>Gasten hebben alleen toegang tot openbare shares.</translation>
     </message>
     <message id="settings-accounts-netvfs-la-security_profile_description">
-        <source>Change this only if the server cannot do better.</source>
-        <translation>Wijzig dit alleen als de server niets beters kan.</translation>
+        <source>Change only if the server does not support stronger security</source>
+        <translation>Wijzig dit alleen als de server geen sterkere beveiliging ondersteunt</translation>
     </message>
     <message id="settings-accounts-netvfs-la-error_browse_permission">
-        <source>The server does not allow reading the start folder.</source>
-        <translation>De server staat lezen van de startmap niet toe.</translation>
+        <source>No permission to access the start folder</source>
+        <translation>Geen machtiging voor toegang tot de startmap</translation>
     </message>
     <message id="settings-accounts-netvfs-la-error_browse_not_found">
-        <source>The start folder was not found on the server.</source>
-        <translation>De startmap is niet gevonden op de server.</translation>
+        <source>Start folder not found</source>
+        <translation>Startmap niet gevonden</translation>
     </message>
     <message id="settings-accounts-netvfs-la-error_browse_not_a_folder">
-        <source>The start folder on the server is not a folder.</source>
-        <translation>De startmap op de server is geen map.</translation>
+        <source>Start folder is a file, not a folder</source>
+        <translation>Startmap is een bestand, geen map</translation>
     </message>
     <message id="settings-accounts-netvfs-la-error_service_policy_backup">
-        <source>These settings cannot be used for backups. Backups need an encrypted and signed connection, a share and a sign-in that works without you.</source>
-        <translation>Deze instellingen kunnen niet worden gebruikt voor back-ups. Back-ups hebben een versleutelde en ondertekende verbinding nodig, een share en een aanmelding die zonder jou werkt.</translation>
+        <source>Backup requires an encrypted connection, a share and a saved password or key.</source>
+        <translation>Back-ups vereisen een versleutelde verbinding, een share en een opgeslagen wachtwoord of sleutel.</translation>
     </message>
     <message id="settings-accounts-netvfs-la-error_stored_secret">
-        <source>The sign-in details stored for this account could not be read. Update them.</source>
-        <translation>Kan de aanmeldgegevens die voor dit account zijn opgeslagen niet lezen. Werk ze bij.</translation>
+        <source>Could not read the saved credentials. Update sign-in credentials.</source>
+        <translation>Kon de opgeslagen aanmeldgegevens niet lezen. Werk je aanmeldgegevens bij.</translation>
     </message>
     <message id="settings-accounts-netvfs-la-error_install_auth">
-        <source>The server did not accept the password, so the key could not be installed.</source>
-        <translation>De server heeft het wachtwoord niet geaccepteerd, dus kon de sleutel niet worden geïnstalleerd.</translation>
+        <source>Incorrect password. The key was not installed.</source>
+        <translation>Onjuist wachtwoord. De sleutel is niet geïnstalleerd.</translation>
     </message>
     <message id="settings-accounts-netvfs-la-error_key_unsupported">
-        <source>This key type is not supported. Use an Ed25519 or ECDSA key without a certificate, or generate a new key.</source>
-        <translation>Dit sleuteltype wordt niet ondersteund. Gebruik een Ed25519- of ECDSA-sleutel zonder certificaat, of maak een nieuwe sleutel.</translation>
+        <source>This key type is not supported. Use an Ed25519 or ECDSA key, or create a new one.</source>
+        <translation>Dit sleuteltype wordt niet ondersteund. Gebruik een Ed25519- of ECDSA-sleutel, of maak een nieuwe aan.</translation>
     </message>
     <message id="settings-accounts-netvfs-la-error_key_passphrase">
-        <source>The passphrase is not correct.</source>
-        <translation>De wachtwoordzin is niet juist.</translation>
+        <source>Incorrect passphrase</source>
+        <translation>Onjuist wachtwoord</translation>
     </message>
     <message id="settings-accounts-netvfs-la-error_key_file">
-        <source>The file could not be read as a private key.</source>
-        <translation>Het bestand kan niet als privésleutel worden gelezen.</translation>
+        <source>This file is not a valid private key</source>
+        <translation>Dit bestand is geen geldige privésleutel</translation>
     </message>
     <message id="settings-accounts-netvfs-la-error_canceled">
-        <source>The operation was canceled.</source>
-        <translation>De bewerking is geannuleerd.</translation>
+        <source>Canceled</source>
+        <translation>Geannuleerd</translation>
     </message>
     <message id="settings-accounts-netvfs-la-error_unreachable">
-        <source>Cannot reach the server. Check the server name, the port and the network connection.</source>
-        <translation>Kan de server niet bereiken. Controleer de servernaam, de poort en de netwerkverbinding.</translation>
+        <source>Could not connect to server. Check the server address, port and network connection.</source>
+        <translation>Kon niet verbinden met server. Controleer het serveradres, de poort en de netwerkverbinding.</translation>
     </message>
     <message id="settings-accounts-netvfs-la-error_timeout">
-        <source>The server did not respond in time.</source>
-        <translation>De server reageerde niet op tijd.</translation>
+        <source>Server did not respond. Try again later.</source>
+        <translation>Server reageerde niet. Probeer het later opnieuw.</translation>
     </message>
     <message id="settings-accounts-netvfs-la-error_identity_unknown">
-        <source>The identity of the server has not been confirmed.</source>
-        <translation>De identiteit van de server is nog niet bevestigd.</translation>
+        <source>The server has not been verified</source>
+        <translation>De server is niet geverifieerd</translation>
     </message>
     <message id="settings-accounts-netvfs-la-error_identity_changed">
-        <source>The server presented a different identity than the one stored for this account. It may have been reinstalled, or someone may be intercepting the connection.</source>
-        <translation>De server toonde een andere identiteit dan de identiteit die voor dit account is opgeslagen. Misschien is de server opnieuw geïnstalleerd, of onderschept iemand mogelijk de verbinding.</translation>
+        <source>The server key or certificate has changed. If you did not change it, someone may be intercepting the connection.</source>
+        <translation>De sleutel of het certificaat van de server is gewijzigd. Als je niets hebt gewijzigd, onderschept iemand mogelijk de verbinding.</translation>
     </message>
     <message id="settings-accounts-netvfs-la-error_auth_failed">
-        <source>The server refused the sign-in. Check the user name and the sign-in details.</source>
-        <translation>De server heeft de aanmelding geweigerd. Controleer de gebruikersnaam en de aanmeldgegevens.</translation>
+        <source>Could not sign in. Check your username and password or key.</source>
+        <translation>Aanmelden mislukt. Controleer je gebruikersnaam en je wachtwoord of sleutel.</translation>
     </message>
     <message id="settings-accounts-netvfs-la-error_security_policy">
-        <source>The server does not meet the security requirements of this account, for example because it offers no modern encryption.</source>
-        <translation>De server voldoet niet aan de beveiligingseisen van dit account, bijvoorbeeld omdat hij geen moderne versleuteling biedt.</translation>
+        <source>The server does not support a secure enough connection</source>
+        <translation>De server ondersteunt geen verbinding die veilig genoeg is</translation>
     </message>
     <message id="settings-accounts-netvfs-la-error_permission">
-        <source>The server does not allow writing to the backups folder.</source>
-        <translation>De server staat schrijven naar de back-upmap niet toe.</translation>
+        <source>No permission to save to the backup folder</source>
+        <translation>Geen machtiging om op te slaan in de back-upmap</translation>
     </message>
     <message id="settings-accounts-netvfs-la-error_not_found">
-        <source>Not found on the server. Check the share name and the backups folder.</source>
-        <translation>Niet gevonden op de server. Controleer de naam van de share en de back-upmap.</translation>
+        <source>Share or backup folder not found</source>
+        <translation>Share of back-upmap niet gevonden</translation>
     </message>
     <message id="settings-accounts-netvfs-la-error_exists">
-        <source>Something that is not a folder already exists in place of the backups folder.</source>
-        <translation>Op de plek van de back-upmap staat al iets dat geen map is.</translation>
+        <source>A file with the same name as the backup folder already exists</source>
+        <translation>Er bestaat al een bestand met dezelfde naam als de back-upmap</translation>
     </message>
     <message id="settings-accounts-netvfs-la-error_no_space">
-        <source>There is not enough free space on the server.</source>
-        <translation>Er is niet genoeg vrije ruimte op de server.</translation>
+        <source>Not enough space on the server</source>
+        <translation>Onvoldoende ruimte op de server</translation>
     </message>
     <message id="settings-accounts-netvfs-la-error_unsupported">
-        <source>The server does not support a feature that backups need.</source>
-        <translation>De server ondersteunt een functie niet die back-ups nodig hebben.</translation>
+        <source>This server does not support backup</source>
+        <translation>Deze server ondersteunt geen back-ups</translation>
     </message>
     <message id="settings-accounts-netvfs-la-error_protocol">
-        <source>The server reported an error.</source>
-        <translation>De server heeft een fout gemeld.</translation>
+        <source>Server error</source>
+        <translation>Serverfout</translation>
     </message>
     <message id="settings-accounts-netvfs-la-error_connection_lost">
-        <source>The connection to the server was lost.</source>
-        <translation>De verbinding met de server is verbroken.</translation>
+        <source>Connection lost</source>
+        <translation>Verbinding verbroken</translation>
     </message>
     <message id="settings-accounts-netvfs-la-error_not_a_directory">
-        <source>A part of the folder path on the server is not a folder.</source>
-        <translation>Een deel van het mappad op de server is geen map.</translation>
+        <source>Part of the folder path is a file, not a folder</source>
+        <translation>Een deel van het mappad is een bestand, geen map</translation>
     </message>
     <message id="settings-accounts-netvfs-la-error_is_a_directory">
-        <source>A folder on the server is in the way of a file.</source>
-        <translation>Een map op de server zit een bestand in de weg.</translation>
+        <source>A folder with the same name already exists</source>
+        <translation>Er bestaat al een map met deze naam</translation>
     </message>
     <message id="settings-accounts-netvfs-la-error_directory_not_empty">
-        <source>The folder on the server is not empty.</source>
-        <translation>De map op de server is niet leeg.</translation>
+        <source>Folder is not empty</source>
+        <translation>Map is niet leeg</translation>
     </message>
     <message id="settings-accounts-netvfs-la-error_invalid_name">
-        <source>The server does not accept this name.</source>
-        <translation>De server accepteert deze naam niet.</translation>
+        <source>The server does not allow this name</source>
+        <translation>De server staat deze naam niet toe</translation>
     </message>
     <message id="settings-accounts-netvfs-la-error_read_only">
-        <source>The storage on the server is read-only.</source>
-        <translation>De opslag op de server is alleen-lezen.</translation>
+        <source>Server storage is read-only</source>
+        <translation>De serveropslag is alleen-lezen</translation>
     </message>
     <message id="settings-accounts-netvfs-la-error_locked">
-        <source>The file is in use on the server.</source>
-        <translation>Het bestand is in gebruik op de server.</translation>
+        <source>File is in use</source>
+        <translation>Bestand is in gebruik</translation>
     </message>
     <message id="settings-accounts-netvfs-la-error_too_many_connections">
-        <source>The server does not accept more connections right now.</source>
-        <translation>De server accepteert op dit moment geen verbindingen meer.</translation>
+        <source>Too many connections to the server. Try again later.</source>
+        <translation>Te veel verbindingen met de server. Probeer het later opnieuw.</translation>
     </message>
     <message id="settings-accounts-netvfs-la-error_rate_limited">
-        <source>The server asks to wait before trying again.</source>
-        <translation>De server vraagt om even te wachten voordat je het opnieuw probeert.</translation>
+        <source>Too many attempts. Try again later.</source>
+        <translation>Te veel pogingen. Probeer het later opnieuw.</translation>
     </message>
     <message id="settings-accounts-netvfs-la-error_internal">
-        <source>Something went wrong on this device.</source>
-        <translation>Er is iets misgegaan op dit apparaat.</translation>
+        <source>An error has occurred</source>
+        <translation>Er is een fout opgetreden</translation>
     </message>
     <message id="settings-accounts-netvfs-la-error_backend_missing">
-        <source>Support for this kind of server is not installed on this device.</source>
-        <translation>Ondersteuning voor dit soort server is niet geïnstalleerd op dit apparaat.</translation>
+        <source>Support for this server type is not installed</source>
+        <translation>Ondersteuning voor dit servertype is niet geïnstalleerd</translation>
     </message>
     <message id="settings-accounts-netvfs-la-error_key_too_costly">
-        <source>Opening this key would take too long on this device. Protect it with fewer rounds, or generate a new key.</source>
-        <translation>Het openen van deze sleutel zou op dit apparaat te lang duren. Beveilig hem met minder rondes, of maak een nieuwe sleutel.</translation>
+        <source>This key takes too long to unlock on this device. Create a new key.</source>
+        <translation>Het ontgrendelen van deze sleutel duurt te lang op dit apparaat. Maak een nieuwe sleutel aan.</translation>
     </message>
     <message id="settings-accounts-netvfs-la-host_empty">
-        <source>Enter the server name or IP address.</source>
-        <translation>Voer de servernaam of het IP-adres in.</translation>
+        <source>Server address is required</source>
+        <translation>Serveradres is vereist</translation>
     </message>
     <message id="settings-accounts-netvfs-la-host_url">
-        <source>Enter only the server name, without a prefix such as sftp:// or smb://.</source>
-        <translation>Voer alleen de servernaam in, zonder voorvoegsel zoals sftp:// of smb://.</translation>
+        <source>Enter the address without sftp:// or smb://</source>
+        <translation>Voer het adres in zonder sftp:// of smb://</translation>
     </message>
     <message id="settings-accounts-netvfs-la-host_user">
-        <source>Enter the user name in its own field.</source>
-        <translation>Voer de gebruikersnaam in een eigen veld in.</translation>
+        <source>Enter the username in its own field</source>
+        <translation>Voer de gebruikersnaam in het veld ‘Gebruikersnaam’ in</translation>
     </message>
     <message id="settings-accounts-netvfs-la-host_invalid">
-        <source>This is not a valid server name or IP address.</source>
-        <translation>Dit is geen geldige servernaam of geldig IP-adres.</translation>
+        <source>Server address is not valid</source>
+        <translation>Serveradres is ongeldig</translation>
     </message>
     <message id="settings-accounts-netvfs-la-port_invalid">
-        <source>The port must be a number from 1 to 65535.</source>
-        <translation>De poort moet een getal van 1 tot en met 65535 zijn.</translation>
+        <source>Port must be between 1 and 65535</source>
+        <translation>Poort moet tussen 1 en 65535 liggen</translation>
     </message>
     <message id="settings-accounts-netvfs-la-user_empty">
-        <source>Enter the user name.</source>
-        <translation>Voer de gebruikersnaam in.</translation>
+        <source>Username is required</source>
+        <translation>Gebruikersnaam is vereist</translation>
     </message>
     <message id="settings-accounts-netvfs-la-user_invalid">
-        <source>The user name contains characters that are not allowed.</source>
-        <translation>De gebruikersnaam bevat tekens die niet zijn toegestaan.</translation>
+        <source>Username contains invalid characters</source>
+        <translation>Gebruikersnaam bevat ongeldige tekens</translation>
     </message>
     <message id="settings-accounts-netvfs-la-share_empty">
-        <source>Enter the name of the share.</source>
-        <translation>Voer de naam van de share in.</translation>
+        <source>Share is required</source>
+        <translation>Share is vereist</translation>
     </message>
     <message id="settings-accounts-netvfs-la-share_path">
-        <source>Enter only the share name. Put folders inside the share into the backups folder.</source>
-        <translation>Voer alleen de naam van de share in. Zet mappen binnen de share in de back-upmap.</translation>
+        <source>Enter only the share name, without folders</source>
+        <translation>Voer alleen de sharenaam in, zonder mappen</translation>
     </message>
     <message id="settings-accounts-netvfs-la-share_invalid">
-        <source>This is not a valid share name.</source>
-        <translation>Dit is geen geldige naam voor een share.</translation>
+        <source>Share name is not valid</source>
+        <translation>Sharenaam is ongeldig</translation>
     </message>
     <message id="settings-accounts-netvfs-la-folder_empty">
-        <source>Enter the folder for backups.</source>
-        <translation>Voer de map voor back-ups in.</translation>
+        <source>Backup folder is required</source>
+        <translation>Back-upmap is vereist</translation>
     </message>
     <message id="settings-accounts-netvfs-la-folder_dots">
-        <source>Folder names &quot;.&quot; and &quot;..&quot; are not allowed.</source>
-        <translation>De mapnamen “.” en “..” zijn niet toegestaan.</translation>
+        <source>&quot;.&quot; and &quot;..&quot; cannot be used as folder names</source>
+        <translation>‘.’ en ‘..’ kunnen niet als mapnaam worden gebruikt</translation>
     </message>
     <message id="settings-accounts-netvfs-la-folder_windows">
-        <source>&quot;%1&quot; cannot be used as a folder name on an SMB server: names must not contain \ : * ? &quot; &lt; &gt; | or end in a space or a dot.</source>
-        <translation>“%1” kan niet worden gebruikt als mapnaam op een SMB-server: namen mogen geen \ : * ? &quot; &lt; &gt; | bevatten en niet eindigen op een spatie of een punt.</translation>
+        <source>&quot;%1&quot; is not a valid folder name. Names cannot contain \ : * ? &quot; &lt; &gt; | or end in a space or dot.</source>
+        <translation>‘%1’ is geen geldige mapnaam. Namen mogen geen \ : * ? &quot; &lt; &gt; | bevatten en niet eindigen op een spatie of punt.</translation>
     </message>
     <message id="settings-accounts-netvfs-la-attention_auth_failed">
-        <source>The server refused the stored password or key. Update the sign-in details to continue backing up.</source>
-        <translation>De server heeft het opgeslagen wachtwoord of de opgeslagen sleutel geweigerd. Werk de aanmeldgegevens bij om door te gaan met back-ups maken.</translation>
+        <source>Could not sign in. Update sign-in credentials to continue backing up.</source>
+        <translation>Aanmelden mislukt. Werk je aanmeldgegevens bij om verder te gaan met back-uppen.</translation>
     </message>
     <message id="settings-accounts-netvfs-la-attention_identity_changed">
-        <source>The server presented a different identity than the one stored for this account. Backups are stopped until you check and accept it.</source>
-        <translation>De server toonde een andere identiteit dan de identiteit die voor dit account is opgeslagen. Back-ups zijn gestopt totdat je die controleert en accepteert.</translation>
+        <source>The server key or certificate has changed. Backup is paused until you accept it.</source>
+        <translation>De sleutel of het certificaat van de server is gewijzigd. Back-uppen is gepauzeerd tot je de wijziging accepteert.</translation>
     </message>
     <message id="settings-accounts-netvfs-la-attention_credentials_missing">
-        <source>The sign-in details for this account are missing, for example after restoring the device. Enter them again to continue backing up.</source>
-        <translation>De aanmeldgegevens voor dit account ontbreken, bijvoorbeeld na het herstellen van het apparaat. Voer ze opnieuw in om door te gaan met back-ups maken.</translation>
+        <source>Sign-in credentials are missing. Sign in again to continue backing up.</source>
+        <translation>Aanmeldgegevens ontbreken. Meld je opnieuw aan om verder te gaan met back-uppen.</translation>
     </message>
     <message id="settings-accounts-netvfs-la-certificate_hint">
-        <source>To compare, run this command with the server&apos;s certificate: %1</source>
-        <translation>Voer ter vergelijking deze opdracht uit met het certificaat van de server: %1</translation>
+        <source>To see the fingerprint, run this on the server certificate: %1</source>
+        <translation>Voer dit uit op het servercertificaat om de vingerafdruk te zien: %1</translation>
     </message>
     <message id="settings-accounts-netvfs-la-host_key_hint">
-        <source>To compare, run this command on the server: %1</source>
-        <translation>Voer ter vergelijking deze opdracht uit op de server: %1</translation>
+        <source>To see the fingerprint, run this on the server: %1</source>
+        <translation>Voer dit uit op de server om de vingerafdruk te zien: %1</translation>
     </message>
     <message id="settings-accounts-netvfs-la-auth_key">
         <source>SSH key</source>
         <translation>SSH-sleutel</translation>
     </message>
     <message id="settings-accounts-netvfs-la-auth_interactive">
-        <source>Asked each time</source>
-        <translation>Elke keer gevraagd</translation>
+        <source>Ask every time</source>
+        <translation>Elke keer vragen</translation>
     </message>
     <message id="settings-accounts-netvfs-la-auth_password">
         <source>Password</source>
@@ -788,8 +784,8 @@
         <translation>Nee</translation>
     </message>
     <message id="settings-accounts-netvfs-la-consent_missing">
-        <source>Confirm that you accept the risk to continue.</source>
-        <translation>Bevestig dat je het risico accepteert om door te gaan.</translation>
+        <source>Accept the risk to continue</source>
+        <translation>Accepteer het risico om verder te gaan</translation>
     </message>
 </context>
 </TS>

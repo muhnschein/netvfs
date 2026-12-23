@@ -284,20 +284,20 @@ QString InputRules::hostProblem(const QString &host) const
 {
     const QString value = host.trimmed();
     if (value.isEmpty()) {
-        //% "Enter the server name or IP address."
+        //% "Server address is required"
         return qtTrId("settings-accounts-netvfs-la-host_empty");
     }
     if (value.contains(QLatin1String("://"))) {
-        //% "Enter only the server name, without a prefix such as sftp:// or smb://."
+        //% "Enter the address without sftp:// or smb://"
         return qtTrId("settings-accounts-netvfs-la-host_url");
     }
     if (value.contains(QLatin1Char('@'))) {
-        //% "Enter the user name in its own field."
+        //% "Enter the username in its own field"
         return qtTrId("settings-accounts-netvfs-la-host_user");
     }
     if (const QString bare = stripBrackets(value); isIpv6Literal(bare) || isHostName(bare))
         return QString();
-    //% "This is not a valid server name or IP address."
+    //% "Server address is not valid"
     return qtTrId("settings-accounts-netvfs-la-host_invalid");
 }
 
@@ -305,7 +305,7 @@ QString InputRules::portProblem(const QString &port) const
 {
     if (port.trimmed().isEmpty() || parsePort(port) > 0)
         return QString();
-    //% "The port must be a number from 1 to 65535."
+    //% "Port must be between 1 and 65535"
     return qtTrId("settings-accounts-netvfs-la-port_invalid");
 }
 
@@ -327,11 +327,11 @@ QString InputRules::userNameProblem(const QString &userName) const
 {
     const QString value = userName.trimmed();
     if (value.isEmpty()) {
-        //% "Enter the user name."
+        //% "Username is required"
         return qtTrId("settings-accounts-netvfs-la-user_empty");
     }
     if (hasControlCharacter(value)) {
-        //% "The user name contains characters that are not allowed."
+        //% "Username contains invalid characters"
         return qtTrId("settings-accounts-netvfs-la-user_invalid");
     }
     return QString();
@@ -341,15 +341,15 @@ QString InputRules::shareProblem(const QString &share) const
 {
     const QString value = share.trimmed();
     if (value.isEmpty()) {
-        //% "Enter the name of the share."
+        //% "Share is required"
         return qtTrId("settings-accounts-netvfs-la-share_empty");
     }
     if (value.contains(QLatin1Char('/')) || value.contains(QLatin1Char('\\'))) {
-        //% "Enter only the share name. Put folders inside the share into the backups folder."
+        //% "Enter only the share name, without folders"
         return qtTrId("settings-accounts-netvfs-la-share_path");
     }
     if (value.size() > MaxShareLength || !Paths::windowsComponentProblem(value).isEmpty()) {
-        //% "This is not a valid share name."
+        //% "Share name is not valid"
         return qtTrId("settings-accounts-netvfs-la-share_invalid");
     }
     return QString();
@@ -359,18 +359,18 @@ QString InputRules::backupsPathProblem(const QString &provider, const QString &p
 {
     QString normalized;
     if (path.trimmed().isEmpty()) {
-        //% "Enter the folder for backups."
+        //% "Backup folder is required"
         return qtTrId("settings-accounts-netvfs-la-folder_empty");
     }
     if (!Paths::normalize(path.trimmed(), &normalized).ok()) {
-        //% "Folder names \".\" and \"..\" are not allowed."
+        //% "\".\" and \"..\" cannot be used as folder names"
         return qtTrId("settings-accounts-netvfs-la-folder_dots");
     }
     if (provider != QLatin1String(ProviderSmb))
         return QString();
     for (const QString &component : Paths::components(normalized)) {
         if (!Paths::windowsComponentProblem(component).isEmpty()) {
-            //% "\"%1\" cannot be used as a folder name on an SMB server: names must not contain \\ : * ? \" < > | or end in a space or a dot."
+            //% "\"%1\" is not a valid folder name. Names cannot contain \\ : * ? \" < > | or end in a space or dot."
             return qtTrId("settings-accounts-netvfs-la-folder_windows").arg(component);
         }
     }
@@ -536,16 +536,16 @@ QString Helpers::attentionText(const QString &state) const
 {
     switch (attentionFromString(state)) {
     case Attention::AuthFailed:
-        //% "The server refused the stored password or key. Update the sign-in details to continue backing up."
+        //% "Could not sign in. Update sign-in credentials to continue backing up."
         return qtTrId("settings-accounts-netvfs-la-attention_auth_failed");
     case Attention::ServerIdentityChanged:
-        //% "The server presented a different identity than the one stored for this account. Backups are stopped until you check and accept it."
+        //% "The server key or certificate has changed. Backup is paused until you accept it."
         return qtTrId("settings-accounts-netvfs-la-attention_identity_changed");
     case Attention::None:
         break;
     }
     if (state == QLatin1String(StateCredentialsMissing)) {
-        //% "The sign-in details for this account are missing, for example after restoring the device. Enter them again to continue backing up."
+        //% "Sign-in credentials are missing. Sign in again to continue backing up."
         return qtTrId("settings-accounts-netvfs-la-attention_credentials_missing");
     }
     return QString();
@@ -572,7 +572,7 @@ QString Helpers::hostKeyHint(const QString &algorithm) const
         const QString command = QStringLiteral(
             "openssl x509 -in cert.pem -pubkey -noout | openssl pkey -pubin -outform der"
             " | openssl dgst -sha256 -binary | base64");
-        //% "To compare, run this command with the server's certificate: %1"
+        //% "To see the fingerprint, run this on the server certificate: %1"
         return qtTrId("settings-accounts-netvfs-la-certificate_hint").arg(command);
     }
     QString keyType = QStringLiteral("ed25519");
@@ -581,7 +581,7 @@ QString Helpers::hostKeyHint(const QString &algorithm) const
     else if (algorithm == QLatin1String("ssh-rsa") || algorithm.startsWith(QLatin1String("rsa-")))
         keyType = QStringLiteral("rsa");
     const QString command = QStringLiteral("ssh-keygen -lf /etc/ssh/ssh_host_%1_key.pub").arg(keyType);
-    //% "To compare, run this command on the server: %1"
+    //% "To see the fingerprint, run this on the server: %1"
     return qtTrId("settings-accounts-netvfs-la-host_key_hint").arg(command);
 }
 
@@ -592,7 +592,7 @@ QString Helpers::authModeText(const QString &authMode) const
         return qtTrId("settings-accounts-netvfs-la-auth_key");
     }
     if (authMode == QLatin1String(AuthInteractive)) {
-        //% "Asked each time"
+        //% "Ask every time"
         return qtTrId("settings-accounts-netvfs-la-auth_interactive");
     }
     //% "Password"

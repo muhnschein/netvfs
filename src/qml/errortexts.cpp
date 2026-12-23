@@ -10,13 +10,13 @@ QString browseText(Error error)
 {
     switch (error) {
     case Error::PermissionDenied:
-        //% "The server does not allow reading the start folder."
+        //% "No permission to access the start folder"
         return qtTrId("settings-accounts-netvfs-la-error_browse_permission");
     case Error::NotFound:
-        //% "The start folder was not found on the server."
+        //% "Start folder not found"
         return qtTrId("settings-accounts-netvfs-la-error_browse_not_found");
     case Error::NotADirectory:
-        //% "The start folder on the server is not a folder."
+        //% "Start folder is a file, not a folder"
         return qtTrId("settings-accounts-netvfs-la-error_browse_not_a_folder");
     default:
         return QString();
@@ -28,27 +28,27 @@ QString activityText(Error error, Activity activity)
     if (activity == Activity::Browse)
         return browseText(error);
     if (activity == Activity::ServicePolicy && error == Error::SecurityPolicy) {
-        //% "These settings cannot be used for backups. Backups need an encrypted and signed connection, a share and a sign-in that works without you."
+        //% "Backup requires an encrypted connection, a share and a saved password or key."
         return qtTrId("settings-accounts-netvfs-la-error_service_policy_backup");
     }
     if (activity == Activity::StoredSecret && error == Error::AuthFailed) {
-        //% "The sign-in details stored for this account could not be read. Update them."
+        //% "Could not read the saved credentials. Update sign-in credentials."
         return qtTrId("settings-accounts-netvfs-la-error_stored_secret");
     }
     if (activity == Activity::InstallKey && error == Error::AuthFailed) {
-        //% "The server did not accept the password, so the key could not be installed."
+        //% "Incorrect password. The key was not installed."
         return qtTrId("settings-accounts-netvfs-la-error_install_auth");
     }
     if (activity == Activity::KeyFile && error == Error::Unsupported) {
-        //% "This key type is not supported. Use an Ed25519 or ECDSA key without a certificate, or generate a new key."
+        //% "This key type is not supported. Use an Ed25519 or ECDSA key, or create a new one."
         return qtTrId("settings-accounts-netvfs-la-error_key_unsupported");
     }
     if (activity == Activity::KeyFile && error == Error::AuthFailed) {
-        //% "The passphrase is not correct."
+        //% "Incorrect passphrase"
         return qtTrId("settings-accounts-netvfs-la-error_key_passphrase");
     }
     if (activity == Activity::KeyFile) {
-        //% "The file could not be read as a private key."
+        //% "This file is not a valid private key"
         return qtTrId("settings-accounts-netvfs-la-error_key_file");
     }
     return QString();
@@ -60,75 +60,75 @@ QString genericText(Error error)
     case Error::None:
         return QString();
     case Error::Canceled:
-        //% "The operation was canceled."
+        //% "Canceled"
         return qtTrId("settings-accounts-netvfs-la-error_canceled");
     case Error::NetworkUnreachable:
-        //% "Cannot reach the server. Check the server name, the port and the network connection."
+        //% "Could not connect to server. Check the server address, port and network connection."
         return qtTrId("settings-accounts-netvfs-la-error_unreachable");
     case Error::Timeout:
-        //% "The server did not respond in time."
+        //% "Server did not respond. Try again later."
         return qtTrId("settings-accounts-netvfs-la-error_timeout");
     case Error::ServerIdentityUnknown:
-        //% "The identity of the server has not been confirmed."
+        //% "The server has not been verified"
         return qtTrId("settings-accounts-netvfs-la-error_identity_unknown");
     case Error::ServerIdentityChanged:
-        //% "The server presented a different identity than the one stored for this account. It may have been reinstalled, or someone may be intercepting the connection."
+        //% "The server key or certificate has changed. If you did not change it, someone may be intercepting the connection."
         return qtTrId("settings-accounts-netvfs-la-error_identity_changed");
     case Error::AuthFailed:
-        //% "The server refused the sign-in. Check the user name and the sign-in details."
+        //% "Could not sign in. Check your username and password or key."
         return qtTrId("settings-accounts-netvfs-la-error_auth_failed");
     case Error::SecurityPolicy:
-        //% "The server does not meet the security requirements of this account, for example because it offers no modern encryption."
+        //% "The server does not support a secure enough connection"
         return qtTrId("settings-accounts-netvfs-la-error_security_policy");
     case Error::PermissionDenied:
-        //% "The server does not allow writing to the backups folder."
+        //% "No permission to save to the backup folder"
         return qtTrId("settings-accounts-netvfs-la-error_permission");
     case Error::NotFound:
-        //% "Not found on the server. Check the share name and the backups folder."
+        //% "Share or backup folder not found"
         return qtTrId("settings-accounts-netvfs-la-error_not_found");
     case Error::AlreadyExists:
-        //% "Something that is not a folder already exists in place of the backups folder."
+        //% "A file with the same name as the backup folder already exists"
         return qtTrId("settings-accounts-netvfs-la-error_exists");
     case Error::NoSpace:
-        //% "There is not enough free space on the server."
+        //% "Not enough space on the server"
         return qtTrId("settings-accounts-netvfs-la-error_no_space");
     case Error::Unsupported:
-        //% "The server does not support a feature that backups need."
+        //% "This server does not support backup"
         return qtTrId("settings-accounts-netvfs-la-error_unsupported");
     case Error::ProtocolError:
-        //% "The server reported an error."
+        //% "Server error"
         return qtTrId("settings-accounts-netvfs-la-error_protocol");
     case Error::ConnectionLost:
-        //% "The connection to the server was lost."
+        //% "Connection lost"
         return qtTrId("settings-accounts-netvfs-la-error_connection_lost");
     case Error::NotADirectory:
-        //% "A part of the folder path on the server is not a folder."
+        //% "Part of the folder path is a file, not a folder"
         return qtTrId("settings-accounts-netvfs-la-error_not_a_directory");
     case Error::IsADirectory:
-        //% "A folder on the server is in the way of a file."
+        //% "A folder with the same name already exists"
         return qtTrId("settings-accounts-netvfs-la-error_is_a_directory");
     case Error::DirectoryNotEmpty:
-        //% "The folder on the server is not empty."
+        //% "Folder is not empty"
         return qtTrId("settings-accounts-netvfs-la-error_directory_not_empty");
     case Error::InvalidName:
-        //% "The server does not accept this name."
+        //% "The server does not allow this name"
         return qtTrId("settings-accounts-netvfs-la-error_invalid_name");
     case Error::ReadOnlyFilesystem:
-        //% "The storage on the server is read-only."
+        //% "Server storage is read-only"
         return qtTrId("settings-accounts-netvfs-la-error_read_only");
     case Error::Locked:
-        //% "The file is in use on the server."
+        //% "File is in use"
         return qtTrId("settings-accounts-netvfs-la-error_locked");
     case Error::TooManyConnections:
-        //% "The server does not accept more connections right now."
+        //% "Too many connections to the server. Try again later."
         return qtTrId("settings-accounts-netvfs-la-error_too_many_connections");
     case Error::RateLimited:
-        //% "The server asks to wait before trying again."
+        //% "Too many attempts. Try again later."
         return qtTrId("settings-accounts-netvfs-la-error_rate_limited");
     case Error::Internal:
         break;
     }
-    //% "Something went wrong on this device."
+    //% "An error has occurred"
     return qtTrId("settings-accounts-netvfs-la-error_internal");
 }
 }
@@ -143,13 +143,13 @@ QString userErrorText(Error error, Activity activity)
 
 QString backendMissingText()
 {
-    //% "Support for this kind of server is not installed on this device."
+    //% "Support for this server type is not installed"
     return qtTrId("settings-accounts-netvfs-la-error_backend_missing");
 }
 
 QString keyTooCostlyText()
 {
-    //% "Opening this key would take too long on this device. Protect it with fewer rounds, or generate a new key."
+    //% "This key takes too long to unlock on this device. Create a new key."
     return qtTrId("settings-accounts-netvfs-la-error_key_too_costly");
 }
 

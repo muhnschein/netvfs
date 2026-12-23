@@ -4,24 +4,24 @@
 <context>
     <name></name>
     <message id="settings-accounts-netvfs-la-access_asks_full">
-        <source>Asks for full access</source>
+        <source>Requests full access</source>
         <translation>Prosi o pełny dostęp</translation>
     </message>
     <message id="settings-accounts-netvfs-la-access_asks_read_add">
-        <source>Asks to read and add</source>
-        <translation>Prosi o odczyt i dodawanie</translation>
+        <source>Requests access to read and add</source>
+        <translation>Prosi o dostęp do odczytu i dodawania</translation>
     </message>
     <message id="settings-accounts-netvfs-la-access_asks_add">
-        <source>Asks to add only</source>
-        <translation>Prosi tylko o dodawanie</translation>
+        <source>Requests access to add only</source>
+        <translation>Prosi o dostęp tylko do dodawania</translation>
     </message>
     <message id="settings-accounts-netvfs-la-access_asks_read">
-        <source>Asks to read only</source>
-        <translation>Prosi tylko o odczyt</translation>
+        <source>Requests read-only access</source>
+        <translation>Prosi o dostęp tylko do odczytu</translation>
     </message>
     <message id="settings-accounts-netvfs-la-access_save_failed">
-        <source>Could not save the change. The choices shown are the ones in effect.</source>
-        <translation>Nie udało się zapisać zmiany. Obowiązują pokazane tu wybory.</translation>
+        <source>Could not save the change</source>
+        <translation>Nie można zapisać zmiany</translation>
     </message>
     <message id="settings-accounts-netvfs-he-access_accounts">
         <source>Accounts</source>
@@ -32,12 +32,12 @@
         <translation>Nowe konta</translation>
     </message>
     <message id="settings-accounts-netvfs-la-access_level">
-        <source>Level</source>
-        <translation>Poziom</translation>
+        <source>Access</source>
+        <translation>Dostęp</translation>
     </message>
     <message id="settings-accounts-netvfs-me-access_ask">
         <source>Ask me</source>
-        <translation>Pytaj mnie</translation>
+        <translation>Pytaj</translation>
     </message>
     <message id="settings-accounts-netvfs-me-access_full">
         <source>Full access</source>
@@ -69,7 +69,7 @@
     </message>
     <message id="settings-accounts-netvfs-la-sign_in_to_refresh">
         <source>Sign in to refresh credentials</source>
-        <translation>Zaloguj się, aby odświeżyć dane logowania</translation>
+        <translation>Zaloguj się, aby odświeżyć dane uwierzytelniania</translation>
     </message>
     <message id="settings-accounts-netvfs-la-sign_in_method">
         <source>Sign-in method</source>
@@ -84,8 +84,8 @@
         <translation>Usługi</translation>
     </message>
     <message id="settings-accounts-netvfs-la-no_service">
-        <source>Choose at least one use for this account.</source>
-        <translation>Wybierz co najmniej jedno zastosowanie tego konta.</translation>
+        <source>At least one service must be enabled</source>
+        <translation>Musi być włączona co najmniej jedna usługa</translation>
     </message>
     <message id="settings-accounts-netvfs-he-advanced">
         <source>Advanced</source>
@@ -96,68 +96,68 @@
         <translation>Zapisz</translation>
     </message>
     <message id="settings-accounts-netvfs-la-access_new_account">
-        <source>New account since you last chose</source>
-        <translation>Nowe konto od twojego ostatniego wyboru</translation>
+        <source>New account</source>
+        <translation>Nowe konto</translation>
     </message>
     <message id="settings-accounts-netvfs-la-access_new_accounts">
-        <source>New accounts since you last chose</source>
-        <translation>Nowe konta od twojego ostatniego wyboru</translation>
+        <source>New accounts</source>
+        <translation>Nowe konta</translation>
     </message>
     <message id="settings-accounts-netvfs-la-access_request">
-        <source>Choose what %1 may do on each account. It never sees passwords or keys. You can change this later in Settings › Accounts › Apps using network locations.</source>
-        <translation>Wybierz, co %1 może robić na każdym koncie. Aplikacja nigdy nie widzi haseł ani kluczy. Możesz to później zmienić w Ustawienia › Konta › Aplikacje korzystające z lokalizacji sieciowych.</translation>
+        <source>Choose what %1 can access. It cannot see your passwords or keys. You can change this later in Settings | Accounts | App access.</source>
+        <translation>Wybierz, do czego %1 ma mieć dostęp. Aplikacja nie widzi Twoich haseł ani kluczy. Możesz to później zmienić w menu Ustawienia | Konta | Dostęp aplikacji.</translation>
     </message>
     <message id="settings-accounts-netvfs-la-setup_busy">
-        <source>Another account change is still being saved. Try again in a moment.</source>
-        <translation>Inna zmiana konta jest jeszcze zapisywana. Spróbuj ponownie za chwilę.</translation>
+        <source>Another account is being saved. Please try again in a moment.</source>
+        <translation>Trwa zapisywanie innego konta. Spróbuj ponownie za chwilę.</translation>
     </message>
     <message id="settings-accounts-netvfs-la-setup_failed">
-        <source>The account could not be saved.</source>
-        <translation>Nie udało się zapisać konta.</translation>
+        <source>Could not save account</source>
+        <translation>Nie można zapisać konta</translation>
     </message>
     <message id="settings-accounts-netvfs-he-consent_page">
-        <source>Apps using network locations</source>
-        <translation>Aplikacje korzystające z lokalizacji sieciowych</translation>
+        <source>App access</source>
+        <translation>Dostęp aplikacji</translation>
     </message>
     <message id="settings-accounts-netvfs-la-access_explanation">
-        <source>Allowed apps work in the accounts whose file browsing is on. They never see passwords or keys.</source>
-        <translation>Dozwolone aplikacje działają na kontach z włączonym przeglądaniem plików. Nigdy nie widzą haseł ani kluczy.</translation>
+        <source>Allow apps to use accounts that have Files enabled. Apps cannot see your passwords or keys.</source>
+        <translation>Zezwól aplikacjom na korzystanie z kont z włączoną usługą „Pliki”. Aplikacje nie widzą Twoich haseł ani kluczy.</translation>
     </message>
     <message id="settings-accounts-netvfs-la-consent_none">
-        <source>No apps use network locations</source>
-        <translation>Żadne aplikacje nie korzystają z lokalizacji sieciowych</translation>
+        <source>No apps</source>
+        <translation>Brak aplikacji</translation>
     </message>
     <message id="settings-accounts-netvfs-la-identity_unexpected">
-        <source>The server&apos;s identity could not be checked.</source>
-        <translation>Nie udało się sprawdzić tożsamości serwera.</translation>
+        <source>Could not verify the server</source>
+        <translation>Nie można zweryfikować serwera</translation>
     </message>
     <message id="settings-accounts-netvfs-la-creating_account">
-        <source>Adding the account</source>
-        <translation>Dodawanie konta</translation>
+        <source>Creating account...</source>
+        <translation>Tworzenie konta…</translation>
     </message>
     <message id="settings-accounts-netvfs-he-setup_failed">
-        <source>The account could not be added</source>
-        <translation>Nie udało się dodać konta</translation>
+        <source>Could not add account</source>
+        <translation>Nie można dodać konta</translation>
     </message>
     <message id="settings-accounts-netvfs-he-verify_failed">
-        <source>Signing in failed</source>
-        <translation>Logowanie nie powiodło się</translation>
+        <source>Could not sign in</source>
+        <translation>Nie można się zalogować</translation>
     </message>
     <message id="settings-accounts-netvfs-he-identify_failed">
-        <source>Connecting failed</source>
-        <translation>Łączenie nie powiodło się</translation>
+        <source>Could not connect</source>
+        <translation>Nie udało się połączyć</translation>
     </message>
     <message id="settings-accounts-netvfs-la-verifying">
-        <source>Signing in and checking the backups folder</source>
-        <translation>Logowanie i sprawdzanie folderu kopii zapasowych</translation>
+        <source>Signing in...</source>
+        <translation>Logowanie…</translation>
     </message>
     <message id="settings-accounts-netvfs-la-verifying_files">
-        <source>Signing in and checking the start folder</source>
-        <translation>Logowanie i sprawdzanie folderu początkowego</translation>
+        <source>Signing in...</source>
+        <translation>Logowanie…</translation>
     </message>
     <message id="settings-accounts-netvfs-la-identifying">
-        <source>Contacting the server</source>
-        <translation>Łączenie z serwerem</translation>
+        <source>Connecting to server...</source>
+        <translation>Łączenie z serwerem…</translation>
     </message>
     <message id="settings-accounts-netvfs-bt-done">
         <source>Done</source>
@@ -165,7 +165,7 @@
     </message>
     <message id="settings-accounts-netvfs-he-account_added">
         <source>Account added</source>
-        <translation>Dodano konto</translation>
+        <translation>Konto zostało dodane</translation>
     </message>
     <message id="settings-accounts-netvfs-la-description">
         <source>Description</source>
@@ -176,48 +176,44 @@
         <translation>Wybierz aplikacje</translation>
     </message>
     <message id="settings-accounts-netvfs-la-test_key_changed">
-        <source>The server presented a different key than the one stored for this account. Use Update sign-in details to check it.</source>
-        <translation>Serwer przedstawił inny klucz niż ten zapisany dla tego konta. Sprawdź go za pomocą opcji Zaktualizuj dane logowania.</translation>
+        <source>The server key has changed. Update sign-in credentials to check the new key.</source>
+        <translation>Klucz serwera się zmienił. Aktualizuj dane logowania, aby sprawdzić nowy klucz.</translation>
     </message>
     <message id="settings-accounts-netvfs-la-test_identity_unknown">
-        <source>The server&apos;s identity has not been confirmed for this account. Use Update sign-in details to check it.</source>
-        <translation>Tożsamość serwera nie została potwierdzona dla tego konta. Sprawdź ją za pomocą opcji Zaktualizuj dane logowania.</translation>
-    </message>
-    <message id="settings-accounts-netvfs-la-test_ok_space">
-        <source>The connection works. Free space on the server: %1</source>
-        <translation>Połączenie działa. Wolne miejsce na serwerze: %1</translation>
+        <source>The server key has not been checked. Update sign-in credentials to check it.</source>
+        <translation>Klucz serwera nie został sprawdzony. Aktualizuj dane logowania, aby go sprawdzić.</translation>
     </message>
     <message id="settings-accounts-netvfs-la-test_ok">
-        <source>The connection works.</source>
-        <translation>Połączenie działa.</translation>
+        <source>Connection works</source>
+        <translation>Połączenie działa</translation>
     </message>
     <message id="settings-accounts-netvfs-me-consent_page">
-        <source>Apps using network locations</source>
-        <translation>Aplikacje korzystające z lokalizacji sieciowych</translation>
+        <source>App access</source>
+        <translation>Dostęp aplikacji</translation>
     </message>
     <message id="settings-accounts-netvfs-bt-update_credentials">
-        <source>Update sign-in details</source>
-        <translation>Zaktualizuj dane logowania</translation>
+        <source>Update sign-in credentials</source>
+        <translation>Aktualizuj dane logowania</translation>
     </message>
     <message id="settings-accounts-netvfs-la-backups_folder">
-        <source>Backups folder</source>
-        <translation>Folder kopii zapasowych</translation>
+        <source>Backup folder</source>
+        <translation>Katalog kopii zapasowych</translation>
     </message>
     <message id="settings-accounts-netvfs-la-files_root">
         <source>Start folder</source>
-        <translation>Folder początkowy</translation>
+        <translation>Katalog początkowy</translation>
     </message>
     <message id="settings-accounts-netvfs-ph-files_root">
         <source>Default folder</source>
-        <translation>Folder domyślny</translation>
+        <translation>Katalog domyślny</translation>
     </message>
     <message id="settings-accounts-netvfs-bt-test_connection">
         <source>Test connection</source>
-        <translation>Testuj połączenie</translation>
+        <translation>Sprawdź połączenie</translation>
     </message>
     <message id="settings-accounts-netvfs-la-testing">
-        <source>Testing the connection</source>
-        <translation>Testowanie połączenia</translation>
+        <source>Testing connection...</source>
+        <translation>Sprawdzanie połączenia…</translation>
     </message>
     <message id="settings-accounts-netvfs-he-server">
         <source>Server</source>
@@ -233,23 +229,23 @@
     </message>
     <message id="settings-accounts-netvfs-bt-copy_public_key">
         <source>Copy to clipboard</source>
-        <translation>Kopiuj do schowka</translation>
+        <translation>Skopiuj do schowka</translation>
     </message>
     <message id="settings-accounts-netvfs-he-update_failed">
-        <source>The sign-in details could not be saved</source>
-        <translation>Nie udało się zapisać danych logowania</translation>
+        <source>Could not update account</source>
+        <translation>Nie można zaktualizować konta</translation>
     </message>
     <message id="settings-accounts-netvfs-he-check_failed">
-        <source>Checking the server failed</source>
-        <translation>Sprawdzanie serwera nie powiodło się</translation>
+        <source>Could not update account</source>
+        <translation>Nie można zaktualizować konta</translation>
     </message>
     <message id="settings-accounts-netvfs-la-verifying_credentials">
-        <source>Verifying credentials</source>
-        <translation>Weryfikowanie danych logowania</translation>
+        <source>Verifying credentials...</source>
+        <translation>Sprawdzanie danych logowania…</translation>
     </message>
     <message id="settings-accounts-netvfs-bt-go_back">
-        <source>Go back and edit</source>
-        <translation>Wróć i edytuj</translation>
+        <source>Go back</source>
+        <translation>Wróć</translation>
     </message>
     <message id="settings-accounts-netvfs-bt-accept_new_certificate">
         <source>Accept new certificate</source>
@@ -272,52 +268,52 @@
         <translation>Ostrzeżenie bezpieczeństwa</translation>
     </message>
     <message id="settings-accounts-netvfs-he-certificate_changed">
-        <source>The server&apos;s certificate has changed</source>
+        <source>Server certificate has changed</source>
         <translation>Certyfikat serwera się zmienił</translation>
     </message>
     <message id="settings-accounts-netvfs-he-key_changed">
-        <source>The server&apos;s key has changed</source>
+        <source>Server key has changed</source>
         <translation>Klucz serwera się zmienił</translation>
     </message>
     <message id="settings-accounts-netvfs-he-check_certificate">
-        <source>Check the server&apos;s certificate</source>
+        <source>Check server certificate</source>
         <translation>Sprawdź certyfikat serwera</translation>
     </message>
     <message id="settings-accounts-netvfs-he-check_identity">
-        <source>Check the server&apos;s identity</source>
-        <translation>Sprawdź tożsamość serwera</translation>
+        <source>Check server key</source>
+        <translation>Sprawdź klucz serwera</translation>
     </message>
     <message id="settings-accounts-netvfs-la-trust_lost_explanation">
-        <source>This device trusted the certificate of %1 before, but does not trust the one it presents now. If you did not change this server&apos;s certificate, someone may be intercepting the connection.</source>
-        <translation>To urządzenie ufało wcześniej certyfikatowi %1, ale nie ufa temu, który serwer przedstawia teraz. Jeśli certyfikat tego serwera nie został zmieniony przez ciebie, ktoś może przechwytywać połączenie.</translation>
+        <source>The certificate of %1 is no longer trusted. If you did not change it, someone may be intercepting the connection.</source>
+        <translation>Certyfikat %1 nie jest już zaufany. Jeśli go nie zmieniałeś, ktoś może przechwytywać połączenie.</translation>
     </message>
     <message id="settings-accounts-netvfs-la-certificate_changed_explanation">
-        <source>%1 is not presenting the certificate saved for it. If you did not renew or change this server&apos;s certificate, someone may be intercepting the connection.</source>
-        <translation>%1 nie przedstawia certyfikatu zapisanego dla tego serwera. Jeśli certyfikat tego serwera nie został przez ciebie odnowiony ani zmieniony, ktoś może przechwytywać połączenie.</translation>
+        <source>%1 is using a different certificate than before. If you did not renew it, someone may be intercepting the connection.</source>
+        <translation>%1 używa innego certyfikatu niż wcześniej. Jeśli go nie odnawiałeś, ktoś może przechwytywać połączenie.</translation>
     </message>
     <message id="settings-accounts-netvfs-la-key_changed_explanation">
-        <source>%1 is not presenting the key saved for it. If you did not reinstall or change this server, someone may be intercepting the connection.</source>
-        <translation>%1 nie przedstawia klucza zapisanego dla tego serwera. Jeśli serwer nie został przez ciebie ponownie zainstalowany ani zmieniony, ktoś może przechwytywać połączenie.</translation>
+        <source>%1 is using a different key than before. If you did not reinstall the server, someone may be intercepting the connection.</source>
+        <translation>%1 używa innego klucza niż wcześniej. Jeśli nie instalowałeś serwera ponownie, ktoś może przechwytywać połączenie.</translation>
     </message>
     <message id="settings-accounts-netvfs-la-check_certificate_explanation">
-        <source>This device cannot check this certificate by itself. That is normal for a server that you set up yourself. Trust it only if the details below match your server.</source>
-        <translation>To urządzenie nie może samo sprawdzić tego certyfikatu. To normalne w przypadku serwera, który konfigurujesz samodzielnie. Zaufaj mu tylko wtedy, gdy poniższe dane zgadzają się z twoim serwerem.</translation>
+        <source>This certificate cannot be verified automatically. That is normal for self-signed certificates. Trust it only if the fingerprint matches your server.</source>
+        <translation>Tego certyfikatu nie można zweryfikować automatycznie. To normalne w przypadku certyfikatów z podpisem własnym. Zaufaj mu tylko wtedy, gdy odcisk cyfrowy zgadza się z odciskiem Twojego serwera.</translation>
     </message>
     <message id="settings-accounts-netvfs-la-check_identity_explanation">
-        <source>This is the first connection to this server. Accept its key only if the fingerprint matches the one on the server. The key is stored with the account and checked on every connection.</source>
-        <translation>To pierwsze połączenie z tym serwerem. Akceptuj jego klucz tylko wtedy, gdy odcisk cyfrowy zgadza się z tym na serwerze. Klucz zostanie zapisany razem z kontem i będzie sprawdzany przy każdym połączeniu.</translation>
+        <source>You are connecting to this server for the first time. Trust its key only if the fingerprint matches the one on the server.</source>
+        <translation>Łączysz się z tym serwerem po raz pierwszy. Zaufaj jego kluczowi tylko wtedy, gdy odcisk cyfrowy zgadza się z odciskiem na serwerze.</translation>
     </message>
     <message id="settings-accounts-netvfs-la-certificate_changed_advice">
-        <source>Accept the new certificate only if you know why it changed and the details below match your server.</source>
-        <translation>Akceptuj nowy certyfikat tylko wtedy, gdy wiesz, dlaczego się zmienił, a poniższe dane zgadzają się z twoim serwerem.</translation>
+        <source>Accept the new certificate only if you know why it changed and the fingerprint matches your server.</source>
+        <translation>Akceptuj nowy certyfikat tylko wtedy, gdy wiesz, dlaczego się zmienił, a odcisk cyfrowy zgadza się z odciskiem Twojego serwera.</translation>
     </message>
     <message id="settings-accounts-netvfs-la-key_changed_advice">
-        <source>Accept the new key only if you know why it changed and the fingerprint below matches the one on the server.</source>
-        <translation>Akceptuj nowy klucz tylko wtedy, gdy wiesz, dlaczego się zmienił, a poniższy odcisk cyfrowy zgadza się z tym na serwerze.</translation>
+        <source>Accept the new key only if you know why it changed and the fingerprint matches the one on the server.</source>
+        <translation>Akceptuj nowy klucz tylko wtedy, gdy wiesz, dlaczego się zmienił, a odcisk cyfrowy zgadza się z odciskiem na serwerze.</translation>
     </message>
     <message id="settings-accounts-netvfs-he-seen_certificate">
-        <source>Certificate presented now</source>
-        <translation>Certyfikat przedstawiony teraz</translation>
+        <source>New certificate</source>
+        <translation>Nowy certyfikat</translation>
     </message>
     <message id="settings-accounts-netvfs-he-certificate">
         <source>Certificate</source>
@@ -336,8 +332,8 @@
         <translation>Odcisk cyfrowy</translation>
     </message>
     <message id="settings-accounts-netvfs-la-browser_fingerprint_hint">
-        <source>A web browser shows the same fingerprint when you open the server&apos;s address and look at its certificate.</source>
-        <translation>Przeglądarka internetowa pokazuje ten sam odcisk cyfrowy, gdy otworzysz adres serwera i wyświetlisz jego certyfikat.</translation>
+        <source>Web browsers show the same fingerprint in the certificate details.</source>
+        <translation>Przeglądarki internetowe pokazują ten sam odcisk cyfrowy w szczegółach certyfikatu.</translation>
     </message>
     <message id="settings-accounts-netvfs-he-stored_certificate">
         <source>Saved certificate</source>
@@ -352,84 +348,84 @@
         <translation>Certyfikat serwera</translation>
     </message>
     <message id="settings-accounts-netvfs-he-seen_key">
-        <source>Key presented now</source>
-        <translation>Klucz przedstawiony teraz</translation>
+        <source>New key</source>
+        <translation>Nowy klucz</translation>
     </message>
     <message id="settings-accounts-netvfs-bt-cancel">
         <source>Cancel</source>
         <translation>Anuluj</translation>
     </message>
     <message id="settings-accounts-netvfs-la-service_backup">
-        <source>Backups</source>
-        <translation>Kopie zapasowe</translation>
+        <source>Backup</source>
+        <translation>Kopia zapasowa</translation>
     </message>
     <message id="settings-accounts-netvfs-la-service_files">
         <source>Files</source>
         <translation>Pliki</translation>
     </message>
     <message id="settings-accounts-netvfs-la-service_backup_description">
-        <source>Store backups of this device on this server.</source>
-        <translation>Przechowuj kopie zapasowe tego urządzenia na tym serwerze.</translation>
+        <source>Back up this device to the server</source>
+        <translation>Twórz kopie zapasowe tego urządzenia na serwerze</translation>
     </message>
     <message id="settings-accounts-netvfs-la-service_files_description">
-        <source>Allow apps that you choose to browse, open and save files on this server.</source>
-        <translation>Pozwól wybranym aplikacjom przeglądać, otwierać i zapisywać pliki na tym serwerze.</translation>
+        <source>Allow apps to browse, open and save files on the server</source>
+        <translation>Zezwalaj aplikacjom na przeglądanie, otwieranie i zapisywanie plików na serwerze</translation>
     </message>
     <message id="settings-accounts-netvfs-he-choose_key_file">
-        <source>Choose the private key file</source>
+        <source>Choose private key file</source>
         <translation>Wybierz plik klucza prywatnego</translation>
     </message>
     <message id="settings-accounts-netvfs-bt-continue">
         <source>Continue</source>
-        <translation>Dalej</translation>
+        <translation>Kontynuuj</translation>
     </message>
     <message id="settings-accounts-netvfs-bt-choose_other_key_file">
-        <source>Choose another key file</source>
-        <translation>Wybierz inny plik klucza</translation>
+        <source>Choose another file</source>
+        <translation>Wybierz inny plik</translation>
     </message>
     <message id="settings-accounts-netvfs-bt-choose_key_file">
         <source>Choose key file</source>
         <translation>Wybierz plik klucza</translation>
     </message>
     <message id="settings-accounts-netvfs-la-preparing_key">
-        <source>Preparing the key</source>
-        <translation>Przygotowywanie klucza</translation>
+        <source>Preparing key...</source>
+        <translation>Przygotowywanie klucza…</translation>
     </message>
     <message id="settings-accounts-netvfs-la-key_passphrase">
-        <source>Passphrase of the key file</source>
-        <translation>Hasło do pliku klucza</translation>
+        <source>Key passphrase</source>
+        <translation>Hasło klucza</translation>
     </message>
     <message id="settings-accounts-netvfs-la-public_key_explanation">
-        <source>Add this line to ~/.ssh/authorized_keys on the server, or install it below with the account&apos;s password.</source>
-        <translation>Dodaj ten wiersz do ~/.ssh/authorized_keys na serwerze albo zainstaluj go poniżej za pomocą hasła konta.</translation>
+        <source>Add this key to ~/.ssh/authorized_keys on the server, or install it below with your password.</source>
+        <translation>Dodaj ten klucz do ~/.ssh/authorized_keys na serwerze lub zainstaluj go poniżej za pomocą hasła.</translation>
     </message>
     <message id="settings-accounts-netvfs-he-install_key">
         <source>Install on server</source>
-        <translation>Zainstaluj na serwerze</translation>
+        <translation>Instalacja na serwerze</translation>
     </message>
     <message id="settings-accounts-netvfs-la-install_password">
         <source>Server password</source>
         <translation>Hasło serwera</translation>
     </message>
     <message id="settings-accounts-netvfs-la-install_password_description">
-        <source>Used once to install the key, not stored</source>
-        <translation>Użyte raz do zainstalowania klucza, nie jest zapisywane</translation>
+        <source>Used only once and not saved</source>
+        <translation>Używane tylko raz i niezapisywane</translation>
     </message>
     <message id="settings-accounts-netvfs-bt-install_key">
-        <source>Install on server using password</source>
-        <translation>Zainstaluj na serwerze za pomocą hasła</translation>
+        <source>Install key</source>
+        <translation>Zainstaluj klucz</translation>
     </message>
     <message id="settings-accounts-netvfs-la-installing_key">
-        <source>Installing the key</source>
-        <translation>Instalowanie klucza</translation>
+        <source>Installing key...</source>
+        <translation>Instalowanie klucza…</translation>
     </message>
     <message id="settings-accounts-netvfs-la-key_installed">
-        <source>The key was added to ~/.ssh/authorized_keys on the server.</source>
-        <translation>Klucz został dodany do ~/.ssh/authorized_keys na serwerze.</translation>
+        <source>Key installed on the server</source>
+        <translation>Klucz został zainstalowany na serwerze</translation>
     </message>
     <message id="settings-accounts-netvfs-la-server">
-        <source>Server</source>
-        <translation>Serwer</translation>
+        <source>Server address</source>
+        <translation>Adres serwera</translation>
     </message>
     <message id="settings-accounts-netvfs-ph-server">
         <source>Server name or IP address</source>
@@ -444,15 +440,15 @@
         <translation>Udział</translation>
     </message>
     <message id="settings-accounts-netvfs-ph-share">
-        <source>Name of the shared folder on the server</source>
-        <translation>Nazwa udostępnionego folderu na serwerze</translation>
+        <source>Shared folder name</source>
+        <translation>Nazwa udostępnionego katalogu</translation>
     </message>
     <message id="settings-accounts-netvfs-la-share_optional">
-        <source>Leave empty to see all shares of the server. Backups need a share.</source>
-        <translation>Zostaw puste, aby zobaczyć wszystkie udziały serwera. Kopie zapasowe wymagają udziału.</translation>
+        <source>Leave empty to show all shares. Required for backup.</source>
+        <translation>Pozostaw puste, aby pokazać wszystkie udziały. Wymagane do tworzenia kopii zapasowych.</translation>
     </message>
     <message id="settings-accounts-netvfs-la-user">
-        <source>User name</source>
+        <source>Username</source>
         <translation>Nazwa użytkownika</translation>
     </message>
     <message id="settings-accounts-netvfs-la-domain">
@@ -460,320 +456,320 @@
         <translation>Domena lub grupa robocza (opcjonalnie)</translation>
     </message>
     <message id="settings-accounts-netvfs-la-folder_in_share">
-        <source>Inside the share.</source>
-        <translation>Wewnątrz udziału.</translation>
+        <source>Folder inside the share</source>
+        <translation>Katalog w udziale</translation>
     </message>
     <message id="settings-accounts-netvfs-la-folder_in_home">
-        <source>Relative to the home folder, or starting with / for an absolute path.</source>
-        <translation>Względem folderu domowego albo zaczynając od / dla ścieżki bezwzględnej.</translation>
+        <source>Folder inside your home folder, or a full path starting with /</source>
+        <translation>Katalog w katalogu domowym lub pełna ścieżka zaczynająca się od /</translation>
     </message>
     <message id="settings-accounts-netvfs-la-folder_in_base">
-        <source>Relative to the server path.</source>
-        <translation>Względem ścieżki na serwerze.</translation>
+        <source>Folder inside the WebDAV path</source>
+        <translation>Katalog w ścieżce WebDAV</translation>
     </message>
     <message id="settings-accounts-netvfs-la-base_path">
-        <source>Path on the server</source>
-        <translation>Ścieżka na serwerze</translation>
+        <source>WebDAV path (optional)</source>
+        <translation>Ścieżka WebDAV (opcjonalnie)</translation>
     </message>
     <message id="settings-accounts-netvfs-la-base_path_description">
-        <source>The WebDAV folder, for example /remote.php/dav/files/&lt;user&gt;/ on Nextcloud. Leave empty for the server&apos;s root.</source>
-        <translation>Folder WebDAV, na przykład /remote.php/dav/files/&lt;użytkownik&gt;/ w Nextcloud. Zostaw puste dla katalogu głównego serwera.</translation>
+        <source>On Nextcloud: /remote.php/dav/files/&lt;username&gt;/</source>
+        <translation>W Nextcloud: /remote.php/dav/files/&lt;nazwa użytkownika&gt;/</translation>
     </message>
     <message id="settings-accounts-netvfs-la-webdav_password_hint">
-        <source>Ask the server&apos;s administrator for an account. If the server uses two-step verification, create an app password for this device.</source>
-        <translation>Poproś administratora serwera o konto. Jeśli serwer używa weryfikacji dwuetapowej, utwórz hasło aplikacji dla tego urządzenia.</translation>
+        <source>If the server uses two-step verification, create an app password for this device.</source>
+        <translation>Jeśli serwer używa weryfikacji dwuetapowej, utwórz hasło aplikacji dla tego urządzenia.</translation>
     </message>
     <message id="settings-accounts-netvfs-me-password">
         <source>Password</source>
         <translation>Hasło</translation>
     </message>
     <message id="settings-accounts-netvfs-me-key_generate">
-        <source>SSH key: generate a new key</source>
-        <translation>Klucz SSH: wygeneruj nowy klucz</translation>
+        <source>New SSH key</source>
+        <translation>Nowy klucz SSH</translation>
     </message>
     <message id="settings-accounts-netvfs-me-key_import">
-        <source>SSH key: import a key file</source>
-        <translation>Klucz SSH: importuj plik klucza</translation>
+        <source>SSH key from file</source>
+        <translation>Klucz SSH z pliku</translation>
     </message>
     <message id="settings-accounts-netvfs-la-password_warning">
-        <source>Use a password that you use nowhere else. A server you connect to could try to guess it.</source>
-        <translation>Użyj hasła, którego nie używasz nigdzie indziej. Serwer, z którym się łączysz, mógłby próbować je odgadnąć.</translation>
+        <source>Use a password you do not use anywhere else.</source>
+        <translation>Użyj hasła, którego nie używasz nigdzie indziej.</translation>
     </message>
     <message id="settings-accounts-netvfs-la-key_mode_hint">
-        <source>After checking the server&apos;s identity you can copy the public key, or install it on the server with your password.</source>
-        <translation>Po sprawdzeniu tożsamości serwera możesz skopiować klucz publiczny albo zainstalować go na serwerze za pomocą swojego hasła.</translation>
+        <source>After connecting, you can copy the public key or install it on the server with your password.</source>
+        <translation>Po połączeniu możesz skopiować klucz publiczny lub zainstalować go na serwerze za pomocą hasła.</translation>
     </message>
     <message id="settings-accounts-netvfs-la-security_profile">
         <source>Connection security</source>
-        <translation>Zabezpieczenia połączenia</translation>
+        <translation>Bezpieczeństwo połączenia</translation>
     </message>
     <message id="settings-accounts-netvfs-me-profile_strict">
         <source>Signed and encrypted (SMB 3)</source>
         <translation>Podpisane i szyfrowane (SMB 3)</translation>
     </message>
     <message id="settings-accounts-netvfs-me-profile_signed">
-        <source>Signed, encrypted when the server offers it (SMB 3)</source>
-        <translation>Podpisane, szyfrowane, gdy serwer to oferuje (SMB 3)</translation>
+        <source>Signed, encrypted if supported (SMB 3)</source>
+        <translation>Podpisane, w miarę możliwości szyfrowane (SMB 3)</translation>
     </message>
     <message id="settings-accounts-netvfs-me-profile_guest">
-        <source>Guest, without signing in</source>
-        <translation>Gość, bez logowania</translation>
+        <source>Guest (no password)</source>
+        <translation>Gość (bez hasła)</translation>
     </message>
     <message id="settings-accounts-netvfs-la-show_admin_shares">
         <source>Show administrative shares</source>
         <translation>Pokaż udziały administracyjne</translation>
     </message>
     <message id="settings-accounts-netvfs-la-show_admin_shares_description">
-        <source>Shares whose name ends in $, such as C$.</source>
-        <translation>Udziały, których nazwa kończy się na $, na przykład C$.</translation>
+        <source>Shares ending in $, such as C$</source>
+        <translation>Udziały o nazwach kończących się na $, np. C$</translation>
     </message>
     <message id="settings-accounts-netvfs-la-allow_insecure">
-        <source>Allow an insecure connection</source>
-        <translation>Zezwól na niezabezpieczone połączenie</translation>
+        <source>Allow insecure connection</source>
+        <translation>Zezwalaj na niezabezpieczone połączenie</translation>
     </message>
     <message id="settings-accounts-netvfs-la-allow_insecure_smb">
-        <source>Guest connections are neither signed nor encrypted: others on the network can read or change files. Never used for backups.</source>
-        <translation>Połączenia gościa nie są ani podpisane, ani szyfrowane: inni w sieci mogą odczytywać lub zmieniać pliki. Nigdy nie są używane do kopii zapasowych.</translation>
+        <source>Others on the network may be able to read or change your files. Not available for backup.</source>
+        <translation>Inne osoby w sieci mogą mieć możliwość odczytania lub zmiany Twoich plików. Niedostępne dla kopii zapasowych.</translation>
     </message>
     <message id="settings-accounts-netvfs-la-files_root_smb">
-        <source>Inside the share, or /share/folder when no share is set.</source>
-        <translation>Wewnątrz udziału albo /udział/folder, gdy nie ustawiono udziału.</translation>
+        <source>Folder inside the share, or /share/folder if no share is set</source>
+        <translation>Katalog w udziale lub /udział/katalog, jeśli nie podano udziału</translation>
     </message>
     <message id="settings-accounts-netvfs-la-files_root_home">
-        <source>Leave empty for the home folder.</source>
-        <translation>Zostaw puste dla folderu domowego.</translation>
+        <source>Leave empty to use the home folder</source>
+        <translation>Pozostaw puste, aby użyć katalogu domowego</translation>
     </message>
     <message id="settings-accounts-netvfs-ph-files_root_home">
         <source>Home folder</source>
-        <translation>Folder domowy</translation>
+        <translation>Katalog domowy</translation>
     </message>
     <message id="settings-accounts-netvfs-ph-files_root_share">
-        <source>Top of the share</source>
-        <translation>Główny folder udziału</translation>
+        <source>Top level of the share</source>
+        <translation>Katalog główny udziału</translation>
     </message>
     <message id="settings-accounts-netvfs-la-guest_hint">
-        <source>Guests can only use shares that the server opens to everyone.</source>
-        <translation>Goście mogą używać tylko udziałów, które serwer udostępnia wszystkim.</translation>
+        <source>Guests can only access public shares.</source>
+        <translation>Goście mają dostęp tylko do udziałów publicznych.</translation>
     </message>
     <message id="settings-accounts-netvfs-la-security_profile_description">
-        <source>Change this only if the server cannot do better.</source>
-        <translation>Zmień to tylko wtedy, gdy serwer nie obsługuje nic lepszego.</translation>
+        <source>Change only if the server does not support stronger security</source>
+        <translation>Zmień tylko wtedy, gdy serwer nie obsługuje lepszych zabezpieczeń</translation>
     </message>
     <message id="settings-accounts-netvfs-la-error_browse_permission">
-        <source>The server does not allow reading the start folder.</source>
-        <translation>Serwer nie pozwala na odczyt folderu początkowego.</translation>
+        <source>No permission to access the start folder</source>
+        <translation>Brak dostępu do katalogu początkowego</translation>
     </message>
     <message id="settings-accounts-netvfs-la-error_browse_not_found">
-        <source>The start folder was not found on the server.</source>
-        <translation>Nie znaleziono folderu początkowego na serwerze.</translation>
+        <source>Start folder not found</source>
+        <translation>Nie znaleziono katalogu początkowego</translation>
     </message>
     <message id="settings-accounts-netvfs-la-error_browse_not_a_folder">
-        <source>The start folder on the server is not a folder.</source>
-        <translation>Folder początkowy na serwerze nie jest folderem.</translation>
+        <source>Start folder is a file, not a folder</source>
+        <translation>Katalog początkowy to plik, a nie katalog</translation>
     </message>
     <message id="settings-accounts-netvfs-la-error_service_policy_backup">
-        <source>These settings cannot be used for backups. Backups need an encrypted and signed connection, a share and a sign-in that works without you.</source>
-        <translation>Tych ustawień nie można używać do kopii zapasowych. Kopie zapasowe wymagają szyfrowanego i podpisanego połączenia, udziału oraz logowania, które działa bez twojej pomocy.</translation>
+        <source>Backup requires an encrypted connection, a share and a saved password or key.</source>
+        <translation>Kopia zapasowa wymaga szyfrowanego połączenia, udziału oraz zapisanego hasła lub klucza.</translation>
     </message>
     <message id="settings-accounts-netvfs-la-error_stored_secret">
-        <source>The sign-in details stored for this account could not be read. Update them.</source>
-        <translation>Nie można odczytać danych logowania zapisanych dla tego konta. Zaktualizuj je.</translation>
+        <source>Could not read the saved credentials. Update sign-in credentials.</source>
+        <translation>Nie można odczytać zapisanych danych logowania. Aktualizuj dane logowania.</translation>
     </message>
     <message id="settings-accounts-netvfs-la-error_install_auth">
-        <source>The server did not accept the password, so the key could not be installed.</source>
-        <translation>Serwer nie przyjął hasła, więc nie można było zainstalować klucza.</translation>
+        <source>Incorrect password. The key was not installed.</source>
+        <translation>Nieprawidłowe hasło. Klucz nie został zainstalowany.</translation>
     </message>
     <message id="settings-accounts-netvfs-la-error_key_unsupported">
-        <source>This key type is not supported. Use an Ed25519 or ECDSA key without a certificate, or generate a new key.</source>
-        <translation>Ten typ klucza nie jest obsługiwany. Użyj klucza Ed25519 lub ECDSA bez certyfikatu albo wygeneruj nowy klucz.</translation>
+        <source>This key type is not supported. Use an Ed25519 or ECDSA key, or create a new one.</source>
+        <translation>Ten typ klucza nie jest obsługiwany. Użyj klucza Ed25519 lub ECDSA albo utwórz nowy.</translation>
     </message>
     <message id="settings-accounts-netvfs-la-error_key_passphrase">
-        <source>The passphrase is not correct.</source>
-        <translation>Hasło do klucza jest nieprawidłowe.</translation>
+        <source>Incorrect passphrase</source>
+        <translation>Nieprawidłowe hasło klucza</translation>
     </message>
     <message id="settings-accounts-netvfs-la-error_key_file">
-        <source>The file could not be read as a private key.</source>
-        <translation>Nie można odczytać pliku jako klucza prywatnego.</translation>
+        <source>This file is not a valid private key</source>
+        <translation>Ten plik nie jest prawidłowym kluczem prywatnym</translation>
     </message>
     <message id="settings-accounts-netvfs-la-error_canceled">
-        <source>The operation was canceled.</source>
-        <translation>Operacja została anulowana.</translation>
+        <source>Canceled</source>
+        <translation>Anulowane</translation>
     </message>
     <message id="settings-accounts-netvfs-la-error_unreachable">
-        <source>Cannot reach the server. Check the server name, the port and the network connection.</source>
-        <translation>Nie można połączyć się z serwerem. Sprawdź nazwę serwera, port i połączenie sieciowe.</translation>
+        <source>Could not connect to server. Check the server address, port and network connection.</source>
+        <translation>Nie można połączyć się z serwerem. Sprawdź adres serwera, port i połączenie sieciowe.</translation>
     </message>
     <message id="settings-accounts-netvfs-la-error_timeout">
-        <source>The server did not respond in time.</source>
-        <translation>Serwer nie odpowiedział na czas.</translation>
+        <source>Server did not respond. Try again later.</source>
+        <translation>Serwer nie odpowiedział. Spróbuj ponownie później.</translation>
     </message>
     <message id="settings-accounts-netvfs-la-error_identity_unknown">
-        <source>The identity of the server has not been confirmed.</source>
-        <translation>Tożsamość serwera nie została potwierdzona.</translation>
+        <source>The server has not been verified</source>
+        <translation>Serwer nie został zweryfikowany</translation>
     </message>
     <message id="settings-accounts-netvfs-la-error_identity_changed">
-        <source>The server presented a different identity than the one stored for this account. It may have been reinstalled, or someone may be intercepting the connection.</source>
-        <translation>Serwer przedstawił inną tożsamość niż ta zapisana dla tego konta. Mógł zostać ponownie zainstalowany albo ktoś może przechwytywać połączenie.</translation>
+        <source>The server key or certificate has changed. If you did not change it, someone may be intercepting the connection.</source>
+        <translation>Klucz lub certyfikat serwera się zmienił. Jeśli go nie zmieniałeś, ktoś może przechwytywać połączenie.</translation>
     </message>
     <message id="settings-accounts-netvfs-la-error_auth_failed">
-        <source>The server refused the sign-in. Check the user name and the sign-in details.</source>
-        <translation>Serwer odrzucił logowanie. Sprawdź nazwę użytkownika i dane logowania.</translation>
+        <source>Could not sign in. Check your username and password or key.</source>
+        <translation>Nie można się zalogować. Sprawdź nazwę użytkownika oraz hasło lub klucz.</translation>
     </message>
     <message id="settings-accounts-netvfs-la-error_security_policy">
-        <source>The server does not meet the security requirements of this account, for example because it offers no modern encryption.</source>
-        <translation>Serwer nie spełnia wymagań bezpieczeństwa tego konta, na przykład dlatego, że nie oferuje nowoczesnego szyfrowania.</translation>
+        <source>The server does not support a secure enough connection</source>
+        <translation>Serwer nie obsługuje wystarczająco bezpiecznego połączenia</translation>
     </message>
     <message id="settings-accounts-netvfs-la-error_permission">
-        <source>The server does not allow writing to the backups folder.</source>
-        <translation>Serwer nie pozwala na zapis w folderze kopii zapasowych.</translation>
+        <source>No permission to save to the backup folder</source>
+        <translation>Brak uprawnień do zapisu w katalogu kopii zapasowych</translation>
     </message>
     <message id="settings-accounts-netvfs-la-error_not_found">
-        <source>Not found on the server. Check the share name and the backups folder.</source>
-        <translation>Nie znaleziono na serwerze. Sprawdź nazwę udziału i folder kopii zapasowych.</translation>
+        <source>Share or backup folder not found</source>
+        <translation>Nie znaleziono udziału lub katalogu kopii zapasowych</translation>
     </message>
     <message id="settings-accounts-netvfs-la-error_exists">
-        <source>Something that is not a folder already exists in place of the backups folder.</source>
-        <translation>W miejscu folderu kopii zapasowych istnieje już coś, co nie jest folderem.</translation>
+        <source>A file with the same name as the backup folder already exists</source>
+        <translation>Plik o takiej samej nazwie jak katalog kopii zapasowych już istnieje</translation>
     </message>
     <message id="settings-accounts-netvfs-la-error_no_space">
-        <source>There is not enough free space on the server.</source>
-        <translation>Na serwerze nie ma wystarczająco dużo wolnego miejsca.</translation>
+        <source>Not enough space on the server</source>
+        <translation>Zbyt mało miejsca na serwerze</translation>
     </message>
     <message id="settings-accounts-netvfs-la-error_unsupported">
-        <source>The server does not support a feature that backups need.</source>
-        <translation>Serwer nie obsługuje funkcji wymaganej przez kopie zapasowe.</translation>
+        <source>This server does not support backup</source>
+        <translation>Ten serwer nie obsługuje kopii zapasowych</translation>
     </message>
     <message id="settings-accounts-netvfs-la-error_protocol">
-        <source>The server reported an error.</source>
-        <translation>Serwer zgłosił błąd.</translation>
+        <source>Server error</source>
+        <translation>Błąd serwera</translation>
     </message>
     <message id="settings-accounts-netvfs-la-error_connection_lost">
-        <source>The connection to the server was lost.</source>
-        <translation>Utracono połączenie z serwerem.</translation>
+        <source>Connection lost</source>
+        <translation>Utracono połączenie</translation>
     </message>
     <message id="settings-accounts-netvfs-la-error_not_a_directory">
-        <source>A part of the folder path on the server is not a folder.</source>
-        <translation>Część ścieżki folderu na serwerze nie jest folderem.</translation>
+        <source>Part of the folder path is a file, not a folder</source>
+        <translation>Część ścieżki katalogu to plik, a nie katalog</translation>
     </message>
     <message id="settings-accounts-netvfs-la-error_is_a_directory">
-        <source>A folder on the server is in the way of a file.</source>
-        <translation>Na serwerze w miejscu pliku znajduje się folder.</translation>
+        <source>A folder with the same name already exists</source>
+        <translation>Katalog o tej nazwie już istnieje</translation>
     </message>
     <message id="settings-accounts-netvfs-la-error_directory_not_empty">
-        <source>The folder on the server is not empty.</source>
-        <translation>Folder na serwerze nie jest pusty.</translation>
+        <source>Folder is not empty</source>
+        <translation>Katalog nie jest pusty</translation>
     </message>
     <message id="settings-accounts-netvfs-la-error_invalid_name">
-        <source>The server does not accept this name.</source>
-        <translation>Serwer nie akceptuje tej nazwy.</translation>
+        <source>The server does not allow this name</source>
+        <translation>Serwer nie zezwala na tę nazwę</translation>
     </message>
     <message id="settings-accounts-netvfs-la-error_read_only">
-        <source>The storage on the server is read-only.</source>
-        <translation>Pamięć na serwerze jest tylko do odczytu.</translation>
+        <source>Server storage is read-only</source>
+        <translation>Pamięć serwera jest tylko do odczytu</translation>
     </message>
     <message id="settings-accounts-netvfs-la-error_locked">
-        <source>The file is in use on the server.</source>
-        <translation>Plik jest używany na serwerze.</translation>
+        <source>File is in use</source>
+        <translation>Plik jest używany</translation>
     </message>
     <message id="settings-accounts-netvfs-la-error_too_many_connections">
-        <source>The server does not accept more connections right now.</source>
-        <translation>Serwer nie przyjmuje teraz więcej połączeń.</translation>
+        <source>Too many connections to the server. Try again later.</source>
+        <translation>Zbyt wiele połączeń z serwerem. Spróbuj ponownie później.</translation>
     </message>
     <message id="settings-accounts-netvfs-la-error_rate_limited">
-        <source>The server asks to wait before trying again.</source>
-        <translation>Serwer prosi o odczekanie przed ponowną próbą.</translation>
+        <source>Too many attempts. Try again later.</source>
+        <translation>Zbyt wiele prób. Spróbuj ponownie później.</translation>
     </message>
     <message id="settings-accounts-netvfs-la-error_internal">
-        <source>Something went wrong on this device.</source>
-        <translation>Coś poszło nie tak na tym urządzeniu.</translation>
+        <source>An error has occurred</source>
+        <translation>Wystąpił błąd</translation>
     </message>
     <message id="settings-accounts-netvfs-la-error_backend_missing">
-        <source>Support for this kind of server is not installed on this device.</source>
-        <translation>Obsługa tego rodzaju serwera nie jest zainstalowana na tym urządzeniu.</translation>
+        <source>Support for this server type is not installed</source>
+        <translation>Obsługa tego typu serwera nie jest zainstalowana</translation>
     </message>
     <message id="settings-accounts-netvfs-la-error_key_too_costly">
-        <source>Opening this key would take too long on this device. Protect it with fewer rounds, or generate a new key.</source>
-        <translation>Otwarcie tego klucza trwałoby na tym urządzeniu zbyt długo. Zabezpiecz go mniejszą liczbą rund albo wygeneruj nowy klucz.</translation>
+        <source>This key takes too long to unlock on this device. Create a new key.</source>
+        <translation>Odblokowanie tego klucza na tym urządzeniu trwa zbyt długo. Utwórz nowy klucz.</translation>
     </message>
     <message id="settings-accounts-netvfs-la-host_empty">
-        <source>Enter the server name or IP address.</source>
-        <translation>Wpisz nazwę serwera lub adres IP.</translation>
+        <source>Server address is required</source>
+        <translation>Adres serwera jest wymagany</translation>
     </message>
     <message id="settings-accounts-netvfs-la-host_url">
-        <source>Enter only the server name, without a prefix such as sftp:// or smb://.</source>
-        <translation>Wpisz tylko nazwę serwera, bez przedrostka takiego jak sftp:// lub smb://.</translation>
+        <source>Enter the address without sftp:// or smb://</source>
+        <translation>Wprowadź adres bez sftp:// lub smb://</translation>
     </message>
     <message id="settings-accounts-netvfs-la-host_user">
-        <source>Enter the user name in its own field.</source>
-        <translation>Wpisz nazwę użytkownika w osobnym polu.</translation>
+        <source>Enter the username in its own field</source>
+        <translation>Wprowadź nazwę użytkownika w osobnym polu</translation>
     </message>
     <message id="settings-accounts-netvfs-la-host_invalid">
-        <source>This is not a valid server name or IP address.</source>
-        <translation>To nie jest prawidłowa nazwa serwera ani adres IP.</translation>
+        <source>Server address is not valid</source>
+        <translation>Nieprawidłowy adres serwera</translation>
     </message>
     <message id="settings-accounts-netvfs-la-port_invalid">
-        <source>The port must be a number from 1 to 65535.</source>
-        <translation>Port musi być liczbą od 1 do 65535.</translation>
+        <source>Port must be between 1 and 65535</source>
+        <translation>Port musi mieścić się w zakresie od 1 do 65535</translation>
     </message>
     <message id="settings-accounts-netvfs-la-user_empty">
-        <source>Enter the user name.</source>
-        <translation>Wpisz nazwę użytkownika.</translation>
+        <source>Username is required</source>
+        <translation>Nazwa użytkownika jest wymagana</translation>
     </message>
     <message id="settings-accounts-netvfs-la-user_invalid">
-        <source>The user name contains characters that are not allowed.</source>
-        <translation>Nazwa użytkownika zawiera niedozwolone znaki.</translation>
+        <source>Username contains invalid characters</source>
+        <translation>Nazwa użytkownika zawiera nieprawidłowe znaki</translation>
     </message>
     <message id="settings-accounts-netvfs-la-share_empty">
-        <source>Enter the name of the share.</source>
-        <translation>Wpisz nazwę udziału.</translation>
+        <source>Share is required</source>
+        <translation>Udział jest wymagany</translation>
     </message>
     <message id="settings-accounts-netvfs-la-share_path">
-        <source>Enter only the share name. Put folders inside the share into the backups folder.</source>
-        <translation>Wpisz tylko nazwę udziału. Foldery wewnątrz udziału podaj w folderze kopii zapasowych.</translation>
+        <source>Enter only the share name, without folders</source>
+        <translation>Wprowadź tylko nazwę udziału, bez katalogów</translation>
     </message>
     <message id="settings-accounts-netvfs-la-share_invalid">
-        <source>This is not a valid share name.</source>
-        <translation>To nie jest prawidłowa nazwa udziału.</translation>
+        <source>Share name is not valid</source>
+        <translation>Nieprawidłowa nazwa udziału</translation>
     </message>
     <message id="settings-accounts-netvfs-la-folder_empty">
-        <source>Enter the folder for backups.</source>
-        <translation>Wpisz folder na kopie zapasowe.</translation>
+        <source>Backup folder is required</source>
+        <translation>Katalog kopii zapasowych jest wymagany</translation>
     </message>
     <message id="settings-accounts-netvfs-la-folder_dots">
-        <source>Folder names &quot;.&quot; and &quot;..&quot; are not allowed.</source>
-        <translation>Nazwy folderów „.” i „..” są niedozwolone.</translation>
+        <source>&quot;.&quot; and &quot;..&quot; cannot be used as folder names</source>
+        <translation>„.” i „..” nie mogą być nazwami katalogów</translation>
     </message>
     <message id="settings-accounts-netvfs-la-folder_windows">
-        <source>&quot;%1&quot; cannot be used as a folder name on an SMB server: names must not contain \ : * ? &quot; &lt; &gt; | or end in a space or a dot.</source>
-        <translation>„%1” nie może być nazwą folderu na serwerze SMB: nazwy nie mogą zawierać \ : * ? &quot; &lt; &gt; | ani kończyć się spacją lub kropką.</translation>
+        <source>&quot;%1&quot; is not a valid folder name. Names cannot contain \ : * ? &quot; &lt; &gt; | or end in a space or dot.</source>
+        <translation>„%1” nie jest prawidłową nazwą katalogu. Nazwy nie mogą zawierać \ : * ? &quot; &lt; &gt; | ani kończyć się spacją lub kropką.</translation>
     </message>
     <message id="settings-accounts-netvfs-la-attention_auth_failed">
-        <source>The server refused the stored password or key. Update the sign-in details to continue backing up.</source>
-        <translation>Serwer odrzucił zapisane hasło lub klucz. Zaktualizuj dane logowania, aby kontynuować tworzenie kopii zapasowych.</translation>
+        <source>Could not sign in. Update sign-in credentials to continue backing up.</source>
+        <translation>Nie można się zalogować. Aktualizuj dane logowania, aby kontynuować tworzenie kopii zapasowych.</translation>
     </message>
     <message id="settings-accounts-netvfs-la-attention_identity_changed">
-        <source>The server presented a different identity than the one stored for this account. Backups are stopped until you check and accept it.</source>
-        <translation>Serwer przedstawił inną tożsamość niż ta zapisana dla tego konta. Kopie zapasowe są zatrzymane, dopóki jej nie sprawdzisz i nie zaakceptujesz.</translation>
+        <source>The server key or certificate has changed. Backup is paused until you accept it.</source>
+        <translation>Klucz lub certyfikat serwera się zmienił. Tworzenie kopii zapasowych jest wstrzymane, dopóki go nie zaakceptujesz.</translation>
     </message>
     <message id="settings-accounts-netvfs-la-attention_credentials_missing">
-        <source>The sign-in details for this account are missing, for example after restoring the device. Enter them again to continue backing up.</source>
-        <translation>Brak danych logowania dla tego konta, na przykład po przywróceniu urządzenia. Wpisz je ponownie, aby kontynuować tworzenie kopii zapasowych.</translation>
+        <source>Sign-in credentials are missing. Sign in again to continue backing up.</source>
+        <translation>Brak danych logowania. Zaloguj się ponownie, aby kontynuować tworzenie kopii zapasowych.</translation>
     </message>
     <message id="settings-accounts-netvfs-la-certificate_hint">
-        <source>To compare, run this command with the server&apos;s certificate: %1</source>
-        <translation>Aby porównać, uruchom to polecenie z certyfikatem serwera: %1</translation>
+        <source>To see the fingerprint, run this on the server certificate: %1</source>
+        <translation>Aby zobaczyć odcisk cyfrowy, uruchom to polecenie dla certyfikatu serwera: %1</translation>
     </message>
     <message id="settings-accounts-netvfs-la-host_key_hint">
-        <source>To compare, run this command on the server: %1</source>
-        <translation>Aby porównać, uruchom to polecenie na serwerze: %1</translation>
+        <source>To see the fingerprint, run this on the server: %1</source>
+        <translation>Aby zobaczyć odcisk cyfrowy, uruchom to polecenie na serwerze: %1</translation>
     </message>
     <message id="settings-accounts-netvfs-la-auth_key">
         <source>SSH key</source>
         <translation>Klucz SSH</translation>
     </message>
     <message id="settings-accounts-netvfs-la-auth_interactive">
-        <source>Asked each time</source>
-        <translation>Podawane za każdym razem</translation>
+        <source>Ask every time</source>
+        <translation>Pytaj za każdym razem</translation>
     </message>
     <message id="settings-accounts-netvfs-la-auth_password">
         <source>Password</source>
@@ -788,8 +784,8 @@
         <translation>Nie</translation>
     </message>
     <message id="settings-accounts-netvfs-la-consent_missing">
-        <source>Confirm that you accept the risk to continue.</source>
-        <translation>Potwierdź, że akceptujesz ryzyko, aby kontynuować.</translation>
+        <source>Accept the risk to continue</source>
+        <translation>Zaakceptuj ryzyko, aby kontynuować</translation>
     </message>
 </context>
 </TS>

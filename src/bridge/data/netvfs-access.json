@@ -2,7 +2,7 @@
     "entries": [
         {
             "path": "accounts/netvfs_access",
-            "title": "Apps using network locations",
+            "title": "App access",
             "type": "page",
             "params": {
                 "source": "/usr/share/jolla-settings/pages/netvfs-access.qml"

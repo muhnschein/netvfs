@@ -206,12 +206,12 @@ Page {
 
     function _identifiedForTest() {
         if (probe.identityStatus === NetVfsProbe.IdentityChanged) {
-            //% "The server presented a different key than the one stored for this account. Use Update sign-in details to check it."
+            //% "The server key has changed. Update sign-in credentials to check the new key."
             _finishTest("failed", qsTrId("settings-accounts-netvfs-la-test_key_changed"), true)
             return
         }
         if (probe.identityStatus === NetVfsProbe.IdentityUnknown) {
-            //% "The server's identity has not been confirmed for this account. Use Update sign-in details to check it."
+            //% "The server key has not been checked. Update sign-in credentials to check it."
             _finishTest("failed", qsTrId("settings-accounts-netvfs-la-test_identity_unknown"), true)
             return
         }
@@ -219,12 +219,8 @@ Page {
     }
 
     function _verifiedForTest() {
-        var text = probe.freeBytes >= 0
-                ? //% "The connection works. Free space on the server: %1"
-                  qsTrId("settings-accounts-netvfs-la-test_ok_space").arg(Format.formatFileSize(probe.freeBytes))
-                : //% "The connection works."
-                  qsTrId("settings-accounts-netvfs-la-test_ok")
-        _finishTest("ok", text, false)
+        //% "Connection works"
+        _finishTest("ok", qsTrId("settings-accounts-netvfs-la-test_ok"), false)
     }
 
     function _testFailed() {
@@ -310,7 +306,7 @@ Page {
             }
 
             MenuItem {
-                //% "Apps using network locations"
+                //% "App access"
                 text: qsTrId("settings-accounts-netvfs-me-consent_page")
                 onClicked: pageStack.push(consentComponent)
             }
@@ -346,7 +342,7 @@ Page {
 
                 Button {
                     anchors.horizontalCenter: parent.horizontalCenter
-                    //% "Update sign-in details"
+                    //% "Update sign-in credentials"
                     text: qsTrId("settings-accounts-netvfs-bt-update_credentials")
                     onClicked: page._updateCredentials()
                 }
@@ -385,7 +381,7 @@ Page {
 
                 visible: page._offersBackup && backupSwitch.checked
                 width: parent.width
-                //% "Backups folder"
+                //% "Backup folder"
                 label: qsTrId("settings-accounts-netvfs-la-backups_folder")
                 inputMethodHints: Qt.ImhNoPredictiveText
                 errorHighlight: page._folderProblem !== ""
@@ -453,7 +449,7 @@ Page {
                     Label {
                         anchors.verticalCenter: parent.verticalCenter
                         color: Theme.highlightColor
-                        //% "Testing the connection"
+                        //% "Testing connection..."
                         text: qsTrId("settings-accounts-netvfs-la-testing")
                     }
                 }

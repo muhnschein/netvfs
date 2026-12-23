@@ -192,7 +192,7 @@ private slots:
         tool.importFile(path, QStringLiteral("wrong"));
         QTRY_VERIFY(tool.state() != SshKeyTool::State::Working);
         QCOMPARE(tool.state(), SshKeyTool::State::NeedsPassphrase);
-        QCOMPARE(tool.errorText(), QStringLiteral("The passphrase is not correct."));
+        QCOMPARE(tool.errorText(), QStringLiteral("Incorrect passphrase"));
         tool.importFile(path, QStringLiteral("open sesame"));
         QTRY_COMPARE(tool.state(), SshKeyTool::State::Ready);
         QVERIFY(tool.errorText().isEmpty());
@@ -205,15 +205,13 @@ private slots:
         QTest::addColumn<QString>("text");
         QTest::addColumn<QString>("detail");
         QTest::newRow("dsa") << "id_dsa" << QByteArray("DSA PRIVATE KEY")
-                             << "This key type is not supported. Use an Ed25519 or ECDSA key without a certificate, "
-                                "or generate a new key." << "DSA keys are not supported";
+                             << "This key type is not supported. Use an Ed25519 or ECDSA key, or create a new one." << "DSA keys are not supported";
         QTest::newRow("too costly") << "id_ed25519" << QByteArray("COSTLY OPENSSH PRIVATE KEY")
-                                    << "Opening this key would take too long on this device. Protect it with fewer "
-                                       "rounds, or generate a new key." << "";
+                                    << "This key takes too long to unlock on this device. Create a new key." << "";
         QTest::newRow("not a key") << "notes.txt" << QByteArray("hello")
-                                   << "The file could not be read as a private key." << "not a key";
+                                   << "This file is not a valid private key" << "not a key";
         QTest::newRow("too large") << "huge" << QByteArray(70 * 1024, 'x')
-                                   << "The file could not be read as a private key."
+                                   << "This file is not a valid private key"
                                    << "The file is too large to be a private key";
     }
 
@@ -237,7 +235,7 @@ private slots:
         SshKeyTool tool(&tools, nullptr);
         tool.importFile(dir.filePath(QStringLiteral("does-not-exist")));
         QTRY_COMPARE(tool.state(), SshKeyTool::State::Failed);
-        QCOMPARE(tool.errorText(), QStringLiteral("The file could not be read as a private key."));
+        QCOMPARE(tool.errorText(), QStringLiteral("This file is not a valid private key"));
     }
 
     void failedImportForgetsOldKey()
@@ -256,7 +254,7 @@ private slots:
         QVERIFY(!tool.available());
         tool.generate();
         QCOMPARE(tool.state(), SshKeyTool::State::Failed);
-        QCOMPARE(tool.errorText(), QStringLiteral("Support for this kind of server is not installed on this device."));
+        QCOMPARE(tool.errorText(), QStringLiteral("Support for this server type is not installed"));
         tool.importFile(writeFile(QStringLiteral("k"), PrivateKey));
         QCOMPARE(tool.state(), SshKeyTool::State::Failed);
     }
@@ -330,7 +328,7 @@ private slots:
         tool.installWithPassword(sftpParams(QString()), QStringLiteral("wrong"));
         QTRY_COMPARE(tool.installState(), SshKeyTool::InstallState::InstallFailed);
         QCOMPARE(tool.installErrorText(),
-                 QStringLiteral("The server did not accept the password, so the key could not be installed."));
+                 QStringLiteral("Incorrect password. The key was not installed."));
         QVERIFY(!tool.installErrorDetail().isEmpty());
         QVERIFY(!FakeServer::instance()->exists(QStringLiteral(".ssh/authorized_keys")));
     }
@@ -350,12 +348,12 @@ private slots:
         SshKeyTool tool(&tools, nullptr);
         tool.installWithPassword(sftpParams(QString()), QStringLiteral("secret"));
         QCOMPARE(tool.installState(), SshKeyTool::InstallState::InstallFailed);
-        QCOMPARE(tool.installErrorText(), QStringLiteral("Something went wrong on this device."));
+        QCOMPARE(tool.installErrorText(), QStringLiteral("An error has occurred"));
 
         makeReady(&tool);
         tool.installWithPassword(sftpParams(QString(), QStringLiteral("nope")), QStringLiteral("secret"));
         QCOMPARE(tool.installState(), SshKeyTool::InstallState::InstallFailed);
-        QCOMPARE(tool.installErrorText(), QStringLiteral("Support for this kind of server is not installed on this device."));
+        QCOMPARE(tool.installErrorText(), QStringLiteral("Support for this server type is not installed"));
     }
 
     void cancelInstall()

@@ -4,36 +4,36 @@
 <context>
     <name></name>
     <message id="settings-accounts-netvfs-la-access_asks_full">
-        <source>Asks for full access</source>
-        <translation>要求完整存取</translation>
+        <source>Requests full access</source>
+        <translation>要求完整存取權限</translation>
     </message>
     <message id="settings-accounts-netvfs-la-access_asks_read_add">
-        <source>Asks to read and add</source>
-        <translation>要求讀取和新增</translation>
+        <source>Requests access to read and add</source>
+        <translation>要求讀取和新增權限</translation>
     </message>
     <message id="settings-accounts-netvfs-la-access_asks_add">
-        <source>Asks to add only</source>
-        <translation>要求僅新增</translation>
+        <source>Requests access to add only</source>
+        <translation>要求僅新增權限</translation>
     </message>
     <message id="settings-accounts-netvfs-la-access_asks_read">
-        <source>Asks to read only</source>
-        <translation>要求唯讀</translation>
+        <source>Requests read-only access</source>
+        <translation>要求唯讀權限</translation>
     </message>
     <message id="settings-accounts-netvfs-la-access_save_failed">
-        <source>Could not save the change. The choices shown are the ones in effect.</source>
-        <translation>無法儲存變更。目前顯示的選項就是正在生效的設定。</translation>
+        <source>Could not save the change</source>
+        <translation>無法儲存變更</translation>
     </message>
     <message id="settings-accounts-netvfs-he-access_accounts">
         <source>Accounts</source>
-        <translation>帳戶</translation>
+        <translation>帳號</translation>
     </message>
     <message id="settings-accounts-netvfs-he-access_new_accounts">
         <source>New accounts</source>
-        <translation>新帳戶</translation>
+        <translation>新帳號</translation>
     </message>
     <message id="settings-accounts-netvfs-la-access_level">
-        <source>Level</source>
-        <translation>層級</translation>
+        <source>Access</source>
+        <translation>存取權限</translation>
     </message>
     <message id="settings-accounts-netvfs-me-access_ask">
         <source>Ask me</source>
@@ -69,7 +69,7 @@
     </message>
     <message id="settings-accounts-netvfs-la-sign_in_to_refresh">
         <source>Sign in to refresh credentials</source>
-        <translation>登入以更新登入資訊</translation>
+        <translation>登入以更新登入細項</translation>
     </message>
     <message id="settings-accounts-netvfs-la-sign_in_method">
         <source>Sign-in method</source>
@@ -84,8 +84,8 @@
         <translation>服務</translation>
     </message>
     <message id="settings-accounts-netvfs-la-no_service">
-        <source>Choose at least one use for this account.</source>
-        <translation>請為此帳戶至少選擇一種用途。</translation>
+        <source>At least one service must be enabled</source>
+        <translation>至少要啟用一項服務</translation>
     </message>
     <message id="settings-accounts-netvfs-he-advanced">
         <source>Advanced</source>
@@ -96,68 +96,68 @@
         <translation>儲存</translation>
     </message>
     <message id="settings-accounts-netvfs-la-access_new_account">
-        <source>New account since you last chose</source>
-        <translation>你上次選擇後新增的帳戶</translation>
+        <source>New account</source>
+        <translation>新帳號</translation>
     </message>
     <message id="settings-accounts-netvfs-la-access_new_accounts">
-        <source>New accounts since you last chose</source>
-        <translation>你上次選擇後新增的帳戶</translation>
+        <source>New accounts</source>
+        <translation>新帳號</translation>
     </message>
     <message id="settings-accounts-netvfs-la-access_request">
-        <source>Choose what %1 may do on each account. It never sees passwords or keys. You can change this later in Settings › Accounts › Apps using network locations.</source>
-        <translation>選擇 %1 可以在每個帳戶上做什麼。它絕不會看到密碼或金鑰。你之後可以在「設定 › 帳戶 › 使用網路位置的應用程式」中變更。</translation>
+        <source>Choose what %1 can access. It cannot see your passwords or keys. You can change this later in Settings | Accounts | App access.</source>
+        <translation>選擇 %1 可以存取的內容。它無法看到您的密碼或金鑰。您可以稍後於設定 | 帳號 | 應用程式存取權限中變更。</translation>
     </message>
     <message id="settings-accounts-netvfs-la-setup_busy">
-        <source>Another account change is still being saved. Try again in a moment.</source>
-        <translation>另一項帳戶變更仍在儲存中。請稍後再試。</translation>
+        <source>Another account is being saved. Please try again in a moment.</source>
+        <translation>正在儲存另一個帳號，請稍後再試。</translation>
     </message>
     <message id="settings-accounts-netvfs-la-setup_failed">
-        <source>The account could not be saved.</source>
-        <translation>無法儲存帳戶。</translation>
+        <source>Could not save account</source>
+        <translation>無法儲存帳號</translation>
     </message>
     <message id="settings-accounts-netvfs-he-consent_page">
-        <source>Apps using network locations</source>
-        <translation>使用網路位置的應用程式</translation>
+        <source>App access</source>
+        <translation>應用程式存取權限</translation>
     </message>
     <message id="settings-accounts-netvfs-la-access_explanation">
-        <source>Allowed apps work in the accounts whose file browsing is on. They never see passwords or keys.</source>
-        <translation>獲得允許的應用程式可以在已開啟檔案瀏覽的帳戶中運作。它們絕不會看到密碼或金鑰。</translation>
+        <source>Allow apps to use accounts that have Files enabled. Apps cannot see your passwords or keys.</source>
+        <translation>允許應用程式使用已啟用「檔案」的帳號。應用程式無法看到您的密碼或金鑰。</translation>
     </message>
     <message id="settings-accounts-netvfs-la-consent_none">
-        <source>No apps use network locations</source>
-        <translation>沒有應用程式使用網路位置</translation>
+        <source>No apps</source>
+        <translation>無應用程式</translation>
     </message>
     <message id="settings-accounts-netvfs-la-identity_unexpected">
-        <source>The server&apos;s identity could not be checked.</source>
-        <translation>無法檢查伺服器的身分。</translation>
+        <source>Could not verify the server</source>
+        <translation>無法驗證伺服器</translation>
     </message>
     <message id="settings-accounts-netvfs-la-creating_account">
-        <source>Adding the account</source>
-        <translation>正在新增帳戶</translation>
+        <source>Creating account...</source>
+        <translation>建立帳號中...</translation>
     </message>
     <message id="settings-accounts-netvfs-he-setup_failed">
-        <source>The account could not be added</source>
-        <translation>無法新增帳戶</translation>
+        <source>Could not add account</source>
+        <translation>無法新增帳號</translation>
     </message>
     <message id="settings-accounts-netvfs-he-verify_failed">
-        <source>Signing in failed</source>
-        <translation>登入失敗</translation>
+        <source>Could not sign in</source>
+        <translation>無法登入</translation>
     </message>
     <message id="settings-accounts-netvfs-he-identify_failed">
-        <source>Connecting failed</source>
-        <translation>連線失敗</translation>
+        <source>Could not connect</source>
+        <translation>無法連線</translation>
     </message>
     <message id="settings-accounts-netvfs-la-verifying">
-        <source>Signing in and checking the backups folder</source>
-        <translation>正在登入並檢查備份資料夾</translation>
+        <source>Signing in...</source>
+        <translation>登入中...</translation>
     </message>
     <message id="settings-accounts-netvfs-la-verifying_files">
-        <source>Signing in and checking the start folder</source>
-        <translation>正在登入並檢查起始資料夾</translation>
+        <source>Signing in...</source>
+        <translation>登入中...</translation>
     </message>
     <message id="settings-accounts-netvfs-la-identifying">
-        <source>Contacting the server</source>
-        <translation>正在聯繫伺服器</translation>
+        <source>Connecting to server...</source>
+        <translation>連線至伺服器中...</translation>
     </message>
     <message id="settings-accounts-netvfs-bt-done">
         <source>Done</source>
@@ -165,42 +165,38 @@
     </message>
     <message id="settings-accounts-netvfs-he-account_added">
         <source>Account added</source>
-        <translation>已新增帳戶</translation>
+        <translation>已新增帳號</translation>
     </message>
     <message id="settings-accounts-netvfs-la-description">
         <source>Description</source>
-        <translation>描述</translation>
+        <translation>說明</translation>
     </message>
     <message id="settings-accounts-netvfs-bt-choose_apps">
         <source>Choose apps</source>
         <translation>選擇應用程式</translation>
     </message>
     <message id="settings-accounts-netvfs-la-test_key_changed">
-        <source>The server presented a different key than the one stored for this account. Use Update sign-in details to check it.</source>
-        <translation>伺服器出示的金鑰與此帳戶儲存的不符。請使用「更新登入資訊」進行檢查。</translation>
+        <source>The server key has changed. Update sign-in credentials to check the new key.</source>
+        <translation>伺服器金鑰已變更，請更新登入細項以檢查新金鑰。</translation>
     </message>
     <message id="settings-accounts-netvfs-la-test_identity_unknown">
-        <source>The server&apos;s identity has not been confirmed for this account. Use Update sign-in details to check it.</source>
-        <translation>此帳戶尚未確認伺服器的身分。請使用「更新登入資訊」進行檢查。</translation>
-    </message>
-    <message id="settings-accounts-netvfs-la-test_ok_space">
-        <source>The connection works. Free space on the server: %1</source>
-        <translation>連線正常。伺服器上的可用空間：%1</translation>
+        <source>The server key has not been checked. Update sign-in credentials to check it.</source>
+        <translation>伺服器金鑰尚未檢查，請更新登入細項以進行檢查。</translation>
     </message>
     <message id="settings-accounts-netvfs-la-test_ok">
-        <source>The connection works.</source>
-        <translation>連線正常。</translation>
+        <source>Connection works</source>
+        <translation>連線正常</translation>
     </message>
     <message id="settings-accounts-netvfs-me-consent_page">
-        <source>Apps using network locations</source>
-        <translation>使用網路位置的應用程式</translation>
+        <source>App access</source>
+        <translation>應用程式存取權限</translation>
     </message>
     <message id="settings-accounts-netvfs-bt-update_credentials">
-        <source>Update sign-in details</source>
-        <translation>更新登入資訊</translation>
+        <source>Update sign-in credentials</source>
+        <translation>更新登入細項</translation>
     </message>
     <message id="settings-accounts-netvfs-la-backups_folder">
-        <source>Backups folder</source>
+        <source>Backup folder</source>
         <translation>備份資料夾</translation>
     </message>
     <message id="settings-accounts-netvfs-la-files_root">
@@ -216,8 +212,8 @@
         <translation>測試連線</translation>
     </message>
     <message id="settings-accounts-netvfs-la-testing">
-        <source>Testing the connection</source>
-        <translation>正在測試連線</translation>
+        <source>Testing connection...</source>
+        <translation>測試連線中...</translation>
     </message>
     <message id="settings-accounts-netvfs-he-server">
         <source>Server</source>
@@ -229,27 +225,27 @@
     </message>
     <message id="settings-accounts-netvfs-he-public_key">
         <source>Public key</source>
-        <translation>公開金鑰</translation>
+        <translation>公鑰</translation>
     </message>
     <message id="settings-accounts-netvfs-bt-copy_public_key">
         <source>Copy to clipboard</source>
         <translation>複製到剪貼簿</translation>
     </message>
     <message id="settings-accounts-netvfs-he-update_failed">
-        <source>The sign-in details could not be saved</source>
-        <translation>無法儲存登入資訊</translation>
+        <source>Could not update account</source>
+        <translation>無法更新帳號</translation>
     </message>
     <message id="settings-accounts-netvfs-he-check_failed">
-        <source>Checking the server failed</source>
-        <translation>檢查伺服器失敗</translation>
+        <source>Could not update account</source>
+        <translation>無法更新帳號</translation>
     </message>
     <message id="settings-accounts-netvfs-la-verifying_credentials">
-        <source>Verifying credentials</source>
-        <translation>正在驗證登入資訊</translation>
+        <source>Verifying credentials...</source>
+        <translation>驗證登入細項中...</translation>
     </message>
     <message id="settings-accounts-netvfs-bt-go_back">
-        <source>Go back and edit</source>
-        <translation>返回編輯</translation>
+        <source>Go back</source>
+        <translation>上一步</translation>
     </message>
     <message id="settings-accounts-netvfs-bt-accept_new_certificate">
         <source>Accept new certificate</source>
@@ -261,7 +257,7 @@
     </message>
     <message id="settings-accounts-netvfs-la-tls_public_key">
         <source>Public key %1</source>
-        <translation>公開金鑰 %1</translation>
+        <translation>公鑰 %1</translation>
     </message>
     <message id="settings-accounts-netvfs-bt-trust_key">
         <source>Trust</source>
@@ -272,52 +268,52 @@
         <translation>安全性警告</translation>
     </message>
     <message id="settings-accounts-netvfs-he-certificate_changed">
-        <source>The server&apos;s certificate has changed</source>
-        <translation>伺服器的憑證已變更</translation>
+        <source>Server certificate has changed</source>
+        <translation>伺服器憑證已變更</translation>
     </message>
     <message id="settings-accounts-netvfs-he-key_changed">
-        <source>The server&apos;s key has changed</source>
-        <translation>伺服器的金鑰已變更</translation>
+        <source>Server key has changed</source>
+        <translation>伺服器金鑰已變更</translation>
     </message>
     <message id="settings-accounts-netvfs-he-check_certificate">
-        <source>Check the server&apos;s certificate</source>
-        <translation>檢查伺服器的憑證</translation>
+        <source>Check server certificate</source>
+        <translation>檢查伺服器憑證</translation>
     </message>
     <message id="settings-accounts-netvfs-he-check_identity">
-        <source>Check the server&apos;s identity</source>
-        <translation>檢查伺服器的身分</translation>
+        <source>Check server key</source>
+        <translation>檢查伺服器金鑰</translation>
     </message>
     <message id="settings-accounts-netvfs-la-trust_lost_explanation">
-        <source>This device trusted the certificate of %1 before, but does not trust the one it presents now. If you did not change this server&apos;s certificate, someone may be intercepting the connection.</source>
-        <translation>此裝置以前信任 %1 的憑證，但不信任它現在出示的憑證。如果你沒有變更這部伺服器的憑證，可能有人正在攔截連線。</translation>
+        <source>The certificate of %1 is no longer trusted. If you did not change it, someone may be intercepting the connection.</source>
+        <translation>%1 的憑證已不再受信任。若您沒有變更憑證，可能有人正在攔截連線。</translation>
     </message>
     <message id="settings-accounts-netvfs-la-certificate_changed_explanation">
-        <source>%1 is not presenting the certificate saved for it. If you did not renew or change this server&apos;s certificate, someone may be intercepting the connection.</source>
-        <translation>%1 出示的憑證與為它儲存的不符。如果你沒有更新或變更這部伺服器的憑證，可能有人正在攔截連線。</translation>
+        <source>%1 is using a different certificate than before. If you did not renew it, someone may be intercepting the connection.</source>
+        <translation>%1 使用的憑證與先前不同。若您沒有更新憑證，可能有人正在攔截連線。</translation>
     </message>
     <message id="settings-accounts-netvfs-la-key_changed_explanation">
-        <source>%1 is not presenting the key saved for it. If you did not reinstall or change this server, someone may be intercepting the connection.</source>
-        <translation>%1 出示的金鑰與為它儲存的不符。如果你沒有重新安裝或變更這部伺服器，可能有人正在攔截連線。</translation>
+        <source>%1 is using a different key than before. If you did not reinstall the server, someone may be intercepting the connection.</source>
+        <translation>%1 使用的金鑰與先前不同。若您沒有重新安裝伺服器，可能有人正在攔截連線。</translation>
     </message>
     <message id="settings-accounts-netvfs-la-check_certificate_explanation">
-        <source>This device cannot check this certificate by itself. That is normal for a server that you set up yourself. Trust it only if the details below match your server.</source>
-        <translation>此裝置無法自行檢查這個憑證。對於你自行架設的伺服器，這是正常的。只有在下方的詳細資訊與你的伺服器相符時才信任它。</translation>
+        <source>This certificate cannot be verified automatically. That is normal for self-signed certificates. Trust it only if the fingerprint matches your server.</source>
+        <translation>無法自動驗證此憑證，這對自簽憑證來說是正常的。僅在指紋與您的伺服器相符時才信任它。</translation>
     </message>
     <message id="settings-accounts-netvfs-la-check_identity_explanation">
-        <source>This is the first connection to this server. Accept its key only if the fingerprint matches the one on the server. The key is stored with the account and checked on every connection.</source>
-        <translation>這是第一次連線到這部伺服器。只有在指紋與伺服器上的指紋相符時才接受它的金鑰。金鑰會隨帳戶儲存，並在每次連線時檢查。</translation>
+        <source>You are connecting to this server for the first time. Trust its key only if the fingerprint matches the one on the server.</source>
+        <translation>這是您第一次連線至此伺服器。僅在指紋與伺服器上的指紋相符時才信任其金鑰。</translation>
     </message>
     <message id="settings-accounts-netvfs-la-certificate_changed_advice">
-        <source>Accept the new certificate only if you know why it changed and the details below match your server.</source>
-        <translation>只有在你知道憑證變更的原因，而且下方的詳細資訊與你的伺服器相符時，才接受新憑證。</translation>
+        <source>Accept the new certificate only if you know why it changed and the fingerprint matches your server.</source>
+        <translation>僅在您知道憑證變更的原因，且指紋與您的伺服器相符時，才接受新憑證。</translation>
     </message>
     <message id="settings-accounts-netvfs-la-key_changed_advice">
-        <source>Accept the new key only if you know why it changed and the fingerprint below matches the one on the server.</source>
-        <translation>只有在你知道金鑰變更的原因，而且下方的指紋與伺服器上的指紋相符時，才接受新金鑰。</translation>
+        <source>Accept the new key only if you know why it changed and the fingerprint matches the one on the server.</source>
+        <translation>僅在您知道金鑰變更的原因，且指紋與伺服器上的指紋相符時，才接受新金鑰。</translation>
     </message>
     <message id="settings-accounts-netvfs-he-seen_certificate">
-        <source>Certificate presented now</source>
-        <translation>目前出示的憑證</translation>
+        <source>New certificate</source>
+        <translation>新憑證</translation>
     </message>
     <message id="settings-accounts-netvfs-he-certificate">
         <source>Certificate</source>
@@ -325,19 +321,19 @@
     </message>
     <message id="settings-accounts-netvfs-la-certificate_name">
         <source>Issued to</source>
-        <translation>核發給</translation>
+        <translation>核發對象</translation>
     </message>
     <message id="settings-accounts-netvfs-la-certificate_expires">
         <source>Valid until</source>
-        <translation>有效期限至</translation>
+        <translation>有效期限</translation>
     </message>
     <message id="settings-accounts-netvfs-he-fingerprint">
         <source>Fingerprint</source>
         <translation>指紋</translation>
     </message>
     <message id="settings-accounts-netvfs-la-browser_fingerprint_hint">
-        <source>A web browser shows the same fingerprint when you open the server&apos;s address and look at its certificate.</source>
-        <translation>用網頁瀏覽器開啟伺服器的網址並查看其憑證時，會顯示相同的指紋。</translation>
+        <source>Web browsers show the same fingerprint in the certificate details.</source>
+        <translation>網頁瀏覽器的憑證內容中會顯示相同的指紋。</translation>
     </message>
     <message id="settings-accounts-netvfs-he-stored_certificate">
         <source>Saved certificate</source>
@@ -352,15 +348,15 @@
         <translation>伺服器憑證</translation>
     </message>
     <message id="settings-accounts-netvfs-he-seen_key">
-        <source>Key presented now</source>
-        <translation>目前出示的金鑰</translation>
+        <source>New key</source>
+        <translation>新金鑰</translation>
     </message>
     <message id="settings-accounts-netvfs-bt-cancel">
         <source>Cancel</source>
         <translation>取消</translation>
     </message>
     <message id="settings-accounts-netvfs-la-service_backup">
-        <source>Backups</source>
+        <source>Backup</source>
         <translation>備份</translation>
     </message>
     <message id="settings-accounts-netvfs-la-service_files">
@@ -368,68 +364,68 @@
         <translation>檔案</translation>
     </message>
     <message id="settings-accounts-netvfs-la-service_backup_description">
-        <source>Store backups of this device on this server.</source>
-        <translation>將此裝置的備份儲存在這部伺服器上。</translation>
+        <source>Back up this device to the server</source>
+        <translation>將此裝置備份至伺服器</translation>
     </message>
     <message id="settings-accounts-netvfs-la-service_files_description">
-        <source>Allow apps that you choose to browse, open and save files on this server.</source>
-        <translation>允許你選擇的應用程式在這部伺服器上瀏覽、開啟和儲存檔案。</translation>
+        <source>Allow apps to browse, open and save files on the server</source>
+        <translation>允許應用程式瀏覽、開啟及儲存伺服器上的檔案</translation>
     </message>
     <message id="settings-accounts-netvfs-he-choose_key_file">
-        <source>Choose the private key file</source>
-        <translation>選擇私密金鑰檔案</translation>
+        <source>Choose private key file</source>
+        <translation>選擇私鑰檔</translation>
     </message>
     <message id="settings-accounts-netvfs-bt-continue">
         <source>Continue</source>
         <translation>繼續</translation>
     </message>
     <message id="settings-accounts-netvfs-bt-choose_other_key_file">
-        <source>Choose another key file</source>
-        <translation>選擇其他金鑰檔案</translation>
+        <source>Choose another file</source>
+        <translation>選擇其他檔案</translation>
     </message>
     <message id="settings-accounts-netvfs-bt-choose_key_file">
         <source>Choose key file</source>
-        <translation>選擇金鑰檔案</translation>
+        <translation>選擇金鑰檔</translation>
     </message>
     <message id="settings-accounts-netvfs-la-preparing_key">
-        <source>Preparing the key</source>
-        <translation>正在準備金鑰</translation>
+        <source>Preparing key...</source>
+        <translation>準備金鑰中...</translation>
     </message>
     <message id="settings-accounts-netvfs-la-key_passphrase">
-        <source>Passphrase of the key file</source>
-        <translation>金鑰檔案的密碼片語</translation>
+        <source>Key passphrase</source>
+        <translation>金鑰密碼</translation>
     </message>
     <message id="settings-accounts-netvfs-la-public_key_explanation">
-        <source>Add this line to ~/.ssh/authorized_keys on the server, or install it below with the account&apos;s password.</source>
-        <translation>將這一行加入伺服器上的 ~/.ssh/authorized_keys，或在下方用帳戶密碼安裝。</translation>
+        <source>Add this key to ~/.ssh/authorized_keys on the server, or install it below with your password.</source>
+        <translation>請將此金鑰加入伺服器上的 ~/.ssh/authorized_keys，或於下方使用您的密碼安裝。</translation>
     </message>
     <message id="settings-accounts-netvfs-he-install_key">
         <source>Install on server</source>
-        <translation>安裝到伺服器</translation>
+        <translation>安裝至伺服器</translation>
     </message>
     <message id="settings-accounts-netvfs-la-install_password">
         <source>Server password</source>
         <translation>伺服器密碼</translation>
     </message>
     <message id="settings-accounts-netvfs-la-install_password_description">
-        <source>Used once to install the key, not stored</source>
-        <translation>僅用一次以安裝金鑰，不會儲存</translation>
+        <source>Used only once and not saved</source>
+        <translation>僅使用一次，不會儲存</translation>
     </message>
     <message id="settings-accounts-netvfs-bt-install_key">
-        <source>Install on server using password</source>
-        <translation>用密碼安裝到伺服器</translation>
+        <source>Install key</source>
+        <translation>安裝金鑰</translation>
     </message>
     <message id="settings-accounts-netvfs-la-installing_key">
-        <source>Installing the key</source>
-        <translation>正在安裝金鑰</translation>
+        <source>Installing key...</source>
+        <translation>安裝金鑰中...</translation>
     </message>
     <message id="settings-accounts-netvfs-la-key_installed">
-        <source>The key was added to ~/.ssh/authorized_keys on the server.</source>
-        <translation>金鑰已加入伺服器上的 ~/.ssh/authorized_keys。</translation>
+        <source>Key installed on the server</source>
+        <translation>金鑰已安裝至伺服器</translation>
     </message>
     <message id="settings-accounts-netvfs-la-server">
-        <source>Server</source>
-        <translation>伺服器</translation>
+        <source>Server address</source>
+        <translation>伺服器位址</translation>
     </message>
     <message id="settings-accounts-netvfs-ph-server">
         <source>Server name or IP address</source>
@@ -444,64 +440,64 @@
         <translation>共用資料夾</translation>
     </message>
     <message id="settings-accounts-netvfs-ph-share">
-        <source>Name of the shared folder on the server</source>
-        <translation>伺服器上共用資料夾的名稱</translation>
+        <source>Shared folder name</source>
+        <translation>共用資料夾名稱</translation>
     </message>
     <message id="settings-accounts-netvfs-la-share_optional">
-        <source>Leave empty to see all shares of the server. Backups need a share.</source>
-        <translation>留空即可查看伺服器的所有共用資料夾。備份需要指定共用資料夾。</translation>
+        <source>Leave empty to show all shares. Required for backup.</source>
+        <translation>不輸入可顯示所有共用資料夾。備份時必須輸入。</translation>
     </message>
     <message id="settings-accounts-netvfs-la-user">
-        <source>User name</source>
+        <source>Username</source>
         <translation>使用者名稱</translation>
     </message>
     <message id="settings-accounts-netvfs-la-domain">
         <source>Domain or workgroup (optional)</source>
-        <translation>網域或工作群組（選填）</translation>
+        <translation>網域或工作群組(非必須)</translation>
     </message>
     <message id="settings-accounts-netvfs-la-folder_in_share">
-        <source>Inside the share.</source>
-        <translation>位於共用資料夾內。</translation>
+        <source>Folder inside the share</source>
+        <translation>共用資料夾內的資料夾</translation>
     </message>
     <message id="settings-accounts-netvfs-la-folder_in_home">
-        <source>Relative to the home folder, or starting with / for an absolute path.</source>
-        <translation>相對於主資料夾，或以 / 開頭表示絕對路徑。</translation>
+        <source>Folder inside your home folder, or a full path starting with /</source>
+        <translation>主資料夾內的資料夾，或以 / 開頭的完整路徑</translation>
     </message>
     <message id="settings-accounts-netvfs-la-folder_in_base">
-        <source>Relative to the server path.</source>
-        <translation>相對於伺服器上的路徑。</translation>
+        <source>Folder inside the WebDAV path</source>
+        <translation>WebDAV 路徑內的資料夾</translation>
     </message>
     <message id="settings-accounts-netvfs-la-base_path">
-        <source>Path on the server</source>
-        <translation>伺服器上的路徑</translation>
+        <source>WebDAV path (optional)</source>
+        <translation>WebDAV 路徑(非必須)</translation>
     </message>
     <message id="settings-accounts-netvfs-la-base_path_description">
-        <source>The WebDAV folder, for example /remote.php/dav/files/&lt;user&gt;/ on Nextcloud. Leave empty for the server&apos;s root.</source>
-        <translation>WebDAV 資料夾，例如 Nextcloud 上的 /remote.php/dav/files/&lt;使用者名稱&gt;/。留空則使用伺服器的根目錄。</translation>
+        <source>On Nextcloud: /remote.php/dav/files/&lt;username&gt;/</source>
+        <translation>Nextcloud 為：/remote.php/dav/files/&lt;使用者名稱&gt;/</translation>
     </message>
     <message id="settings-accounts-netvfs-la-webdav_password_hint">
-        <source>Ask the server&apos;s administrator for an account. If the server uses two-step verification, create an app password for this device.</source>
-        <translation>請向伺服器管理員申請帳戶。如果伺服器使用兩步驟驗證，請為此裝置建立應用程式密碼。</translation>
+        <source>If the server uses two-step verification, create an app password for this device.</source>
+        <translation>若伺服器使用兩步驟驗證，請為此裝置建立應用程式密碼。</translation>
     </message>
     <message id="settings-accounts-netvfs-me-password">
         <source>Password</source>
         <translation>密碼</translation>
     </message>
     <message id="settings-accounts-netvfs-me-key_generate">
-        <source>SSH key: generate a new key</source>
-        <translation>SSH 金鑰：產生新金鑰</translation>
+        <source>New SSH key</source>
+        <translation>新的 SSH 金鑰</translation>
     </message>
     <message id="settings-accounts-netvfs-me-key_import">
-        <source>SSH key: import a key file</source>
-        <translation>SSH 金鑰：匯入金鑰檔案</translation>
+        <source>SSH key from file</source>
+        <translation>從檔案匯入 SSH 金鑰</translation>
     </message>
     <message id="settings-accounts-netvfs-la-password_warning">
-        <source>Use a password that you use nowhere else. A server you connect to could try to guess it.</source>
-        <translation>請使用一組你在其他地方都沒用過的密碼。你連線的伺服器可能會嘗試猜測它。</translation>
+        <source>Use a password you do not use anywhere else.</source>
+        <translation>請使用您未在其他任何地方使用的密碼。</translation>
     </message>
     <message id="settings-accounts-netvfs-la-key_mode_hint">
-        <source>After checking the server&apos;s identity you can copy the public key, or install it on the server with your password.</source>
-        <translation>檢查伺服器的身分後，你可以複製公開金鑰，或用你的密碼將它安裝到伺服器上。</translation>
+        <source>After connecting, you can copy the public key or install it on the server with your password.</source>
+        <translation>連線後，您可以複製公鑰，或使用您的密碼將其安裝至伺服器。</translation>
     </message>
     <message id="settings-accounts-netvfs-la-security_profile">
         <source>Connection security</source>
@@ -509,270 +505,270 @@
     </message>
     <message id="settings-accounts-netvfs-me-profile_strict">
         <source>Signed and encrypted (SMB 3)</source>
-        <translation>簽署並加密（SMB 3）</translation>
+        <translation>簽署並加密(SMB 3)</translation>
     </message>
     <message id="settings-accounts-netvfs-me-profile_signed">
-        <source>Signed, encrypted when the server offers it (SMB 3)</source>
-        <translation>簽署，伺服器支援時加密（SMB 3）</translation>
+        <source>Signed, encrypted if supported (SMB 3)</source>
+        <translation>簽署，若支援則加密(SMB 3)</translation>
     </message>
     <message id="settings-accounts-netvfs-me-profile_guest">
-        <source>Guest, without signing in</source>
-        <translation>訪客，不登入</translation>
+        <source>Guest (no password)</source>
+        <translation>訪客(無密碼)</translation>
     </message>
     <message id="settings-accounts-netvfs-la-show_admin_shares">
         <source>Show administrative shares</source>
         <translation>顯示系統管理共用資料夾</translation>
     </message>
     <message id="settings-accounts-netvfs-la-show_admin_shares_description">
-        <source>Shares whose name ends in $, such as C$.</source>
-        <translation>名稱以 $ 結尾的共用資料夾，例如 C$。</translation>
+        <source>Shares ending in $, such as C$</source>
+        <translation>以 $ 結尾的共用資料夾，例如 C$</translation>
     </message>
     <message id="settings-accounts-netvfs-la-allow_insecure">
-        <source>Allow an insecure connection</source>
+        <source>Allow insecure connection</source>
         <translation>允許不安全的連線</translation>
     </message>
     <message id="settings-accounts-netvfs-la-allow_insecure_smb">
-        <source>Guest connections are neither signed nor encrypted: others on the network can read or change files. Never used for backups.</source>
-        <translation>訪客連線既不簽署也不加密：網路上的其他人可以讀取或變更檔案。絕不會用於備份。</translation>
+        <source>Others on the network may be able to read or change your files. Not available for backup.</source>
+        <translation>網路上的其他人可能可以讀取或變更您的檔案。無法用於備份。</translation>
     </message>
     <message id="settings-accounts-netvfs-la-files_root_smb">
-        <source>Inside the share, or /share/folder when no share is set.</source>
-        <translation>位於共用資料夾內；未設定共用資料夾時使用 /共用資料夾/資料夾 格式。</translation>
+        <source>Folder inside the share, or /share/folder if no share is set</source>
+        <translation>共用資料夾內的資料夾，若未設定共用資料夾則為 /共用資料夾/資料夾</translation>
     </message>
     <message id="settings-accounts-netvfs-la-files_root_home">
-        <source>Leave empty for the home folder.</source>
-        <translation>留空則使用主資料夾。</translation>
+        <source>Leave empty to use the home folder</source>
+        <translation>不輸入可使用主資料夾</translation>
     </message>
     <message id="settings-accounts-netvfs-ph-files_root_home">
         <source>Home folder</source>
         <translation>主資料夾</translation>
     </message>
     <message id="settings-accounts-netvfs-ph-files_root_share">
-        <source>Top of the share</source>
-        <translation>共用資料夾的最上層</translation>
+        <source>Top level of the share</source>
+        <translation>共用資料夾最上層</translation>
     </message>
     <message id="settings-accounts-netvfs-la-guest_hint">
-        <source>Guests can only use shares that the server opens to everyone.</source>
-        <translation>訪客只能使用伺服器開放給所有人的共用資料夾。</translation>
+        <source>Guests can only access public shares.</source>
+        <translation>訪客僅能存取公開的共用資料夾。</translation>
     </message>
     <message id="settings-accounts-netvfs-la-security_profile_description">
-        <source>Change this only if the server cannot do better.</source>
-        <translation>只有在伺服器無法提供更安全的選項時才變更此設定。</translation>
+        <source>Change only if the server does not support stronger security</source>
+        <translation>僅在伺服器不支援更高的安全性時變更</translation>
     </message>
     <message id="settings-accounts-netvfs-la-error_browse_permission">
-        <source>The server does not allow reading the start folder.</source>
-        <translation>伺服器不允許讀取起始資料夾。</translation>
+        <source>No permission to access the start folder</source>
+        <translation>沒有存取起始資料夾的權限</translation>
     </message>
     <message id="settings-accounts-netvfs-la-error_browse_not_found">
-        <source>The start folder was not found on the server.</source>
-        <translation>在伺服器上找不到起始資料夾。</translation>
+        <source>Start folder not found</source>
+        <translation>找不到起始資料夾</translation>
     </message>
     <message id="settings-accounts-netvfs-la-error_browse_not_a_folder">
-        <source>The start folder on the server is not a folder.</source>
-        <translation>伺服器上的起始資料夾不是資料夾。</translation>
+        <source>Start folder is a file, not a folder</source>
+        <translation>起始資料夾是檔案，不是資料夾</translation>
     </message>
     <message id="settings-accounts-netvfs-la-error_service_policy_backup">
-        <source>These settings cannot be used for backups. Backups need an encrypted and signed connection, a share and a sign-in that works without you.</source>
-        <translation>這些設定不能用於備份。備份需要加密且經過簽署的連線、一個共用資料夾，以及不需要你參與就能完成的登入。</translation>
+        <source>Backup requires an encrypted connection, a share and a saved password or key.</source>
+        <translation>備份需要加密連線、共用資料夾，以及已儲存的密碼或金鑰。</translation>
     </message>
     <message id="settings-accounts-netvfs-la-error_stored_secret">
-        <source>The sign-in details stored for this account could not be read. Update them.</source>
-        <translation>無法讀取此帳戶儲存的登入資訊。請更新登入資訊。</translation>
+        <source>Could not read the saved credentials. Update sign-in credentials.</source>
+        <translation>無法讀取已儲存的登入細項，請更新登入細項。</translation>
     </message>
     <message id="settings-accounts-netvfs-la-error_install_auth">
-        <source>The server did not accept the password, so the key could not be installed.</source>
-        <translation>伺服器不接受密碼，因此無法安裝金鑰。</translation>
+        <source>Incorrect password. The key was not installed.</source>
+        <translation>密碼錯誤，金鑰未安裝。</translation>
     </message>
     <message id="settings-accounts-netvfs-la-error_key_unsupported">
-        <source>This key type is not supported. Use an Ed25519 or ECDSA key without a certificate, or generate a new key.</source>
-        <translation>不支援這種金鑰類型。請使用不含憑證的 Ed25519 或 ECDSA 金鑰，或產生新金鑰。</translation>
+        <source>This key type is not supported. Use an Ed25519 or ECDSA key, or create a new one.</source>
+        <translation>不支援此金鑰類型。請使用 Ed25519 或 ECDSA 金鑰，或建立新金鑰。</translation>
     </message>
     <message id="settings-accounts-netvfs-la-error_key_passphrase">
-        <source>The passphrase is not correct.</source>
-        <translation>密碼片語不正確。</translation>
+        <source>Incorrect passphrase</source>
+        <translation>密碼錯誤</translation>
     </message>
     <message id="settings-accounts-netvfs-la-error_key_file">
-        <source>The file could not be read as a private key.</source>
-        <translation>無法將此檔案讀取為私密金鑰。</translation>
+        <source>This file is not a valid private key</source>
+        <translation>此檔案不是有效的私鑰</translation>
     </message>
     <message id="settings-accounts-netvfs-la-error_canceled">
-        <source>The operation was canceled.</source>
-        <translation>操作已取消。</translation>
+        <source>Canceled</source>
+        <translation>已取消</translation>
     </message>
     <message id="settings-accounts-netvfs-la-error_unreachable">
-        <source>Cannot reach the server. Check the server name, the port and the network connection.</source>
-        <translation>無法連線到伺服器。請檢查伺服器名稱、連接埠和網路連線。</translation>
+        <source>Could not connect to server. Check the server address, port and network connection.</source>
+        <translation>無法連線至伺服器，請檢查伺服器位址、連接埠及網路連線。</translation>
     </message>
     <message id="settings-accounts-netvfs-la-error_timeout">
-        <source>The server did not respond in time.</source>
-        <translation>伺服器未及時回應。</translation>
+        <source>Server did not respond. Try again later.</source>
+        <translation>伺服器無回應，請稍後再試。</translation>
     </message>
     <message id="settings-accounts-netvfs-la-error_identity_unknown">
-        <source>The identity of the server has not been confirmed.</source>
-        <translation>伺服器的身分尚未確認。</translation>
+        <source>The server has not been verified</source>
+        <translation>伺服器尚未驗證</translation>
     </message>
     <message id="settings-accounts-netvfs-la-error_identity_changed">
-        <source>The server presented a different identity than the one stored for this account. It may have been reinstalled, or someone may be intercepting the connection.</source>
-        <translation>伺服器出示的身分與此帳戶儲存的不符。伺服器可能已重新安裝，也可能有人正在攔截連線。</translation>
+        <source>The server key or certificate has changed. If you did not change it, someone may be intercepting the connection.</source>
+        <translation>伺服器金鑰或憑證已變更。若不是您變更的，可能有人正在攔截連線。</translation>
     </message>
     <message id="settings-accounts-netvfs-la-error_auth_failed">
-        <source>The server refused the sign-in. Check the user name and the sign-in details.</source>
-        <translation>伺服器拒絕了登入。請檢查使用者名稱和登入資訊。</translation>
+        <source>Could not sign in. Check your username and password or key.</source>
+        <translation>無法登入，請檢查您的使用者名稱，以及密碼或金鑰。</translation>
     </message>
     <message id="settings-accounts-netvfs-la-error_security_policy">
-        <source>The server does not meet the security requirements of this account, for example because it offers no modern encryption.</source>
-        <translation>伺服器不符合此帳戶的安全性要求，例如因為它不提供現代加密。</translation>
+        <source>The server does not support a secure enough connection</source>
+        <translation>伺服器不支援足夠安全的連線</translation>
     </message>
     <message id="settings-accounts-netvfs-la-error_permission">
-        <source>The server does not allow writing to the backups folder.</source>
-        <translation>伺服器不允許寫入備份資料夾。</translation>
+        <source>No permission to save to the backup folder</source>
+        <translation>沒有儲存至備份資料夾的權限</translation>
     </message>
     <message id="settings-accounts-netvfs-la-error_not_found">
-        <source>Not found on the server. Check the share name and the backups folder.</source>
-        <translation>在伺服器上找不到。請檢查共用資料夾名稱和備份資料夾。</translation>
+        <source>Share or backup folder not found</source>
+        <translation>找不到共用資料夾或備份資料夾</translation>
     </message>
     <message id="settings-accounts-netvfs-la-error_exists">
-        <source>Something that is not a folder already exists in place of the backups folder.</source>
-        <translation>備份資料夾的位置上已有一個不是資料夾的項目。</translation>
+        <source>A file with the same name as the backup folder already exists</source>
+        <translation>已有與備份資料夾同名的檔案</translation>
     </message>
     <message id="settings-accounts-netvfs-la-error_no_space">
-        <source>There is not enough free space on the server.</source>
-        <translation>伺服器上沒有足夠的可用空間。</translation>
+        <source>Not enough space on the server</source>
+        <translation>伺服器空間不足</translation>
     </message>
     <message id="settings-accounts-netvfs-la-error_unsupported">
-        <source>The server does not support a feature that backups need.</source>
-        <translation>伺服器不支援備份所需的某項功能。</translation>
+        <source>This server does not support backup</source>
+        <translation>此伺服器不支援備份</translation>
     </message>
     <message id="settings-accounts-netvfs-la-error_protocol">
-        <source>The server reported an error.</source>
-        <translation>伺服器回報了錯誤。</translation>
+        <source>Server error</source>
+        <translation>伺服器錯誤</translation>
     </message>
     <message id="settings-accounts-netvfs-la-error_connection_lost">
-        <source>The connection to the server was lost.</source>
-        <translation>與伺服器的連線已中斷。</translation>
+        <source>Connection lost</source>
+        <translation>連線已中斷</translation>
     </message>
     <message id="settings-accounts-netvfs-la-error_not_a_directory">
-        <source>A part of the folder path on the server is not a folder.</source>
-        <translation>伺服器上資料夾路徑的某一部分不是資料夾。</translation>
+        <source>Part of the folder path is a file, not a folder</source>
+        <translation>資料夾路徑中有一部分是檔案，不是資料夾</translation>
     </message>
     <message id="settings-accounts-netvfs-la-error_is_a_directory">
-        <source>A folder on the server is in the way of a file.</source>
-        <translation>伺服器上有一個資料夾占用了檔案的位置。</translation>
+        <source>A folder with the same name already exists</source>
+        <translation>已有同名的資料夾</translation>
     </message>
     <message id="settings-accounts-netvfs-la-error_directory_not_empty">
-        <source>The folder on the server is not empty.</source>
-        <translation>伺服器上的資料夾不是空的。</translation>
+        <source>Folder is not empty</source>
+        <translation>資料夾不是空的</translation>
     </message>
     <message id="settings-accounts-netvfs-la-error_invalid_name">
-        <source>The server does not accept this name.</source>
-        <translation>伺服器不接受這個名稱。</translation>
+        <source>The server does not allow this name</source>
+        <translation>伺服器不允許此名稱</translation>
     </message>
     <message id="settings-accounts-netvfs-la-error_read_only">
-        <source>The storage on the server is read-only.</source>
-        <translation>伺服器上的儲存空間為唯讀。</translation>
+        <source>Server storage is read-only</source>
+        <translation>伺服器儲存空間為唯讀</translation>
     </message>
     <message id="settings-accounts-netvfs-la-error_locked">
-        <source>The file is in use on the server.</source>
-        <translation>這個檔案正在伺服器上使用中。</translation>
+        <source>File is in use</source>
+        <translation>檔案使用中</translation>
     </message>
     <message id="settings-accounts-netvfs-la-error_too_many_connections">
-        <source>The server does not accept more connections right now.</source>
-        <translation>伺服器目前不接受更多連線。</translation>
+        <source>Too many connections to the server. Try again later.</source>
+        <translation>伺服器連線過多，請稍後再試。</translation>
     </message>
     <message id="settings-accounts-netvfs-la-error_rate_limited">
-        <source>The server asks to wait before trying again.</source>
-        <translation>伺服器要求稍候再試。</translation>
+        <source>Too many attempts. Try again later.</source>
+        <translation>嘗試次數過多，請稍後再試。</translation>
     </message>
     <message id="settings-accounts-netvfs-la-error_internal">
-        <source>Something went wrong on this device.</source>
-        <translation>此裝置上發生問題。</translation>
+        <source>An error has occurred</source>
+        <translation>發生錯誤</translation>
     </message>
     <message id="settings-accounts-netvfs-la-error_backend_missing">
-        <source>Support for this kind of server is not installed on this device.</source>
-        <translation>此裝置未安裝這類伺服器的支援。</translation>
+        <source>Support for this server type is not installed</source>
+        <translation>未安裝此伺服器類型的支援</translation>
     </message>
     <message id="settings-accounts-netvfs-la-error_key_too_costly">
-        <source>Opening this key would take too long on this device. Protect it with fewer rounds, or generate a new key.</source>
-        <translation>在此裝置上開啟這個金鑰會花太久時間。請用較少的回合數保護它，或產生新金鑰。</translation>
+        <source>This key takes too long to unlock on this device. Create a new key.</source>
+        <translation>於此裝置上解鎖此金鑰所需時間過長，請建立新金鑰。</translation>
     </message>
     <message id="settings-accounts-netvfs-la-host_empty">
-        <source>Enter the server name or IP address.</source>
-        <translation>請輸入伺服器名稱或 IP 位址。</translation>
+        <source>Server address is required</source>
+        <translation>需要伺服器位址</translation>
     </message>
     <message id="settings-accounts-netvfs-la-host_url">
-        <source>Enter only the server name, without a prefix such as sftp:// or smb://.</source>
-        <translation>只需輸入伺服器名稱，不要加上 sftp:// 或 smb:// 等前置字元。</translation>
+        <source>Enter the address without sftp:// or smb://</source>
+        <translation>輸入位址時請勿包含 sftp:// 或 smb://</translation>
     </message>
     <message id="settings-accounts-netvfs-la-host_user">
-        <source>Enter the user name in its own field.</source>
-        <translation>請在專屬欄位中輸入使用者名稱。</translation>
+        <source>Enter the username in its own field</source>
+        <translation>請於專用欄位輸入使用者名稱</translation>
     </message>
     <message id="settings-accounts-netvfs-la-host_invalid">
-        <source>This is not a valid server name or IP address.</source>
-        <translation>這不是有效的伺服器名稱或 IP 位址。</translation>
+        <source>Server address is not valid</source>
+        <translation>伺服器位址無效</translation>
     </message>
     <message id="settings-accounts-netvfs-la-port_invalid">
-        <source>The port must be a number from 1 to 65535.</source>
-        <translation>連接埠必須是 1 到 65535 之間的數字。</translation>
+        <source>Port must be between 1 and 65535</source>
+        <translation>連接埠必須介於 1 到 65535 之間</translation>
     </message>
     <message id="settings-accounts-netvfs-la-user_empty">
-        <source>Enter the user name.</source>
-        <translation>請輸入使用者名稱。</translation>
+        <source>Username is required</source>
+        <translation>需要使用者名稱</translation>
     </message>
     <message id="settings-accounts-netvfs-la-user_invalid">
-        <source>The user name contains characters that are not allowed.</source>
-        <translation>使用者名稱包含不允許的字元。</translation>
+        <source>Username contains invalid characters</source>
+        <translation>使用者名稱包含無效字元</translation>
     </message>
     <message id="settings-accounts-netvfs-la-share_empty">
-        <source>Enter the name of the share.</source>
-        <translation>請輸入共用資料夾的名稱。</translation>
+        <source>Share is required</source>
+        <translation>需要共用資料夾</translation>
     </message>
     <message id="settings-accounts-netvfs-la-share_path">
-        <source>Enter only the share name. Put folders inside the share into the backups folder.</source>
-        <translation>只需輸入共用資料夾名稱。共用資料夾內的資料夾請填在備份資料夾中。</translation>
+        <source>Enter only the share name, without folders</source>
+        <translation>僅輸入共用資料夾名稱，不含其中的資料夾</translation>
     </message>
     <message id="settings-accounts-netvfs-la-share_invalid">
-        <source>This is not a valid share name.</source>
-        <translation>這不是有效的共用資料夾名稱。</translation>
+        <source>Share name is not valid</source>
+        <translation>共用資料夾名稱無效</translation>
     </message>
     <message id="settings-accounts-netvfs-la-folder_empty">
-        <source>Enter the folder for backups.</source>
-        <translation>請輸入用於備份的資料夾。</translation>
+        <source>Backup folder is required</source>
+        <translation>需要備份資料夾</translation>
     </message>
     <message id="settings-accounts-netvfs-la-folder_dots">
-        <source>Folder names &quot;.&quot; and &quot;..&quot; are not allowed.</source>
-        <translation>不允許使用「.」和「..」作為資料夾名稱。</translation>
+        <source>&quot;.&quot; and &quot;..&quot; cannot be used as folder names</source>
+        <translation>「.」和「..」不能作為資料夾名稱</translation>
     </message>
     <message id="settings-accounts-netvfs-la-folder_windows">
-        <source>&quot;%1&quot; cannot be used as a folder name on an SMB server: names must not contain \ : * ? &quot; &lt; &gt; | or end in a space or a dot.</source>
-        <translation>「%1」不能用作 SMB 伺服器上的資料夾名稱：名稱不能包含 \ : * ? &quot; &lt; &gt; | 這些字元，也不能以空格或句點結尾。</translation>
+        <source>&quot;%1&quot; is not a valid folder name. Names cannot contain \ : * ? &quot; &lt; &gt; | or end in a space or dot.</source>
+        <translation>「%1」不是有效的資料夾名稱。名稱不能包含 \ : * ? &quot; &lt; &gt; |，也不能以空格或句點結尾。</translation>
     </message>
     <message id="settings-accounts-netvfs-la-attention_auth_failed">
-        <source>The server refused the stored password or key. Update the sign-in details to continue backing up.</source>
-        <translation>伺服器拒絕了已儲存的密碼或金鑰。請更新登入資訊以繼續備份。</translation>
+        <source>Could not sign in. Update sign-in credentials to continue backing up.</source>
+        <translation>無法登入，請更新登入細項以繼續備份。</translation>
     </message>
     <message id="settings-accounts-netvfs-la-attention_identity_changed">
-        <source>The server presented a different identity than the one stored for this account. Backups are stopped until you check and accept it.</source>
-        <translation>伺服器出示的身分與此帳戶儲存的不符。在你檢查並接受它之前，備份會保持停止。</translation>
+        <source>The server key or certificate has changed. Backup is paused until you accept it.</source>
+        <translation>伺服器金鑰或憑證已變更。備份已暫停，直到您接受變更。</translation>
     </message>
     <message id="settings-accounts-netvfs-la-attention_credentials_missing">
-        <source>The sign-in details for this account are missing, for example after restoring the device. Enter them again to continue backing up.</source>
-        <translation>此帳戶的登入資訊遺失了，例如在還原裝置之後。請重新輸入以繼續備份。</translation>
+        <source>Sign-in credentials are missing. Sign in again to continue backing up.</source>
+        <translation>缺少登入細項，請重新登入以繼續備份。</translation>
     </message>
     <message id="settings-accounts-netvfs-la-certificate_hint">
-        <source>To compare, run this command with the server&apos;s certificate: %1</source>
-        <translation>如要比對，請對伺服器的憑證執行這個指令：%1</translation>
+        <source>To see the fingerprint, run this on the server certificate: %1</source>
+        <translation>若要查看指紋，請對伺服器憑證執行此指令：%1</translation>
     </message>
     <message id="settings-accounts-netvfs-la-host_key_hint">
-        <source>To compare, run this command on the server: %1</source>
-        <translation>如要比對，請在伺服器上執行這個指令：%1</translation>
+        <source>To see the fingerprint, run this on the server: %1</source>
+        <translation>若要查看指紋，請於伺服器上執行此指令：%1</translation>
     </message>
     <message id="settings-accounts-netvfs-la-auth_key">
         <source>SSH key</source>
         <translation>SSH 金鑰</translation>
     </message>
     <message id="settings-accounts-netvfs-la-auth_interactive">
-        <source>Asked each time</source>
+        <source>Ask every time</source>
         <translation>每次詢問</translation>
     </message>
     <message id="settings-accounts-netvfs-la-auth_password">
@@ -788,8 +784,8 @@
         <translation>否</translation>
     </message>
     <message id="settings-accounts-netvfs-la-consent_missing">
-        <source>Confirm that you accept the risk to continue.</source>
-        <translation>請確認你接受此風險，然後繼續。</translation>
+        <source>Accept the risk to continue</source>
+        <translation>接受風險以繼續</translation>
     </message>
 </context>
 </TS>
