@@ -19,8 +19,7 @@ public:
 
     QString text(const char *id) const
     {
-        const QString local = m_local.translate(nullptr, id);
-        if (!local.isEmpty())
+        if (const QString local = m_local.translate(nullptr, id); !local.isEmpty())
             return local;
         const QString english = m_english.translate(nullptr, id);
         return english.isEmpty() ? QString::fromLatin1(id) : english;
@@ -45,7 +44,7 @@ nvb_error *accessRequest(nvb_bytes translations, nvb_bytes appName, nvb_access_r
         //% "Tap to choose what it can access"
         const QString body = catalogues.text(QT_TRID_NOOP("settings-accounts-netvfs-no-access_request_body"));
         if (out) {
-            *out = pack<nvb_access_request>([&](auto &arena, nvb_access_request *request) {
+            *out = pack<nvb_access_request>([&heading, &summary, &body, appName](auto &arena, nvb_access_request *request) {
                 request->heading = arena.bytes(heading.toUtf8());
                 request->summary = arena.bytes(summary.arg(toUtf8String(appName)).toUtf8());
                 request->body = arena.bytes(body.toUtf8());
