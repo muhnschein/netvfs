@@ -209,6 +209,49 @@ private slots:
         QVERIFY(body.contains(QStringLiteral("placeholderText: label")));
     }
 
+    void settingsRetryAfterFailedSync()
+    {
+        const QString code = codeOf(SourceDir + QStringLiteral("/src/qml/NetVfsSettingsPage.qml"));
+        const int start = code.indexOf(QStringLiteral("function _saveService("));
+        const int end = code.indexOf(QStringLiteral("function _identifiedForTest("));
+        QVERIFY(start >= 0 && end > start);
+        QJSEngine engine;
+        const QJSValue setup = engine.evaluate(QString::fromLatin1(R"JS(
+            var _loaded = true, _saving = false, _testAfterSave = false, _pending, _retrySave = false
+            var Account = { Initialized: 1, Synced: 2, Invalid: 3, Error: 4 }
+            var writes = 0, tests = 0, failures = 0, agent = {}, provider = "sftp", _params = {}
+            var account = { sync: function() { ++writes }, setConfigurationValue: function() {},
+                            enableWithService: function() {}, disableWithService: function() {} }
+            var probe = { identify: function() { ++tests } }, testReveal = { cancel: function() {} }
+            var descriptionField = { text: "new" }, _storedName = "old"
+            var backupSwitch = { checked: true }, filesSwitch = { checked: false }
+            var _offersBackup = true, _offersFiles = true, _backupAllowed = true
+            var _storedBackup = false, _storedFiles = true, _backupService = "backup", _filesService = "files"
+            var folderField = { text: "newFolder" }, filesRootField = { text: "newRoot" }
+            var _storedBackupsPath = "oldFolder", _storedFilesRoot = "oldRoot", _folderProblem = "", _rootProblem = ""
+            var NetVfsHelpers = {}, NetVfsInput = { cleanBackupsPath: function(p, v) { return v } }
+            function _finishTest(state, text) { if (state === "failed" && text) ++failures }
+            function qsTrId(id) { return id }
+        )JS") + code.mid(start, end - start));
+        QVERIFY2(!setup.isError(), qPrintable(setup.toString()));
+        auto check = [&engine](const QString &script) {
+            const QJSValue value = engine.evaluate(script);
+            return !value.isError() && value.isBool() && value.toBool();
+        };
+        QVERIFY(check(QStringLiteral("_startTest(); writes === 1 && tests === 0 && agent.delayDeletion")));
+        QVERIFY(check(QStringLiteral("account.status = Account.Error; _accountStatusChanged();"
+                                     "tests === 0 && failures === 1 && !_saving && !agent.delayDeletion && !_testAfterSave")));
+        QVERIFY(check(QStringLiteral("_storedName === 'old' && !_storedBackup && _storedFiles && "
+                                     "_storedBackupsPath === 'oldFolder' && _storedFilesRoot === 'oldRoot'")));
+        QVERIFY(check(QStringLiteral("_startTest(); writes === 2 && tests === 0")));
+        QVERIFY(check(QStringLiteral("account.status = Account.Invalid; _accountStatusChanged();"
+                                     "tests === 0 && failures === 2 && !_saving && !agent.delayDeletion")));
+        QVERIFY(check(QStringLiteral("_startTest(); descriptionField.text = 'later'; account.status = Account.Synced;"
+                                     "_accountStatusChanged(); tests === 1 && _storedName === 'new' && _storedBackup && "
+                                     "!_storedFiles && _storedBackupsPath === 'newFolder' && _storedFilesRoot === 'newRoot'")));
+        QVERIFY(check(QStringLiteral("save(false) && writes === 4")));
+    }
+
     void settingsHeaderNamesTheAccount()
     {
         const QString code = codeOf(SourceDir + QStringLiteral("/src/qml/NetVfsSettingsPage.qml"));
@@ -219,7 +262,7 @@ private slots:
         QCOMPARE(match.captured(1).trimmed(), QStringLiteral("page._storedName"));
         QVERIFY2(match.captured(2).contains(QStringLiteral("[\"name\"]")), qPrintable(match.captured(2)));
         QVERIFY(code.contains(QStringLiteral("_storedName = account.displayName")));
-        QVERIFY(code.contains(QStringLiteral("_storedName = name")));
+        QVERIFY(code.contains(QStringLiteral("_storedName = _pending.name")));
     }
 
     void finishPageOffersAppsOnlyWithFiles()

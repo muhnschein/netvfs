@@ -13,6 +13,8 @@ Page {
 
     property bool _loaded
     property bool _saving
+    property var _pending
+    property bool _retrySave
     property bool _testAfterSave
     property bool _updating
     property var _params: ({ "options": {} })
@@ -92,33 +94,33 @@ Page {
     function _saveServices() {
         var backup = backupSwitch.checked && _backupAllowed
         var files = filesSwitch.checked
-        if (backup === _storedBackup && files === _storedFiles) {
+        if (!_retrySave && backup === _storedBackup && files === _storedFiles) {
             return false
         }
         account.enabled = backup || files
-        if (_offersBackup && backup !== _storedBackup) {
+        if (_offersBackup && (_retrySave || backup !== _storedBackup)) {
             _saveService(_backupService, backup)
         }
-        if (_offersFiles && files !== _storedFiles) {
+        if (_offersFiles && (_retrySave || files !== _storedFiles)) {
             _saveService(_filesService, files)
         }
-        _storedBackup = backup
-        _storedFiles = files
+        _pending.backup = backup
+        _pending.files = files
         return true
     }
 
     function _saveFolders() {
         var changed = false
         var path = NetVfsInput.cleanBackupsPath(provider, folderField.text)
-        if (_offersBackup && _folderProblem === "" && folderField.text.trim() !== "" && path !== _storedBackupsPath) {
+        if (_offersBackup && _folderProblem === "" && folderField.text.trim() !== "" && (_retrySave || path !== _storedBackupsPath)) {
             account.setConfigurationValue(_backupService, NetVfsHelpers.backupsPathKey, path)
-            _storedBackupsPath = path
+            _pending.path = path
             changed = true
         }
         var root = NetVfsInput.cleanBackupsPath(provider, filesRootField.text)
-        if (_offersFiles && _rootProblem === "" && root !== _storedFilesRoot) {
+        if (_offersFiles && _rootProblem === "" && (_retrySave || root !== _storedFilesRoot)) {
             account.setConfigurationValue(_filesService, NetVfsHelpers.filesRootKey, root)
-            _storedFilesRoot = root
+            _pending.root = root
             changed = true
         }
         return changed
@@ -128,19 +130,23 @@ Page {
         if (!_loaded || _saving) {
             return false
         }
+        _pending = { "backup": _storedBackup, "files": _storedFiles, "name": _storedName,
+                     "path": _storedBackupsPath, "root": _storedFilesRoot }
         var changed = _saveServices()
         var name = descriptionField.text.trim()
-        if (name.length > 0 && name !== _storedName) {
+        if (name.length > 0 && (_retrySave || name !== _storedName)) {
             account.displayName = name
-            _storedName = name
+            _pending.name = name
             changed = true
         }
         changed = _saveFolders() || changed
         if (!changed) {
+            _pending = null
             return false
         }
         if (blocking) {
             account.blockingSync()
+            _pending = null
             return false
         }
         _saving = true
@@ -158,11 +164,24 @@ Page {
                 || account.status === Account.Invalid
         if (_saving && finished) {
             _saving = false
-            agent.delayDeletion = false
-            if (_testAfterSave) {
-                _testAfterSave = false
-                _runTest()
+            var test = _testAfterSave
+            _testAfterSave = false
+            _retrySave = account.status !== Account.Synced
+            if (_retrySave) {
+                //% "The account could not be saved."
+                _finishTest("failed", qsTrId("settings-accounts-netvfs-la-setup_failed"), "", false)
+            } else {
+                _storedName = _pending.name
+                _storedBackupsPath = _pending.path
+                _storedFilesRoot = _pending.root
+                _storedBackup = _pending.backup
+                _storedFiles = _pending.files
+                if (test) {
+                    _runTest()
+                }
             }
+            _pending = null
+            agent.delayDeletion = false
         }
     }
 
@@ -196,9 +215,9 @@ Page {
         _testText = ""
         _testDetail = ""
         _testOffersUpdate = false
-        if (save(false)) {
-            _testAfterSave = true
-        } else {
+        _testAfterSave = true
+        if (!_saving && !save(false)) {
+            _testAfterSave = false
             _runTest()
         }
     }
@@ -436,7 +455,7 @@ Page {
 
                 Button {
                     anchors.horizontalCenter: parent.horizontalCenter
-                    enabled: page._loaded && page._testState !== "running" && page._folderProblem === ""
+                    enabled: page._loaded && !page._saving && page._testState !== "running" && page._folderProblem === ""
                              && page._rootProblem === ""
                     //% "Test connection"
                     text: qsTrId("settings-accounts-netvfs-bt-test_connection")
