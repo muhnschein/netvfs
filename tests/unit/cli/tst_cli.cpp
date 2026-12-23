@@ -12,6 +12,7 @@
 #include <QtCore/QJsonArray>
 #include <QtCore/QJsonDocument>
 #include <QtCore/QJsonObject>
+#include <QtCore/QProcess>
 #include <QtCore/QTemporaryDir>
 #include <QtCore/QTextStream>
 #include <QtTest/QtTest>
@@ -233,6 +234,51 @@ private slots:
         QCOMPARE(runArgs({ S("--url"), url, S("ls"), S("../x") }), code(Error::InvalidName));
     }
 
+
+    void linksUseTheUrlFolder()
+    {
+        QTemporaryDir dir;
+        QVERIFY(QDir(dir.path()).mkdir(S("base")));
+        QFile root(dir.filePath(S("source")));
+        QVERIFY(root.open(QIODevice::WriteOnly));
+        QCOMPARE(root.write("root"), qint64(4));
+        root.close();
+        QFile source(dir.filePath(S("base/source")));
+        QVERIFY(source.open(QIODevice::WriteOnly));
+        QCOMPARE(source.write("intended"), qint64(8));
+        source.close();
+        const QStringList args = { S("--url"), S("file://") + dir.path() + S("/base"), S("--option"), S("root=") + dir.path() };
+        QCOMPARE(runArgs(args + QStringList { S("ln"), S("source"), S("hard") }), 0);
+        QCOMPARE(runArgs(args + QStringList { S("cat"), S("hard") }), 0);
+        QCOMPARE(out, S("intended"));
+        QCOMPARE(runArgs(args + QStringList { S("ln"), S("-s"), S("../source"), S("link") }), 0);
+        QCOMPARE(runArgs(args + QStringList { S("readlink"), S("link") }), 0);
+        QCOMPARE(out, S("../source\n"));
+    }
+
+    void failedOutput_data()
+    {
+        QTest::addColumn<QString>("command");
+        QTest::newRow("binary") << S("cat");
+        QTest::newRow("text") << S("stat");
+    }
+
+    void failedOutput()
+    {
+        QFETCH(QString, command);
+        QTemporaryDir dir;
+        QFile source(dir.filePath(S("source")));
+        QVERIFY(source.open(QIODevice::WriteOnly));
+        QCOMPARE(source.write("payload"), qint64(7));
+        source.close();
+        QProcess process;
+        process.setStandardOutputFile(S("/dev/full"));
+        process.start(S(NETVFS_TEST_CLI), { S("--url"), S("file://") + dir.path(), command, S("source") });
+        QVERIFY2(process.waitForFinished(), qPrintable(process.errorString()));
+        QCOMPARE(process.exitStatus(), QProcess::NormalExit);
+        QCOMPARE(process.exitCode(), code(Error::NoSpace));
+        QVERIFY(process.readAllStandardError().contains("stdout"));
+    }
 
     void identify()
     {

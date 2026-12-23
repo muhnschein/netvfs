@@ -320,5 +320,19 @@
     "search": "    second.remove(QStringLiteral(\"host_key\"));\n",
     "replace": "",
     "test": "build/tests/unit/cli/tst_cli"
+  },
+  {
+    "name": "Hard link source ignores URL folder",
+    "file": "src/cli/clicommands.cpp",
+    "search": "makeHardlink(source,",
+    "replace": "makeHardlink(c.cmd.positional.at(0),",
+    "test": "build/tests/unit/cli/tst_cli"
+  },
+  {
+    "name": "Ignore stdout failure",
+    "file": "src/cli/cli.cpp",
+    "search": "return fail(err, Result(error, QStringLiteral(\"Cannot write to stdout\")));",
+    "replace": "Q_UNUSED(error) return 0;",
+    "test": "build/tests/unit/cli/tst_cli"
   }
 ]

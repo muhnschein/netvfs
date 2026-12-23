@@ -9,7 +9,11 @@
 #include "secure.h"
 #include "url.h"
 
+#include <QtCore/QFileDevice>
 #include <QtCore/QIODevice>
+
+#include <cerrno>
+#include <cstdio>
 
 namespace NetVfs::Cli {
 
@@ -235,6 +239,21 @@ private:
     bool m_failed = false;
 };
 
+int finish(QTextStream &out, QTextStream &err, const Result &result)
+{
+    out.flush();
+    if (!result.ok())
+        return fail(err, result);
+    auto *file = qobject_cast<QFileDevice *>(out.device());
+    if (out.status() != QTextStream::Ok || (file && !file->flush())
+        || (file && file->handle() == fileno(stdout) && (std::fflush(stdout) != 0 || std::ferror(stdout)))) {
+        const Error error = errno == ENOSPC || (file && file->error() == QFileDevice::ResourceError)
+            ? Error::NoSpace : Error::Internal;
+        return fail(err, Result(error, QStringLiteral("Cannot write to stdout")));
+    }
+    return 0;
+}
+
 int runWithBackend(const Prepared &prepared, const Options *options, const Connector &connector, QTextStream &out,
                    QTextStream &err)
 {
@@ -249,8 +268,7 @@ int runWithBackend(const Prepared &prepared, const Options *options, const Conne
         r = prepared.spec->handler(context);
     }
     backend->disconnect();
-    out.flush();
-    return r.ok() ? 0 : fail(err, r);
+    return finish(out, err, r);
 }
 
 }
@@ -295,8 +313,7 @@ int run(const QStringList &arguments, QTextStream &out, QTextStream &err, QIODev
         return usageError(err, error);
     if (options.help) {
         out << Usage;
-        out.flush();
-        return 0;
+        return finish(out, err, Result::success());
     }
     Prepared prepared;
     prepared.spec = findCommand(options.command);
@@ -319,8 +336,7 @@ int run(const QStringList &arguments, QTextStream &out, QTextStream &err, QIODev
     const Context nothing { nullptr, options, prepared.cmd, connector, out, err };
     if (prepared.spec->needs == Needs::Nothing) {
         const Result r = prepared.spec->handler(nothing);
-        out.flush();
-        return r.ok() ? 0 : fail(err, r);
+        return finish(out, err, r);
     }
 
     if (const Result located = resolveLocation(&options.main, options.url, options.overrides); !located.ok())
