@@ -26,7 +26,6 @@ const HOME: &str = "/remote.php/dav/files/alice";
 struct Server {
     port: i32,
     password: String,
-    major: Option<u32>,
 }
 
 fn server() -> Option<Server> {
@@ -38,9 +37,6 @@ fn server() -> Option<Server> {
     Some(Server {
         port: port.unwrap_or_else(|| panic!("NETVFS_INTEROP_NEXTCLOUD_PORT is not a port")),
         password,
-        major: std::env::var("NETVFS_INTEROP_NEXTCLOUD_VERSION")
-            .ok()
-            .and_then(|v| v.split('.').next().and_then(|m| m.parse().ok())),
     })
 }
 
