@@ -146,6 +146,19 @@ pub fn merge_share_names(list: &mut Vec<String>, more: impl IntoIterator<Item = 
     }
 }
 
+async fn probe(
+    lookup: impl Future<Output = Result<Vec<SocketAddr>>>,
+    timeout: Duration,
+) -> Result<SocketAddr> {
+    tokio::time::timeout(timeout, async {
+        let addrs = lookup.await?;
+        let (_, addr) = transport::connect(&addrs, timeout).await?;
+        Ok(addr)
+    })
+    .await
+    .map_err(|_elapsed| Error::Timeout)?
+}
+
 async fn or_canceled<T>(cancel: &CancelToken, work: impl Future<Output = Result<T>>) -> Result<T> {
     let mut work = pin!(work);
     let mut canceled = pin!(cancel.canceled());
@@ -454,14 +467,9 @@ impl Backend for Smb {
         let port = port_of(params.port)?;
         let timeout = timeout_of(params.connect_timeout_ms, DEFAULT_CONNECT_TIMEOUT_MS);
         let host = self.host();
-        let addr = or_canceled(cancel, async {
-            let addrs = transport::resolve(&host, port).await?;
-            let (stream, addr) = transport::connect(&addrs, timeout).await?;
-            drop(stream);
-            Ok(addr)
-        })
-        .await
-        .map_err(|e| e.status("Cannot connect to the server", Phase::Setup))?;
+        let addr = or_canceled(cancel, probe(transport::resolve(&host, port), timeout))
+            .await
+            .map_err(|e| e.status("Cannot connect to the server", Phase::Setup))?;
         self.address = Some(addr);
         Ok(None)
     }

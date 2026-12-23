@@ -42,46 +42,78 @@ pub fn range(offset: u64, length: Option<u64>) -> Result<HeaderValue, Status> {
     HeaderValue::from_str(&value).map_err(|_bad| Status::internal("Invalid range"))
 }
 
-/// The first byte of `Content-Range: bytes <first>-<last>/<size>`.
+/// First byte, exclusive end and complete size of a single byte range.
 #[must_use]
-pub fn range_start(headers: &HeaderMap) -> Option<u64> {
-    let value = headers.get(CONTENT_RANGE)?.to_str().ok()?;
-    let rest = value.trim().strip_prefix("bytes ")?;
-    rest.split_once('-')?.0.trim().parse().ok()
-}
-
-enum Got {
-    Body { body: hyper::body::Incoming, skip: u64 },
-    Nothing,
-}
-
-async fn get(http: &mut Http, path: Vec<u8>, offset: u64, length: Option<u64>) -> Result<Got, Status> {
-    let mut req = Req::new(Method::GET, path);
-    if offset > 0 || length.is_some() {
-        req = req.header(RANGE, range(offset, length)?);
+pub fn content_range(headers: &HeaderMap) -> Option<(u64, u64, u64)> {
+    let mut values = headers.get_all(CONTENT_RANGE).iter();
+    let value = values.next()?.to_str().ok()?;
+    if values.next().is_some() {
+        return None;
     }
-    let answer = http.send(req).await?;
-    let (head, body) = answer.into_parts();
-    match head.status {
-        StatusCode::PARTIAL_CONTENT => {
-            if range_start(&head.headers) != Some(offset) {
-                http.close();
-                return Err(Status::new(
-                    ErrorName::ProtocolError,
-                    "The server sent another part of the file",
-                )
-                .with_detail(format!("{:?}", head.headers.get(CONTENT_RANGE))));
+    let rest = value.trim().strip_prefix("bytes ")?;
+    let (span, size) = rest.split_once('/')?;
+    let (first, last) = span.split_once('-')?;
+    let decimal = |s: &str| s.as_bytes().first()?.is_ascii_digit().then(|| s.parse::<u64>().ok())?;
+    let first = decimal(first)?;
+    let end = decimal(last)?.checked_add(1)?;
+    let size = decimal(size)?;
+    (first < end && end <= size).then_some((first, end, size))
+}
+
+fn bad_range() -> Status {
+    Status::new(ErrorName::ProtocolError, "The server sent an inconsistent byte range")
+}
+
+async fn get(
+    http: &mut Http,
+    path: &[u8],
+    mut offset: u64,
+    mut length: Option<u64>,
+    mut take: impl FnMut(&[u8]) -> Result<(), Status>,
+) -> Result<(), Status> {
+    let mut size = None;
+    loop {
+        let mut req = Req::new(Method::GET, path.to_vec());
+        if offset > 0 || length.is_some() {
+            req = req.header(RANGE, range(offset, length)?);
+        }
+        let (head, mut body) = http.send(req).await?.into_parts();
+        match head.status {
+            StatusCode::PARTIAL_CONTENT => {
+                let (first, end, total) = content_range(&head.headers).ok_or_else(bad_range)?;
+                let span = end.saturating_sub(first);
+                if first != offset
+                    || length.is_some_and(|n| span > n)
+                    || size.is_some_and(|previous| previous != total)
+                {
+                    return Err(bad_range());
+                }
+                let mut left = span;
+                while let Some(data) = http.chunk(&mut body).await? {
+                    left = left.checked_sub(data.len() as u64).ok_or_else(bad_range)?;
+                    take(&data)?;
+                }
+                if left != 0 {
+                    return Err(bad_range());
+                }
+                http.done();
+                if end == total || length == Some(span) {
+                    return Ok(());
+                }
+                size = Some(total);
+                offset = end;
+                length = length.map(|n| n.saturating_sub(span));
             }
-            Ok(Got::Body { body, skip: 0 })
-        }
-        StatusCode::OK => Ok(Got::Body { body, skip: offset }),
-        StatusCode::RANGE_NOT_SATISFIABLE => {
-            http.discard(body, MAX_ERROR_BODY).await;
-            Ok(Got::Nothing)
-        }
-        code => {
-            let page = http.error_page(body, MAX_ERROR_BODY).await;
-            Err(error(code, Op::Other, &head.headers, &page, SystemTime::now()))
+            StatusCode::OK | StatusCode::RANGE_NOT_SATISFIABLE if size.is_some() => return Err(bad_range()),
+            StatusCode::OK => return pump(http, body, offset, length, take).await,
+            StatusCode::RANGE_NOT_SATISFIABLE => {
+                http.discard(body, MAX_ERROR_BODY).await;
+                return Ok(());
+            }
+            code => {
+                let page = http.error_page(body, MAX_ERROR_BODY).await;
+                return Err(error(code, Op::Other, &head.headers, &page, SystemTime::now()));
+            }
         }
     }
 }
@@ -91,8 +123,8 @@ async fn pump(
     mut body: hyper::body::Incoming,
     mut skip: u64,
     limit: Option<u64>,
-    mut take: impl FnMut(&[u8]) -> Result<bool, Status>,
-) -> Result<u64, Status> {
+    mut take: impl FnMut(&[u8]) -> Result<(), Status>,
+) -> Result<(), Status> {
     let mut done = 0u64;
     while let Some(chunk) = http.chunk(&mut body).await? {
         let mut data: &[u8] = &chunk;
@@ -105,10 +137,7 @@ async fn pump(
         }
         if !data.is_empty() {
             done = done.saturating_add(data.len() as u64);
-            if !take(data)? {
-                http.close();
-                return Ok(done);
-            }
+            take(data)?;
         }
         if limit.is_some_and(|l| done >= l) {
             if body.is_end_stream() {
@@ -116,11 +145,11 @@ async fn pump(
             } else {
                 http.close();
             }
-            return Ok(done);
+            return Ok(());
         }
     }
     http.done();
-    Ok(done)
+    Ok(())
 }
 
 /// `Backend::download`.
@@ -145,19 +174,15 @@ pub async fn download(
     let total = length.or_else(|| entry.size.map(|s| s.saturating_sub(offset)));
     let decoded = dav.base.resolve(path, false)?;
     let mut http = dav.http.lock().await;
-    let Got::Body { body, skip } = get(&mut http, decoded, offset, length).await? else {
-        return Ok(());
-    };
     let mut moved = 0u64;
-    pump(&mut http, body, skip, length, |data| {
+    get(&mut http, &decoded, offset, length, |data| {
         sink.write(data)?;
         moved = moved.saturating_add(data.len() as u64);
         progress.update(moved, total);
-        if progress.canceled() { Err(canceled()) } else { Ok(true) }
+        if progress.canceled() { Err(canceled()) } else { Ok(()) }
     })
     .await
     .inspect_err(|_e| http.close())
-    .map(drop)
 }
 
 const X_OC_MTIME: HeaderName = HeaderName::from_static("x-oc-mtime");
@@ -256,7 +281,7 @@ pub async fn open_read(dav: &Dav, path: &[u8]) -> Result<WebdavRead, Status> {
     Ok(WebdavRead { http: Arc::clone(&dav.http), path: dav.base.resolve(path, false)?, size: entry.size })
 }
 
-/// A file read with one ranged GET per read.
+/// A file read with ranged GETs.
 #[derive(Debug)]
 pub struct WebdavRead {
     http: Arc<Mutex<Http>>,
@@ -276,20 +301,17 @@ impl ReadHandle for WebdavRead {
         let want = buf.len() as u64;
         let work = async {
             let mut http = self.http.lock().await;
-            let Got::Body { body, skip } = get(&mut http, self.path.clone(), offset, Some(want)).await?
-            else {
-                return Ok(0);
-            };
             let mut filled = 0usize;
-            pump(&mut http, body, skip, Some(want), |data| {
+            get(&mut http, &self.path, offset, Some(want), |data| {
                 let end = filled.saturating_add(data.len());
                 buf.get_mut(filled..end)
                     .ok_or_else(|| Status::internal("read past the buffer"))?
                     .copy_from_slice(data);
                 filled = end;
-                Ok(true)
+                Ok(())
             })
-            .await?;
+            .await
+            .inspect_err(|_e| http.close())?;
             Ok(filled)
         };
         cancel.guard(work).await
@@ -327,18 +349,29 @@ mod tests {
     }
 
     #[test]
-    fn range_starts() {
+    fn content_ranges() {
         let mut h = HeaderMap::new();
-        assert_eq!(range_start(&h), None);
+        assert_eq!(content_range(&h), None);
         for (value, want) in [
-            ("bytes 5-9/10", Some(5)),
-            (" bytes 0-0/1 ", Some(0)),
+            ("bytes 5-9/10", Some((5, 10, 10))),
+            ("bytes 5-7/10", Some((5, 8, 10))),
+            ("bytes 0-18446744073709551615/18446744073709551615", None),
+            ("bytes 1-0/10", None),
+            ("bytes 1-9/9", None),
+            ("bytes +1-9/10", None),
+            ("bytes 1-+9/10", None),
+            ("bytes 1-9/+10", None),
+            ("bytes 1-9/", None),
+            (" bytes 0-0/1 ", Some((0, 1, 1))),
             ("bytes */10", None),
             ("items 5-9/10", None),
             ("bytes x-9/10", None),
         ] {
             h.insert(CONTENT_RANGE, HeaderValue::from_static(value));
-            assert_eq!(range_start(&h), want, "{value}");
+            assert_eq!(content_range(&h), want, "{value}");
         }
+        h.insert(CONTENT_RANGE, HeaderValue::from_static("bytes 1-9/10"));
+        h.append(CONTENT_RANGE, HeaderValue::from_static("bytes 0-0/1"));
+        assert_eq!(content_range(&h), None);
     }
 }

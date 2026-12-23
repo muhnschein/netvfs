@@ -28,6 +28,14 @@ fn http_to(addr: SocketAddr, request_timeout: Duration, stale_after: Duration) -
     Http::new(tls, target).unwrap()
 }
 
+#[tokio::test(start_paused = true)]
+async fn name_lookup_uses_the_connect_timeout() {
+    let mut http = http_to("127.0.0.1:443".parse().unwrap(), LONG, STALE_AFTER);
+    let stalled = http.open_with(async |_, _| std::future::pending().await);
+    let e = tokio::time::timeout(LONG * 2, stalled).await.unwrap().unwrap_err();
+    assert_eq!(e.name, ErrorName::Timeout);
+}
+
 fn connections(fake: &Fake) -> usize {
     fake.state.lock().unwrap().connections
 }

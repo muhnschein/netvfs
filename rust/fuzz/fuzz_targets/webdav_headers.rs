@@ -4,7 +4,7 @@
 use http::header::{CONTENT_RANGE, RETRY_AFTER};
 use http::{HeaderMap, HeaderValue};
 use libfuzzer_sys::fuzz_target;
-use netvfs_webdav::io::range_start;
+use netvfs_webdav::io::content_range;
 use netvfs_webdav::status::retry_after_ms;
 use std::time::{Duration, SystemTime};
 
@@ -17,7 +17,8 @@ fuzz_target!(|data: &[u8]| {
     if let Some(ms) = retry_after_ms(&headers, now) {
         assert!((0..=86_400_000).contains(&ms));
     }
-    if let Some(first) = range_start(&headers) {
+    if let Some((first, end, size)) = content_range(&headers) {
+        assert!(first < end && end <= size);
         let text = std::str::from_utf8(data).expect("a start comes only from text");
         assert!(text.trim().starts_with("bytes "));
         assert!(text.contains(&first.to_string()));
