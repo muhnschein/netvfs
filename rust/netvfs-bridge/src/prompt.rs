@@ -1,8 +1,10 @@
 // SPDX-License-Identifier: LGPL-2.1-or-later
-//! Telling the user that a consumer asks for the network locations. The notification decides nothing: tapping it opens the request in Settings, where the user chooses per account.
+//! Telling the user that a consumer asks for access to the accounts. The notification decides nothing: tapping it opens the request in Settings, where the user chooses per account.
 //!
-//! [`NotificationPrompt`] posts an `org.freedesktop.Notifications` notification "<DisplayName> wants to use your network locations" with only the `default` action, reported through `ActionInvoked`. Unverified on device: lipstick on Sailfish OS 5.2 emitting `ActionInvoked` for a tap to a process owning no bus name; Settings › Accounts › Apps using network locations always works.
+//! [`NotificationPrompt`] posts an `org.freedesktop.Notifications` notification "<DisplayName> wants to use your accounts" in the system's language with only the `default` action, reported through `ActionInvoked`. Unverified on device: lipstick on Sailfish OS 5.2 emitting `ActionInvoked` for a tap to a process owning no bus name; Settings › Accounts › App access always works.
 
+use crate::Status;
+use crate::ffi::AccessRequest;
 use futures_lite::StreamExt;
 use std::collections::HashMap;
 use std::future::Future;
@@ -19,7 +21,6 @@ const SERVICE: &str = "org.freedesktop.Notifications";
 const PATH: &str = "/org/freedesktop/Notifications";
 const INTERFACE: &str = "org.freedesktop.Notifications";
 const DEFAULT: &str = "default";
-const APP_NAME: &str = "Network locations";
 const NEVER_EXPIRES: i32 = 0;
 const NOTIFY_TIMEOUT: Duration = Duration::from_secs(5);
 
@@ -68,10 +69,11 @@ pub struct NotificationPrompt {
 }
 
 impl NotificationPrompt {
-    /// Starts the prompt on the current tokio runtime. `bus`: session bus (`None`: every question is dismissed); `shown`: file keeping the shown notification's id; `events` receives outcomes.
+    /// Starts the prompt on the current tokio runtime. `bus`: session bus (`None`: every question is dismissed); `shown`: file keeping the shown notification's id; `texts`: what the question for a display name says; `events` receives outcomes.
     pub fn start(
         bus: Option<Connection>,
         shown: PathBuf,
+        texts: impl Fn(&str) -> Result<AccessRequest, Status> + Send + 'static,
         events: impl Fn(PromptEvent) + Send + 'static,
     ) -> Self {
         let shared = Arc::new(Mutex::new(Shared::default()));
@@ -79,6 +81,7 @@ impl NotificationPrompt {
         let actor = Actor {
             bus,
             shown,
+            texts: Box::new(texts),
             events: Box::new(events),
             shared: Arc::clone(&shared),
             generation: 0,
@@ -138,9 +141,12 @@ fn lock(shared: &Mutex<Shared>) -> MutexGuard<'_, Shared> {
     shared.lock().unwrap_or_else(PoisonError::into_inner)
 }
 
+type Texts = dyn Fn(&str) -> Result<AccessRequest, Status> + Send;
+
 struct Actor {
     bus: Option<Connection>,
     shown: PathBuf,
+    texts: Box<Texts>,
     events: Box<dyn Fn(PromptEvent) + Send>,
     shared: Arc<Mutex<Shared>>,
     generation: u64,
@@ -179,12 +185,14 @@ impl Actor {
         if self.signals.is_none() {
             self.signals = subscribe(&bus).await;
         }
-        let summary = format!("{display_name} wants to use your network locations");
-        let text = "Tap to choose what it may do on each account";
+        let AccessRequest { heading, summary, body } = match (self.texts)(display_name) {
+            Ok(texts) => texts,
+            Err(status) => return self.failed(&status.message),
+        };
         let hints =
             HashMap::from([("category", Variant::from("x-nemo.general")), ("urgency", Variant::U8(1))]);
         let actions: &[&str] = &[DEFAULT, ""];
-        let body = (APP_NAME, self.id, "", summary, text, actions, hints, NEVER_EXPIRES);
+        let body = (heading, self.id, "", summary, body, actions, hints, NEVER_EXPIRES);
         let call = bus.call_method(Some(SERVICE), PATH, Some(INTERFACE), "Notify", &body);
         match tokio::time::timeout(NOTIFY_TIMEOUT, call).await {
             Ok(Ok(reply)) => match reply.body().deserialize::<u32>() {

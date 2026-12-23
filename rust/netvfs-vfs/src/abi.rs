@@ -178,6 +178,18 @@ pub struct NvbUrl {
     pub path: NvbBytes,
 }
 
+/// `nvb_access_request`: the texts of the notification that an app asks for access.
+#[repr(C)]
+#[derive(Debug, Clone, Copy)]
+pub struct NvbAccessRequest {
+    /// Name of the page that answers it.
+    pub heading: NvbBytes,
+    /// Who asks.
+    pub summary: NvbBytes,
+    /// What a tap does.
+    pub body: NvbBytes,
+}
+
 /// `nvb_entry`: `NetVfs::Entry` in wire form.
 #[repr(C)]
 #[derive(Debug, Clone, Copy)]
@@ -488,6 +500,15 @@ mod layout {
         );
         assert_eq!((size_of::<NvbUrl>(), align_of::<NvbUrl>()), (96, 8));
         assert_eq!([offset_of!(NvbUrl, params), offset_of!(NvbUrl, path)], [0, 80]);
+        assert_eq!((size_of::<NvbAccessRequest>(), align_of::<NvbAccessRequest>()), (48, 8));
+        assert_eq!(
+            [
+                offset_of!(NvbAccessRequest, heading),
+                offset_of!(NvbAccessRequest, summary),
+                offset_of!(NvbAccessRequest, body)
+            ],
+            [0, 16, 32]
+        );
     }
 
     #[test]

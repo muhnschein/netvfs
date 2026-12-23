@@ -787,5 +787,13 @@
         <source>Accept the risk to continue</source>
         <translation>కొనసాగించడానికి రిస్క్‌ను అంగీకరించండి</translation>
     </message>
+    <message id="settings-accounts-netvfs-no-access_request">
+        <source>%1 wants to use your accounts</source>
+        <translation>%1 మీ అకౌంట్లను ఉపయోగించాలనుకుంటోంది</translation>
+    </message>
+    <message id="settings-accounts-netvfs-no-access_request_body">
+        <source>Tap to choose what it can access</source>
+        <translation>అది వేటిని యాక్సెస్ చేయవచ్చో ఎంచుకోవడానికి ట్యాప్ చేయండి</translation>
+    </message>
 </context>
 </TS>

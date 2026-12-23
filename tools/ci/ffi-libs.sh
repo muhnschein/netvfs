@@ -15,7 +15,7 @@ if [ "$asan" = "--asan" ]; then
         "QMAKE_CXXFLAGS+=$flags" "QMAKE_CFLAGS+=$flags" "QMAKE_LFLAGS+=-fsanitize=address"
 fi
 for dir in src/core tests/common tests/fakeplugin src/bridge/ffi tests/bridge/ffifake tests/backends/rs/lib \
-    tests/backends/rs/plugin; do
+    tests/backends/rs/plugin translations; do
     mkdir -p "$build/$dir"
     (cd "$build/$dir" && "$qmake" "$@" "$root/$dir"/*.pro && make -j"$(getconf _NPROCESSORS_ONLN)")
 done

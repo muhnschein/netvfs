@@ -138,6 +138,7 @@ nvb_error *copyAcross(nvb_conn *source, nvb_bytes sourcePath, nvb_conn *destinat
 nvb_discovery *discoveryNew(const nvb_discovery_hooks *hooks) noexcept;
 int32_t discoverySetRunning(nvb_discovery *d, int32_t on) noexcept;
 void discoveryFree(nvb_discovery *d) noexcept;
+nvb_error *accessRequest(nvb_bytes translations, nvb_bytes appName, nvb_access_request **out) noexcept;
 
 }
 #endif

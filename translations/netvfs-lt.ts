@@ -787,5 +787,13 @@
         <source>Accept the risk to continue</source>
         <translation>Norėdami tęsti, sutikite su rizika</translation>
     </message>
+    <message id="settings-accounts-netvfs-no-access_request">
+        <source>%1 wants to use your accounts</source>
+        <translation>%1 nori naudotis Jūsų paskyromis</translation>
+    </message>
+    <message id="settings-accounts-netvfs-no-access_request_body">
+        <source>Tap to choose what it can access</source>
+        <translation>Bakstelėkite, norėdami pasirinkti, ką programėlė gali pasiekti</translation>
+    </message>
 </context>
 </TS>

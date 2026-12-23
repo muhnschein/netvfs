@@ -787,5 +787,13 @@
         <source>Accept the risk to continue</source>
         <translation>接受風險以繼續</translation>
     </message>
+    <message id="settings-accounts-netvfs-no-access_request">
+        <source>%1 wants to use your accounts</source>
+        <translation>%1 請求使用您的帳號</translation>
+    </message>
+    <message id="settings-accounts-netvfs-no-access_request_body">
+        <source>Tap to choose what it can access</source>
+        <translation>點擊來選擇它可以存取的內容</translation>
+    </message>
 </context>
 </TS>

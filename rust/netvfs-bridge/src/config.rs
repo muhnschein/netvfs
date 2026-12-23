@@ -28,6 +28,8 @@ use std::path::{Path, PathBuf};
 pub const CONSUMERS_DIR: &str = "/usr/share/netvfs/consumers";
 /// The installed accounts helper.
 pub const ACCOUNTS_HELPER: &str = "/usr/libexec/netvfs/netvfs-accounts";
+/// The installed translation catalogues.
+pub const TRANSLATIONS_DIR: &str = "/usr/share/translations";
 /// Idle exit: 30 s after the last client left, no job runs and no access request is shown.
 pub const IDLE_EXIT_MS: u64 = 30_000;
 
@@ -37,7 +39,7 @@ const MAX_FILE_BYTES: u64 = 16 * 1024;
 const GENERATOR_LINE: usize = 2047;
 const MAX_CONSUMERS_DIR: usize = 2048;
 
-const VARIABLES: [&str; 8] = [
+const VARIABLES: [&str; 9] = [
     "HOME",
     "XDG_CONFIG_HOME",
     "XDG_DATA_HOME",
@@ -45,6 +47,7 @@ const VARIABLES: [&str; 8] = [
     "NETVFS_CONSUMERS_DIR",
     "NETVFS_ACCOUNTS_HELPER",
     "NETVFS_BRIDGE_IDLE_EXIT_MS",
+    "NETVFS_TRANSLATIONS",
     "QT_LOGGING_RULES",
 ];
 
@@ -172,6 +175,12 @@ impl Env {
     #[must_use]
     pub fn accounts_helper(&self) -> PathBuf {
         self.get("NETVFS_ACCOUNTS_HELPER").map_or_else(|| PathBuf::from(ACCOUNTS_HELPER), PathBuf::from)
+    }
+
+    /// The translation catalogues: `NETVFS_TRANSLATIONS` when set (tests), else the installed ones.
+    #[must_use]
+    pub fn translations_dir(&self) -> PathBuf {
+        self.non_empty("NETVFS_TRANSLATIONS").map_or_else(|| PathBuf::from(TRANSLATIONS_DIR), PathBuf::from)
     }
 
     /// The consumers folder: `NETVFS_CONSUMERS_DIR` when the generator would take it (absolute, at most 2048 bytes, no control character, no `..` component), else the package's.
@@ -639,6 +648,12 @@ mod tests {
         assert_eq!(env.accounts_helper(), Path::new(ACCOUNTS_HELPER));
         assert_eq!(env.clone().with("NETVFS_ACCOUNTS_HELPER", "/b/h").accounts_helper(), Path::new("/b/h"));
         assert_eq!(env.clone().with("NETVFS_ACCOUNTS_HELPER", "").accounts_helper(), Path::new(""));
+        assert_eq!(env.translations_dir(), Path::new("/usr/share/translations"));
+        assert_eq!(
+            env.clone().with("NETVFS_TRANSLATIONS", "").translations_dir(),
+            Path::new(TRANSLATIONS_DIR)
+        );
+        assert_eq!(env.clone().with("NETVFS_TRANSLATIONS", "/t").translations_dir(), Path::new("/t"));
         assert_eq!(env.logging_rules(), None);
         assert_eq!(env.with("QT_LOGGING_RULES", "a=b").logging_rules().as_deref(), Some("a=b"));
         let process = Env::from_process();

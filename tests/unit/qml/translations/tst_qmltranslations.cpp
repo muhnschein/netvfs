@@ -180,7 +180,7 @@ private slots:
         lupdate.start(QtBins + QStringLiteral("/lupdate"),
                       QStringList { QStringLiteral("-silent"), QStringLiteral("-locations"), QStringLiteral("none"),
                                     QStringLiteral("-no-obsolete"), QStringLiteral("src/qml"), QStringLiteral("accounts/ui"),
-                                    QStringLiteral("-ts") }
+                                    QStringLiteral("src/bridge/ffi"), QStringLiteral("-ts") }
                               + targets);
         QVERIFY(lupdate.waitForFinished(120000));
         QVERIFY2(lupdate.exitCode() == 0, lupdate.readAll().constData());

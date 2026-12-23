@@ -787,5 +787,13 @@
         <source>Accept the risk to continue</source>
         <translation>തുടരാൻ റിസ്ക് സ്വീകരിക്കുക</translation>
     </message>
+    <message id="settings-accounts-netvfs-no-access_request">
+        <source>%1 wants to use your accounts</source>
+        <translation>നിങ്ങളുടെ അക്കൗണ്ടുകൾ ഉപയോഗിക്കാൻ %1 താത്പര്യപ്പെടുന്നു</translation>
+    </message>
+    <message id="settings-accounts-netvfs-no-access_request_body">
+        <source>Tap to choose what it can access</source>
+        <translation>അതിന് എന്തെല്ലാം ആക്സസ് ചെയ്യാമെന്ന് തിരഞ്ഞെടുക്കാൻ ടാപ്പ് ചെയ്യുക</translation>
+    </message>
 </context>
 </TS>

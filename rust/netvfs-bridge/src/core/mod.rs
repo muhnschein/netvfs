@@ -167,8 +167,9 @@ impl Deps {
     pub fn system(ffi: Ffi, listen: ListenAddress, env: &Env, consumer: &str) -> Self {
         let helper = env.accounts_helper();
         let shown = env.notification_file(consumer);
+        let translations = env.translations_dir();
         let services: MakeServices =
-            Box::new(move |link| Box::pin(system_services(ffi, helper, shown, link)));
+            Box::new(move |link| Box::pin(system_services(ffi, helper, translations, shown, link)));
         Self { ffi, listen, services }
     }
 }
@@ -194,7 +195,13 @@ fn stop_on_sigterm(link: CoreLink) {
     }
 }
 
-async fn system_services(ffi: Ffi, helper: PathBuf, shown: PathBuf, link: CoreLink) -> Services {
+async fn system_services(
+    ffi: Ffi,
+    helper: PathBuf,
+    translations: PathBuf,
+    shown: PathBuf,
+    link: CoreLink,
+) -> Services {
     stop_on_sigterm(link.clone());
     let bus = session_bus().await;
     let mut changes = AccountChanges::subscribe(bus.as_ref()).await;
@@ -212,9 +219,14 @@ async fn system_services(ffi: Ffi, helper: PathBuf, shown: PathBuf, link: CoreLi
     let network_changed = link.clone();
     Services {
         accounts: Rc::new(HelperDirectory::new(helper)),
-        prompt: Box::new(NotificationPrompt::start(bus.clone(), shown, move |e| {
-            let _told = answers.prompt(e);
-        })),
+        prompt: Box::new(NotificationPrompt::start(
+            bus.clone(),
+            shown,
+            move |app| ffi.access_request(&translations, app),
+            move |e| {
+                let _told = answers.prompt(e);
+            },
+        )),
         nearby: Box::new(FfiNearby::new(ffi, link)),
         launcher: Box::new(SessionBusLauncher::new(bus)),
         drives: Rc::new(UDisks::system(move || drives_changed.drives_changed())),

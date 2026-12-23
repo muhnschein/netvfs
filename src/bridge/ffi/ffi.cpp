@@ -234,6 +234,7 @@ const nvb_ffi Table = {
     discoveryFree,
     connSearch,
     connAlive,
+    accessRequest,
 };
 
 }

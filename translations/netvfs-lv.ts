@@ -787,5 +787,13 @@
         <source>Accept the risk to continue</source>
         <translation>Lai turpinātu, pieņemiet risku</translation>
     </message>
+    <message id="settings-accounts-netvfs-no-access_request">
+        <source>%1 wants to use your accounts</source>
+        <translation>%1 vēlas izmantot jūsu kontus</translation>
+    </message>
+    <message id="settings-accounts-netvfs-no-access_request_body">
+        <source>Tap to choose what it can access</source>
+        <translation>Pieskarieties, lai izvēlētos, kam lietotne var piekļūt</translation>
+    </message>
 </context>
 </TS>

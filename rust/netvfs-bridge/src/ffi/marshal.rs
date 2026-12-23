@@ -3,8 +3,8 @@
 
 use super::raw::{
     NVB_IDENTITY_NONE, NVB_IDENTITY_SSH, NVB_IDENTITY_TLS, NVB_VALUE_BOOL, NVB_VALUE_BYTES, NVB_VALUE_INT,
-    NVB_VALUE_STRING, NVB_VALUE_STRING_LIST, NvbBytes, NvbCapabilities, NvbEntry, NvbError, NvbIdentity,
-    NvbKv, NvbNearby, NvbParams, NvbPrompt, NvbValue,
+    NVB_VALUE_STRING, NVB_VALUE_STRING_LIST, NvbAccessRequest, NvbBytes, NvbCapabilities, NvbEntry, NvbError,
+    NvbIdentity, NvbKv, NvbNearby, NvbParams, NvbPrompt, NvbValue,
 };
 use crate::Status;
 use netvfs_bridge_proto::{ErrorName, WireCapabilities, WireEntry, WireNearby};
@@ -17,6 +17,17 @@ pub struct ParsedUrl {
     pub params: Params,
     /// The normalised path, protocol bytes.
     pub path: Vec<u8>,
+}
+
+/// The texts of the notification that an app asks for access, in the system's language.
+#[derive(Debug, Clone, PartialEq, Eq, Default)]
+pub struct AccessRequest {
+    /// Name of the page that answers it.
+    pub heading: String,
+    /// Who asks.
+    pub summary: String,
+    /// What a tap does.
+    pub body: String,
 }
 
 /// Kind of a server identity (`NVB_IDENTITY_*`).
@@ -96,6 +107,22 @@ pub unsafe fn items<'a, T>(ptr: *const T, n: usize) -> &'a [T] {
 
 fn text(bytes: &[u8]) -> String {
     String::from_utf8_lossy(bytes).into_owned()
+}
+
+/// The texts of `r`, fit for D-Bus strings.
+///
+/// # Safety
+/// The bytes `r` points to are valid (as for [`slice`]).
+#[must_use]
+pub unsafe fn access_request(r: &NvbAccessRequest) -> AccessRequest {
+    // SAFETY: forwarded contract, for each text.
+    unsafe {
+        AccessRequest {
+            heading: wire_text(slice(r.heading)),
+            summary: wire_text(slice(r.summary)),
+            body: wire_text(slice(r.body)),
+        }
+    }
 }
 
 /// UTF-8 text for a D-Bus string (`owner`, `group`, `contentType`): lossy
