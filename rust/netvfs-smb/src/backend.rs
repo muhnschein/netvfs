@@ -766,6 +766,7 @@ impl Backend for Smb {
         cancel: &CancelToken,
     ) -> std::result::Result<(), Status> {
         let mut writer = self.open_writer(path, options, cancel).await?;
+        progress.upload_opened();
         let base = if options.disposition == Disposition::Resume { options.resume_offset } else { 0 };
         let total = source.size().map(|s| s.saturating_add(base));
         let mut source = ExactSource::new(source, options);

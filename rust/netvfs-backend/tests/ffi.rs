@@ -432,7 +432,9 @@ impl Conn {
     fn put(&self, path: &[u8], data: &[u8]) -> Result<(), Fail> {
         let mut l = Local { data: data.to_vec(), ..Local::default() };
         let io = io(&mut l);
-        res(unsafe { (t().upload)(self.0, b(path), &truncate(), &raw const io, ptr::null()) })
+        res(unsafe {
+            (t().upload)(self.0, b(path), &truncate(), &raw const io, ptr::null(), ptr::null_mut())
+        })
     }
 
     fn download(
@@ -1021,7 +1023,10 @@ fn uploads_and_downloads() {
     let io_up = io(&mut l);
     let mut p = Prog::default();
     let pr = progress(&mut p);
-    res(unsafe { (t().upload)(c.0, b(b"big"), &truncate(), &raw const io_up, &raw const pr) }).unwrap();
+    res(unsafe {
+        (t().upload)(c.0, b(b"big"), &truncate(), &raw const io_up, &raw const pr, ptr::null_mut())
+    })
+    .unwrap();
     assert_eq!(p.updates, [(262_144, 700_000), (524_288, 700_000), (700_000, 700_000)]);
     assert_eq!(l.positions, [0, 262_144, 524_288, 700_000]);
     assert_eq!(p.thread, Some(thread::current().id()));
@@ -1057,7 +1062,10 @@ fn uploads_and_downloads() {
         mtime_ms: 981_173_106_000,
         ..truncate()
     };
-    res(unsafe { (t().upload)(c.0, b(b"opts"), &raw const o, &raw const io_seq, &raw const pr) }).unwrap();
+    res(unsafe {
+        (t().upload)(c.0, b(b"opts"), &raw const o, &raw const io_seq, &raw const pr, ptr::null_mut())
+    })
+    .unwrap();
     assert_eq!(p.updates, [(7, 7)]);
     let e = c.stat(b"opts", true).unwrap();
     assert_eq!((e.size, e.mode, e.mtime), (7, 0o600, 981_173_106_000));
@@ -1065,23 +1073,35 @@ fn uploads_and_downloads() {
     let io_seq = io(&mut l);
     let mut p = Prog::default();
     let pr = progress(&mut p);
-    res(unsafe { (t().upload)(c.0, b(b"seq"), &truncate(), &raw const io_seq, &raw const pr) }).unwrap();
+    res(unsafe {
+        (t().upload)(c.0, b(b"seq"), &truncate(), &raw const io_seq, &raw const pr, ptr::null_mut())
+    })
+    .unwrap();
     assert_eq!(p.updates, [(1, -1)]);
+    let mut opened = 1;
     assert_eq!(
-        name(res(unsafe { (t().upload)(c.0, b(b"opts"), &raw const o, &raw const io_seq, ptr::null()) })),
+        name(res(unsafe {
+            (t().upload)(c.0, b(b"opts"), &raw const o, &raw const io_seq, ptr::null(), &raw mut opened)
+        })),
         "AlreadyExists"
     );
+    assert_eq!(opened, 0);
     let mut l = Local { data: b"+more".to_vec(), ..Local::default() };
     let io_more = io(&mut l);
     let resume = NvbUploadOpts { disposition: NVB_DISPOSITION_RESUME, resume_offset: 7, ..truncate() };
-    res(unsafe { (t().upload)(c.0, b(b"opts"), &raw const resume, &raw const io_more, ptr::null()) })
-        .unwrap();
+    res(unsafe {
+        (t().upload)(c.0, b(b"opts"), &raw const resume, &raw const io_more, ptr::null(), ptr::null_mut())
+    })
+    .unwrap();
     assert_eq!(c.get(b"opts").unwrap(), b"options+more");
     let mut l = Local { data: b"short".to_vec(), sequential: true, ..Local::default() };
     let io_short = io(&mut l);
     let o = NvbUploadOpts { expected_size: 9, ..truncate() };
-    let e = res(unsafe { (t().upload)(c.0, b(b"short"), &raw const o, &raw const io_short, ptr::null()) })
-        .unwrap_err();
+    let e = res(unsafe {
+        (t().upload)(c.0, b(b"short"), &raw const o, &raw const io_short, ptr::null(), &raw mut opened)
+    })
+    .unwrap_err();
+    assert_eq!(opened, 1);
     assert_eq!(
         (e.name.as_str(), e.message.as_str()),
         ("Internal", "Local file changed during upload (5 of 9 bytes read)")
@@ -1089,26 +1109,34 @@ fn uploads_and_downloads() {
 
     let mut l = Local { data: b"abc".to_vec(), fail: true, ..Local::default() };
     let failing = io(&mut l);
-    let e =
-        res(unsafe { (t().upload)(c.0, b(b"f"), &truncate(), &raw const failing, ptr::null()) }).unwrap_err();
+    let e = res(unsafe {
+        (t().upload)(c.0, b(b"f"), &truncate(), &raw const failing, ptr::null(), ptr::null_mut())
+    })
+    .unwrap_err();
     assert_eq!((e.name.as_str(), e.message.as_str()), ("Internal", "Cannot read the local file"));
     let e =
         res(unsafe { (t().download)(c.0, b(b"big"), 0, -1, &raw const failing, ptr::null()) }).unwrap_err();
     assert_eq!((e.name.as_str(), e.message.as_str()), ("NoSpace", "Cannot write the local file"));
     let no_read = NvbIo { read: None, ..failing };
     let no_write = NvbIo { write: None, ..failing };
-    let e =
-        res(unsafe { (t().upload)(c.0, b(b"f"), &truncate(), &raw const no_read, ptr::null()) }).unwrap_err();
+    let e = res(unsafe {
+        (t().upload)(c.0, b(b"f"), &truncate(), &raw const no_read, ptr::null(), ptr::null_mut())
+    })
+    .unwrap_err();
     assert_eq!(e.message, "Missing read function from the plugin");
     let e =
         res(unsafe { (t().download)(c.0, b(b"big"), 0, -1, &raw const no_write, ptr::null()) }).unwrap_err();
     assert_eq!(e.message, "Missing write function from the plugin");
     assert_eq!(
-        name(res(unsafe { (t().upload)(c.0, b(b"f"), ptr::null(), &raw const failing, ptr::null()) })),
+        name(res(unsafe {
+            (t().upload)(c.0, b(b"f"), ptr::null(), &raw const failing, ptr::null(), ptr::null_mut())
+        })),
         "ProtocolError"
     );
     assert_eq!(
-        name(res(unsafe { (t().upload)(c.0, b(b"f"), &truncate(), ptr::null(), ptr::null()) })),
+        name(res(unsafe {
+            (t().upload)(c.0, b(b"f"), &truncate(), ptr::null(), ptr::null(), ptr::null_mut())
+        })),
         "ProtocolError"
     );
     assert_eq!(
@@ -1117,7 +1145,9 @@ fn uploads_and_downloads() {
     );
     let bad = NvbUploadOpts { disposition: 7, ..truncate() };
     assert_eq!(
-        name(res(unsafe { (t().upload)(c.0, b(b"f"), &raw const bad, &raw const io_more, ptr::null()) })),
+        name(res(unsafe {
+            (t().upload)(c.0, b(b"f"), &raw const bad, &raw const io_more, ptr::null(), ptr::null_mut())
+        })),
         "ProtocolError"
     );
 
@@ -1130,7 +1160,9 @@ fn uploads_and_downloads() {
     let mut p = Prog { stop_after: Some(1), ..Prog::default() };
     let pr = progress(&mut p);
     assert_eq!(
-        name(res(unsafe { (t().upload)(c.0, b(b"up"), &truncate(), &raw const io_up, &raw const pr) })),
+        name(res(unsafe {
+            (t().upload)(c.0, b(b"up"), &truncate(), &raw const io_up, &raw const pr, ptr::null_mut())
+        })),
         "Canceled"
     );
     assert_eq!(p.updates.len(), 1);

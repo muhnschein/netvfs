@@ -70,7 +70,7 @@ public:
     }
 };
 
-// Streaming traversal: one folder's listing in memory at a time. preOrder false: visit() after
+// Holds pending siblings on the current branch. Drops visited entries. preOrder false: visit() after
 // children, `*descend` ignored; postOrder adds leave(). Folder at maxDepth or with `*descend =
 // false` not entered. SymlinkPolicy::Follow detects loops by canonical folder paths on the current
 // branch (link text resolved component by component through lstat() and readLink(), at most 40

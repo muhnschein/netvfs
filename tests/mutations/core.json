@@ -9,8 +9,8 @@
   {
     "name": "upload goes straight to final name",
     "file": "src/core/transfer.cpp",
-    "search": "        return partName(target);\n    return Paths::join(Paths::parent(target), policy.tempName);",
-    "replace": "        return target;\n    return Paths::join(Paths::parent(target), policy.tempName);",
+    "search": "        return policy.resume ? partName(target) : automaticPart(target, limit, false);\n    return Paths::join(Paths::parent(target), policy.tempName);",
+    "replace": "        return policy.resume || limit == 0 ? partName(target) : target;\n    return Paths::join(Paths::parent(target), policy.tempName);",
     "test": "build/tests/unit/transfer/tst_transfer"
   },
   {
@@ -44,7 +44,7 @@
   {
     "name": "restore writes final name directly",
     "file": "src/core/transfer.cpp",
-    "search": "    QString part = partName(localPath);\n    int fd = createNew(part);",
+    "search": "    QString part = automaticPart(localPath, limit, false);\n    int fd = createNew(part);",
     "replace": "    QString part = localPath;\n    int fd = createNew(part);",
     "test": "build/tests/unit/transfer/tst_transfer"
   },
@@ -338,14 +338,14 @@
   {
     "name": "no unique name after an existing part",
     "file": "src/core/transfer.cpp",
-    "search": "        part = uniquePartName(target);\n",
+    "search": "        part = automaticPart(target, limit, true);\n",
     "replace": "",
     "test": "build/tests/unit/transfer/tst_transfer"
   },
   {
     "name": "someone else's part removed after failure",
     "file": "src/core/transfer.cpp",
-    "search": "        if (!(r.error() == Error::AlreadyExists && ownsTemporaryName(policy)))\n",
+    "search": "        if (reader.opened)\n",
     "replace": "",
     "test": "build/tests/unit/transfer/tst_transfer"
   },
@@ -394,8 +394,8 @@
   {
     "name": "#331 download takes no unique name when its temporary is taken",
     "file": "src/core/transfer.cpp",
-    "search": "    if (fd < 0 && errno == EEXIST) {\n        part = uniquePartName(localPath);",
-    "replace": "    if (false) {\n        part = uniquePartName(localPath);",
+    "search": "    if (fd < 0 && errno == EEXIST) {\n        part = automaticPart(localPath, limit, true);",
+    "replace": "    if (false) {\n        part = automaticPart(localPath, limit, true);",
     "test": "build/tests/unit/transfer/tst_transfer"
   },
   {
@@ -411,5 +411,12 @@
     "search": "        budget = std::make_unique<CancelLater>(backend);\n        if (!budget->start())\n            return;\n",
     "replace": "",
     "test": "timeout 120 build/tests/unit/ops/tst_ops"
+  },
+  {
+    "name": "Long temporary name",
+    "file": "src/core/transfer.cpp",
+    "search": "if (!retry && length + suffix.size() <= limit)",
+    "replace": "if (!retry)",
+    "test": "build/tests/unit/transfer/tst_transfer"
   }
 ]

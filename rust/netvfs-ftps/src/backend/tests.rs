@@ -96,17 +96,22 @@ impl Sink for Out {
 }
 
 struct Moves {
+    opened: bool,
     after: Option<u64>,
     last: (u64, Option<u64>),
 }
 
 impl Moves {
     const fn quiet() -> Self {
-        Self { after: None, last: (0, None) }
+        Self { after: None, last: (0, None), opened: false }
     }
 }
 
 impl Progress for Moves {
+    fn upload_opened(&mut self) {
+        self.opened = true;
+    }
+
     fn update(&mut self, done: u64, total: Option<u64>) {
         self.last = (done, total);
     }
@@ -587,7 +592,7 @@ async fn canceled_transfers_leave_the_connection_usable() {
     fake.put("/f", Node::File(vec![7; 8 << 20]));
     let mut f = signed_in(&fake).await;
     let c = CancelToken::new();
-    let mut p = Moves { after: Some(1), last: (0, None) };
+    let mut p = Moves { after: Some(1), ..Moves::quiet() };
     let e = f.download(b"/f", 0, None, &mut Out::default(), &mut p, &c).await.unwrap_err();
     assert_eq!(e.name, ErrorName::Canceled);
     assert_eq!(f.stat(b"/f", false, &c).await.unwrap().size, Some(8 << 20));
@@ -634,10 +639,13 @@ async fn uploads() {
         .await
         .unwrap();
     assert_eq!(fake.get("/new"), Some(Node::File(body.clone())));
+    assert!(p.opened);
+    p.opened = false;
     assert_eq!(p.last, (CHUNK as u64 + 5, Some(CHUNK as u64 + 5)));
     let e =
         f.upload(b"/old", &opts(Disposition::CreateNew), &mut Data(b"x".to_vec(), 0, 0), &mut p, &c).await;
     assert_eq!(e.unwrap_err().name, ErrorName::AlreadyExists);
+    assert!(!p.opened);
     f.upload(b"/old", &opts(Disposition::Truncate), &mut Data(b"new".to_vec(), 0, 0), &mut p, &c)
         .await
         .unwrap();
@@ -647,7 +655,7 @@ async fn uploads() {
     let e = f.upload(b"/old", &opts(Disposition::Resume), &mut Data(b"x".to_vec(), 0, 0), &mut p, &c).await;
     assert_eq!(e.unwrap_err().name, ErrorName::Unsupported);
     assert_eq!(fake.get("/old"), Some(file(b"new")));
-    let mut stop = Moves { after: Some(1), last: (0, None) };
+    let mut stop = Moves { after: Some(1), ..Moves::quiet() };
     let e = f.upload(b"/cut", &opts(Disposition::Truncate), &mut Data(body, 0, 0), &mut stop, &c).await;
     assert_eq!(e.unwrap_err().name, ErrorName::Canceled);
     assert_eq!(f.stat(b"/new", false, &c).await.unwrap().size, Some(CHUNK as u64 + 5));

@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: LGPL-2.1-or-later
+#include "transfer.h"
 #include "memorybackend.h"
 #include "paths.h"
 
@@ -454,6 +455,7 @@ Result MemoryBackend::upload(QIODevice *source, const QString &path, const Uploa
     if (!r.ok())
         return r;
 
+    Transfer::uploadOpened(source);
     Node &node = m_nodes[key];
     node = Node();
     node.hash = FnvOffset;

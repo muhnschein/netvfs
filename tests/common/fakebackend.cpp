@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: LGPL-2.1-or-later
+#include "transfer.h"
 #include "fakebackend.h"
 #include "names.h"
 #include "paths.h"
@@ -948,6 +949,7 @@ Result FakeBackend::upload(QIODevice *source, const QString &path, const UploadO
         if (!r.ok())
             return r;
         delay = m_server->chunkDelayMs;
+        Transfer::uploadOpened(source);
         failAfter = m_server->failUploadAfterBytes;
         m_server->uploadThread = QThread::currentThread();
     }

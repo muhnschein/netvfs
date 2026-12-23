@@ -8,6 +8,7 @@
 #include <QtCore/QStringList>
 #include <QtCore/QVector>
 
+#include <deque>
 #include <memory>
 #include <system_error>
 #include <thread>
@@ -34,15 +35,15 @@ void countRemoved(TreeCounts *counts, bool isDir)
 class CollectSink : public ListSink
 {
 public:
-    explicit CollectSink(QVector<Entry> *out) : m_out(out) {}
+    explicit CollectSink(std::deque<Entry> *out) : m_out(out) {}
     bool entries(const QVector<Entry> &batch) override
     {
-        *m_out += batch;
+        m_out->insert(m_out->end(), batch.cbegin(), batch.cend());
         return true;
     }
 
 private:
-    QVector<Entry> *m_out;
+    std::deque<Entry> *m_out;
 };
 
 QString resolveTarget(const QString &base, const QString &target)
@@ -71,8 +72,7 @@ struct Frame {
     QString identity;
     Entry entry;
     int depth = -1;
-    QVector<Entry> children;
-    int next = 0;
+    std::deque<Entry> children;
 };
 
 class Walker
@@ -95,7 +95,7 @@ private:
     Backend *m_backend;
     WalkVisitor *m_visitor;
     WalkOptions m_options;
-    QVector<Frame> m_stack;
+    std::deque<Frame> m_stack;
     QSet<QString> m_branch;
 };
 
@@ -126,7 +126,7 @@ Result Walker::pushFolder(const QString &path, const QString &identity, const En
     if (!r.ok())
         return r;
     m_branch.insert(identity);
-    m_stack.append(frame);
+    m_stack.push_back(std::move(frame));
     return r;
 }
 
@@ -228,21 +228,17 @@ Result Walker::run(const QString &root)
     if (!r.ok())
         return r;
     m_branch.insert(root);
-    m_stack.append(rootFrame);
-    while (!m_stack.isEmpty()) {
-        const int index = m_stack.size() - 1;
-        if (Frame &top = m_stack[index]; top.next < top.children.size()) {
-            const Entry entry = top.children.at(top.next++);
-            Frame parent;
-            parent.path = top.path;
-            parent.identity = top.identity;
-            parent.depth = top.depth;
-            r = step(parent, entry);
+    m_stack.push_back(std::move(rootFrame));
+    while (!m_stack.empty()) {
+        Frame &top = m_stack.back();
+        if (!top.children.empty()) {
+            const Entry entry = std::move(top.children.front());
+            top.children.pop_front();
+            r = step(top, entry);
         } else {
-            const Frame done = top;
-            m_stack.removeLast();
-            m_branch.remove(done.identity);
-            r = index == 0 ? Result::success() : finish(done);
+            m_branch.remove(top.identity);
+            r = m_stack.size() == 1 ? Result::success() : finish(top);
+            m_stack.pop_back();
         }
         if (!r.ok())
             return r;

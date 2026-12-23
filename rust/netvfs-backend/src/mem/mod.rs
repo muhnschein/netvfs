@@ -402,6 +402,7 @@ impl Backend for Mem {
     ) -> Result<(), Status> {
         let session = self.enter("upload", cancel).await?;
         let (id, mut at) = session.tree().open_write(path, options)?;
+        progress.upload_opened();
         let total = options.expected_size.or_else(|| source.size());
         let mut source = ExactSource::new(source, options);
         let mut buf = vec![0u8; CHUNK];

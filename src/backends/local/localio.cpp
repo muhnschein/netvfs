@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: LGPL-2.1-or-later
+#include "transfer.h"
 #include "localhandles.h"
 #include "names.h"
 
@@ -440,6 +441,7 @@ Result LocalBackend::upload(QIODevice *source, const QString &path, const Upload
     Fd fd;
     if (const Result r = openForWrite(native, options.write, &fd); !r.ok())
         return r;
+    Transfer::uploadOpened(source);
     const WriteOptions &write = options.write;
     LocalWriteHandle handle(m_context, std::move(fd),
                             write.disposition == WriteOptions::Disposition::Resume ? write.resumeOffset : 0, write.modified);

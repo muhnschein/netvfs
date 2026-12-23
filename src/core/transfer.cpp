@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: LGPL-2.1-or-later
 #include "transfer.h"
 #include "logging.h"
+#include "names.h"
 #include "paths.h"
 
 #include <QtCore/QFile>
@@ -32,6 +33,7 @@ public:
 
     bool isSequential() const override { return true; }
     qint64 size() const override { return m_source->size(); }
+    bool opened = false;
     qint64 count() const { return m_count; }
 
 protected:
@@ -113,6 +115,12 @@ void removeQuietly(Backend *backend, const QString &path, const Result &cause)
 }
 
 }
+void uploadOpened(QIODevice *source)
+{
+    if (auto *reader = dynamic_cast<CountingReader *>(source))
+        reader->opened = true;
+}
+
 QString partName(const QString &path)
 {
     return path + QStringLiteral(".partial");
@@ -125,10 +133,19 @@ bool ownsTemporaryName(const TransferPolicy &policy)
     return policy.useTempName && policy.tempName.isEmpty() && !policy.resume;
 }
 
-QString uniquePartName(const QString &target)
+QString automaticPart(const QString &target, qint64 limit, bool retry)
 {
-    const QByteArray tag = QUuid::createUuid().toRfc4122().left(4).toHex();
-    return target + QLatin1Char('.') + QString::fromLatin1(tag) + QStringLiteral(".partial");
+    if (limit <= 0)
+        limit = 255;
+    const QString suffix = QStringLiteral(".partial");
+    const qint64 length = Names::encode(Paths::fileName(target)).size();
+    if (!retry && length + suffix.size() <= limit)
+        return partName(target);
+    const QString tag = QString::fromLatin1(QUuid::createUuid().toRfc4122().toHex());
+    if (length + 9 + suffix.size() <= limit)
+        return target + QLatin1Char('.') + tag.left(8) + suffix;
+    const int room = int(qBound<qint64>(1, limit - suffix.size(), tag.size()));
+    return Paths::join(Paths::parent(target), tag.left(room) + suffix);
 }
 
 int createNew(const QString &path)
@@ -136,12 +153,12 @@ int createNew(const QString &path)
     return ::open(QFile::encodeName(path).constData(), O_WRONLY | O_CREAT | O_EXCL | O_CLOEXEC, 0666); // NOSONAR
 }
 
-QString temporaryPath(const QString &target, const TransferPolicy &policy)
+QString temporaryPath(const QString &target, const TransferPolicy &policy, qint64 limit)
 {
     if (!policy.useTempName)
         return target;
     if (policy.tempName.isEmpty())
-        return partName(target);
+        return policy.resume ? partName(target) : automaticPart(target, limit, false);
     return Paths::join(Paths::parent(target), policy.tempName);
 }
 
@@ -293,7 +310,8 @@ Result upload(Backend *backend, QIODevice *source, qint64 size, const QString &f
     if (!r.ok())
         return r;
 
-    QString part = temporaryPath(target, policy);
+    const qint64 limit = backend->capabilities().maxNameBytes;
+    QString part = temporaryPath(target, policy, limit);
     if (policy.resume) {
         r = prepareResume(backend, source, part, policy);
         if (!r.ok())
@@ -304,12 +322,12 @@ Result upload(Backend *backend, QIODevice *source, qint64 size, const QString &f
     reader.open(QIODevice::ReadOnly);
     r = policy.resume ? writeResumed(backend, &reader, part, size, policy, progress)
                       : writeFresh(backend, &reader, part, size, policy, progress);
-    if (r.error() == Error::AlreadyExists && ownsTemporaryName(policy) && reader.count() == 0) {
-        part = uniquePartName(target);
+    if (r.error() == Error::AlreadyExists && ownsTemporaryName(policy) && !reader.opened && reader.count() == 0) {
+        part = automaticPart(target, limit, true);
         r = writeFresh(backend, &reader, part, size, policy, progress);
     }
     if (!r.ok()) {
-        if (!(r.error() == Error::AlreadyExists && ownsTemporaryName(policy)))
+        if (reader.opened)
             cleanupPartial(backend, part, policy, r);
         return r;
     }
@@ -351,10 +369,11 @@ Result downloadFile(Backend *backend, const QString &remotePath, const QString &
     if (entry.isDir())
         return Result(Error::IsADirectory, QStringLiteral("%1 is a directory").arg(source));
 
-    QString part = partName(localPath);
+    const long limit = ::pathconf(QFile::encodeName(QFileInfo(localPath).absolutePath()).constData(), _PC_NAME_MAX);
+    QString part = automaticPart(localPath, limit, false);
     int fd = createNew(part);
     if (fd < 0 && errno == EEXIST) {
-        part = uniquePartName(localPath);
+        part = automaticPart(localPath, limit, true);
         fd = createNew(part);
     }
     if (fd < 0) {
