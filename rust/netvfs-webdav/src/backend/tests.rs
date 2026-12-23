@@ -1550,7 +1550,7 @@ async fn short_ranges_are_continued_until_the_request_or_file_ends() {
     let c = CancelToken::new();
     partial(&fake, "bytes 2-4/10", "234");
     let mut out = Out::default();
-    let mut progress = Moves::quiet();
+    let mut progress = Moves::default();
     w.download(b"/f", 2, None, &mut out, &mut progress, &c).await.unwrap();
     assert_eq!(out.0, b"23456789");
     assert_eq!(progress.last, (8, Some(8)));
