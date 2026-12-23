@@ -352,7 +352,10 @@ Result cmdLn(const Context &c)
 {
     if (c.cmd.has(QStringLiteral("symbolic")))
         return c.backend->makeSymlink(c.cmd.positional.at(0), c.cmd.positional.at(1));
-    return c.backend->makeHardlink(c.cmd.positional.at(0), c.cmd.positional.at(1));
+    QString source;
+    if (const Result resolved = resolvePath(c.options.main.basePath, c.cmd.positional.at(0), &source); !resolved.ok())
+        return resolved;
+    return c.backend->makeHardlink(source, c.cmd.positional.at(1));
 }
 
 Result cmdReadlink(const Context &c)
