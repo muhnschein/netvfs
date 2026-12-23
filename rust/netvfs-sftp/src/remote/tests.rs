@@ -1017,6 +1017,23 @@ async fn refused_replacement_restores_the_original_and_skips_occupied_backup_nam
 }
 
 #[tokio::test]
+async fn a_backup_name_that_cannot_be_looked_up_leaves_both_files_in_place() {
+    let fake = Fake::new().with_extensions(&[]);
+    fake.file("/home/u/a", b"A");
+    fake.file("/home/u/b", b"B");
+    fake.rule(
+        Rule::new(FXP_LSTAT, Action::Status(FX_PERMISSION_DENIED, "no")).on("/home/u/.netvfs-replaced-0"),
+    );
+    let mut remote = fake.remote().await;
+    let r = remote.rename(b"a", b"b", RenameMode::Replace, &cancel()).await;
+    assert_eq!(r.unwrap_err().name, ErrorName::PermissionDenied);
+    assert_eq!(fake.data("/home/u/a"), Some(b"A".to_vec()));
+    assert_eq!(fake.data("/home/u/b"), Some(b"B".to_vec()));
+    assert!(fake.requests(FXP_RENAME).is_empty());
+    assert!(fake.requests(FXP_REMOVE).is_empty());
+}
+
+#[tokio::test]
 async fn failed_restore_reports_where_the_old_file_is() {
     let fake = Fake::new().with_extensions(&[]);
     fake.file("/home/u/a", b"A");
