@@ -89,7 +89,7 @@
     </message>
     <message id="settings-accounts-netvfs-he-advanced">
         <source>Advanced</source>
-        <translation>Lisävaihtoehdot</translation>
+        <translation>Lisäasetukset</translation>
     </message>
     <message id="settings-accounts-netvfs-he-access_save">
         <source>Save</source>

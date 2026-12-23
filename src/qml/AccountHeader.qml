@@ -37,7 +37,7 @@ Item {
 
         Label {
             width: parent.width
-            truncationMode: TruncationMode.Fade
+            wrapMode: Text.Wrap
             color: Theme.highlightColor
             font.pixelSize: Theme.fontSizeLarge
             text: header.title

@@ -230,6 +230,22 @@ private slots:
         QVERIFY(header.match(code).hasMatch());
     }
 
+    void accountHeaderTitleWrapsInLongLanguages()
+    {
+        const QString code = codeOf(SourceDir + QStringLiteral("/src/qml/AccountHeader.qml"));
+        static const QRegularExpression title(
+                    QStringLiteral("Label\\s*\\{\\s*width: parent.width\\s*wrapMode: Text.Wrap\\s[^{}]*text: header.title\\s*\\}"));
+        QVERIFY(title.match(code).hasMatch());
+    }
+
+    void hostKeyHintKeepsWordsWhole()
+    {
+        const QString code = codeOf(SourceDir + QStringLiteral("/src/qml/ServerIdentityDialog.qml"));
+        static const QRegularExpression hint(
+                    QStringLiteral("wrapMode: Text.Wrap\\s[^{}]*text: NetVfsHelpers.hostKeyHint\\("));
+        QVERIFY(hint.match(code).hasMatch());
+    }
+
     void failurePagesShowOnlyTranslatedText()
     {
         for (const QString &file : QDir(SourceDir + QStringLiteral("/src/qml")).entryList({ QStringLiteral("*.qml") })) {

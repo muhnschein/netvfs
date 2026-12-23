@@ -264,7 +264,7 @@ Dialog {
                 Label {
                     x: Theme.horizontalPageMargin
                     width: parent.width - 2 * x
-                    wrapMode: Text.WrapAnywhere
+                    wrapMode: Text.Wrap
                     font.pixelSize: Theme.fontSizeExtraSmall
                     color: Theme.secondaryHighlightColor
                     text: NetVfsHelpers.hostKeyHint(dialog._value(dialog.identity, "algorithm"))
