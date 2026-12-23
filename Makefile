@@ -41,7 +41,7 @@ RUST_ENV =
 endif
 
 .PHONY: all host-buteo configure check check-comments check-waits check-changelog check-rust check-rust-ffi check-unit check-interop check-packaging \
-    translations coverage clippy-report clean distclean
+    translations coverage clean distclean
 
 all: configure
 	$(MAKE) -C $(BUILD_DIR) $(if $(findstring -j,$(MAKEFLAGS)),,-j$(JOBS))
@@ -95,11 +95,6 @@ check-rust-ffi: all
 	cd rust && $(TEST_ENV) $(FFI_TEST_ENV) $(RUST_ENV) $(CARGO) nextest run --locked --workspace $(RUST_FEATURES) \
 	    --profile $(NEXTEST_PROFILE) $(NEXTEST_ARGS) -E 'package(netvfs-bridge)'
 	cd rust && $(TEST_ENV) $(FFI_TEST_ENV) $(RUST_ENV) $(CARGO) test --locked --workspace $(RUST_FEATURES) --test ffi
-
-clippy-report:
-	mkdir -p $(BUILD_DIR)
-	cd rust && $(CARGO) clippy --locked --workspace --all-targets $(RUST_FEATURES) --message-format=json \
-	    > $(BUILD_DIR)/clippy.json
 
 check-unit: all
 	$(TEST_ENV) dbus-run-session -- $(MAKE) -C $(BUILD_DIR)/tests \
