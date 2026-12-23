@@ -12,9 +12,6 @@
 #include <QtCore/QFileDevice>
 #include <QtCore/QIODevice>
 
-#include <cerrno>
-#include <cstdio>
-
 namespace NetVfs::Cli {
 
 namespace {
@@ -245,13 +242,10 @@ int finish(QTextStream &out, QTextStream &err, const Result &result)
     if (!result.ok())
         return fail(err, result);
     auto *file = qobject_cast<QFileDevice *>(out.device());
-    if (out.status() != QTextStream::Ok || (file && !file->flush())
-        || (file && file->handle() == fileno(stdout) && (std::fflush(stdout) != 0 || std::ferror(stdout)))) {
-        const Error error = errno == ENOSPC || (file && file->error() == QFileDevice::ResourceError)
-            ? Error::NoSpace : Error::Internal;
-        return fail(err, Result(error, QStringLiteral("Cannot write to stdout")));
-    }
-    return 0;
+    if (out.status() == QTextStream::Ok && (!file || file->flush()))
+        return 0;
+    const bool full = file && file->error() == QFileDevice::ResourceError;
+    return fail(err, Result(full ? Error::NoSpace : Error::Internal, QStringLiteral("Cannot write to stdout")));
 }
 
 int runWithBackend(const Prepared &prepared, const Options *options, const Connector &connector, QTextStream &out,

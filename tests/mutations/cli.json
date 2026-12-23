@@ -331,8 +331,22 @@
   {
     "name": "Ignore stdout failure",
     "file": "src/cli/cli.cpp",
-    "search": "return fail(err, Result(error, QStringLiteral(\"Cannot write to stdout\")));",
-    "replace": "Q_UNUSED(error) return 0;",
+    "search": "return fail(err, Result(full ? Error::NoSpace : Error::Internal, QStringLiteral(\"Cannot write to stdout\")));",
+    "replace": "Q_UNUSED(full) return 0;",
+    "test": "build/tests/unit/cli/tst_cli"
+  },
+  {
+    "name": "Failed flush of stdout not seen",
+    "file": "src/cli/cli.cpp",
+    "search": "out.status() == QTextStream::Ok && (!file || file->flush())",
+    "replace": "out.status() == QTextStream::Ok",
+    "test": "build/tests/unit/cli/tst_cli"
+  },
+  {
+    "name": "Full disk reported as an internal error",
+    "file": "src/cli/cli.cpp",
+    "search": "file && file->error() == QFileDevice::ResourceError",
+    "replace": "false && file",
     "test": "build/tests/unit/cli/tst_cli"
   }
 ]

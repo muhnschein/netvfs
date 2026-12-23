@@ -256,6 +256,31 @@ private slots:
         QCOMPARE(out, S("../source\n"));
     }
 
+    void hardLinkSourceOutsideTheRootIsRefused()
+    {
+        QTemporaryDir dir;
+        QVERIFY(QDir(dir.path()).mkdir(S("base")));
+        const QStringList args = { S("--url"), S("file://") + dir.path() + S("/base"), S("--option"), S("root=") + dir.path() };
+        QCOMPARE(runArgs(args + QStringList { S("ln"), S("../../source"), S("hard") }), code(Error::InvalidName));
+        QVERIFY(!QFileInfo::exists(dir.filePath(S("base/hard"))));
+    }
+
+    void outputDeviceThatRefusesWritesIsAnError()
+    {
+        class Refusing : public QIODevice
+        {
+        protected:
+            qint64 readData(char *, qint64) override { return -1; }
+            qint64 writeData(const char *, qint64) override { return -1; }
+        } device;
+        QVERIFY(device.open(QIODevice::WriteOnly));
+        QTextStream o(&device);
+        QTextStream e(&err);
+        QCOMPARE(Cli::run({ S("--help") }, o, e, nullptr), code(Error::Internal));
+        e.flush();
+        QVERIFY(err.contains(S("Cannot write to stdout")));
+    }
+
     void failedOutput_data()
     {
         QTest::addColumn<QString>("command");
