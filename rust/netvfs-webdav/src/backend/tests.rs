@@ -1529,6 +1529,73 @@ async fn download_whole_and_ranges() {
     assert_eq!(e.name, ErrorName::NotFound);
 }
 
+fn partial(fake: &Fake, range: &'static str, data: &'static str) {
+    fake.with(|s| {
+        s.canned.push((
+            Method::GET,
+            StatusCode::PARTIAL_CONTENT,
+            vec![("content-range", range)],
+            data.into(),
+        ));
+    });
+}
+
+#[tokio::test]
+async fn short_ranges_are_continued_until_the_request_or_file_ends() {
+    let fake = server(Cert::Trusted).await;
+    fake.put("/f", file(b"0123456789"));
+    let mut w = signed_in(&fake, "").await;
+    let c = CancelToken::new();
+    partial(&fake, "bytes 2-4/10", "234");
+    let mut out = Out::default();
+    let mut progress = Moves::quiet();
+    w.download(b"/f", 2, None, &mut out, &mut progress, &c).await.unwrap();
+    assert_eq!(out.0, b"23456789");
+    assert_eq!(progress.last, (8, Some(8)));
+    let mut h = w.open_read(b"/f", &c).await.unwrap();
+    let mut buf = [0; 5];
+    partial(&fake, "bytes 2-2/10", "2");
+    partial(&fake, "bytes 3-4/10", "34");
+    assert_eq!(h.read(2, &mut buf, &c).await.unwrap(), 5);
+    assert_eq!(&buf, b"23456");
+    partial(&fake, "bytes 7-7/10", "7");
+    assert_eq!(h.read(7, &mut buf, &c).await.unwrap(), 3);
+    assert_eq!(&buf[..3], b"789");
+}
+
+#[tokio::test]
+async fn inconsistent_range_answers_cannot_finish_a_read() {
+    let fake = server(Cert::Trusted).await;
+    fake.put("/f", file(b"0123456789"));
+    let mut w = signed_in(&fake, "").await;
+    let c = CancelToken::new();
+    let mut h = w.open_read(b"/f", &c).await.unwrap();
+    for (range, data) in [
+        ("bytes 2-5/10", "234"),
+        ("bytes 2-5/10", "23456"),
+        ("bytes 2-6/10", "23456"),
+        ("bytes 2-3/3", "23"),
+        ("bytes 2-1/10", ""),
+        ("bytes 2-3/*", "23"),
+    ] {
+        partial(&fake, range, data);
+        let e = h.read(2, &mut [0; 4], &c).await.unwrap_err();
+        assert_eq!(e.name, ErrorName::ProtocolError, "{range}");
+    }
+    for next in ["bytes 4-5/9", "bytes 3-5/10", "bytes 5-5/10"] {
+        partial(&fake, "bytes 2-3/10", "23");
+        partial(&fake, next, "45");
+        let e = h.read(2, &mut [0; 4], &c).await.unwrap_err();
+        assert_eq!(e.name, ErrorName::ProtocolError, "{next}");
+    }
+    for status in [StatusCode::OK, StatusCode::RANGE_NOT_SATISFIABLE] {
+        partial(&fake, "bytes 2-3/10", "23");
+        fake.with(|s| s.canned.push((Method::GET, status, Vec::new(), "0123456789".into())));
+        let e = h.read(2, &mut [0; 4], &c).await.unwrap_err();
+        assert_eq!(e.name, ErrorName::ProtocolError, "{status}");
+    }
+}
+
 #[tokio::test]
 async fn a_range_answer_for_another_offset_is_refused() {
     let fake = server(Cert::Trusted).await;

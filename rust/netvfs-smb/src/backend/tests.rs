@@ -13,6 +13,13 @@ const T: Duration = Duration::from_secs(5);
 const FID: FileId = [0x44; 16];
 const MS: i64 = 1_609_459_200_000;
 
+#[tokio::test(start_paused = true)]
+async fn name_lookup_uses_the_connect_timeout() {
+    let stalled = probe(std::future::pending(), T);
+    let e = tokio::time::timeout(Duration::from_secs(10), stalled).await.unwrap().unwrap_err();
+    assert_eq!(e, Error::Timeout);
+}
+
 fn params(options: &[(&str, Value)]) -> Params {
     Params {
         provider: "smb".into(),

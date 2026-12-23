@@ -12,6 +12,7 @@ use hyper_util::rt::TokioIo;
 use netvfs_tls::Client as Tls;
 use netvfs_vfs::{ErrorName, Status};
 use std::convert::Infallible;
+use std::net::SocketAddr;
 use std::pin::{Pin, pin};
 use std::sync::{Arc, Mutex, PoisonError};
 use std::task::{Context, Poll, ready};
@@ -197,7 +198,7 @@ pub struct Target {
     pub host: String,
     /// Port.
     pub port: u16,
-    /// Bound of TCP connect plus TLS handshake.
+    /// Bound of lookup, TCP connect and TLS handshake.
     pub connect_timeout: Duration,
     /// Bound of each wait for the server: answer head, each body chunk.
     pub request_timeout: Duration,
@@ -342,13 +343,22 @@ impl Http {
     /// # Errors
     /// From name lookup, TCP, TLS (`ServerIdentityChanged`, `SecurityPolicy`) and the HTTP handshake.
     pub async fn open(&mut self) -> Result<(), Status> {
+        self.open_with(netvfs_tls::resolve).await
+    }
+
+    async fn open_with(
+        &mut self,
+        resolve: impl AsyncFnOnce(&str, u16) -> Result<Vec<SocketAddr>, Status>,
+    ) -> Result<(), Status> {
         self.conn = None;
         let t = &self.target;
-        let started = Instant::now();
-        let addrs = netvfs_tls::resolve(&t.host, t.port).await?;
-        let tcp = netvfs_tls::connect_tcp(&addrs, t.connect_timeout).await?;
-        let left = t.connect_timeout.saturating_sub(started.elapsed());
-        let tls = self.tls.handshake(tcp, left).await?;
+        let tls = tokio::time::timeout(t.connect_timeout, async {
+            let addrs = resolve(&t.host, t.port).await?;
+            let tcp = netvfs_tls::connect_tcp(&addrs, t.connect_timeout).await?;
+            self.tls.handshake(tcp, t.connect_timeout).await
+        })
+        .await
+        .map_err(|_elapsed| timed_out())??;
         let (sender, conn) = http1::handshake(TokioIo::new(tls)).await.map_err(|e| lost(e.to_string()))?;
         tokio::spawn(async move { drop(conn.await) });
         self.conn =
