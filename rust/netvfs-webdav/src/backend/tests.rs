@@ -101,15 +101,19 @@ impl Sink for Out {
 struct Moves {
     after: Option<u64>,
     last: (u64, Option<u64>),
+    opened: bool,
 }
 
 impl Moves {
     const fn quiet() -> Self {
-        Self { after: None, last: (0, None) }
+        Self { after: None, last: (0, None), opened: false }
     }
 }
 
 impl Progress for Moves {
+    fn upload_opened(&mut self) {
+        self.opened = true;
+    }
     fn update(&mut self, done: u64, total: Option<u64>) {
         self.last = (done, total);
     }
@@ -1556,7 +1560,7 @@ async fn a_download_stops_when_progress_says_so() {
     fake.put("/f", Node::File(big.clone()));
     let mut w = signed_in(&fake, "").await;
     let c = CancelToken::new();
-    let mut p = Moves { after: Some(1), last: (0, None) };
+    let mut p = Moves { after: Some(1), ..Moves::quiet() };
     let e = w.download(b"/f", 0, None, &mut Out::default(), &mut p, &c).await.unwrap_err();
     assert_eq!(e.name, ErrorName::Canceled);
     let mut out = Out::default();
@@ -1838,12 +1842,30 @@ async fn an_upload_stops_when_progress_says_so_and_the_next_call_works() {
     let mut w = signed_in(&fake, "").await;
     let c = CancelToken::new();
     let data = vec![1u8; 2_000_000];
-    let mut p = Moves { after: Some(1), last: (0, None) };
+    let mut p = Moves { after: Some(1), ..Moves::quiet() };
     let e =
         w.upload(b"/f", &WriteOptions::default(), &mut Data(data, 0, true), &mut p, &c).await.unwrap_err();
     assert_eq!(e.name, ErrorName::Canceled);
+    assert!(p.opened);
     assert_eq!(fake.get("/f"), None, "the server got no complete body");
     w.stat(b"/", false, &c).await.unwrap();
+}
+
+#[tokio::test]
+async fn an_upload_that_sends_nothing_does_not_claim_the_destination() {
+    let fake = server(Cert::Trusted).await;
+    fake.put("/f", file(b"theirs"));
+    let mut w = signed_in(&fake, "").await;
+    let new = WriteOptions { disposition: Disposition::CreateNew, ..WriteOptions::default() };
+    let canceled = CancelToken::new();
+    canceled.cancel();
+    for (cancel, error) in [(CancelToken::new(), ErrorName::AlreadyExists), (canceled, ErrorName::Canceled)] {
+        let mut p = Moves::quiet();
+        let e = w.upload(b"/f", &new, &mut Data(b"x".to_vec(), 0, true), &mut p, &cancel).await.unwrap_err();
+        assert_eq!(e.name, error);
+        assert!(!p.opened, "{error:?}");
+    }
+    assert_eq!(fake.get("/f"), Some(file(b"theirs")));
 }
 
 #[tokio::test]

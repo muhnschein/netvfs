@@ -161,6 +161,19 @@ private slots:
         QVERIFY(server->log.filter(QStringLiteral("removeFile:")).isEmpty());
     }
 
+    void partTakenBySomeoneElseDuringTheUploadIsKept()
+    {
+        server->failUploadAfterBytes = 1;
+        server->uploadFailure = Error::AlreadyExists;
+        QByteArray data = pattern(1000);
+        QBuffer buffer(&data);
+        QVERIFY(buffer.open(QIODevice::ReadOnly));
+        QCOMPARE(Transfer::upload(backend.data(), &buffer, data.size(), QStringLiteral("dir/b")).error(),
+                 Error::AlreadyExists);
+        QVERIFY(server->exists(QStringLiteral("dir/b.partial")));
+        QVERIFY(server->log.filter(QStringLiteral("removeFile:")).isEmpty());
+    }
+
     void longNamesUseShortTemporaryFiles()
     {
         QTemporaryDir dir;
@@ -711,6 +724,13 @@ private slots:
                  Error::Canceled);
         QVERIFY(server->exists(QStringLiteral("dir/b.partial")));
         QVERIFY(server->fileData(QStringLiteral("dir/b.partial")).startsWith(data.left(1000)));
+
+        server->addFile(QStringLiteral("dir/b.partial"), data.left(1000));
+        server->failOps.insert(QStringLiteral("rename"), Result(Error::ConnectionLost));
+        buffer.seek(0);
+        QCOMPARE(Transfer::upload(backend.data(), &buffer, data.size(), QStringLiteral("dir/b"), nullptr, policy).error(),
+                 Error::ConnectionLost);
+        QCOMPARE(server->fileData(QStringLiteral("dir/b.partial")), data);
     }
 
     void resumePreconditions()

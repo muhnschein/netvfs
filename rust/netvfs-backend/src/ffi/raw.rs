@@ -234,7 +234,7 @@ pub struct NvrTable {
     pub commit: unsafe extern "C" fn(*mut NvrWrite) -> *mut NvbError,
     /// `WriteHandle::abort`; frees unless the connection is busy (`conn_free` frees the rest).
     pub abort: unsafe extern "C" fn(*mut NvrWrite),
-    /// `Backend::upload` from `io`. Optional last output reports confirmed destination open.
+    /// `Backend::upload` from `io`. Optional last output: a file at the destination counts as its own.
     pub upload: unsafe extern "C" fn(
         *mut NvrConn,
         NvbBytes,

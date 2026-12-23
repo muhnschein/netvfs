@@ -8,7 +8,7 @@
 
 namespace NetVfs::Transfer {
 
-// Backends report a confirmed destination open before returning from upload.
+// Called by a backend once a file at the upload's destination counts as its own.
 NETVFS_EXPORT void uploadOpened(QIODevice *source);
 NETVFS_EXPORT QString partName(const QString &path);
 // Defaults are the backup policy: "<name>.partial" temporary, size verification, Replace on commit,

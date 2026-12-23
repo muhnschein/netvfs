@@ -8,6 +8,7 @@
 #include <QtCore/QStringList>
 #include <QtCore/QVector>
 
+#include <algorithm>
 #include <deque>
 #include <memory>
 #include <system_error>
@@ -35,15 +36,15 @@ void countRemoved(TreeCounts *counts, bool isDir)
 class CollectSink : public ListSink
 {
 public:
-    explicit CollectSink(std::deque<Entry> *out) : m_out(out) {}
+    explicit CollectSink(QVector<Entry> *out) : m_out(out) {}
     bool entries(const QVector<Entry> &batch) override
     {
-        m_out->insert(m_out->end(), batch.cbegin(), batch.cend());
+        *m_out += batch;
         return true;
     }
 
 private:
-    std::deque<Entry> *m_out;
+    QVector<Entry> *m_out;
 };
 
 QString resolveTarget(const QString &base, const QString &target)
@@ -72,7 +73,7 @@ struct Frame {
     QString identity;
     Entry entry;
     int depth = -1;
-    std::deque<Entry> children;
+    QVector<Entry> remaining;
 };
 
 class Walker
@@ -103,11 +104,12 @@ Result Walker::list(Frame *frame)
 {
     ListOptions listOptions;
     listOptions.batchSize = m_options.batchSize;
-    CollectSink sink(&frame->children);
+    CollectSink sink(&frame->remaining);
     const Result r = m_backend->list(frame->path, &sink, listOptions);
+    std::reverse(frame->remaining.begin(), frame->remaining.end());
     if (r.ok())
         return r;
-    frame->children.clear();
+    frame->remaining.clear();
     if (isFatal(r) || !m_visitor->listFailed(frame->path, r))
         return r;
     return Result::success();
@@ -230,10 +232,8 @@ Result Walker::run(const QString &root)
     m_branch.insert(root);
     m_stack.push_back(std::move(rootFrame));
     while (!m_stack.empty()) {
-        Frame &top = m_stack.back();
-        if (!top.children.empty()) {
-            const Entry entry = std::move(top.children.front());
-            top.children.pop_front();
+        if (Frame &top = m_stack.back(); !top.remaining.isEmpty()) {
+            const Entry entry = top.remaining.takeLast();
             r = step(top, entry);
         } else {
             m_branch.remove(top.identity);

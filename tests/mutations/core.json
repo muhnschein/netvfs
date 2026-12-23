@@ -345,7 +345,7 @@
   {
     "name": "someone else's part removed after failure",
     "file": "src/core/transfer.cpp",
-    "search": "        if (reader.opened)\n",
+    "search": "        if (reader.opened() && !(r.error() == Error::AlreadyExists && ownsTemporaryName(policy)))\n",
     "replace": "",
     "test": "build/tests/unit/transfer/tst_transfer"
   },
@@ -417,6 +417,20 @@
     "file": "src/core/transfer.cpp",
     "search": "if (!retry && length + suffix.size() <= limit)",
     "replace": "if (!retry)",
+    "test": "build/tests/unit/transfer/tst_transfer"
+  },
+  {
+    "name": "part created by someone else during the upload removed",
+    "file": "src/core/transfer.cpp",
+    "search": "reader.opened() && !(r.error() == Error::AlreadyExists && ownsTemporaryName(policy))",
+    "replace": "reader.opened()",
+    "test": "build/tests/unit/transfer/tst_transfer"
+  },
+  {
+    "name": "unconfirmed part removed after failure",
+    "file": "src/core/transfer.cpp",
+    "search": "reader.opened() && !(r.error() == Error::AlreadyExists && ownsTemporaryName(policy))",
+    "replace": "!(r.error() == Error::AlreadyExists && ownsTemporaryName(policy))",
     "test": "build/tests/unit/transfer/tst_transfer"
   }
 ]

@@ -46,6 +46,7 @@ public:
     Result connectResult;
     QHash<QString, Result> failOps;
     qint64 failUploadAfterBytes = -1;
+    Error uploadFailure = Error::ConnectionLost;
     int chunkDelayMs = 0;
     bool reportSizeMismatch = false;
 

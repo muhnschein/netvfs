@@ -33,8 +33,9 @@ public:
 
     bool isSequential() const override { return true; }
     qint64 size() const override { return m_source->size(); }
-    bool opened = false;
     qint64 count() const { return m_count; }
+    bool opened() const { return m_opened; }
+    void markOpened() { m_opened = true; }
 
 protected:
     qint64 readData(char *data, qint64 maxSize) override
@@ -49,6 +50,7 @@ protected:
 private:
     QIODevice *m_source;
     qint64 m_count = 0;
+    bool m_opened = false;
 };
 
 void logRemovalFailure(const char *what, const Result &r)
@@ -118,7 +120,7 @@ void removeQuietly(Backend *backend, const QString &path, const Result &cause)
 void uploadOpened(QIODevice *source)
 {
     if (auto *reader = dynamic_cast<CountingReader *>(source))
-        reader->opened = true;
+        reader->markOpened();
 }
 
 QString partName(const QString &path)
@@ -144,7 +146,7 @@ QString automaticPart(const QString &target, qint64 limit, bool retry)
     const QString tag = QString::fromLatin1(QUuid::createUuid().toRfc4122().toHex());
     if (length + 9 + suffix.size() <= limit)
         return target + QLatin1Char('.') + tag.left(8) + suffix;
-    const int room = int(qBound<qint64>(1, limit - suffix.size(), tag.size()));
+    const auto room = int(qBound<qint64>(1, limit - suffix.size(), tag.size()));
     return Paths::join(Paths::parent(target), tag.left(room) + suffix);
 }
 
@@ -322,12 +324,12 @@ Result upload(Backend *backend, QIODevice *source, qint64 size, const QString &f
     reader.open(QIODevice::ReadOnly);
     r = policy.resume ? writeResumed(backend, &reader, part, size, policy, progress)
                       : writeFresh(backend, &reader, part, size, policy, progress);
-    if (r.error() == Error::AlreadyExists && ownsTemporaryName(policy) && !reader.opened && reader.count() == 0) {
+    if (r.error() == Error::AlreadyExists && ownsTemporaryName(policy) && !reader.opened() && reader.count() == 0) {
         part = automaticPart(target, limit, true);
         r = writeFresh(backend, &reader, part, size, policy, progress);
     }
     if (!r.ok()) {
-        if (reader.opened)
+        if (reader.opened() && !(r.error() == Error::AlreadyExists && ownsTemporaryName(policy)))
             cleanupPartial(backend, part, policy, r);
         return r;
     }
