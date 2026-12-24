@@ -42,6 +42,13 @@
     "test": "build/tests/unit/cli/tst_cli"
   },
   {
+    "name": "#406 put always goes through a temporary name",
+    "file": "src/cli/clicommands.cpp",
+    "search": "    policy.useTempName = !c.backend->capabilities().has(Capability::AtomicPut);\n",
+    "replace": "",
+    "test": "build/tests/unit/cli/tst_cli"
+  },
+  {
     "name": "#415 rm -r deletes file by file where one request does it",
     "file": "src/cli/clicommands.cpp",
     "search": "        options.useNative = true;\n",

@@ -500,6 +500,26 @@ private slots:
         QCOMPARE(run({ S("mkdir"), S("-p"), S("--exclusive"), S("q") }), 2);
     }
 
+    void putReplacesInPlaceWhereUploadsAreAtomic()
+    {
+        QTemporaryDir dir;
+        const QString local = dir.filePath(S("new"));
+        QFile file(local);
+        QVERIFY(file.open(QIODevice::WriteOnly) && file.write("newer") == 5);
+        file.close();
+        FakeServer *server = FakeServer::instance();
+        const auto renames = [server]() { return server->log.filter(QRegExp(S("^rename:"))).size(); };
+        server->addFile(S("shared"), "old");
+        QCOMPARE(run({ S("put"), local, S("shared") }), 0);
+        QCOMPARE(renames(), 1);
+        server->capabilities.flags.insert(Capability::AtomicPut);
+        server->addFile(S("shared"), "old");
+        QCOMPARE(run({ S("put"), local, S("shared") }), 0);
+        QCOMPARE(renames(), 1);
+        QCOMPARE(run({ S("cat"), S("shared") }), 0);
+        QCOMPARE(out, S("newer"));
+    }
+
     void removal()
     {
         FakeServer *server = FakeServer::instance();

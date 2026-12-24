@@ -188,7 +188,9 @@ Result cmdLstat(const Context &c)
 
 Result cmdPut(const Context &c)
 {
-    return Transfer::uploadFile(c.backend, c.cmd.positional.at(0), c.cmd.positional.at(1));
+    Transfer::TransferPolicy policy;
+    policy.useTempName = !c.backend->capabilities().has(Capability::AtomicPut);
+    return Transfer::uploadFile(c.backend, c.cmd.positional.at(0), c.cmd.positional.at(1), nullptr, policy);
 }
 
 Result cmdGet(const Context &c)
