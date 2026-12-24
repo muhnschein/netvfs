@@ -30,7 +30,7 @@ const EPSV_TRIES: usize = 3;
 /// A protected data connection.
 pub type Data = TlsStream<TcpStream>;
 
-/// A path argument: protocol bytes without line breaks, NUL or Telnet IAC; empty is `/`.
+/// A path argument: protocol bytes without line breaks, NUL or Telnet IAC; empty is `.`, the login folder.
 ///
 /// # Errors
 /// `InvalidName` for a byte a command line cannot carry.
@@ -38,7 +38,7 @@ pub fn arg(path: &[u8]) -> Result<&[u8], Status> {
     if path.iter().any(|b| matches!(b, b'\r' | b'\n' | 0 | 0xff)) {
         return Err(Status::invalid_name("FTP cannot carry this name"));
     }
-    Ok(if path.is_empty() { b"/" } else { path })
+    Ok(if path.is_empty() { b"." } else { path })
 }
 
 async fn timed<T>(
@@ -501,7 +501,7 @@ mod tests {
 
     #[test]
     fn arguments_carry_no_line_breaks() {
-        assert_eq!(arg(b"").unwrap(), b"/");
+        assert_eq!(arg(b"").unwrap(), b".");
         assert_eq!(arg(b"/a b/c").unwrap(), b"/a b/c");
         for bad in [&b"/a\rb"[..], b"/a\nb", b"/a\0b", b"/a\xffb"] {
             assert_eq!(arg(bad).unwrap_err().name, ErrorName::InvalidName);

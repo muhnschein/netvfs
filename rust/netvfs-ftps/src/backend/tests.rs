@@ -373,6 +373,35 @@ async fn list_gives_children_in_batches_and_skips_hostile_lines() {
 }
 
 #[tokio::test]
+async fn the_empty_path_is_the_login_folder_not_the_servers_root() {
+    let fake = Fake::start(Cert::Trusted).await;
+    for (path, node) in [
+        ("/etc", Node::Dir),
+        ("/home", Node::Dir),
+        ("/home/alice", Node::Dir),
+        ("/home/alice/music", Node::Dir),
+        ("/home/alice/note", file(b"x")),
+    ] {
+        fake.put(path, node);
+    }
+    fake.with(|s| s.home = b"/home/alice".to_vec());
+    let mut f = signed_in(&fake).await;
+    let c = CancelToken::new();
+    let mut own = Collect::default();
+    f.list(b"", ListOptions::default(), &mut own, &c).await.unwrap();
+    assert_eq!(names(&own.0), ["music", "note"]);
+    let mut top = Collect::default();
+    f.list(b"/", ListOptions::default(), &mut top, &c).await.unwrap();
+    assert_eq!(names(&top.0), ["etc", "home"]);
+    fake.with(|s| s.refuse = Some(("MLST", b"/".to_vec(), "550 No access")));
+    assert_eq!(f.stat(b"", true, &c).await.unwrap().kind, EntryType::Directory);
+    f.upload(b"up", &opts(Disposition::CreateNew), &mut Data(b"y".to_vec(), 0, 0), &mut Moves::default(), &c)
+        .await
+        .unwrap();
+    assert_eq!(fake.get("/home/alice/up"), Some(file(b"y")));
+}
+
+#[tokio::test]
 async fn data_connections_must_resume_the_control_session() {
     let fake = Fake::start(Cert::Trusted).await;
     let mut f = signed_in(&fake).await;

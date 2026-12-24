@@ -51,7 +51,7 @@ pin=$("$cli" --url "ftps://127.0.0.1:$port" identify | sed -n 2p)
 
 cli_round_trip() {
     ftps() {
-        NETVFS_SECRET="$password" "$cli" --url "ftps://alice@127.0.0.1:$port/" --host-key "$pin" "$@"
+        NETVFS_SECRET="$password" "$cli" --url "ftps://alice@127.0.0.1:$port" --host-key "$pin" "$@"
     }
     ftps mkdir "CLI run"
     ftps mkdir "CLI run"
@@ -65,6 +65,7 @@ cli_round_trip() {
     ftps get "CLI run/renamed/moved.bin" "$work/cli.out"
     cmp -s "$work/cli.bin" "$work/cli.out"
     ftps rmdir "CLI run/copied/inner"
+    ftps ls "" | grep -q " CLI run$"
     ftps rm -r "CLI run"
     [ ! -e "$work/ftp/CLI run" ]
 }
@@ -87,7 +88,7 @@ cat > "$work/conformance.json" <<JSON
   { "name": "pureftpd", "provider": "ftps", "host": "127.0.0.1", "port": $port, "user": "alice",
     "options": { "host_key": "$pin" },
     "secretEnv": "NETVFS_CONFORMANCE_SECRET",
-    "baseDir": "/conformance", "hostPath": "$work/ftp/conformance",
+    "baseDir": "/srv/ftp/conformance", "hostPath": "$work/ftp/conformance",
     "skip": {
       "listBatches": "Pure-FTPd ends a listing at 10,000 entries with '226 Output truncated', netvfs takes it as whole",
       "renameFiles": "Pure-FTPd answers 451 to RNTO when the target's folder is missing, netvfs reports ProtocolError",
