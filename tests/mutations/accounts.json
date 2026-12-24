@@ -226,8 +226,8 @@
   {
     "name": "files verify error texts use backup wording",
     "file": "src/qml/netvfsprobe.cpp",
-    "search": "    if (service == Service::Files)\n        return Activity::Browse;",
-    "replace": "    if (service == Service::Files)\n        return Activity::Connect;",
+    "search": "userErrorText(error, service == Service::Backup ? Activity::Connect : Activity::Browse)",
+    "replace": "userErrorText(error, Activity::Connect)",
     "test": "dbus-run-session -- build/tests/unit/qml/probe/tst_qmlprobe"
   },
   {

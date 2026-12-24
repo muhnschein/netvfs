@@ -104,8 +104,8 @@
         <translation>নতুন অ্যাকাউন্টসমূহ</translation>
     </message>
     <message id="settings-accounts-netvfs-la-access_request">
-        <source>Choose what %1 can access. It cannot see your passwords or keys. You can change this later in Settings | Accounts | App access.</source>
-        <translation>%1 কোথায় অ্যাক্সেস পাবে তা নির্বাচন করুন. এটি আপনার পাসওয়ার্ড বা কী দেখতে পারে না. আপনি পরে সেটিংস | অ্যাকাউন্টসমূহ | অ্যাপ অ্যাক্সেস থেকে এটি পরিবর্তন করতে পারেন.</translation>
+        <source>Choose what %1 can access. It cannot see your passwords or keys. You can change this later in the account&apos;s settings, under App access.</source>
+        <translation>%1 কোথায় অ্যাক্সেস পাবে তা নির্বাচন করুন. এটি আপনার পাসওয়ার্ড বা কী দেখতে পারে না. আপনি পরে অ্যাকাউন্টের সেটিংসে অ্যাপ অ্যাক্সেস থেকে এটি পরিবর্তন করতে পারেন.</translation>
     </message>
     <message id="settings-accounts-netvfs-la-setup_busy">
         <source>Another account is being saved. Please try again in a moment.</source>
@@ -696,8 +696,8 @@
         <translation>সার্ভার অ্যাড্রেস প্রয়োজন</translation>
     </message>
     <message id="settings-accounts-netvfs-la-host_url">
-        <source>Enter the address without sftp:// or smb://</source>
-        <translation>sftp:// অথবা smb:// ছাড়া অ্যাড্রেস এন্টার করুন</translation>
+        <source>Enter only the server address, without https:// or a path</source>
+        <translation>শুধু সার্ভার অ্যাড্রেস এন্টার করুন, https:// অথবা পাথ ছাড়া</translation>
     </message>
     <message id="settings-accounts-netvfs-la-host_user">
         <source>Enter the username in its own field</source>
@@ -744,16 +744,16 @@
         <translation>“%1” ফোল্ডারের বৈধ নাম নয়. নামে \ : * ? &quot; &lt; &gt; | থাকতে পারে না এবং নামের শেষে স্পেস বা ডট থাকতে পারে না.</translation>
     </message>
     <message id="settings-accounts-netvfs-la-attention_auth_failed">
-        <source>Could not sign in. Update sign-in credentials to continue backing up.</source>
-        <translation>সাইন ইন করা যায়নি. ব্যাকআপ চালিয়ে যেতে লগ-ইন বিবরণ আপডেট করুন.</translation>
+        <source>Could not sign in. Update sign-in credentials to use this account again.</source>
+        <translation>সাইন ইন করা যায়নি. এই অ্যাকাউন্ট আবার ব্যবহার করতে লগ-ইন বিবরণ আপডেট করুন.</translation>
     </message>
     <message id="settings-accounts-netvfs-la-attention_identity_changed">
-        <source>The server key or certificate has changed. Backup is paused until you accept it.</source>
-        <translation>সার্ভারের কী অথবা সার্টিফিকেট পরিবর্তিত হয়েছে. আপনি এটি স্বীকার না করা পর্যন্ত ব্যাকআপ থামানো থাকবে.</translation>
+        <source>The server key or certificate has changed. Check it to use this account again.</source>
+        <translation>সার্ভারের কী অথবা সার্টিফিকেট পরিবর্তিত হয়েছে. এই অ্যাকাউন্ট আবার ব্যবহার করতে এটি পরীক্ষা করুন.</translation>
     </message>
     <message id="settings-accounts-netvfs-la-attention_credentials_missing">
-        <source>Sign-in credentials are missing. Sign in again to continue backing up.</source>
-        <translation>লগ-ইন বিবরণ নেই. ব্যাকআপ চালিয়ে যেতে আবার সাইন ইন করুন.</translation>
+        <source>Sign-in credentials are missing. Sign in again to use this account.</source>
+        <translation>লগ-ইন বিবরণ নেই. এই অ্যাকাউন্ট ব্যবহার করতে আবার সাইন ইন করুন.</translation>
     </message>
     <message id="settings-accounts-netvfs-la-certificate_hint">
         <source>To see the fingerprint, run this on the server certificate: %1</source>
@@ -810,6 +810,26 @@
     <message id="settings-accounts-netvfs-la-error_install_save">
         <source>Could not save the key on the server. Add it there yourself.</source>
         <translation>সার্ভারে কী সেভ করা যায়নি. নিজে সেখানে যোগ করুন.</translation>
+    </message>
+    <message id="settings-accounts-netvfs-la-error_share_not_found">
+        <source>Share not found</source>
+        <translation>শেয়ার করা ফোল্ডার পাওয়া যায়নি</translation>
+    </message>
+    <message id="settings-accounts-netvfs-la-error_share_permission">
+        <source>No permission to access the share</source>
+        <translation>শেয়ার করা ফোল্ডার অ্যাক্সেস করার অনুমতি নেই</translation>
+    </message>
+    <message id="settings-accounts-netvfs-la-error_webdav_path">
+        <source>WebDAV folder not found. Check the WebDAV path.</source>
+        <translation>WebDAV ফোল্ডার পাওয়া যায়নি. WebDAV পাথ পরীক্ষা করুন.</translation>
+    </message>
+    <message id="settings-accounts-netvfs-la-error_sftp_disabled">
+        <source>SFTP is not enabled on the server</source>
+        <translation>সার্ভারে SFTP সক্রিয় করা নেই</translation>
+    </message>
+    <message id="settings-accounts-netvfs-la-host_port">
+        <source>Enter the port under Advanced</source>
+        <translation>অ্যাডভান্স-এ পোর্ট এন্টার করুন</translation>
     </message>
 </context>
 </TS>

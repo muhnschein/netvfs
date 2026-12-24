@@ -349,7 +349,7 @@ fn helper_answers_without_a_database() {
     let (status, answer) = helper(&["list"], &missing);
     assert_eq!(status, Some(0));
     let mut empty = header(0);
-    empty.extend_from_slice(&[0xff, 0xff, 0xff, 0xff, 0, 0, 0, 0]);
+    empty.extend_from_slice(&[0xff, 0xff, 0xff, 0xff, 0, 0, 0, 0, 0, 0, 0, 0]);
     assert_eq!(answer, empty);
     let (status, answer) = helper(&["attention", "1", "auth-failed"], &missing);
     assert_eq!(status, Some(0));

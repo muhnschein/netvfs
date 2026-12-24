@@ -73,7 +73,6 @@ mod tests {
         let mut seen = 0;
         let mut progress = JobProgress::new(&cancel, |_, _| seen += 1);
         progress.update(1, 2);
-        progress.update(2, 2);
         assert!(!progress.canceled());
         cancel.store(true, Ordering::Release);
         assert!(progress.canceled());

@@ -104,8 +104,8 @@
         <translation>Nye kontoer</translation>
     </message>
     <message id="settings-accounts-netvfs-la-access_request">
-        <source>Choose what %1 can access. It cannot see your passwords or keys. You can change this later in Settings | Accounts | App access.</source>
-        <translation>Velg hva %1 skal ha tilgang til. Appen kan ikke se passordene eller nøklene dine. Du kan endre dette senere i Innstillinger | Kontoer | Apptilgang.</translation>
+        <source>Choose what %1 can access. It cannot see your passwords or keys. You can change this later in the account&apos;s settings, under App access.</source>
+        <translation>Velg hva %1 skal ha tilgang til. Appen kan ikke se passordene eller nøklene dine. Du kan endre dette senere i kontoens innstillinger, under Apptilgang.</translation>
     </message>
     <message id="settings-accounts-netvfs-la-setup_busy">
         <source>Another account is being saved. Please try again in a moment.</source>
@@ -696,8 +696,8 @@
         <translation>Serveradresse kreves</translation>
     </message>
     <message id="settings-accounts-netvfs-la-host_url">
-        <source>Enter the address without sftp:// or smb://</source>
-        <translation>Skriv inn adressen uten sftp:// eller smb://</translation>
+        <source>Enter only the server address, without https:// or a path</source>
+        <translation>Skriv bare inn serveradressen, uten https:// eller en sti</translation>
     </message>
     <message id="settings-accounts-netvfs-la-host_user">
         <source>Enter the username in its own field</source>
@@ -744,16 +744,16 @@
         <translation>&quot;%1&quot; er ikke et gyldig mappenavn. Navn kan ikke inneholde \ : * ? &quot; &lt; &gt; | eller slutte med mellomrom eller punktum.</translation>
     </message>
     <message id="settings-accounts-netvfs-la-attention_auth_failed">
-        <source>Could not sign in. Update sign-in credentials to continue backing up.</source>
-        <translation>Kunne ikke logge på. Oppdater påloggingsinformasjonen for å fortsette sikkerhetskopieringen.</translation>
+        <source>Could not sign in. Update sign-in credentials to use this account again.</source>
+        <translation>Kunne ikke logge på. Oppdater påloggingsinformasjonen for å bruke denne kontoen igjen.</translation>
     </message>
     <message id="settings-accounts-netvfs-la-attention_identity_changed">
-        <source>The server key or certificate has changed. Backup is paused until you accept it.</source>
-        <translation>Nøkkelen eller sertifikatet til serveren er endret. Sikkerhetskopieringen er satt på pause til du godtar endringen.</translation>
+        <source>The server key or certificate has changed. Check it to use this account again.</source>
+        <translation>Nøkkelen eller sertifikatet til serveren er endret. Kontroller endringen for å bruke denne kontoen igjen.</translation>
     </message>
     <message id="settings-accounts-netvfs-la-attention_credentials_missing">
-        <source>Sign-in credentials are missing. Sign in again to continue backing up.</source>
-        <translation>Påloggingsinformasjonen mangler. Logg på igjen for å fortsette sikkerhetskopieringen.</translation>
+        <source>Sign-in credentials are missing. Sign in again to use this account.</source>
+        <translation>Påloggingsinformasjonen mangler. Logg på igjen for å bruke denne kontoen.</translation>
     </message>
     <message id="settings-accounts-netvfs-la-certificate_hint">
         <source>To see the fingerprint, run this on the server certificate: %1</source>
@@ -810,6 +810,26 @@
     <message id="settings-accounts-netvfs-la-error_install_save">
         <source>Could not save the key on the server. Add it there yourself.</source>
         <translation>Kunne ikke lagre nøkkelen på serveren. Legg den til der selv.</translation>
+    </message>
+    <message id="settings-accounts-netvfs-la-error_share_not_found">
+        <source>Share not found</source>
+        <translation>Fant ikke den delte mappen</translation>
+    </message>
+    <message id="settings-accounts-netvfs-la-error_share_permission">
+        <source>No permission to access the share</source>
+        <translation>Manglende tilgang til den delte mappen</translation>
+    </message>
+    <message id="settings-accounts-netvfs-la-error_webdav_path">
+        <source>WebDAV folder not found. Check the WebDAV path.</source>
+        <translation>Fant ikke WebDAV-mappen. Kontroller WebDAV-stien.</translation>
+    </message>
+    <message id="settings-accounts-netvfs-la-error_sftp_disabled">
+        <source>SFTP is not enabled on the server</source>
+        <translation>SFTP er ikke aktivert på serveren</translation>
+    </message>
+    <message id="settings-accounts-netvfs-la-host_port">
+        <source>Enter the port under Advanced</source>
+        <translation>Skriv inn porten under Avansert</translation>
     </message>
 </context>
 </TS>

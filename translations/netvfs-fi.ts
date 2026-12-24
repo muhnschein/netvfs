@@ -104,8 +104,8 @@
         <translation>Uusia tilejä</translation>
     </message>
     <message id="settings-accounts-netvfs-la-access_request">
-        <source>Choose what %1 can access. It cannot see your passwords or keys. You can change this later in Settings | Accounts | App access.</source>
-        <translation>Valitse, mihin %1 pääsee. Se ei näe salasanojasi eikä avaimiasi. Voit muuttaa tätä myöhemmin kohdassa Asetukset | Tilit | Sovellusten käyttöoikeudet.</translation>
+        <source>Choose what %1 can access. It cannot see your passwords or keys. You can change this later in the account&apos;s settings, under App access.</source>
+        <translation>Valitse, mihin %1 pääsee. Se ei näe salasanojasi eikä avaimiasi. Voit muuttaa tätä myöhemmin tilin asetuksissa kohdassa Sovellusten käyttöoikeudet.</translation>
     </message>
     <message id="settings-accounts-netvfs-la-setup_busy">
         <source>Another account is being saved. Please try again in a moment.</source>
@@ -696,8 +696,8 @@
         <translation>Palvelimen osoite on pakollinen</translation>
     </message>
     <message id="settings-accounts-netvfs-la-host_url">
-        <source>Enter the address without sftp:// or smb://</source>
-        <translation>Anna osoite ilman alkuosaa sftp:// tai smb://</translation>
+        <source>Enter only the server address, without https:// or a path</source>
+        <translation>Anna vain palvelimen osoite ilman alkuosaa https:// ja polkua</translation>
     </message>
     <message id="settings-accounts-netvfs-la-host_user">
         <source>Enter the username in its own field</source>
@@ -744,16 +744,16 @@
         <translation>&quot;%1&quot; ei kelpaa kansion nimeksi. Nimessä ei voi olla merkkejä \ : * ? &quot; &lt; &gt; | eikä se voi päättyä välilyöntiin tai pisteeseen.</translation>
     </message>
     <message id="settings-accounts-netvfs-la-attention_auth_failed">
-        <source>Could not sign in. Update sign-in credentials to continue backing up.</source>
-        <translation>Sisäänkirjautuminen epäonnistui. Jatka varmuuskopiointia päivittämällä kirjautumistiedot.</translation>
+        <source>Could not sign in. Update sign-in credentials to use this account again.</source>
+        <translation>Sisäänkirjautuminen epäonnistui. Päivitä kirjautumistiedot, jotta voit taas käyttää tätä tiliä.</translation>
     </message>
     <message id="settings-accounts-netvfs-la-attention_identity_changed">
-        <source>The server key or certificate has changed. Backup is paused until you accept it.</source>
-        <translation>Palvelimen avain tai varmenne on muuttunut. Varmuuskopiointi on keskeytetty, kunnes hyväksyt sen.</translation>
+        <source>The server key or certificate has changed. Check it to use this account again.</source>
+        <translation>Palvelimen avain tai varmenne on muuttunut. Tarkista muutos, jotta voit taas käyttää tätä tiliä.</translation>
     </message>
     <message id="settings-accounts-netvfs-la-attention_credentials_missing">
-        <source>Sign-in credentials are missing. Sign in again to continue backing up.</source>
-        <translation>Kirjautumistiedot puuttuvat. Jatka varmuuskopiointia kirjautumalla uudelleen sisään.</translation>
+        <source>Sign-in credentials are missing. Sign in again to use this account.</source>
+        <translation>Kirjautumistiedot puuttuvat. Kirjaudu uudelleen sisään, jotta voit käyttää tätä tiliä.</translation>
     </message>
     <message id="settings-accounts-netvfs-la-certificate_hint">
         <source>To see the fingerprint, run this on the server certificate: %1</source>
@@ -810,6 +810,26 @@
     <message id="settings-accounts-netvfs-la-error_install_save">
         <source>Could not save the key on the server. Add it there yourself.</source>
         <translation>Avainta ei voitu tallentaa palvelimelle. Lisää se sinne itse.</translation>
+    </message>
+    <message id="settings-accounts-netvfs-la-error_share_not_found">
+        <source>Share not found</source>
+        <translation>Jakoa ei löytynyt</translation>
+    </message>
+    <message id="settings-accounts-netvfs-la-error_share_permission">
+        <source>No permission to access the share</source>
+        <translation>Ei lupaa avata jakoa</translation>
+    </message>
+    <message id="settings-accounts-netvfs-la-error_webdav_path">
+        <source>WebDAV folder not found. Check the WebDAV path.</source>
+        <translation>WebDAV-kansiota ei löytynyt. Tarkista WebDAV-polku.</translation>
+    </message>
+    <message id="settings-accounts-netvfs-la-error_sftp_disabled">
+        <source>SFTP is not enabled on the server</source>
+        <translation>SFTP ei ole käytössä palvelimella</translation>
+    </message>
+    <message id="settings-accounts-netvfs-la-host_port">
+        <source>Enter the port under Advanced</source>
+        <translation>Anna portti kohdassa Lisäasetukset</translation>
     </message>
 </context>
 </TS>

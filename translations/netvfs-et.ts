@@ -104,8 +104,8 @@
         <translation>Uued kontod</translation>
     </message>
     <message id="settings-accounts-netvfs-la-access_request">
-        <source>Choose what %1 can access. It cannot see your passwords or keys. You can change this later in Settings | Accounts | App access.</source>
-        <translation>Vali, millele %1 juurde pääseb. See ei näe sinu paroole ega võtmeid. Saad seda hiljem muuta: Seaded | Kontod | Äppide juurdepääs.</translation>
+        <source>Choose what %1 can access. It cannot see your passwords or keys. You can change this later in the account&apos;s settings, under App access.</source>
+        <translation>Vali, millele %1 juurde pääseb. See ei näe sinu paroole ega võtmeid. Saad seda hiljem muuta konto seadetes, jaotises „Äppide juurdepääs“.</translation>
     </message>
     <message id="settings-accounts-netvfs-la-setup_busy">
         <source>Another account is being saved. Please try again in a moment.</source>
@@ -696,8 +696,8 @@
         <translation>Serveri aadress on nõutav</translation>
     </message>
     <message id="settings-accounts-netvfs-la-host_url">
-        <source>Enter the address without sftp:// or smb://</source>
-        <translation>Sisesta aadress ilma sftp:// või smb:// eesliiteta</translation>
+        <source>Enter only the server address, without https:// or a path</source>
+        <translation>Sisesta ainult serveri aadress, ilma https:// eesliite ja kohaviidata</translation>
     </message>
     <message id="settings-accounts-netvfs-la-host_user">
         <source>Enter the username in its own field</source>
@@ -744,16 +744,16 @@
         <translation>&quot;%1&quot; ei sobi kausta nimeks. Nimi ei tohi sisaldada märke \ : * ? &quot; &lt; &gt; | ega lõppeda tühiku või punktiga.</translation>
     </message>
     <message id="settings-accounts-netvfs-la-attention_auth_failed">
-        <source>Could not sign in. Update sign-in credentials to continue backing up.</source>
-        <translation>Sisselogimine ei õnnestu. Varundamise jätkamiseks uuenda kasutajaandmed.</translation>
+        <source>Could not sign in. Update sign-in credentials to use this account again.</source>
+        <translation>Sisselogimine ei õnnestu. Selle konto uuesti kasutamiseks uuenda kasutajaandmed.</translation>
     </message>
     <message id="settings-accounts-netvfs-la-attention_identity_changed">
-        <source>The server key or certificate has changed. Backup is paused until you accept it.</source>
-        <translation>Serveri võti või sertifikaat on muutunud. Varundamine on peatatud, kuni sa sellega nõustud.</translation>
+        <source>The server key or certificate has changed. Check it to use this account again.</source>
+        <translation>Serveri võti või sertifikaat on muutunud. Selle konto uuesti kasutamiseks kontrolli seda.</translation>
     </message>
     <message id="settings-accounts-netvfs-la-attention_credentials_missing">
-        <source>Sign-in credentials are missing. Sign in again to continue backing up.</source>
-        <translation>Kasutajaandmed puuduvad. Varundamise jätkamiseks logi uuesti sisse.</translation>
+        <source>Sign-in credentials are missing. Sign in again to use this account.</source>
+        <translation>Kasutajaandmed puuduvad. Selle konto kasutamiseks logi uuesti sisse.</translation>
     </message>
     <message id="settings-accounts-netvfs-la-certificate_hint">
         <source>To see the fingerprint, run this on the server certificate: %1</source>
@@ -810,6 +810,26 @@
     <message id="settings-accounts-netvfs-la-error_install_save">
         <source>Could not save the key on the server. Add it there yourself.</source>
         <translation>Võtit ei saanud serverisse salvestada. Lisa see sinna ise.</translation>
+    </message>
+    <message id="settings-accounts-netvfs-la-error_share_not_found">
+        <source>Share not found</source>
+        <translation>Ühiskausta ei leitud</translation>
+    </message>
+    <message id="settings-accounts-netvfs-la-error_share_permission">
+        <source>No permission to access the share</source>
+        <translation>Ühiskausta avamiseks puudub luba</translation>
+    </message>
+    <message id="settings-accounts-netvfs-la-error_webdav_path">
+        <source>WebDAV folder not found. Check the WebDAV path.</source>
+        <translation>WebDAV kausta ei leitud. Kontrolli WebDAV kohaviita.</translation>
+    </message>
+    <message id="settings-accounts-netvfs-la-error_sftp_disabled">
+        <source>SFTP is not enabled on the server</source>
+        <translation>SFTP ei ole serveris lubatud</translation>
+    </message>
+    <message id="settings-accounts-netvfs-la-host_port">
+        <source>Enter the port under Advanced</source>
+        <translation>Sisesta port jaotises „Täpsemad seaded“</translation>
     </message>
 </context>
 </TS>

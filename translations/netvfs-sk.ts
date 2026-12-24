@@ -104,8 +104,8 @@
         <translation>Nové účty</translation>
     </message>
     <message id="settings-accounts-netvfs-la-access_request">
-        <source>Choose what %1 can access. It cannot see your passwords or keys. You can change this later in Settings | Accounts | App access.</source>
-        <translation>Vyberte, k čomu bude mať %1 prístup. Vaše heslá ani kľúče neuvidí. Neskôr to môžete zmeniť v Nastavenia | Účty | Prístup aplikácií.</translation>
+        <source>Choose what %1 can access. It cannot see your passwords or keys. You can change this later in the account&apos;s settings, under App access.</source>
+        <translation>Vyberte, k čomu bude mať %1 prístup. Vaše heslá ani kľúče neuvidí. Neskôr to môžete zmeniť v nastaveniach účtu v časti Prístup aplikácií.</translation>
     </message>
     <message id="settings-accounts-netvfs-la-setup_busy">
         <source>Another account is being saved. Please try again in a moment.</source>
@@ -696,8 +696,8 @@
         <translation>Vyžaduje sa adresa servera</translation>
     </message>
     <message id="settings-accounts-netvfs-la-host_url">
-        <source>Enter the address without sftp:// or smb://</source>
-        <translation>Zadajte adresu bez sftp:// alebo smb://</translation>
+        <source>Enter only the server address, without https:// or a path</source>
+        <translation>Zadajte iba adresu servera, bez https:// a bez cesty</translation>
     </message>
     <message id="settings-accounts-netvfs-la-host_user">
         <source>Enter the username in its own field</source>
@@ -744,16 +744,16 @@
         <translation>„%1“ nie je platný názov priečinka. Názvy nesmú obsahovať \ : * ? &quot; &lt; &gt; | ani sa končiť medzerou alebo bodkou.</translation>
     </message>
     <message id="settings-accounts-netvfs-la-attention_auth_failed">
-        <source>Could not sign in. Update sign-in credentials to continue backing up.</source>
-        <translation>Prihlásenie zlyhalo. Ak chcete pokračovať v zálohovaní, aktualizujte prihlasovacie údaje.</translation>
+        <source>Could not sign in. Update sign-in credentials to use this account again.</source>
+        <translation>Prihlásenie zlyhalo. Ak chcete tento účet znova používať, aktualizujte prihlasovacie údaje.</translation>
     </message>
     <message id="settings-accounts-netvfs-la-attention_identity_changed">
-        <source>The server key or certificate has changed. Backup is paused until you accept it.</source>
-        <translation>Kľúč alebo certifikát servera sa zmenil. Zálohovanie je pozastavené, kým ho neprijmete.</translation>
+        <source>The server key or certificate has changed. Check it to use this account again.</source>
+        <translation>Kľúč alebo certifikát servera sa zmenil. Ak chcete tento účet znova používať, skontrolujte ho.</translation>
     </message>
     <message id="settings-accounts-netvfs-la-attention_credentials_missing">
-        <source>Sign-in credentials are missing. Sign in again to continue backing up.</source>
-        <translation>Chýbajú prihlasovacie údaje. Ak chcete pokračovať v zálohovaní, znova sa prihláste.</translation>
+        <source>Sign-in credentials are missing. Sign in again to use this account.</source>
+        <translation>Chýbajú prihlasovacie údaje. Ak chcete tento účet používať, znova sa prihláste.</translation>
     </message>
     <message id="settings-accounts-netvfs-la-certificate_hint">
         <source>To see the fingerprint, run this on the server certificate: %1</source>
@@ -810,6 +810,26 @@
     <message id="settings-accounts-netvfs-la-error_install_save">
         <source>Could not save the key on the server. Add it there yourself.</source>
         <translation>Kľúč sa nepodarilo uložiť na server. Pridajte ho tam ručne.</translation>
+    </message>
+    <message id="settings-accounts-netvfs-la-error_share_not_found">
+        <source>Share not found</source>
+        <translation>Zdieľaný priečinok sa nenašiel</translation>
+    </message>
+    <message id="settings-accounts-netvfs-la-error_share_permission">
+        <source>No permission to access the share</source>
+        <translation>Nie je povolený prístup k zdieľanému priečinku</translation>
+    </message>
+    <message id="settings-accounts-netvfs-la-error_webdav_path">
+        <source>WebDAV folder not found. Check the WebDAV path.</source>
+        <translation>Priečinok WebDAV sa nenašiel. Skontrolujte cestu k WebDAV.</translation>
+    </message>
+    <message id="settings-accounts-netvfs-la-error_sftp_disabled">
+        <source>SFTP is not enabled on the server</source>
+        <translation>Na serveri nie je povolené SFTP</translation>
+    </message>
+    <message id="settings-accounts-netvfs-la-host_port">
+        <source>Enter the port under Advanced</source>
+        <translation>Port zadajte v časti Pokročilé</translation>
     </message>
 </context>
 </TS>

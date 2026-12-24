@@ -5,6 +5,7 @@ use super::{
     Arc, Duration, ErrorName, Instant, Lane, LocationBook, LocationSpec, PoolSet, Turn, WorkerId, no_backend,
     no_consent, no_such_location, not_allowed,
 };
+use crate::Status;
 use crate::ffi::{Params, Value};
 use crate::locations::mock::{Mock, MockHandle, Seen, blocking, recv, reporting, task};
 use crate::locations::spec::Attention;
@@ -52,6 +53,35 @@ fn errors_name_the_problem() {
     );
     assert_eq!(no_backend("smb").name, ErrorName::Unsupported);
     assert_eq!(no_backend("smb").message, "No backend for smb is installed");
+}
+
+#[test]
+fn a_refused_sign_in_is_tried_again_once_the_account_is_put_right() {
+    let (mock, mut book) = book();
+    let marked = |n| {
+        let mut spec = account(n, "a");
+        spec.attention = Attention::AuthFailed;
+        spec
+    };
+    book.set_accounts(vec![account(1, "a"), account(2, "a")]);
+    let (tx, rx) = mpsc::channel();
+    for id in ["account:1", "account:2"] {
+        book.ensure_pool(id, true, available).unwrap();
+        mock.fail_establish(Status::new(ErrorName::AuthFailed, ""));
+        book.submit(id, Lane::Interactive, task(), reporting(&tx, Ok(())));
+        assert_eq!(recv(&rx), Seen::Failed(ErrorName::AuthFailed));
+    }
+    let signs_in = |book: &mut LocationBook<Mock>, id: &str| {
+        book.submit(id, Lane::Interactive, task(), reporting(&tx, Ok(())));
+        matches!(recv(&rx), Seen::Conn(_))
+    };
+    book.set_accounts(vec![account(1, "a"), account(2, "a")]);
+    assert!(!signs_in(&mut book, "account:1"), "nothing changed");
+    book.set_accounts(vec![marked(1), marked(2)]);
+    assert!(!signs_in(&mut book, "account:1"), "the mark is the bridge's own");
+    book.set_accounts(vec![account(1, "a"), marked(2)]);
+    assert!(signs_in(&mut book, "account:1"));
+    assert!(!signs_in(&mut book, "account:2"), "the other account still needs its password");
 }
 
 #[test]

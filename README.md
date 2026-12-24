@@ -37,7 +37,8 @@ pure-ftpd and others, but not vsftpd). All are written in Rust.
 - The first time an app asks, netvfs posts a notification. Tapping it opens
   Settings, where you choose per account what the app may do: full access,
   read and add, read only, add only, or not allowed. Every account starts at
-  not allowed. *Settings → Accounts → App access* changes it later.
+  not allowed. *App access* in the pulley menu of an account's settings
+  changes it later.
 - An app's nearby-server list is a hint only: it leads to adding an account
   in Settings.
 - The bridge serves one app over a socket in that app's own data folder,

@@ -25,6 +25,7 @@ AccountCredentialsAgent {
     property string _keySource: "generate"
     property string _password
     property bool _usingStoredSecret
+    property bool _checkingSystemTrust
     property Item _busyPage
     property Item _credentialsPage
     property Item _keyPage
@@ -92,6 +93,11 @@ AccountCredentialsAgent {
             return
         }
         var status = _probe.identityStatus
+        if (_checkingSystemTrust) {
+            _checkingSystemTrust = false
+            _afterIdentity(status === NetVfsProbe.NoIdentity ? { "host_key": "" } : _pinOptions, _busyPage)
+            return
+        }
         if (status === NetVfsProbe.IdentityChanged || status === NetVfsProbe.IdentityUnknown) {
             pageStack.replace(identityComponent, {
                                   "identity": _probe.serverIdentity,
@@ -103,11 +109,22 @@ AccountCredentialsAgent {
         _afterIdentity({}, _busyPage)
     }
 
+    function _identityAccepted(page) {
+        _busyPage = page
+        if (_storedPin !== "" && NetVfsHelpers.identityFromPin(_storedPin)["kind"] === "tls") {
+            _checkingSystemTrust = true
+            _probe.identify(NetVfsHelpers.withOptions(_storedParams, { "host_key": "" }))
+        } else {
+            _afterIdentity(_pinOptions, page)
+        }
+    }
+
     function _afterIdentity(pinOptions, page) {
         _busyPage = page
         _pinOptions = pinOptions
         _params = NetVfsHelpers.withOptions(_storedParams, pinOptions)
-        if (_attention === "server-identity-changed" || _secretless) {
+        if (_attention === "server-identity-changed" || _attention === "auth-failed" || _secretless
+                || Object.keys(pinOptions).length > 0) {
             _usingStoredSecret = true
             _busyPage.showBusy(_verifyText())
             _probe.verifyAccount(root.accountId, pinOptions, _service)
@@ -239,7 +256,7 @@ AccountCredentialsAgent {
             id: checkPage
 
             busyDescription: root._verifyText()
-            onPageActivated: root._afterIdentity(root._pinOptions, checkPage)
+            onPageActivated: root._identityAccepted(checkPage)
             onEditRequested: root._goBack()
             onLeft: root._probe.cancel()
         }

@@ -104,8 +104,8 @@
         <translation>Nowe konta</translation>
     </message>
     <message id="settings-accounts-netvfs-la-access_request">
-        <source>Choose what %1 can access. It cannot see your passwords or keys. You can change this later in Settings | Accounts | App access.</source>
-        <translation>Wybierz, do czego %1 ma mieć dostęp. Aplikacja nie widzi Twoich haseł ani kluczy. Możesz to później zmienić w menu Ustawienia | Konta | Dostęp aplikacji.</translation>
+        <source>Choose what %1 can access. It cannot see your passwords or keys. You can change this later in the account&apos;s settings, under App access.</source>
+        <translation>Wybierz, do czego %1 ma mieć dostęp. Aplikacja nie widzi Twoich haseł ani kluczy. Możesz to później zmienić w ustawieniach konta, w sekcji „Dostęp aplikacji”.</translation>
     </message>
     <message id="settings-accounts-netvfs-la-setup_busy">
         <source>Another account is being saved. Please try again in a moment.</source>
@@ -696,8 +696,8 @@
         <translation>Adres serwera jest wymagany</translation>
     </message>
     <message id="settings-accounts-netvfs-la-host_url">
-        <source>Enter the address without sftp:// or smb://</source>
-        <translation>Wprowadź adres bez sftp:// lub smb://</translation>
+        <source>Enter only the server address, without https:// or a path</source>
+        <translation>Wprowadź tylko adres serwera, bez https:// i bez ścieżki</translation>
     </message>
     <message id="settings-accounts-netvfs-la-host_user">
         <source>Enter the username in its own field</source>
@@ -744,16 +744,16 @@
         <translation>„%1” nie jest prawidłową nazwą katalogu. Nazwy nie mogą zawierać \ : * ? &quot; &lt; &gt; | ani kończyć się spacją lub kropką.</translation>
     </message>
     <message id="settings-accounts-netvfs-la-attention_auth_failed">
-        <source>Could not sign in. Update sign-in credentials to continue backing up.</source>
-        <translation>Nie można się zalogować. Aktualizuj dane logowania, aby kontynuować tworzenie kopii zapasowych.</translation>
+        <source>Could not sign in. Update sign-in credentials to use this account again.</source>
+        <translation>Nie można się zalogować. Aktualizuj dane logowania, aby ponownie używać tego konta.</translation>
     </message>
     <message id="settings-accounts-netvfs-la-attention_identity_changed">
-        <source>The server key or certificate has changed. Backup is paused until you accept it.</source>
-        <translation>Klucz lub certyfikat serwera się zmienił. Tworzenie kopii zapasowych jest wstrzymane, dopóki go nie zaakceptujesz.</translation>
+        <source>The server key or certificate has changed. Check it to use this account again.</source>
+        <translation>Klucz lub certyfikat serwera się zmienił. Sprawdź go, aby ponownie używać tego konta.</translation>
     </message>
     <message id="settings-accounts-netvfs-la-attention_credentials_missing">
-        <source>Sign-in credentials are missing. Sign in again to continue backing up.</source>
-        <translation>Brak danych logowania. Zaloguj się ponownie, aby kontynuować tworzenie kopii zapasowych.</translation>
+        <source>Sign-in credentials are missing. Sign in again to use this account.</source>
+        <translation>Brak danych logowania. Zaloguj się ponownie, aby używać tego konta.</translation>
     </message>
     <message id="settings-accounts-netvfs-la-certificate_hint">
         <source>To see the fingerprint, run this on the server certificate: %1</source>
@@ -810,6 +810,26 @@
     <message id="settings-accounts-netvfs-la-error_install_save">
         <source>Could not save the key on the server. Add it there yourself.</source>
         <translation>Nie udało się zapisać klucza na serwerze. Dodaj go tam ręcznie.</translation>
+    </message>
+    <message id="settings-accounts-netvfs-la-error_share_not_found">
+        <source>Share not found</source>
+        <translation>Nie znaleziono udziału</translation>
+    </message>
+    <message id="settings-accounts-netvfs-la-error_share_permission">
+        <source>No permission to access the share</source>
+        <translation>Brak dostępu do udziału</translation>
+    </message>
+    <message id="settings-accounts-netvfs-la-error_webdav_path">
+        <source>WebDAV folder not found. Check the WebDAV path.</source>
+        <translation>Nie znaleziono katalogu WebDAV. Sprawdź ścieżkę WebDAV.</translation>
+    </message>
+    <message id="settings-accounts-netvfs-la-error_sftp_disabled">
+        <source>SFTP is not enabled on the server</source>
+        <translation>Protokół SFTP nie jest włączony na serwerze</translation>
+    </message>
+    <message id="settings-accounts-netvfs-la-host_port">
+        <source>Enter the port under Advanced</source>
+        <translation>Wprowadź port w sekcji „Zaawansowane”</translation>
     </message>
 </context>
 </TS>

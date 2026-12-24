@@ -4,7 +4,7 @@
 //! The C ABI comes from the variables of [`VARIABLES`]; without them [`run_main`] says every test is skipped. Helpers panic on set-up failure.
 #![allow(clippy::expect_used, clippy::panic, clippy::missing_panics_doc, clippy::print_stdout)]
 
-use crate::accounts::{AccountDirectory, AccountLocation, Attention, ConnectionParams, FilesAccess};
+use crate::accounts::{AccountDirectory, AccountLocation, Attention, ConnectionParams, FilesAccess, Listing};
 use crate::config::ConsumerInfo;
 use crate::consent::{Choice, Consent, ConsentStore, Level};
 use crate::core::nearby::NearbySource;
@@ -220,6 +220,12 @@ pub fn error_name<T>(result: &Result<T, zbus::Error>) -> Option<String> {
 pub struct AccountsState {
     /// The listed accounts.
     pub accounts: Vec<AccountLocation>,
+    /// The ids of accounts switched off.
+    pub off: Vec<i32>,
+    /// `list` fails.
+    pub list_fails: bool,
+    /// Failed `list` calls.
+    pub failed_lists: usize,
     /// `files` answers this failure instead of an account's data.
     pub files_error: Option<Status>,
     /// `files` calls.
@@ -263,14 +269,16 @@ impl FakeAccounts {
 }
 
 impl AccountDirectory for FakeAccounts {
-    fn list(&self) -> impl Future<Output = Vec<AccountLocation>> {
+    fn list(&self) -> impl Future<Output = Option<Listing>> {
         let this = self.clone();
         async move {
             let gate = this.state().list_gate.clone();
             if let Some(gate) = gate {
                 drop(gate.acquire().await);
             }
-            this.state().accounts.clone()
+            let mut state = this.state();
+            state.failed_lists = state.failed_lists.saturating_add(usize::from(state.list_fails));
+            (!state.list_fails).then(|| Listing { accounts: state.accounts.clone(), off: state.off.clone() })
         }
     }
 

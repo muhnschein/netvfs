@@ -173,6 +173,8 @@ pub struct NvbFfi {
     pub conn_alive: unsafe extern "C" fn(*mut NvbConn) -> i32,
     /// The access request's texts in the system's language, from the catalogues in a folder, for an app's name.
     pub access_request: unsafe extern "C" fn(NvbBytes, NvbBytes, *mut *mut NvbAccessRequest) -> *mut NvbError,
+    /// `Backend::keepAlive`: one small request, answered or failed.
+    pub conn_keep_alive: unsafe extern "C" fn(*mut NvbConn) -> *mut NvbError,
 }
 
 /// `nvb_ffi_get_fn`.
@@ -186,7 +188,7 @@ mod layout {
 
     #[test]
     fn table() {
-        assert_eq!((size_of::<NvbFfi>(), align_of::<NvbFfi>()), (352, 8));
+        assert_eq!((size_of::<NvbFfi>(), align_of::<NvbFfi>()), (360, 8));
         assert_eq!(
             [
                 offset_of!(NvbFfi, init),
@@ -232,12 +234,13 @@ mod layout {
                 offset_of!(NvbFfi, discovery_free),
                 offset_of!(NvbFfi, conn_search),
                 offset_of!(NvbFfi, conn_alive),
-                offset_of!(NvbFfi, access_request)
+                offset_of!(NvbFfi, access_request),
+                offset_of!(NvbFfi, conn_keep_alive)
             ],
             [
                 0, 8, 16, 24, 32, 40, 48, 56, 64, 72, 80, 88, 96, 104, 112, 120, 128, 136, 144, 152, 160,
                 168, 176, 184, 192, 200, 208, 216, 224, 232, 240, 248, 256, 264, 272, 280, 288, 296, 304,
-                312, 320, 328, 336, 344
+                312, 320, 328, 336, 344, 352
             ]
         );
     }

@@ -70,6 +70,7 @@ private:
     void fail(const Result &result);
     void finish(const Result &result);
     void recordAttention(const Result &result);
+    void clearAttention();
     void removeLocalArchive();
 
     const RunSpec m_spec;

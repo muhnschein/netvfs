@@ -7,6 +7,8 @@
 //! [`Worker::stop`] cancels, ends every queued item with `Canceled` and ends the thread; [`Worker::finished`] says when it has.
 //!
 //! The worker reports its phase ([`Worker::phase`]) and how a connect attempt ended to its pool's [`StateTracker`]: a failed attempt is recorded unless canceled (`Canceled`, or the request's flag set by the consumer or a stop); a success clears the record.
+//! While the tracker holds a failure ([`StateTracker::held`]), an item that needs a new connection gets that failure and no attempt is made: a refused password is not sent again for every waiting thumbnail, and waiting items do not wait one timeout each. An attempt that failed quickly is not held: the next item tries anew.
+//! A connection unused for [`PROBE_AFTER`] is asked first ([`Backend::keep_alive`], at most [`PROBE_LIMIT`]): after a change of network the server's side is gone without a word, and a request would wait for its whole timeout.
 //! The record is set before the phase leaves `Connecting`, so the pool never shows the end of a failed attempt as a plain disconnect.
 //! Each time its queue runs empty, the worker raises the idle signal it was started with.
 //!
@@ -21,12 +23,17 @@ use std::collections::{BTreeMap, VecDeque};
 use std::fmt;
 use std::io;
 use std::sync::atomic::{AtomicBool, AtomicU64, AtomicUsize, Ordering};
-use std::sync::{Arc, Condvar, Mutex, MutexGuard, PoisonError};
+use std::sync::{Arc, Condvar, Mutex, MutexGuard, PoisonError, mpsc};
 use std::thread::JoinHandle;
-use std::time::Instant;
+use std::time::{Duration, Instant};
 
 /// The name of worker threads.
 pub const THREAD_NAME: &str = "nvb-w";
+
+/// A connection unused for this long is asked for a sign of life before its next item.
+pub const PROBE_AFTER: Duration = Duration::from_secs(5);
+/// How long its answer may take; without one the connection is replaced.
+pub const PROBE_LIMIT: Duration = Duration::from_secs(5);
 
 /// What a worker needs of the backends.
 pub trait Backend: Send + Sync + 'static {
@@ -61,6 +68,52 @@ pub trait Backend: Send + Sync + 'static {
 
     /// False once `conn` is known gone (the server closed it); sends nothing, never waits.
     fn alive(&self, conn: &mut Self::Conn) -> bool;
+
+    /// One small request the server answers at once (`Backend::keepAlive`).
+    ///
+    /// # Errors
+    /// No answer, or canceled.
+    fn keep_alive(&self, conn: &mut Self::Conn) -> Result<(), Status>;
+}
+
+/// When an unused connection is asked, and how long for.
+#[derive(Debug, Clone, Copy)]
+pub struct Probing {
+    /// [`PROBE_AFTER`].
+    pub after: Duration,
+    /// [`PROBE_LIMIT`].
+    pub limit: Duration,
+}
+
+impl Probing {
+    fn due(self, unused: Duration) -> bool {
+        unused >= self.after
+    }
+}
+
+impl Default for Probing {
+    fn default() -> Self {
+        Self { after: PROBE_AFTER, limit: PROBE_LIMIT }
+    }
+}
+
+fn answers<B: Backend>(backend: &B, conn: &mut B::Conn, limit: Duration) -> bool {
+    let cancel = backend.cancel_handle(conn);
+    std::thread::scope(|scope| {
+        let (answered, wait) = mpsc::channel::<()>();
+        let overdue =
+            std::thread::Builder::new().name(THREAD_NAME.to_owned()).spawn_scoped(scope, move || {
+                let late = wait.recv_timeout(limit) == Err(mpsc::RecvTimeoutError::Timeout);
+                if late {
+                    backend.cancel(&cancel);
+                }
+                late
+            });
+        let Ok(overdue) = overdue else { return false };
+        let answer = backend.keep_alive(conn);
+        drop(answered);
+        !overdue.join().unwrap_or(true) && answer.is_ok()
+    })
 }
 
 /// A worker, unique in the process.
@@ -253,6 +306,7 @@ struct Shared<B: Backend> {
     handles: Arc<AtomicUsize>,
     tracker: Arc<StateTracker>,
     idle: StateSignal,
+    probing: Probing,
 }
 
 impl<B: Backend> Shared<B> {
@@ -300,6 +354,20 @@ impl<B: Backend> Worker<B> {
         tracker: Arc<StateTracker>,
         idle: StateSignal,
     ) -> io::Result<Self> {
+        Self::start_probing(backend, spec, lane, (tracker, idle), Probing::default())
+    }
+
+    /// [`Worker::start`] with other times for `probing`.
+    ///
+    /// # Errors
+    /// The thread could not be started.
+    pub fn start_probing(
+        backend: Arc<B>,
+        spec: Arc<LocationSpec>,
+        lane: Lane,
+        (tracker, idle): (Arc<StateTracker>, StateSignal),
+        probing: Probing,
+    ) -> io::Result<Self> {
         let shared = Arc::new(Shared {
             backend,
             state: Mutex::new(State {
@@ -316,6 +384,7 @@ impl<B: Backend> Worker<B> {
             handles: Arc::new(AtomicUsize::new(0)),
             tracker,
             idle,
+            probing,
         });
         let id = WorkerId::next();
         let theirs = Arc::clone(&shared);
@@ -456,13 +525,20 @@ impl<B: Backend> Local<B> {
         spec: &LocationSpec,
         task: &TaskContext,
     ) -> Result<bool, Status> {
-        if let Some(conn) = self.conn.as_mut() {
-            if shared.backend.alive(conn) {
+        if self.conn.is_some() {
+            if self.usable(shared) {
                 return Ok(true);
             }
             self.reset(shared);
+            if task.canceled() {
+                return Err(canceled());
+            }
+        }
+        if let Some(status) = shared.tracker.held(Instant::now()) {
+            return Err(status);
         }
         shared.set_phase(Phase::Connecting);
+        let started = Instant::now();
         let established = self.connect(shared, spec, task);
         match &established {
             Ok(()) => {
@@ -471,7 +547,7 @@ impl<B: Backend> Local<B> {
             }
             Err(status) => {
                 if status.name != ErrorName::Canceled && !task.canceled() {
-                    shared.tracker.failed(status.name);
+                    shared.tracker.failed(status, started, Instant::now());
                 }
                 self.reset(shared);
             }
@@ -479,9 +555,15 @@ impl<B: Backend> Local<B> {
         established.map(|()| false)
     }
 
+    fn usable(&mut self, shared: &Shared<B>) -> bool {
+        let Some(conn) = self.conn.as_mut() else { return false };
+        let unused = shared.lock().last_activity.elapsed();
+        shared.backend.alive(conn)
+            && (!shared.probing.due(unused) || answers(&*shared.backend, conn, shared.probing.limit))
+    }
+
     fn existing(&mut self, shared: &Shared<B>) -> Result<bool, Status> {
-        let Some(conn) = self.conn.as_mut() else { return Err(handle_gone()) };
-        if shared.backend.alive(conn) {
+        if self.usable(shared) {
             return Ok(true);
         }
         self.reset(shared);

@@ -19,6 +19,7 @@ QString hexFingerprint(const QByteArray &digest);
 QString groupedFingerprint(const QString &fingerprint);
 
 int parsePort(const QString &port);
+NetVfs::ConnectionParams withOptions(NetVfs::ConnectionParams params, const QVariantMap &options);
 QString cleanFolderPath(const QString &provider, const QString &path);
 
 class InputRules : public QObject
@@ -48,6 +49,7 @@ public:
     explicit StoredAccounts(QObject *parent = nullptr);
 
     Q_INVOKABLE QVariantMap configuration(int accountId) const;
+    Q_INVOKABLE void clearAttention(int accountId) const;
 };
 
 class Helpers : public QObject
@@ -78,7 +80,7 @@ public:
     Q_INVOKABLE QString serviceRefusalText(const QVariantMap &params, const QString &service) const;
     Q_INVOKABLE bool secretOptional(const QVariantMap &params) const;
 
-    Q_INVOKABLE QString accountLabel(const QString &userName, const QString &host) const;
+    Q_INVOKABLE QString accountLabel(const QVariantMap &params) const;
 
     Q_INVOKABLE QVariantMap makeParams(const QString &provider, const QString &host, const QString &port,
                                        const QString &userName, const QVariantMap &options) const;

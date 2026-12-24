@@ -104,8 +104,8 @@
         <translation>പുതിയ അക്കൗണ്ടുകൾ</translation>
     </message>
     <message id="settings-accounts-netvfs-la-access_request">
-        <source>Choose what %1 can access. It cannot see your passwords or keys. You can change this later in Settings | Accounts | App access.</source>
-        <translation>%1 എന്തെല്ലാം ആക്സസ് ചെയ്യാമെന്ന് തിരഞ്ഞെടുക്കുക. നിങ്ങളുടെ പാസ്സ്‌വേർഡുകളോ കീകളോ അതിന് കാണാൻ കഴിയില്ല. ഇത് പിന്നീട് സെറ്റിംഗ്സ് | അക്കൗണ്ടുകള്‍ | ആപ്പ് ആക്സസ് എന്നതിൽ മാറ്റാം.</translation>
+        <source>Choose what %1 can access. It cannot see your passwords or keys. You can change this later in the account&apos;s settings, under App access.</source>
+        <translation>%1 എന്തെല്ലാം ആക്സസ് ചെയ്യാമെന്ന് തിരഞ്ഞെടുക്കുക. നിങ്ങളുടെ പാസ്സ്‌വേർഡുകളോ കീകളോ അതിന് കാണാൻ കഴിയില്ല. ഇത് പിന്നീട് അക്കൗണ്ടിന്റെ സെറ്റിംഗ്സിൽ ആപ്പ് ആക്സസ് എന്നതിൽ മാറ്റാം.</translation>
     </message>
     <message id="settings-accounts-netvfs-la-setup_busy">
         <source>Another account is being saved. Please try again in a moment.</source>
@@ -696,8 +696,8 @@
         <translation>സെർവർ വിലാസം ആവശ്യമാണ്</translation>
     </message>
     <message id="settings-accounts-netvfs-la-host_url">
-        <source>Enter the address without sftp:// or smb://</source>
-        <translation>sftp:// അല്ലെങ്കിൽ smb:// ഇല്ലാതെ വിലാസം നൽകുക</translation>
+        <source>Enter only the server address, without https:// or a path</source>
+        <translation>സെർവർ വിലാസം മാത്രം നൽകുക, https:// അല്ലെങ്കിൽ പാത്ത് ഇല്ലാതെ</translation>
     </message>
     <message id="settings-accounts-netvfs-la-host_user">
         <source>Enter the username in its own field</source>
@@ -744,16 +744,16 @@
         <translation>“%1” സാധുവായ ഫോൾഡർ പേരല്ല. പേരുകളിൽ \ : * ? &quot; &lt; &gt; | പാടില്ല, അവസാനം സ്പേസോ കുത്തോ പാടില്ല.</translation>
     </message>
     <message id="settings-accounts-netvfs-la-attention_auth_failed">
-        <source>Could not sign in. Update sign-in credentials to continue backing up.</source>
-        <translation>സൈൻ ഇൻ ചെയ്യാൻ കഴിഞ്ഞില്ല. ബാക്കപ്പ് തുടരാൻ ലോഗ്-ഇൻ വിശദാംശങ്ങൾ അപ്ഡേറ്റ് ചെയ്യുക.</translation>
+        <source>Could not sign in. Update sign-in credentials to use this account again.</source>
+        <translation>സൈൻ ഇൻ ചെയ്യാൻ കഴിഞ്ഞില്ല. ഈ അക്കൗണ്ട് വീണ്ടും ഉപയോഗിക്കാൻ ലോഗ്-ഇൻ വിശദാംശങ്ങൾ അപ്ഡേറ്റ് ചെയ്യുക.</translation>
     </message>
     <message id="settings-accounts-netvfs-la-attention_identity_changed">
-        <source>The server key or certificate has changed. Backup is paused until you accept it.</source>
-        <translation>സെർവർ കീ അല്ലെങ്കിൽ സർട്ടിഫിക്കറ്റ് മാറിയിട്ടുണ്ട്. നിങ്ങൾ അത് സ്വീകരിക്കുന്നതുവരെ ബാക്കപ്പ് നിർത്തിവെച്ചിരിക്കുന്നു.</translation>
+        <source>The server key or certificate has changed. Check it to use this account again.</source>
+        <translation>സെർവർ കീ അല്ലെങ്കിൽ സർട്ടിഫിക്കറ്റ് മാറിയിട്ടുണ്ട്. ഈ അക്കൗണ്ട് വീണ്ടും ഉപയോഗിക്കാൻ അത് പരിശോധിക്കുക.</translation>
     </message>
     <message id="settings-accounts-netvfs-la-attention_credentials_missing">
-        <source>Sign-in credentials are missing. Sign in again to continue backing up.</source>
-        <translation>ലോഗ്-ഇൻ വിശദാംശങ്ങൾ ഇല്ല. ബാക്കപ്പ് തുടരാൻ വീണ്ടും സൈൻ ഇൻ ചെയ്യുക.</translation>
+        <source>Sign-in credentials are missing. Sign in again to use this account.</source>
+        <translation>ലോഗ്-ഇൻ വിശദാംശങ്ങൾ ഇല്ല. ഈ അക്കൗണ്ട് ഉപയോഗിക്കാൻ വീണ്ടും സൈൻ ഇൻ ചെയ്യുക.</translation>
     </message>
     <message id="settings-accounts-netvfs-la-certificate_hint">
         <source>To see the fingerprint, run this on the server certificate: %1</source>
@@ -810,6 +810,26 @@
     <message id="settings-accounts-netvfs-la-error_install_save">
         <source>Could not save the key on the server. Add it there yourself.</source>
         <translation>സെർവറിൽ കീ സേവ് ചെയ്യാൻ കഴിഞ്ഞില്ല. അത് അവിടെ സ്വയം ചേർക്കുക.</translation>
+    </message>
+    <message id="settings-accounts-netvfs-la-error_share_not_found">
+        <source>Share not found</source>
+        <translation>ഷെയർ കണ്ടെത്തിയില്ല</translation>
+    </message>
+    <message id="settings-accounts-netvfs-la-error_share_permission">
+        <source>No permission to access the share</source>
+        <translation>ഷെയർ ആക്സസ് ചെയ്യാൻ അനുമതി ഇല്ല</translation>
+    </message>
+    <message id="settings-accounts-netvfs-la-error_webdav_path">
+        <source>WebDAV folder not found. Check the WebDAV path.</source>
+        <translation>WebDAV ഫോൾഡർ കണ്ടെത്തിയില്ല. WebDAV പാത്ത് പരിശോധിക്കുക.</translation>
+    </message>
+    <message id="settings-accounts-netvfs-la-error_sftp_disabled">
+        <source>SFTP is not enabled on the server</source>
+        <translation>സെർവറിൽ SFTP പ്രവർത്തനക്ഷമമല്ല</translation>
+    </message>
+    <message id="settings-accounts-netvfs-la-host_port">
+        <source>Enter the port under Advanced</source>
+        <translation>അഡ്വാൻസ്ഡ് എന്നതിൽ പോര്‍ട്ട് നൽകുക</translation>
     </message>
 </context>
 </TS>

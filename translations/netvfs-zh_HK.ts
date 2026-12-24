@@ -104,8 +104,8 @@
         <translation>新帳戶</translation>
     </message>
     <message id="settings-accounts-netvfs-la-access_request">
-        <source>Choose what %1 can access. It cannot see your passwords or keys. You can change this later in Settings | Accounts | App access.</source>
-        <translation>選擇 %1 可訪問的內容。它無法看到您的密碼或密鑰。您可稍後在設定 | 帳戶 | 應用程式訪問權限內更改。</translation>
+        <source>Choose what %1 can access. It cannot see your passwords or keys. You can change this later in the account&apos;s settings, under App access.</source>
+        <translation>選擇 %1 可訪問的內容。它無法看到您的密碼或密鑰。您可稍後在帳戶設定的「應用程式訪問權限」內更改。</translation>
     </message>
     <message id="settings-accounts-netvfs-la-setup_busy">
         <source>Another account is being saved. Please try again in a moment.</source>
@@ -696,8 +696,8 @@
         <translation>伺服器位址必填</translation>
     </message>
     <message id="settings-accounts-netvfs-la-host_url">
-        <source>Enter the address without sftp:// or smb://</source>
-        <translation>輸入位址時請勿包括 sftp:// 或 smb://</translation>
+        <source>Enter only the server address, without https:// or a path</source>
+        <translation>請只輸入伺服器位址，勿包括 https:// 或路徑</translation>
     </message>
     <message id="settings-accounts-netvfs-la-host_user">
         <source>Enter the username in its own field</source>
@@ -744,16 +744,16 @@
         <translation>“%1”不是有效的檔案夾名稱。名稱不可包含 \ : * ? &quot; &lt; &gt; |，亦不可以空格或句點結尾。</translation>
     </message>
     <message id="settings-accounts-netvfs-la-attention_auth_failed">
-        <source>Could not sign in. Update sign-in credentials to continue backing up.</source>
-        <translation>無法登入。請更新登入詳情以繼續備份。</translation>
+        <source>Could not sign in. Update sign-in credentials to use this account again.</source>
+        <translation>無法登入。請更新登入詳情以重新使用此帳戶。</translation>
     </message>
     <message id="settings-accounts-netvfs-la-attention_identity_changed">
-        <source>The server key or certificate has changed. Backup is paused until you accept it.</source>
-        <translation>伺服器密鑰或憑證已更改。備份已暫停，直至您接受更改。</translation>
+        <source>The server key or certificate has changed. Check it to use this account again.</source>
+        <translation>伺服器密鑰或憑證已更改。請檢查更改以重新使用此帳戶。</translation>
     </message>
     <message id="settings-accounts-netvfs-la-attention_credentials_missing">
-        <source>Sign-in credentials are missing. Sign in again to continue backing up.</source>
-        <translation>缺少登入詳情。請重新登入以繼續備份。</translation>
+        <source>Sign-in credentials are missing. Sign in again to use this account.</source>
+        <translation>缺少登入詳情。請重新登入以使用此帳戶。</translation>
     </message>
     <message id="settings-accounts-netvfs-la-certificate_hint">
         <source>To see the fingerprint, run this on the server certificate: %1</source>
@@ -810,6 +810,26 @@
     <message id="settings-accounts-netvfs-la-error_install_save">
         <source>Could not save the key on the server. Add it there yourself.</source>
         <translation>無法將密鑰儲存至伺服器。請自行在伺服器上新增。</translation>
+    </message>
+    <message id="settings-accounts-netvfs-la-error_share_not_found">
+        <source>Share not found</source>
+        <translation>找不到共用檔案夾</translation>
+    </message>
+    <message id="settings-accounts-netvfs-la-error_share_permission">
+        <source>No permission to access the share</source>
+        <translation>無權限訪問共用檔案夾</translation>
+    </message>
+    <message id="settings-accounts-netvfs-la-error_webdav_path">
+        <source>WebDAV folder not found. Check the WebDAV path.</source>
+        <translation>找不到 WebDAV 檔案夾。請檢查 WebDAV 路徑。</translation>
+    </message>
+    <message id="settings-accounts-netvfs-la-error_sftp_disabled">
+        <source>SFTP is not enabled on the server</source>
+        <translation>伺服器未啟用 SFTP</translation>
+    </message>
+    <message id="settings-accounts-netvfs-la-host_port">
+        <source>Enter the port under Advanced</source>
+        <translation>請在「進階」內輸入通訊埠</translation>
     </message>
 </context>
 </TS>

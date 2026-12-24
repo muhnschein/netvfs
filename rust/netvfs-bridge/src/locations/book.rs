@@ -5,7 +5,7 @@
 
 use super::TaskContext;
 use super::pool::{Pool, PoolSet};
-use super::spec::LocationSpec;
+use super::spec::{Attention, LocationSpec};
 use super::state::ConnectionState;
 use super::worker::{Backend, Turn, Work, WorkerId};
 use crate::status::Status;
@@ -78,6 +78,11 @@ impl<B: Backend> LocationBook<B> {
     pub fn set_accounts(&mut self, accounts: Vec<LocationSpec>) {
         let accounts: Vec<Arc<LocationSpec>> = accounts.into_iter().map(Arc::new).collect();
         self.pools.retain(|pool| accounts.iter().any(|a| a.id == pool.id && a.same_connection(&pool.params)));
+        for account in accounts.iter().filter(|a| a.attention == Attention::None) {
+            if self.find(&account.id).is_some_and(|before| before.attention != Attention::None) {
+                self.pools.forget_failure(&account.id);
+            }
+        }
         self.accounts = accounts;
     }
 

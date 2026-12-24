@@ -237,7 +237,7 @@ Dialog {
                 automaticCheck: false
                 checked: dialog.values[fieldItem.key] === true
                 text: NetVfsProviders.text(fieldItem.field["label"])
-                description: fieldItem.description
+                description: fieldItem.problem !== "" ? fieldItem.problem : fieldItem.description
                 onClicked: dialog.setValue(fieldItem.key, !checked)
             }
 

@@ -46,6 +46,15 @@ const TESTS: &[(&str, Test)] = &[
     ("consent_unknown_then_decided", consent_unknown_then_decided),
     ("nothing_allowed", nothing_allowed),
     ("new_account_asks_again", new_account_asks_again),
+    (
+        "an_account_switched_off_is_denied_and_a_deleted_one_is_gone",
+        an_account_switched_off_is_denied_and_a_deleted_one_is_gone,
+    ),
+    ("a_failed_account_listing_keeps_the_last_accounts", a_failed_account_listing_keeps_the_last_accounts),
+    (
+        "no_account_is_called_gone_before_the_first_listing",
+        no_account_is_called_gone_before_the_first_listing,
+    ),
     ("revocation_mid_job", revocation_mid_job),
     ("narrowing_closes_widening_keeps", narrowing_closes_widening_keeps),
     ("read_level", read_level),
@@ -200,8 +209,10 @@ fn consent_unknown_then_decided(h: &Harness) {
         assert_eq!(error_name(&stat), name(ErrorName::PermissionDenied));
         assert_eq!(error_name(&c.proxy().discover(true).await), name(ErrorName::PermissionDenied));
         c.proxy().hello("t").await.unwrap();
+        c.proxy().hello("t").await.unwrap();
+        assert_eq!(f.prompt.state().shown, 1, "an app start leaves the open request alone");
         c.proxy().request_consent().await.unwrap();
-        assert_eq!(f.prompt.state().shown, 1);
+        assert_eq!(f.prompt.state().shown, 2);
         assert_eq!(f.launcher.calls(), []);
         f.tap_prompt();
         assert!(wait_for(WAIT, || !f.launcher.calls().is_empty()).await);
@@ -211,7 +222,7 @@ fn consent_unknown_then_decided(h: &Harness) {
             ("showPage", &[HandoffArg::Str("system/access".to_owned())][..])
         );
         c.proxy().request_consent().await.unwrap();
-        assert_eq!(f.prompt.state().shown, 2, "asked again until decided");
+        assert_eq!(f.prompt.state().shown, 3, "asked again until decided");
         f.set_consent(&choices(NewAccounts::Ask, &[(1, Choice::Allow(Level::ReadAdd))]));
         let changed = wait_signal(&mut signals, WAIT, |s| matches!(s, Signal::ConsentChanged(_))).await;
         assert!(matches!(changed, Some(Signal::ConsentChanged(ref v)) if v == "decided"), "{changed:?}");
@@ -220,7 +231,7 @@ fn consent_unknown_then_decided(h: &Harness) {
         assert_eq!(f.prompt.state().withdrawn, 1);
         assert!(!f.prompt.state().visible);
         c.proxy().request_consent().await.unwrap();
-        assert_eq!(f.prompt.state().shown, 2, "nothing waits for the user");
+        assert_eq!(f.prompt.state().shown, 3, "nothing waits for the user");
     });
 }
 
@@ -267,6 +278,66 @@ fn new_account_asks_again(h: &Harness) {
         assert!(wait_for(WAIT, || !f.prompt.state().visible).await);
     });
 }
+
+fn an_account_switched_off_is_denied_and_a_deleted_one_is_gone(h: &Harness) {
+    let f = Fixture::new(h, Consent::all(FULL));
+    block_on(async {
+        let c = f.hello_client().await;
+        let mut signals = c.signals();
+        {
+            let mut state = f.accounts.state();
+            state.accounts.clear();
+            state.off = vec![1];
+        }
+        f.accounts_changed();
+        assert!(wait_signal(&mut signals, WAIT, |s| matches!(s, Signal::LocationsChanged)).await.is_some());
+        assert!(c.proxy().list_locations().await.unwrap().is_empty());
+        let off = c.proxy().stat(ACCOUNT_LOC, b"/", true, "").await;
+        assert_eq!(refusal(off), (name(ErrorName::PermissionDenied), "denied".to_owned()));
+        {
+            let mut state = f.accounts.state();
+            state.off.clear();
+            state.accounts.push(FakeAccounts::fake_account(2));
+        }
+        f.accounts_changed();
+        assert!(wait_signal(&mut signals, WAIT, |s| matches!(s, Signal::LocationsChanged)).await.is_some());
+        assert_eq!(error_name(&c.proxy().stat(ACCOUNT_LOC, b"/", true, "").await), name(ErrorName::NotFound));
+    });
+}
+
+fn a_failed_account_listing_keeps_the_last_accounts(h: &Harness) {
+    let f = Fixture::new(h, Consent::all(FULL));
+    block_on(async {
+        let c = f.hello_client().await;
+        let mut signals = c.signals();
+        f.accounts.state().list_fails = true;
+        f.accounts_changed();
+        assert!(wait_for(WAIT, || f.accounts.state().failed_lists == 1).await);
+        assert!(c.proxy().stat(ACCOUNT_LOC, b"/", true, "").await.is_ok());
+        assert_eq!(c.proxy().list_locations().await.unwrap().len(), 1);
+        {
+            let mut state = f.accounts.state();
+            state.accounts = vec![FakeAccounts::fake_account(2)];
+            state.list_fails = false;
+        }
+        f.accounts_changed();
+        assert!(wait_signal(&mut signals, WAIT, |s| matches!(s, Signal::LocationsChanged)).await.is_some());
+        assert_eq!(error_name(&c.proxy().stat(ACCOUNT_LOC, b"/", true, "").await), name(ErrorName::NotFound));
+    });
+}
+
+fn no_account_is_called_gone_before_the_first_listing(h: &Harness) {
+    let f = Fixture::start(h, Setup { hold_start: true, ..Setup::default() });
+    f.accounts.state().list_fails = true;
+    f.release_start();
+    block_on(async {
+        let c = f.hello_client().await;
+        let unknown = c.proxy().stat(ACCOUNT_LOC, b"/", true, "").await;
+        assert_eq!(refusal(unknown), (name(ErrorName::PermissionDenied), "denied".to_owned()));
+        assert_eq!(f.accounts.state().failed_lists, 1);
+    });
+}
+
 async fn slow_download(f: &Fixture, c: &Connection) -> (u32, std::io::PipeReader) {
     f.harness.fake.add_file(b"/big", &vec![b'x'; 4 << 20]);
     f.harness.fake.set_chunk_delay_ms(50);

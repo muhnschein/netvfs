@@ -104,8 +104,8 @@
         <translation>Naujos paskyros</translation>
     </message>
     <message id="settings-accounts-netvfs-la-access_request">
-        <source>Choose what %1 can access. It cannot see your passwords or keys. You can change this later in Settings | Accounts | App access.</source>
-        <translation>Pasirinkite, ką %1 gali pasiekti. Jūsų slaptažodžių ir raktų programėlė nemato. Tai galėsite pakeisti vėliau, atvėrę Nuostatos | Paskyros | Programėlių prieiga.</translation>
+        <source>Choose what %1 can access. It cannot see your passwords or keys. You can change this later in the account&apos;s settings, under App access.</source>
+        <translation>Pasirinkite, ką %1 gali pasiekti. Jūsų slaptažodžių ir raktų programėlė nemato. Tai galėsite pakeisti vėliau paskyros nuostatose, dalyje „Programėlių prieiga“.</translation>
     </message>
     <message id="settings-accounts-netvfs-la-setup_busy">
         <source>Another account is being saved. Please try again in a moment.</source>
@@ -696,8 +696,8 @@
         <translation>Įveskite serverio adresą</translation>
     </message>
     <message id="settings-accounts-netvfs-la-host_url">
-        <source>Enter the address without sftp:// or smb://</source>
-        <translation>Įveskite adresą be sftp:// ar smb://</translation>
+        <source>Enter only the server address, without https:// or a path</source>
+        <translation>Įveskite tik serverio adresą, be https:// ir be kelio</translation>
     </message>
     <message id="settings-accounts-netvfs-la-host_user">
         <source>Enter the username in its own field</source>
@@ -744,16 +744,16 @@
         <translation>„%1“ yra netaisyklingas aplanko pavadinimas. Pavadinimuose negali būti \ : * ? &quot; &lt; &gt; | ir jie negali baigtis tarpu ar tašku.</translation>
     </message>
     <message id="settings-accounts-netvfs-la-attention_auth_failed">
-        <source>Could not sign in. Update sign-in credentials to continue backing up.</source>
-        <translation>Nepavyko prisijungti. Kad atsarginės kopijos būtų daromos toliau, atnaujinkite prisijungimo duomenis.</translation>
+        <source>Could not sign in. Update sign-in credentials to use this account again.</source>
+        <translation>Nepavyko prisijungti. Kad vėl galėtumėte naudoti šią paskyrą, atnaujinkite prisijungimo duomenis.</translation>
     </message>
     <message id="settings-accounts-netvfs-la-attention_identity_changed">
-        <source>The server key or certificate has changed. Backup is paused until you accept it.</source>
-        <translation>Pasikeitė serverio raktas arba sertifikatas. Atsarginių kopijų darymas pristabdytas, kol jo nepriimsite.</translation>
+        <source>The server key or certificate has changed. Check it to use this account again.</source>
+        <translation>Pasikeitė serverio raktas arba sertifikatas. Kad vėl galėtumėte naudoti šią paskyrą, patikrinkite jį.</translation>
     </message>
     <message id="settings-accounts-netvfs-la-attention_credentials_missing">
-        <source>Sign-in credentials are missing. Sign in again to continue backing up.</source>
-        <translation>Trūksta prisijungimo duomenų. Kad atsarginės kopijos būtų daromos toliau, prisijunkite iš naujo.</translation>
+        <source>Sign-in credentials are missing. Sign in again to use this account.</source>
+        <translation>Trūksta prisijungimo duomenų. Kad galėtumėte naudoti šią paskyrą, prisijunkite iš naujo.</translation>
     </message>
     <message id="settings-accounts-netvfs-la-certificate_hint">
         <source>To see the fingerprint, run this on the server certificate: %1</source>
@@ -810,6 +810,26 @@
     <message id="settings-accounts-netvfs-la-error_install_save">
         <source>Could not save the key on the server. Add it there yourself.</source>
         <translation>Nepavyko įrašyti rakto serveryje. Pridėkite jį ten patys.</translation>
+    </message>
+    <message id="settings-accounts-netvfs-la-error_share_not_found">
+        <source>Share not found</source>
+        <translation>Bendrinamas aplankas nerastas</translation>
+    </message>
+    <message id="settings-accounts-netvfs-la-error_share_permission">
+        <source>No permission to access the share</source>
+        <translation>Nesuteikta teisių pasiekti bendrinamą aplanką</translation>
+    </message>
+    <message id="settings-accounts-netvfs-la-error_webdav_path">
+        <source>WebDAV folder not found. Check the WebDAV path.</source>
+        <translation>WebDAV aplankas nerastas. Patikrinkite WebDAV kelią.</translation>
+    </message>
+    <message id="settings-accounts-netvfs-la-error_sftp_disabled">
+        <source>SFTP is not enabled on the server</source>
+        <translation>Serveryje neįjungtas SFTP</translation>
+    </message>
+    <message id="settings-accounts-netvfs-la-host_port">
+        <source>Enter the port under Advanced</source>
+        <translation>Prievadą įveskite dalyje „Papildomos nuostatos“</translation>
     </message>
 </context>
 </TS>

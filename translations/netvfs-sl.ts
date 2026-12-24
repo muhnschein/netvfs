@@ -104,8 +104,8 @@
         <translation>Novi računi</translation>
     </message>
     <message id="settings-accounts-netvfs-la-access_request">
-        <source>Choose what %1 can access. It cannot see your passwords or keys. You can change this later in Settings | Accounts | App access.</source>
-        <translation>Izberite, do česa lahko dostopa %1. Vaših gesel in ključev ne vidi. To lahko kasneje spremenite v Nastavitve | Računi | Dostop aplikacij.</translation>
+        <source>Choose what %1 can access. It cannot see your passwords or keys. You can change this later in the account&apos;s settings, under App access.</source>
+        <translation>Izberite, do česa lahko dostopa %1. Vaših gesel in ključev ne vidi. To lahko kasneje spremenite v nastavitvah računa, v razdelku »Dostop aplikacij«.</translation>
     </message>
     <message id="settings-accounts-netvfs-la-setup_busy">
         <source>Another account is being saved. Please try again in a moment.</source>
@@ -696,8 +696,8 @@
         <translation>Naslov strežnika je obvezen</translation>
     </message>
     <message id="settings-accounts-netvfs-la-host_url">
-        <source>Enter the address without sftp:// or smb://</source>
-        <translation>Vnesite naslov brez sftp:// ali smb://</translation>
+        <source>Enter only the server address, without https:// or a path</source>
+        <translation>Vnesite samo naslov strežnika, brez https:// in poti</translation>
     </message>
     <message id="settings-accounts-netvfs-la-host_user">
         <source>Enter the username in its own field</source>
@@ -744,16 +744,16 @@
         <translation>»%1« ni veljavno ime mape. Imena ne smejo vsebovati \ : * ? &quot; &lt; &gt; | ali se končati s presledkom ali piko.</translation>
     </message>
     <message id="settings-accounts-netvfs-la-attention_auth_failed">
-        <source>Could not sign in. Update sign-in credentials to continue backing up.</source>
-        <translation>Prijava ni uspela. Za nadaljevanje varnostnega kopiranja posodobite prijavne poverilnice.</translation>
+        <source>Could not sign in. Update sign-in credentials to use this account again.</source>
+        <translation>Prijava ni uspela. Za ponovno uporabo tega računa posodobite prijavne poverilnice.</translation>
     </message>
     <message id="settings-accounts-netvfs-la-attention_identity_changed">
-        <source>The server key or certificate has changed. Backup is paused until you accept it.</source>
-        <translation>Ključ ali potrdilo strežnika se je spremenilo. Varnostno kopiranje je začasno ustavljeno, dokler spremembe ne sprejmete.</translation>
+        <source>The server key or certificate has changed. Check it to use this account again.</source>
+        <translation>Ključ ali potrdilo strežnika se je spremenilo. Za ponovno uporabo tega računa preverite spremembo.</translation>
     </message>
     <message id="settings-accounts-netvfs-la-attention_credentials_missing">
-        <source>Sign-in credentials are missing. Sign in again to continue backing up.</source>
-        <translation>Prijavne poverilnice manjkajo. Za nadaljevanje varnostnega kopiranja se znova prijavite.</translation>
+        <source>Sign-in credentials are missing. Sign in again to use this account.</source>
+        <translation>Prijavne poverilnice manjkajo. Za uporabo tega računa se znova prijavite.</translation>
     </message>
     <message id="settings-accounts-netvfs-la-certificate_hint">
         <source>To see the fingerprint, run this on the server certificate: %1</source>
@@ -810,6 +810,26 @@
     <message id="settings-accounts-netvfs-la-error_install_save">
         <source>Could not save the key on the server. Add it there yourself.</source>
         <translation>Ključa ni bilo mogoče shraniti na strežnik. Tam ga dodajte sami.</translation>
+    </message>
+    <message id="settings-accounts-netvfs-la-error_share_not_found">
+        <source>Share not found</source>
+        <translation>Deljene mape ni mogoče najti</translation>
+    </message>
+    <message id="settings-accounts-netvfs-la-error_share_permission">
+        <source>No permission to access the share</source>
+        <translation>Nimate dovoljenja za dostop do deljene mape</translation>
+    </message>
+    <message id="settings-accounts-netvfs-la-error_webdav_path">
+        <source>WebDAV folder not found. Check the WebDAV path.</source>
+        <translation>Mape WebDAV ni mogoče najti. Preverite pot do WebDAV.</translation>
+    </message>
+    <message id="settings-accounts-netvfs-la-error_sftp_disabled">
+        <source>SFTP is not enabled on the server</source>
+        <translation>SFTP na strežniku ni omogočen</translation>
+    </message>
+    <message id="settings-accounts-netvfs-la-host_port">
+        <source>Enter the port under Advanced</source>
+        <translation>Vrata vnesite v razdelku »Napredno«</translation>
     </message>
 </context>
 </TS>

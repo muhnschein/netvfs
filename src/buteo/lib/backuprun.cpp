@@ -269,6 +269,8 @@ void BackupRun::finish(const Result &result)
         m_session->releaseCredentials();
     if (!m_aborted && !result.ok())
         recordAttention(result);
+    if (!m_aborted && result.ok())
+        clearAttention();
     emit finished(m_aborted ? Result(Error::Canceled) : result);
 }
 
@@ -282,6 +284,19 @@ void BackupRun::recordAttention(const Result &result)
     const QString pin = attention == Attention::ServerIdentityChanged ? m_seenPin : QString();
     if (const Result stored = AccountStore(m_manager.get()).setAttention(m_spec.accountId, Service::Backup, attention, pin); !stored.ok())
         qCWarning(lcNetVfsButeo) << "Cannot record the attention state:" << stored.toString();
+}
+
+void BackupRun::clearAttention()
+{
+    if (!m_manager)
+        m_manager = std::make_unique<Accounts::Manager>();
+    const AccountStore store(m_manager.get());
+    AccountConfig config;
+    if (!store.load(m_spec.accountId, Service::Backup, &config).ok()
+            || (config.attention == Attention::None && !config.credentialsNeedUpdate))
+        return;
+    if (const Result cleared = store.clearAttention(m_spec.accountId); !cleared.ok())
+        qCWarning(lcNetVfsButeo) << "Cannot clear the attention state:" << cleared.toString();
 }
 
 void BackupRun::removeLocalArchive()

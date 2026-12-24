@@ -326,11 +326,35 @@ impl Database {
         let transaction = c.transaction_with_behavior(TransactionBehavior::Exclusive)?;
         for s in settings {
             transaction.execute(
-                "INSERT OR REPLACE INTO Settings (account, service, key, type, value) VALUES (?1, 0, ?2, ?3, ?4)",
+                "INSERT OR REPLACE INTO Settings (account, service, key, type, value) \
+                 VALUES (?1, 0, CAST(?2 AS TEXT), ?3, ?4)",
                 params![account, s.key, s.type_string, s.text],
             )?;
         }
         transaction.commit()?;
+        Ok(())
+    }
+
+    /// Whether settings with a BLOB key exist: marks of netvfs 2.0.2 and before, which libaccounts
+    /// reads but never replaces or deletes.
+    ///
+    /// # Errors
+    /// SQLite fails.
+    pub fn has_blob_keys(&self) -> Result<bool, Unusable> {
+        let Some(c) = &self.connection else { return Ok(false) };
+        Ok(c.query_row("SELECT EXISTS (SELECT 1 FROM Settings WHERE typeof(key) = 'blob')", [], |row| {
+            row.get(0)
+        })?)
+    }
+
+    /// Deletes the settings [`Database::has_blob_keys`] finds.
+    ///
+    /// # Errors
+    /// SQLite fails.
+    pub fn delete_blob_keys(&mut self) -> Result<(), Unusable> {
+        if let Some(c) = &self.connection {
+            c.execute("DELETE FROM Settings WHERE typeof(key) = 'blob'", [])?;
+        }
         Ok(())
     }
 }
@@ -483,6 +507,25 @@ mod tests {
             key: b"netvfs/attention".to_vec(),
             value: Value::String("auth-failed".into())
         }));
+
+        let count = |sql: &str| {
+            Connection::open(&path).unwrap().query_row(sql, [], |row| row.get::<_, i64>(0)).unwrap()
+        };
+        assert_eq!(count("SELECT count(*) FROM Settings WHERE typeof(key) = 'text'"), 3);
+        assert!(!db.has_blob_keys().unwrap());
+        Connection::open(&path)
+            .unwrap()
+            .execute_batch(
+                "INSERT INTO Settings VALUES (1, 0, CAST('netvfs/attention' AS BLOB), 's', '''x''')",
+            )
+            .unwrap();
+        assert!(db.has_blob_keys().unwrap());
+        Database::open(&path, false).unwrap().delete_blob_keys().unwrap_err();
+        db.delete_blob_keys().unwrap();
+        assert!(!db.has_blob_keys().unwrap());
+        assert_eq!(count("SELECT count(*) FROM Settings"), 3);
+        assert!(!Database::empty().has_blob_keys().unwrap());
+        Database::empty().delete_blob_keys().unwrap();
 
         let blank = dir.join("blank.db");
         drop(Connection::open(&blank));

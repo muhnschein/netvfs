@@ -104,8 +104,8 @@
         <translation>Yeni hesaplar</translation>
     </message>
     <message id="settings-accounts-netvfs-la-access_request">
-        <source>Choose what %1 can access. It cannot see your passwords or keys. You can change this later in Settings | Accounts | App access.</source>
-        <translation>%1 uygulamasının nelere erişebileceğini seçin. Parolalarınızı ve anahtarlarınızı göremez. Bunu daha sonra Ayarlar | Hesaplar | Uygulama erişimi bölümünden değiştirebilirsiniz.</translation>
+        <source>Choose what %1 can access. It cannot see your passwords or keys. You can change this later in the account&apos;s settings, under App access.</source>
+        <translation>%1 uygulamasının nelere erişebileceğini seçin. Parolalarınızı ve anahtarlarınızı göremez. Bunu daha sonra hesabın ayarlarında, Uygulama erişimi bölümünden değiştirebilirsiniz.</translation>
     </message>
     <message id="settings-accounts-netvfs-la-setup_busy">
         <source>Another account is being saved. Please try again in a moment.</source>
@@ -696,8 +696,8 @@
         <translation>Sunucu adresi gerekli</translation>
     </message>
     <message id="settings-accounts-netvfs-la-host_url">
-        <source>Enter the address without sftp:// or smb://</source>
-        <translation>Adresi sftp:// veya smb:// olmadan girin</translation>
+        <source>Enter only the server address, without https:// or a path</source>
+        <translation>Yalnızca sunucu adresini girin, https:// veya yol olmadan</translation>
     </message>
     <message id="settings-accounts-netvfs-la-host_user">
         <source>Enter the username in its own field</source>
@@ -744,16 +744,16 @@
         <translation>&quot;%1&quot; geçerli bir klasör adı değil. Adlar \ : * ? &quot; &lt; &gt; | içeremez, boşluk veya noktayla bitemez.</translation>
     </message>
     <message id="settings-accounts-netvfs-la-attention_auth_failed">
-        <source>Could not sign in. Update sign-in credentials to continue backing up.</source>
-        <translation>Oturum açılamadı. Yedeklemeye devam etmek için oturum açma kimlik bilgilerini güncelleyin.</translation>
+        <source>Could not sign in. Update sign-in credentials to use this account again.</source>
+        <translation>Oturum açılamadı. Bu hesabı yeniden kullanmak için oturum açma kimlik bilgilerini güncelleyin.</translation>
     </message>
     <message id="settings-accounts-netvfs-la-attention_identity_changed">
-        <source>The server key or certificate has changed. Backup is paused until you accept it.</source>
-        <translation>Sunucu anahtarı veya sertifikası değişti. Siz kabul edene kadar yedekleme duraklatıldı.</translation>
+        <source>The server key or certificate has changed. Check it to use this account again.</source>
+        <translation>Sunucu anahtarı veya sertifikası değişti. Bu hesabı yeniden kullanmak için değişikliği kontrol edin.</translation>
     </message>
     <message id="settings-accounts-netvfs-la-attention_credentials_missing">
-        <source>Sign-in credentials are missing. Sign in again to continue backing up.</source>
-        <translation>Oturum açma kimlik bilgileri eksik. Yedeklemeye devam etmek için tekrar oturum açın.</translation>
+        <source>Sign-in credentials are missing. Sign in again to use this account.</source>
+        <translation>Oturum açma kimlik bilgileri eksik. Bu hesabı kullanmak için tekrar oturum açın.</translation>
     </message>
     <message id="settings-accounts-netvfs-la-certificate_hint">
         <source>To see the fingerprint, run this on the server certificate: %1</source>
@@ -810,6 +810,26 @@
     <message id="settings-accounts-netvfs-la-error_install_save">
         <source>Could not save the key on the server. Add it there yourself.</source>
         <translation>Anahtar sunucuya kaydedilemedi. Orada kendiniz ekleyin.</translation>
+    </message>
+    <message id="settings-accounts-netvfs-la-error_share_not_found">
+        <source>Share not found</source>
+        <translation>Paylaşım bulunamadı</translation>
+    </message>
+    <message id="settings-accounts-netvfs-la-error_share_permission">
+        <source>No permission to access the share</source>
+        <translation>Paylaşım için erişim izni yok</translation>
+    </message>
+    <message id="settings-accounts-netvfs-la-error_webdav_path">
+        <source>WebDAV folder not found. Check the WebDAV path.</source>
+        <translation>WebDAV klasörü bulunamadı. WebDAV yolunu kontrol edin.</translation>
+    </message>
+    <message id="settings-accounts-netvfs-la-error_sftp_disabled">
+        <source>SFTP is not enabled on the server</source>
+        <translation>Sunucuda SFTP etkin değil</translation>
+    </message>
+    <message id="settings-accounts-netvfs-la-host_port">
+        <source>Enter the port under Advanced</source>
+        <translation>Bağlantı noktasını Gelişmiş bölümünde girin</translation>
     </message>
 </context>
 </TS>
