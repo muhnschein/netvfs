@@ -15,7 +15,7 @@ Rest is C++.
 | `rust/Cargo.toml` | workspace: version, `rust-version`, lints, profiles |
 | `rust/netvfs-accounts/` | helper: `db.rs` libaccounts database, `gvariant.rs`, `qvariant.rs`/`wire.rs` answer, `policy.rs`/`store.rs`/`serve.rs` requests, `dbus.rs` `AccountChanged`, `sandbox.rs` confinement, `bin/probe.rs` tests only |
 | `rust/netvfs-bridge-proto/` | `org.netvfs.Bridge1`: names, method table, signals, served XML, error names, limits, client; `fake/` (feature `fake`) fake bridge and replayer, also lautta's test bridge (git dependency pinned by commit) |
-| `rust/netvfs-vfs/` | shared by bridge and backends: backend types, async `Backend`/`ReadHandle`/`WriteHandle`, `CancelToken`, `Status`, `nvb_*` types of both C ABIs (`abi.rs`), `net.rs` TCP connect all backends share (every address of a server, next one 250 ms after the last or at once when it failed, first connection wins: RFC 8305); no `unsafe` |
+| `rust/netvfs-vfs/` | shared by bridge and backends: backend types, async `Backend`/`ReadHandle`/`WriteHandle`, `CancelToken`, `Status`, `nvb_*` types of both C ABIs (`abi.rs`), `net.rs` name lookup (`.local`: system resolver and own mDNS question, `net/mdns.rs`, first address wins) and TCP connect all backends share (every address of a server, next one 250 ms after the last or at once when it failed, first connection wins: RFC 8305), `dns.rs` mDNS decoder (pure, fuzzed: `dns_message`); no `unsafe` |
 | `rust/netvfs-bridge/src/ffi/` | C ABI client: `raw.rs` table, `loader.rs` `dlopen` (`NETVFS_BRIDGE_FFI` for tests), `conn.rs` handles, `callback.rs` trampolines, `marshal.rs`, `discovery.rs` |
 | `rust/netvfs-bridge/src/server/` | socket front: listener, peer check, sessions, inbound limits (2 MiB, 2 fds), dispatch, `args.rs`/`paths.rs` validation, `encode.rs`, `flow.rs` outgoing budget |
 | `rust/netvfs-bridge/src/core/` | task owning state: sessions, consent, quotas, discovery, connection states, drives, method handlers |
@@ -23,7 +23,7 @@ Rest is C++.
 | `rust/netvfs-bridge/src/accounts/`, `drives/` | helper as bridge runs it; memory cards and USB drives via UDisks2 (`classify.rs` pure, fuzzed) |
 | `rust/netvfs-bridge/src/network/` | kind of network via Connman (`classify.rs` pure, `connman.rs` client) |
 | `rust/netvfs-bridge/src/sys/` | libc calls: socket, peer creds, pidfd, fds, inotify, `flock` |
-| `rust/netvfs-backend/` | `libnetvfs-rs.so`: `ffi/` table, `runtime.rs` tokio runtime and cancel cut, `erased.rs`, `providers.rs`, `dns.rs` mDNS decoder (pure, fuzzed: `dns_message`), `mem/` (feature `testing`) |
+| `rust/netvfs-backend/` | `libnetvfs-rs.so`: `ffi/` table, `runtime.rs` tokio runtime and cancel cut, `erased.rs`, `providers.rs`, `mem/` (feature `testing`) |
 | `rust/netvfs-sftp/` | `policy.rs` algorithms, `session.rs`, `auth.rs`, `keys.rs`, `wire.rs`/`proto.rs`/`client.rs` SFTP v3, `remote.rs`, `io.rs`, `backend.rs`; `authorized_keys.rs` duplicate check for C++ key install (pure, fuzzed: `authorized_keys`) |
 | `rust/netvfs-smb/` | `transport`, `msg/` codecs, `negotiate`, `auth` (sspi), `crypto`, `conn`, `session`, `fs`, `files`, `rpc` (srvsvc), `names`, `status`, `profile`, `backend` |
 | `rust/netvfs-tls/` | TLS client for TLS-based backends: rustls with ring, TLS 1.3 only, system CAs, SPKI pins (`tls-spki-sha256`) |
@@ -41,6 +41,7 @@ Why each is here; new one → line here.
 - `zbus` 6 (`tokio`, `p2p`; bridge also `bus-impl`, protocol crate also `proxy`, its `fake` also `service`), `tokio`, `futures-lite` (in zbus's tree): bridge and protocol crate. zbus 6 has no tokio socket: bridge's own halves (`server/stream`, `sys/socket`), bytes and descriptors in one `recvmsg`/`sendmsg`.
 - `serde`: protocol crate. `serde_json`, `sha2`: test-only features (`fake`, `testing`).
 - `zeroize`: secrets.
+- `socket2` (in tokio's tree): shares UDP port 5353 with other mDNS programs, which std and tokio cannot ask for.
 - `russh` exactly 0.66.1 (default features off; `ring`, `kex-mlkem`, `key-ecdsa`, `key-rsa`, `key-encryption`, `cipher-aes-gcm`: what `policy.rs` offers and key files need): SSH transport; netvfs links no OpenSSL. Pins RustCrypto pre-releases shared with `sspi`: bump both as one unit. `data-encoding`, `pkcs8` (in russh's tree): key files; encrypted PKCS#8 PEM decoded here, parameters checked, same DER to russh's `decode_pkcs8`.
 - `sspi` 0.24 (default features off): NTLMv2 in SPNEGO, incl. RC4 of NTLM key exchange. No Kerberos. `secrecy` (in its tree): its session key type.
 - `rustls` 0.23 (default features off, `ring`, `std`; TLS 1.2 code not built), `tokio-rustls`, `rustls-webpki` (certificate checks, SPKI): TLS for WebDAV and FTPS. `rustls-native-certs`: system CA store (`/etc/pki`, `SSL_CERT_FILE`). No OpenSSL. `der` 0.8 (in russh's tree): SPKI of a certificate webpki refuses (X.509 v1, unknown critical extension), for its pin; name and expiry of an untrusted certificate, for trust prompt.
