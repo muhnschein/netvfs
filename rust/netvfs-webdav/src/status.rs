@@ -37,6 +37,12 @@ pub fn unresolved(e: &Status) -> bool {
         && (e.detail.starts_with("HTTP 400 ") || e.detail.starts_with("HTTP 500 "))
 }
 
+/// Whether `e` is a 500 answer to a folder copy: oCIS may have left half of it behind.
+#[must_use]
+pub fn stopped_halfway(e: &Status) -> bool {
+    e.name == ErrorName::ProtocolError && e.detail.starts_with("HTTP 500 ")
+}
+
 /// Whether `e` is a 301 answer: what Apache (`mod_dir`) gives for a folder asked for without a trailing `/`.
 #[must_use]
 pub fn moved(e: &Status) -> bool {

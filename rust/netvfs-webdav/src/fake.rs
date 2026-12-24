@@ -74,6 +74,7 @@ pub struct State {
     pub done_all_the_same: bool,
     pub assembles_after: Option<usize>,
     pub lost: bool,
+    pub modified: BTreeMap<Vec<u8>, u64>,
     pub late: Option<(Vec<u8>, HeaderMap)>,
 }
 
@@ -234,7 +235,11 @@ fn props(s: &State, path: &[u8], node: &Node, quota: Option<(&str, &str)>) -> St
             p.push_str(&format!("<d:getetag>\"{}.{sum}\"</d:getetag>", data.len()));
         }
     }
-    p.push_str(&format!("<d:getlastmodified>{MTIME}</d:getlastmodified>"));
+    let modified = s.modified.get(path).map_or_else(
+        || MTIME.to_owned(),
+        |secs| httpdate::fmt_http_date(std::time::UNIX_EPOCH + Duration::from_secs(*secs)),
+    );
+    p.push_str(&format!("<d:getlastmodified>{modified}</d:getlastmodified>"));
     if let Some((available, used)) = quota {
         p.push_str(&format!(
             "<d:quota-available-bytes>{available}</d:quota-available-bytes><d:quota-used-bytes>{used}</d:quota-used-bytes>"
@@ -505,6 +510,9 @@ fn assemble(s: &mut State, staging: &[u8], target: Vec<u8>, headers: &HeaderMap)
         return answer(StatusCode::PRECONDITION_FAILED, "");
     }
     s.tree.retain(|p, _| p != staging && !p.starts_with(&prefix));
+    if let Some(secs) = headers.get("x-oc-mtime").and_then(|v| v.to_str().ok()?.parse().ok()) {
+        s.modified.insert(target.clone(), secs);
+    }
     s.tree.insert(target, Node::File(data));
     answer(if existed { StatusCode::NO_CONTENT } else { StatusCode::CREATED }, "")
 }

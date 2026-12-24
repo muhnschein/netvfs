@@ -192,12 +192,17 @@ pub async fn download(
     .inspect_err(|_e| http.close())
 }
 
-const X_OC_MTIME: HeaderName = HeaderName::from_static("x-oc-mtime");
+pub(crate) const X_OC_MTIME: HeaderName = HeaderName::from_static("x-oc-mtime");
 const OC_MTIME_FLOOR_SECONDS: i64 = 24 * 60 * 60;
 
-fn oc_mtime(ms: i64) -> Option<HeaderValue> {
+fn oc_mtime(ms: i64) -> Option<i64> {
     let seconds = ms.div_euclid(1000);
-    (seconds > OC_MTIME_FLOOR_SECONDS).then(|| HeaderValue::from(seconds))
+    (seconds > OC_MTIME_FLOOR_SECONDS).then_some(seconds)
+}
+
+fn now_ms() -> i64 {
+    let now = SystemTime::now().duration_since(SystemTime::UNIX_EPOCH).unwrap_or_default();
+    i64::try_from(now.as_millis()).unwrap_or(i64::MAX)
 }
 
 fn staging(uploads: &[u8]) -> Vec<u8> {
@@ -315,14 +320,17 @@ pub async fn upload(
     let decoded = dav.base.resolve(path, false)?;
     let size = options.expected_size.or_else(|| source.size());
     let mut source = ExactSource::new(source, options);
-    let mtime = options.mtime_ms.and_then(oc_mtime).filter(|_| dav.owncloud).map(|m| (X_OC_MTIME, m));
+    let mtime = options.mtime_ms.and_then(oc_mtime).filter(|_| dav.owncloud);
     let before = if dav.uploads.is_some() && !create { dav.replaceable(path).await? } else { None };
     let done = match &dav.uploads {
         Some(uploads) if size.is_none_or(|s| s > PIECE) || before.is_some() => {
             let staging = staging(uploads);
             dav.make_staging(&staging).await?;
             match put_pieces(dav, &staging, size, &mut source, progress).await {
-                Ok(sent) => dav.assemble(&staging, &decoded, !create, before.as_ref(), sent, mtime).await,
+                Ok(sent) => {
+                    let modified = mtime.or_else(|| oc_mtime(now_ms()));
+                    dav.assemble(&staging, &decoded, !create, before.as_ref(), sent, modified).await
+                }
                 Err(e) => return Err(dav.drop_staging(&staging, e).await),
             }
         }
@@ -331,8 +339,8 @@ pub async fn upload(
             if create {
                 req = req.header(IF_NONE_MATCH, HeaderValue::from_static("*"));
             }
-            if let Some((name, value)) = mtime {
-                req = req.header(name, value);
+            if let Some(seconds) = mtime {
+                req = req.header(X_OC_MTIME, HeaderValue::from(seconds));
             }
             put(dav, req, size, |buf| source.read(buf), progress).await.map(drop)
         }
@@ -594,12 +602,12 @@ mod tests {
 
     #[test]
     fn oc_mtimes_are_whole_seconds_after_the_first_day() {
-        assert_eq!(oc_mtime(1_700_000_000_999).unwrap(), "1700000000");
-        assert_eq!(oc_mtime(86_401_000).unwrap(), "86401");
+        assert_eq!(oc_mtime(1_700_000_000_999), Some(1_700_000_000));
+        assert_eq!(oc_mtime(86_401_000), Some(86_401));
         assert_eq!(oc_mtime(86_400_999), None);
         assert_eq!(oc_mtime(0), None);
         assert_eq!(oc_mtime(-1), None);
-        assert_eq!(oc_mtime(i64::MAX).unwrap(), (i64::MAX / 1000).to_string().as_str());
+        assert_eq!(oc_mtime(i64::MAX), Some(i64::MAX / 1000));
     }
 
     #[test]

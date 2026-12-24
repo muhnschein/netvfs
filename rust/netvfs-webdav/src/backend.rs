@@ -5,9 +5,11 @@
 //! out before the identity check: `connect` only shakes hands, `authenticate` sends the first request.
 
 use crate::http::{ALPN, Body, BodyReader, Http, Req, STALE_AFTER, Target};
-use crate::io::{self, WebdavRead};
+use crate::io::{self, WebdavRead, X_OC_MTIME};
 use crate::paths::{Base, below, child_name, encode, last_name, same};
-use crate::status::{self, Op, error, member_failed, moved, proxy_gave_up, refuses_destination, unresolved};
+use crate::status::{
+    self, Op, error, member_failed, moved, proxy_gave_up, refuses_destination, stopped_halfway, unresolved,
+};
 use crate::xml::{self, PROPFIND_ENTRY, PROPFIND_QUOTA, Props, Response};
 use bytes::Bytes;
 use http::header::{CONTENT_TYPE, HeaderName};
@@ -592,7 +594,7 @@ impl Dav {
                 Err(e) if !folder => return Err(self.explain(to, e).await),
                 Err(e) => e,
             };
-            if method.as_str() != "COPY" || !unresolved(&e) {
+            if method.as_str() != "COPY" || !stopped_halfway(&e) {
                 return Err(self.taken(to, e).await);
             }
             self.discard(&dst).await?;
@@ -659,7 +661,7 @@ impl Dav {
         replace: bool,
         before: Option<&Entry>,
         bytes: u64,
-        mtime: Option<(HeaderName, HeaderValue)>,
+        modified: Option<i64>,
     ) -> Result<(), Status> {
         let method = Method::from_bytes(b"MOVE").map_err(|e| Status::internal(e.to_string()))?;
         let mut req = Req::new(method, [staging, ASSEMBLED].concat())
@@ -667,13 +669,15 @@ impl Dav {
             .header(OVERWRITE, overwrite(replace))
             .header(OC_TOTAL_LENGTH, HeaderValue::from(bytes))
             .patience(storing(Some(bytes)));
-        if let Some((name, value)) = mtime {
-            req = req.header(name, value);
+        if let Some(seconds) = modified {
+            req = req.header(X_OC_MTIME, HeaderValue::from(seconds));
         }
         let moved = simple(&mut *self.http.lock().await, req, Op::Other).await;
         match moved {
             Ok(_) => Ok(()),
-            Err(e) if proxy_gave_up(&e) => self.assembled_later(staging, dst, before, bytes, e).await,
+            Err(e) if proxy_gave_up(&e) => {
+                self.assembled_later(staging, dst, before, (bytes, modified), e).await
+            }
             Err(e) => Err(self.drop_staging(staging, e).await),
         }
     }
@@ -683,7 +687,7 @@ impl Dav {
         staging: &[u8],
         dst: &[u8],
         before: Option<&Entry>,
-        bytes: u64,
+        (bytes, modified): (u64, Option<i64>),
         e: Status,
     ) -> Result<(), Status> {
         let since = Instant::now();
@@ -699,7 +703,10 @@ impl Dav {
                     let new = |p: Props| {
                         let told_apart =
                             |old: &Entry| !old.etag.is_empty() && !p.etag.is_empty() && old.etag != p.etag;
-                        p.length == Some(bytes) && before.is_none_or(told_apart)
+                        let ours = |ms: i64| Some(ms.div_euclid(1000)) == modified;
+                        p.length == Some(bytes)
+                            && p.modified_ms.is_some_and(ours)
+                            && before.is_none_or(told_apart)
                     };
                     return if there.is_some_and(new) { Ok(()) } else { Err(e) };
                 }

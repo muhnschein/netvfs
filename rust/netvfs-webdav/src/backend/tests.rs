@@ -1293,11 +1293,29 @@ async fn a_copy_is_repeated_only_while_its_target_is_as_before() {
             }
         }
     }
-    let (fake, mut w) = behind_a_proxy(502).await;
-    fake.with(|s| s.done_all_the_same = true);
-    let e = w.copy(b"d", b"e", true, RenameMode::NoReplace, &c).await.unwrap_err();
-    assert_eq!((e.detail.as_str(), destinations(&fake).len()), ("HTTP 502 Bad Gateway", 1));
-    assert_eq!(fake.get("/e"), Some(Node::Dir));
+    for (code, name) in [(502, ErrorName::ProtocolError), (400, ErrorName::AlreadyExists)] {
+        let (fake, mut w) = behind_a_proxy(code).await;
+        fake.with(|s| s.done_all_the_same = true);
+        let e = w.copy(b"d", b"e", true, RenameMode::NoReplace, &c).await.unwrap_err();
+        assert_eq!((e.name, destinations(&fake).len()), (name, 1), "{code}");
+        assert_eq!(fake.get("/e"), Some(Node::Dir), "{code}");
+        assert!(!fake.methods().contains(&"DELETE".to_owned()), "{code}");
+    }
+}
+
+#[tokio::test]
+async fn a_folder_copy_refused_as_malformed_removes_nothing_and_is_not_sent_again() {
+    let fake = server(Cert::Trusted).await;
+    fake.put("/d", Node::Dir);
+    let mut w = signed_in(&fake, "/").await;
+    let c = CancelToken::new();
+    for _ in 0..2 {
+        canned_copy(&fake, StatusCode::BAD_REQUEST);
+    }
+    let e = w.copy(b"/d", b"/e", true, RenameMode::NoReplace, &c).await.unwrap_err();
+    assert_eq!(e.detail, "HTTP 400 Bad Request");
+    assert_eq!(destinations(&fake).len(), 2, "one per address");
+    assert!(!fake.methods().contains(&"DELETE".to_owned()));
 }
 
 #[tokio::test]
@@ -2128,6 +2146,11 @@ async fn an_upload_is_done_when_nextcloud_puts_it_together_after_its_proxy_gave_
     assert_eq!((fake.get(&target), staged(&fake)), (Some(file(b"newer")), 0));
     let looked = ["PROPFIND", "PROPFIND", "PROPFIND", "PROPFIND"];
     assert_eq!(fake.methods(), [&["PROPFIND", "MKCOL", "PUT", "MOVE"][..], &looked].concat());
+
+    let new = WriteOptions { disposition: Disposition::CreateNew, ..REPLACE };
+    fake.with(|s| s.assembles_after = Some(2));
+    w.upload(b"g", &new, &mut Data(b"newer".to_vec(), 0, false), &mut Moves::default(), &c).await.unwrap();
+    assert_eq!(fake.get(&format!("{CLOUD}/g")), Some(file(b"newer")));
 }
 
 #[tokio::test]
@@ -2135,7 +2158,9 @@ async fn an_upload_its_proxy_gave_up_on_fails_without_the_whole_file_in_place() 
     let (propfind, relocate) =
         (Method::from_bytes(b"PROPFIND").unwrap(), Method::from_bytes(b"MOVE").unwrap());
     let (gone, bad) = (StatusCode::NOT_FOUND, StatusCode::BAD_GATEWAY);
-    for (there, second, looks) in [(None, gone, 2), (Some("other one"), gone, 2), (Some("newer"), bad, 1)] {
+    for (there, second, looks) in
+        [(None, gone, 2), (Some("other one"), gone, 2), (Some("older"), gone, 2), (Some("newer"), bad, 1)]
+    {
         let fake = nextcloud().await;
         let mut w = signed_in(&fake, CLOUD).await;
         if let Some(there) = there {
@@ -2180,36 +2205,55 @@ async fn an_old_file_of_the_same_size_does_not_pass_for_the_new_one_after_a_prox
 }
 
 #[tokio::test]
-async fn only_two_different_etags_tell_a_new_file_from_an_old_one_of_its_size() {
+async fn an_upload_a_proxy_gave_up_on_counts_only_with_its_own_date_and_a_new_etag() {
+    const OURS: &str = "Tue, 14 Nov 2023 22:13:20 GMT";
+    const LATER: &str = "Tue, 14 Nov 2023 22:13:21 GMT";
     let c = CancelToken::new();
-    for (before, after, done) in
-        [("a", "b", true), ("a", "a", false), ("", "", false), ("a", "", false), ("", "b", false)]
-    {
+    let dated = WriteOptions { mtime_ms: Some(1_700_000_000_500), ..REPLACE };
+    for (before, after, date, done) in [
+        (Some("a"), "b", OURS, true),
+        (Some("a"), "b", LATER, false),
+        (Some("a"), "b", "", false),
+        (Some("a"), "a", OURS, false),
+        (Some("a"), "", OURS, false),
+        (Some(""), "b", OURS, false),
+        (Some(""), "", OURS, false),
+        (None, "b", OURS, true),
+        (None, "", OURS, true),
+        (None, "b", LATER, false),
+        (None, "b", "", false),
+    ] {
         let fake = nextcloud().await;
         let mut w = signed_in(&fake, CLOUD).await;
-        let look = |etag: &str| {
-            let etag = if etag.is_empty() { String::new() } else { format!("<d:getetag>{etag}</d:getetag>") };
-            let props = format!("<d:resourcetype/><d:getcontentlength>5</d:getcontentlength>{etag}");
+        let look = |etag: &str, date: &str| {
+            let filled = |name: &str, text: &str| {
+                if text.is_empty() { String::new() } else { format!("<d:{name}>{text}</d:{name}>") }
+            };
+            let props = [filled("getetag", etag), filled("getlastmodified", date)].concat();
             Bytes::from(format!(
-                "<d:multistatus xmlns:d=\"DAV:\"><d:response><d:href>{CLOUD}/f</d:href><d:propstat><d:prop>{props}\
-                 </d:prop><d:status>HTTP/1.1 200 OK</d:status></d:propstat></d:response></d:multistatus>"
+                "<d:multistatus xmlns:d=\"DAV:\"><d:response><d:href>{CLOUD}/f</d:href><d:propstat><d:prop>\
+                 <d:resourcetype/><d:getcontentlength>5</d:getcontentlength>{props}</d:prop>\
+                 <d:status>HTTP/1.1 200 OK</d:status></d:propstat></d:response></d:multistatus>"
             ))
         };
+        let first = before.map_or((StatusCode::NOT_FOUND, Bytes::new()), |etag| {
+            (StatusCode::MULTI_STATUS, look(etag, OURS))
+        });
         fake.with(|s| {
-            for (method, code, body) in [
-                ("PROPFIND", StatusCode::MULTI_STATUS, look(before)),
-                ("MOVE", StatusCode::GATEWAY_TIMEOUT, Bytes::new()),
-                ("PROPFIND", StatusCode::NOT_FOUND, Bytes::new()),
-                ("PROPFIND", StatusCode::MULTI_STATUS, look(after)),
+            for (method, (code, body)) in [
+                ("PROPFIND", first),
+                ("MOVE", (StatusCode::GATEWAY_TIMEOUT, Bytes::new())),
+                ("PROPFIND", (StatusCode::NOT_FOUND, Bytes::new())),
+                ("PROPFIND", (StatusCode::MULTI_STATUS, look(after, date))),
             ] {
                 let method = Method::from_bytes(method.as_bytes()).unwrap();
                 s.canned.push((method, code, Vec::new(), body));
             }
         });
-        let mut data = Data(b"newer".to_vec(), 0, true);
-        let uploaded = w.upload(b"f", &REPLACE, &mut data, &mut Moves::default(), &c).await;
-        assert_eq!(uploaded.is_ok(), done, "{before:?} {after:?}: {uploaded:?}");
-        assert_eq!(fake.methods().len(), 6, "{before:?} {after:?}");
+        let mut data = Data(b"newer".to_vec(), 0, false);
+        let uploaded = w.upload(b"f", &dated, &mut data, &mut Moves::default(), &c).await;
+        assert_eq!(uploaded.is_ok(), done, "{before:?} {after:?} {date:?}: {uploaded:?}");
+        assert_eq!(fake.methods().len(), 6, "{before:?} {after:?} {date:?}");
     }
 }
 
