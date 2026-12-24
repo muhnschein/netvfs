@@ -115,7 +115,8 @@ async fn stat_is_one_compound_round_trip() {
 
 #[test]
 fn entries_of_attributes() {
-    let info = |a| Info { times: Times::default(), size: 7, attributes: a, reparse_tag: None, either: false };
+    let info =
+        |a| Info { times: Times::default(), size: 7, attributes: a, reparse_tag: None, unsettled: false };
     let e = info(attributes::DIRECTORY | attributes::HIDDEN | attributes::SYSTEM).entry(b"d".to_vec());
     assert_eq!((e.kind, e.size), (EntryType::Directory, None));
     assert_eq!(e.flags, EntryFlags::HIDDEN.union(EntryFlags::SYSTEM));
@@ -125,7 +126,7 @@ fn entries_of_attributes() {
     let e = info(attributes::NORMAL).entry(vec![0xED, 0xA0, 0x80]);
     assert_eq!((e.kind, e.flags), (EntryType::File, EntryFlags::NAME_NOT_UTF8));
     let big =
-        Info { times: Times::default(), size: u64::MAX, attributes: 0, reparse_tag: None, either: false }
+        Info { times: Times::default(), size: u64::MAX, attributes: 0, reparse_tag: None, unsettled: false }
             .entry(vec![]);
     assert_eq!(big.size, Some(i64::MAX.unsigned_abs()));
     let d = DirEntry {
@@ -142,7 +143,7 @@ fn entries_of_attributes() {
 #[test]
 fn a_folder_shown_as_a_link_twice_is_still_a_link() {
     let folder =
-        Info { times: Times::default(), size: 0, attributes: 0x10, reparse_tag: None, either: false };
+        Info { times: Times::default(), size: 0, attributes: 0x10, reparse_tag: None, unsettled: false };
     assert!(folder.is_dir() && !folder.is_link());
     let link = folder.linked_folder();
     assert!(link.is_link());
@@ -177,8 +178,9 @@ fn entries_of_reparse_tags() {
         (EntryType::Directory, EntryType::Unknown)
     );
     assert_eq!(listed(attributes::NORMAL, 0x8000_0013), (EntryType::File, EntryType::Unknown));
-    let stat = Info { times: Times::default(), size: 7, attributes: dir, reparse_tag: None, either: false }
-        .entry(vec![]);
+    let stat =
+        Info { times: Times::default(), size: 7, attributes: dir, reparse_tag: None, unsettled: false }
+            .entry(vec![]);
     assert_eq!((stat.kind, stat.target_kind), (EntryType::Symlink, EntryType::Unknown));
 }
 

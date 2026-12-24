@@ -27,7 +27,7 @@ pub const DEFAULT_REQUEST_TIMEOUT: Duration = Duration::from_mins(1);
 pub const CHUNK: usize = 256 * 1024;
 const MAX_LINK_TARGETS: usize = 128;
 const LINK_MODE: u32 = 0o777;
-const LISTED_FOR: Duration = Duration::from_mins(1);
+const LISTED_FOR: Duration = Duration::from_secs(5);
 const MAX_LINK_TEXT: u64 = 4096;
 
 /// What `connect` takes from the parameters.
@@ -213,7 +213,7 @@ impl Ftp {
 
     /// The entry at `path`, never what a link there points to: a folder is looked up in its parent's listing, as
     /// some servers describe the target of a link in `MLST` (`ProFTPD` without `ShowSymlinks`, `SFTPGo`). A listing
-    /// less than a minute old will do while `MLST` gives the facts it gave. A folder the parent does not list may be
+    /// less than five seconds old will do while `MLST` gives the facts it gave. A folder the parent does not list may be
     /// a link: `TARGET_UNKNOWN`.
     ///
     /// # Errors

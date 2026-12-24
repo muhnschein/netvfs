@@ -23,7 +23,7 @@ pub const DOTS_BUFFER: usize = 256;
 /// Folders looked into at once.
 pub const LOOKS: usize = 64;
 /// How long the names and ids of a folder's folders are trusted.
-pub const DISTINCT_FOR: Duration = Duration::from_mins(1);
+pub const DISTINCT_FOR: Duration = Duration::from_secs(5);
 const MAX_DISTINCT: usize = 256;
 const MAX_NAMES: usize = 65_536;
 
@@ -92,6 +92,8 @@ pub enum Shown {
     Link,
     /// One of several names of one folder; the server does not tell which of them is the folder.
     Either,
+    /// A folder that may be a link: the folder that holds it cannot be listed.
+    Unsettled,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -249,7 +251,8 @@ pub async fn shown(
     }
     let dir = parent(path);
     let seen = look_into(conn, target, &[dir.to_vec(), path.to_vec()], cancel).await?;
-    let [Some(above), Some(here)] = *seen else { return Ok(Shown::Folder) };
+    let [above, Some(here)] = *seen else { return Ok(Shown::Folder) };
+    let Some(above) = above else { return Ok(Shown::Unsettled) };
     if leads_elsewhere(Some(here), above.own) {
         return Ok(Shown::Link);
     }
@@ -263,7 +266,7 @@ pub async fn shown(
     };
     match fs::each_page(conn, target, dir, &mut keep, cancel).await {
         Ok(()) => {}
-        Err(Error::Status(_)) => return Ok(Shown::Folder),
+        Err(Error::Status(_)) => return Ok(Shown::Unsettled),
         Err(e) => return Err(e),
     }
     links.note(dir, &folders);
