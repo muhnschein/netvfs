@@ -5,8 +5,11 @@ use super::fd::FdInfo;
 use super::fdio::FdDevice;
 use super::progress::JobProgress;
 use super::{Extra, JobOutcome, count};
+use crate::Status;
 use crate::ffi::{Conn, UploadOptions};
 use crate::server::args::{Disposition, TransferOpts};
+use netvfs_bridge_proto::ErrorName;
+use std::io;
 use std::os::fd::{AsFd as _, OwnedFd};
 use std::sync::atomic::AtomicBool;
 
@@ -58,6 +61,17 @@ pub fn transfer_extra(bytes: i64) -> Extra {
     extra
 }
 
+fn local_failure(status: Status, write_error: Option<i32>) -> Status {
+    match write_error {
+        None | Some(libc::ENOSPC | libc::EDQUOT) => status,
+        Some(libc::EFBIG) => {
+            Status::new(ErrorName::Unsupported, "The file is too large for the storage it goes to")
+        }
+        Some(code) => Status::internal("Cannot write the local file")
+            .with_detail(io::Error::from_raw_os_error(code).to_string()),
+    }
+}
+
 /// Runs the transfer.
 pub fn transfer<F: FnMut(i64, i64)>(
     conn: &mut Conn,
@@ -75,6 +89,9 @@ pub fn transfer<F: FnMut(i64, i64)>(
     } else {
         conn.download(&t.path, (t.opts.offset, t.opts.size), &mut device, shape, Some(&mut progress))
     };
+    let result = result.map_err(|status| {
+        if status.name == ErrorName::NoSpace { local_failure(status, device.write_error()) } else { status }
+    });
     JobOutcome { result, extra: transfer_extra(device.transferred()) }
 }
 
@@ -83,7 +100,7 @@ mod tests {
     use super::*;
 
     fn job(upload: bool, info: FdInfo, offset: i64, size: i64) -> Transfer {
-        let (r, _w) = std::io::pipe().unwrap();
+        let (r, _w) = io::pipe().unwrap();
         Transfer {
             fd: OwnedFd::from(r),
             info,
@@ -95,6 +112,18 @@ mod tests {
 
     const FILE: FdInfo = FdInfo { fifo: false, size: 100 };
     const FIFO: FdInfo = FdInfo { fifo: true, size: -1 };
+
+    #[test]
+    fn a_failed_local_write_says_why() {
+        let no_space = || Status::new(ErrorName::NoSpace, "Cannot write the local file");
+        for code in [None, Some(libc::ENOSPC), Some(libc::EDQUOT)] {
+            assert_eq!(local_failure(no_space(), code), no_space());
+        }
+        assert_eq!(local_failure(no_space(), Some(libc::EFBIG)).name, ErrorName::Unsupported);
+        let gone = local_failure(no_space(), Some(libc::EIO));
+        assert_eq!(gone.name, ErrorName::Internal);
+        assert!(gone.detail.contains("Input/output error"), "{}", gone.detail);
+    }
 
     #[test]
     fn lengths_of_uploads_and_downloads() {
