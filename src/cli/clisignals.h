@@ -24,6 +24,7 @@ public:
     SignalCancel &operator=(const SignalCancel &) = delete;
 
     void waitIfCanceled();
+    qint64 readUnlessCanceled(int fd, char *data, qint64 maxSize) const;
 
 private:
     static constexpr std::array Signals { SIGINT, SIGTERM, SIGHUP };
@@ -38,6 +39,7 @@ private:
     bool m_canceled = false;
     bool m_finished = false;
     int m_signal = 0;
+    int m_canceledFd = -1;
     std::thread m_watcher;
 };
 

@@ -1,7 +1,6 @@
 // SPDX-License-Identifier: LGPL-2.1-or-later
 #include "ops.h"
 #include "boundedpipe.h"
-#include "logging.h"
 #include "paths.h"
 #include "transfer.h"
 
@@ -605,26 +604,23 @@ qint32 fileMode(const Entry &entry, bool copyModes)
     return copyModes && entry.mode >= 0 ? entry.mode & PermissionBits : -1;
 }
 
-void restrictFolder(Backend *backend, const QString &path, qint32 mode)
+Result restrictFolder(Backend *backend, const QString &path, qint32 mode)
 {
     Entry made;
-    if (!backend->stat(path, &made).ok() || made.mode < 0)
-        return;
+    if (const Result r = backend->stat(path, &made); !r.ok() || made.mode < 0)
+        return r;
     AttributeChanges changes;
     changes.mode = made.mode & (mode | OwnerBits | ~PermissionBits);
-    if (changes.mode == made.mode)
-        return;
-    if (const Result r = backend->setAttributes(path, changes); !r.ok())
-        qCDebug(lcNetVfsCore) << "Cannot set the permissions of a copied folder:" << r.toString();
+    return changes.mode == made.mode ? Result::success() : backend->setAttributes(path, changes);
 }
 
-Result makeFolder(Backend *backend, const QString &path, bool exclusive, qint32 mode)
+Result makeFolder(Backend *backend, const QString &path, bool exclusive, qint32 mode, Result *restricted)
 {
     if (mode < 0)
         return backend->makeDir(path, exclusive);
     const Result r = backend->makeDir(path, true);
     if (r.ok())
-        restrictFolder(backend, path, mode);
+        *restricted = restrictFolder(backend, path, mode);
     return !exclusive && r.error() == Error::AlreadyExists ? backend->makeDir(path, false) : r;
 }
 
@@ -650,7 +646,7 @@ public:
         }
         const QString target = Paths::join(m_destinationRoot, path.mid(m_sourcePrefix.size()));
         if (entry.type == EntryType::Directory)
-            m_result = makeFolder(m_destination, target, false, fileMode(entry, m_modes));
+            m_result = copyFolder(path, target, false, entry.mode);
         else if (entry.type == EntryType::File || entry.type == EntryType::Symlink)
             m_result = copyLeaf(path, target, entry.type == EntryType::Symlink);
         else
@@ -665,6 +661,20 @@ public:
     }
 
     bool listFailed(const QString &path, const Result &result) override { return passOver(path, result); }
+
+    Result copyFolder(const QString &path, const QString &target, bool exclusive, qint32 mode)
+    {
+        Result restricted;
+        const Result made = makeFolder(m_destination, target, exclusive, m_modes ? mode : -1, &restricted);
+        if (!made.ok() || restricted.ok())
+            return made;
+        if (endsTheCopy(restricted))
+            return restricted;
+        const Result open(restricted.error(),
+                          QStringLiteral("The copy may be open to more users than the original: %1")
+                              .arg(restricted.message()));
+        return passOver(path, open) ? made : open;
+    }
 
     const Result &result() const { return m_result; }
     const Result &firstFailure() const { return m_firstFailure; }
@@ -781,8 +791,8 @@ bool holds(const QString &folder, const QString &path)
 
 Result failedResult(const CopyTreeVisitor &visitor)
 {
-    QString message = visitor.failed() == 1 ? QStringLiteral("1 item could not be copied")
-                                            : QStringLiteral("%1 items could not be copied").arg(visitor.failed());
+    QString message = visitor.failed() == 1 ? QStringLiteral("1 item could not be fully copied")
+                                            : QStringLiteral("%1 items could not be fully copied").arg(visitor.failed());
     if (visitor.skipped() > 0)
         message += QStringLiteral("; ") + skippedResult(visitor.skipped()).message();
     return Result(visitor.firstFailure().error(), message);
@@ -796,11 +806,10 @@ Result copyTree(Backend *source, const QString &sourcePath, qint32 mode, Backend
     if (options.samePlace
         && holds(resolvedPath(source, sourcePath), resolvedPath(destination, destinationPath)))
         return Result(Error::InvalidName, QStringLiteral("A folder cannot be copied into itself"));
-    Result r = makeFolder(destination, destinationPath, options.mode == RenameMode::NoReplace,
-                          copiesModes(source, destination, options) ? mode : -1);
+    CopyTreeVisitor visitor(source, sourcePath, destination, destinationPath, options, progress);
+    Result r = visitor.copyFolder(sourcePath, destinationPath, options.mode == RenameMode::NoReplace, mode);
     if (!r.ok())
         return r;
-    CopyTreeVisitor visitor(source, sourcePath, destination, destinationPath, options, progress);
     r = walk(source, sourcePath, &visitor);
     if (!visitor.result().ok())
         return visitor.result();
