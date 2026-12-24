@@ -506,17 +506,105 @@ async fn only_a_folder_that_is_not_the_root_is_looked_up_in_its_parent() {
 }
 
 #[tokio::test]
-async fn a_folder_its_parent_does_not_list_stays_a_folder() {
+async fn a_folder_its_parent_does_not_list_may_be_a_link() {
     let fake = Fake::start(Cert::Trusted).await;
     fake.put("/d", Node::Dir);
     let mut f = signed_in(&fake).await;
     let c = CancelToken::new();
+    let unknown = (EntryType::Directory, EntryFlags::TARGET_UNKNOWN);
     fake.with(|s| s.listing = Some(b"type=file;size=1; other\r\n".to_vec()));
-    assert_eq!(f.stat(b"/d", false, &c).await.unwrap().kind, EntryType::Directory);
+    let e = f.stat(b"/d", false, &c).await.unwrap();
+    assert_eq!((e.kind, e.flags), unknown, "missing");
+    fake.with(|s| {
+        s.listing = None;
+        s.list_end = Some("226 Output truncated to 1 matches");
+    });
+    let e = f.stat(b"/d", false, &c).await.unwrap();
+    assert_eq!((e.kind, e.flags), unknown, "cut short");
     fake.with(|s| s.refuse = Some(("MLSD", b"/".to_vec(), "550 No access")));
-    assert_eq!(f.stat(b"/d", false, &c).await.unwrap().kind, EntryType::Directory);
+    let e = f.stat(b"/d", false, &c).await.unwrap();
+    assert_eq!((e.kind, e.flags), unknown, "refused");
     fake.with(|s| s.refuse = Some(("MLSD", b"/".to_vec(), "425 No data connection")));
     assert_eq!(f.stat(b"/d", false, &c).await.unwrap_err().name, ErrorName::ConnectionLost);
+    fake.with(|s| (s.refuse, s.list_end) = (None, None));
+    let e = f.stat(b"/d", false, &c).await.unwrap();
+    assert_eq!((e.kind, e.flags), (EntryType::Directory, EntryFlags::NONE), "listed");
+}
+
+fn times_listed(fake: &Fake, dir: &str) -> usize {
+    let line = format!("MLSD {dir}").into_bytes();
+    fake.with(|s| s.seen.iter().filter(|l| **l == line).count())
+}
+
+#[tokio::test]
+async fn the_folders_of_a_listing_are_told_from_links_without_listing_it_again() {
+    let fake = Fake::start(Cert::Trusted).await;
+    fake.put("/wide", Node::Dir);
+    for n in 0..20 {
+        fake.put(&format!("/wide/{n}"), Node::Dir);
+        fake.put(&format!("/wide/{n}/in"), Node::Dir);
+    }
+    let mut f = signed_in(&fake).await;
+    let c = CancelToken::new();
+    let options = ListOptions::default();
+    f.list(b"/wide", options, &mut Collect::default(), &c).await.unwrap();
+    for n in 0..20 {
+        let folder = format!("/wide/{n}");
+        assert_eq!(f.stat(folder.as_bytes(), false, &c).await.unwrap().kind, EntryType::Directory);
+        f.list(folder.as_bytes(), options, &mut Collect::default(), &c).await.unwrap();
+        let inner = format!("{folder}/in");
+        assert_eq!(f.stat(inner.as_bytes(), false, &c).await.unwrap().kind, EntryType::Directory);
+        f.remove_dir(inner.as_bytes(), &c).await.unwrap();
+        f.remove_dir(folder.as_bytes(), &c).await.unwrap();
+    }
+    assert_eq!(times_listed(&fake, "/wide"), 1);
+    assert_eq!(times_listed(&fake, "/wide/7"), 2, "to walk it and to see that it is empty");
+    let State::Ready(ftp) = &f.state else { panic!("signed out") };
+    let kept: Vec<_> = ftp.listed.iter().map(|l| l.dir.as_slice()).collect();
+    assert_eq!(kept, [&b"/wide"[..], b"/wide/19"]);
+}
+
+#[tokio::test]
+async fn a_folder_that_changed_since_it_was_listed_is_looked_up_again() {
+    let fake = Fake::start(Cert::Trusted).await;
+    fake.put("/music", Node::Dir);
+    fake.put("/d", Node::Dir);
+    fake.with(|s| {
+        s.features.push("MLST type*;modify*;unique*;");
+        s.mlst_describes = Described::Targets;
+    });
+    let mut f = signed_in(&fake).await;
+    let c = CancelToken::new();
+    f.stat(b"/d", false, &c).await.unwrap();
+    f.stat(b"/d", false, &c).await.unwrap();
+    assert_eq!(times_listed(&fake, "/"), 1);
+    fake.put("/d", link(b"/music"));
+    assert_eq!(f.stat(b"/d", false, &c).await.unwrap().kind, EntryType::Symlink);
+    assert_eq!(times_listed(&fake, "/"), 2);
+
+    fake.put("/d", Node::Dir);
+    fake.with(|s| {
+        s.features.pop();
+        s.listing = Some(b"type=dir;modify=20010101000000; d\r\n".to_vec());
+    });
+    f.stat(b"/d", false, &c).await.unwrap();
+    f.stat(b"/d", false, &c).await.unwrap();
+    assert_eq!(times_listed(&fake, "/"), 4, "listed with another date");
+}
+
+#[tokio::test]
+async fn a_listing_tells_folders_from_links_for_a_minute() {
+    let fake = Fake::start(Cert::Trusted).await;
+    fake.put("/d", Node::Dir);
+    let mut f = signed_in(&fake).await;
+    let c = CancelToken::new();
+    f.stat(b"/d", false, &c).await.unwrap();
+    for (age, listed) in [(30, 1), (61, 2)] {
+        let State::Ready(ftp) = &mut f.state else { panic!("signed out") };
+        ftp.listed[0].at = Instant::now().checked_sub(Duration::from_secs(age)).unwrap();
+        f.stat(b"/d", false, &c).await.unwrap();
+        assert_eq!(times_listed(&fake, "/"), listed, "{age}");
+    }
 }
 
 #[tokio::test]

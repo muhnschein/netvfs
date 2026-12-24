@@ -432,5 +432,19 @@
     "search": "(real.type != EntryType::Directory && !mayBeLink(entry))",
     "replace": "real.type != EntryType::Directory",
     "test": "build/tests/unit/ops/tst_ops removeTreeOfFoldersThatMayBeLinksToEachOther"
+  },
+  {
+    "name": "folder that may be a link is walked for deletion",
+    "file": "src/core/ops.cpp",
+    "search": "if (linkUnsettled(real)) {",
+    "replace": "if (false) {",
+    "test": "build/tests/unit/ops/tst_ops removeTreeKeepsOutOfAFolderThatMayBeALink"
+  },
+  {
+    "name": "folder that may be a link is emptied when it is the one to delete",
+    "file": "src/core/ops.cpp",
+    "search": "if (linkUnsettled(entry))",
+    "replace": "if (false)",
+    "test": "build/tests/unit/ops/tst_ops removeTreeKeepsOutOfAFolderThatMayBeALink"
   }
 ]

@@ -267,6 +267,18 @@ fn described(s: &State, path: &[u8]) -> Option<String> {
     Some(link_facts(kind, target))
 }
 
+fn gives_unique(s: &State) -> bool {
+    s.features.iter().any(|f| f.contains("unique*"))
+}
+
+fn unique(s: &State, path: &[u8]) -> String {
+    let node = match s.tree.get(path) {
+        Some(Node::Link(target)) if s.mlst_describes == Described::Targets => target,
+        _ => path,
+    };
+    if gives_unique(s) { format!("unique={};", String::from_utf8_lossy(node)) } else { String::new() }
+}
+
 fn children(tree: &BTreeMap<Vec<u8>, Node>, dir: &[u8]) -> Vec<(Vec<u8>, Node)> {
     let prefix = if dir == b"/" { b"/".to_vec() } else { [dir, b"/"].concat() };
     tree.iter()
@@ -577,7 +589,8 @@ impl Conn {
                     || "550 No such file".to_owned(),
                     |facts| {
                         let name = String::from_utf8_lossy(path);
-                        format!("250-Listing {name}\r\n {facts} {name}\r\n250 End")
+                        let unique = unique(&s, path);
+                        format!("250-Listing {name}\r\n {unique}{facts} {name}\r\n250 End")
                     },
                 ),
                 b"MKD" => change(
@@ -634,6 +647,11 @@ impl Conn {
                     format!("{} {}\r\n", facts(&Node::Dir, true), String::from_utf8_lossy(path)).into_bytes();
                 out.extend_from_slice(b"type=pdir; ..\r\n");
                 for (name, n) in children(&s.tree, path) {
+                    if gives_unique(&s) {
+                        out.extend_from_slice(b"unique=");
+                        out.extend_from_slice(&absolute(&name, path));
+                        out.push(b';');
+                    }
                     out.extend_from_slice(facts(&n, false).as_bytes());
                     out.push(b' ');
                     out.extend_from_slice(&name);

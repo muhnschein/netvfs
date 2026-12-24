@@ -44,7 +44,7 @@ impl EntryFlags {
     pub const SYSTEM: Self = Self(0x0004);
     /// The name is not well-formed UTF-8.
     pub const NAME_NOT_UTF8: Self = Self(0x0008);
-    /// A symlink whose target type could not be determined.
+    /// A symlink whose target type could not be determined, or a folder that may be a link to one (`lstat`).
     pub const TARGET_UNKNOWN: Self = Self(0x0010);
 
     /// The bits (`nvb_entry.flags`).
