@@ -282,7 +282,8 @@ int runWithBackend(const Prepared &prepared, const Options *options, const Conne
 
 Result useKeyFile(QByteArray *secret, ConnectionParams *params)
 {
-    if (params->provider != QLatin1String("sftp") || !secret->startsWith("-----BEGIN"))
+    if (params->provider != QLatin1String("sftp") || !secret->startsWith("-----BEGIN")
+        || params->options.value(QStringLiteral("auth_mode")).toString() == QLatin1String("password"))
         return Result::success();
     SshKeyTools *tools = BackendLoader::sshKeyTools();
     if (!tools)
