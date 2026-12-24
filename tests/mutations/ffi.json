@@ -189,6 +189,13 @@
     "test": "build/tests/bridge/ffi/tst_bridgeffi"
   },
   {
+    "name": "conn_keep_alive says yes without asking",
+    "file": "src/bridge/ffi/conn.cpp",
+    "search": "    return guarded([conn]() { return backendOf(conn)->keepAlive(); });",
+    "replace": "    return guarded([]() { return Result(); });",
+    "test": "build/tests/bridge/ffi/tst_bridgeffi"
+  },
+  {
     "name": "#330 bridge FFI drops the same-place flag",
     "file": "src/bridge/ffi/ops.cpp",
     "search": "    options.samePlace = opts->same_place != 0;\n",

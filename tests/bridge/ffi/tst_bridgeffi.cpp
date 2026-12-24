@@ -422,7 +422,9 @@ void tst_BridgeFfi::connLifecycle()
     QCOMPARE(t->conn_alive(nullptr), 0);
     conn = connected();
     QCOMPARE(t->conn_alive(conn.get()), 1);
+    QVERIFY(!ErrorPtr(t->conn_keep_alive(conn.get())));
     f->restart();
+    QCOMPARE(nameOf(ErrorPtr(t->conn_keep_alive(conn.get()))), QStringLiteral("ConnectionLost"));
     QCOMPARE(t->conn_alive(conn.get()), 0);
 }
 

@@ -525,6 +525,13 @@ impl<B: Backend> PoolSet<B> {
         }
     }
 
+    /// Forgets the last failed attempt of location `id`: its account was put right.
+    pub fn forget_failure(&self, id: &str) {
+        if let Some(pool) = self.get(id) {
+            pool.tracker.clear();
+        }
+    }
+
     /// Removes the pool of location `id`.
     pub fn remove(&mut self, id: &str) -> bool {
         let Some(index) = self.index(id) else { return false };

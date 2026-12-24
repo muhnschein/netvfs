@@ -295,6 +295,7 @@ typedef struct nvb_ffi {
     int32_t (*conn_alive)(nvb_conn *conn);
     nvb_error *(*access_request)(nvb_bytes translations, nvb_bytes app_name,
                                  nvb_access_request **out);
+    nvb_error *(*conn_keep_alive)(nvb_conn *conn);
 } nvb_ffi;
 
 typedef const nvb_ffi *(*nvb_ffi_get_fn)(void);

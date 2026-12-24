@@ -5,11 +5,18 @@
 //! Each worker has a [`Phase`]; the pool's [`StateTracker`], shared with its workers, holds the outcome of the last connect attempt and raises the [`StateSignal`] when either changes.
 //! Only the pool's live connections count: one being closed (`Disconnect`, idle, evicted) is not established any more, and its failure says nothing about the server. `CopyAcross` connects outside the pools and is not counted.
 
+use crate::Status;
 use netvfs_bridge_proto::ErrorName;
 use netvfs_bridge_proto::location_state;
 use std::fmt;
 use std::sync::atomic::{AtomicBool, Ordering};
-use std::sync::{Arc, Mutex, PoisonError};
+use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
+use std::time::{Duration, Instant};
+
+/// How long a refused sign-in answers further requests, so a changed password never adds up to a lock-out.
+pub const REFUSED_SIGN_IN_HOLD: Duration = Duration::from_mins(1);
+/// How long any other failed attempt to connect does: requests already waiting, and the next ones a consumer sends on an answer.
+pub const FAILED_CONNECT_HOLD: Duration = Duration::from_secs(2);
 
 /// What `ListLocations` says of a location's connections.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
@@ -100,10 +107,16 @@ impl StateSignal {
     }
 }
 
+#[derive(Debug, Default)]
+struct LastAttempt {
+    failure: Option<ErrorName>,
+    held: Option<(Status, Instant)>,
+}
+
 /// The outcome of a pool's last attempt to connect, shared by the pool and its workers, and the signal of its changes and theirs.
 #[derive(Debug, Default)]
 pub struct StateTracker {
-    failure: Mutex<Option<ErrorName>>,
+    last: Mutex<LastAttempt>,
     signal: StateSignal,
 }
 
@@ -111,31 +124,51 @@ impl StateTracker {
     /// No attempt yet.
     #[must_use]
     pub fn new(signal: StateSignal) -> Arc<Self> {
-        Arc::new(Self { failure: Mutex::new(None), signal })
+        Arc::new(Self { last: Mutex::default(), signal })
     }
 
     /// The error of the last attempt if it failed.
     #[must_use]
     pub fn failure(&self) -> Option<ErrorName> {
-        *self.failure.lock().unwrap_or_else(PoisonError::into_inner)
+        self.lock().failure
     }
 
-    fn set_failure(&self, failure: Option<ErrorName>) {
-        let before =
-            std::mem::replace(&mut *self.failure.lock().unwrap_or_else(PoisonError::into_inner), failure);
-        if before != failure {
+    /// The failure that answers a request at `now` in place of another attempt.
+    #[must_use]
+    pub fn held(&self, now: Instant) -> Option<Status> {
+        self.lock().held.as_ref().filter(|(_, until)| now < *until).map(|(status, _)| status.clone())
+    }
+
+    fn lock(&self) -> MutexGuard<'_, LastAttempt> {
+        self.last.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+
+    fn set(&self, last: LastAttempt) {
+        let failure = last.failure;
+        let before = std::mem::replace(&mut *self.lock(), last);
+        if before.failure != failure {
             self.changed();
         }
     }
 
-    /// An attempt failed with `name`.
-    pub fn failed(&self, name: ErrorName) {
-        self.set_failure(Some(name));
+    /// An attempt failed at `now` with `status`.
+    pub fn failed(&self, status: &Status, now: Instant) {
+        let hold = match status.name {
+            ErrorName::AuthFailed => REFUSED_SIGN_IN_HOLD,
+            _ => FAILED_CONNECT_HOLD,
+        };
+        let held = now.checked_add(hold).map(|until| (status.clone(), until));
+        self.set(LastAttempt { failure: Some(status.name), held });
     }
 
-    /// An attempt succeeded, or the user disconnected.
+    /// An attempt succeeded, the user disconnected, or the account was put right.
     pub fn clear(&self) {
-        self.set_failure(None);
+        self.set(LastAttempt::default());
+    }
+
+    #[cfg(test)]
+    pub(crate) fn expire(&self) {
+        self.lock().held = None;
     }
 
     /// A connection of the pool changed its phase, or went.
@@ -198,12 +231,13 @@ mod tests {
         assert_eq!(tracker.failure(), None);
         tracker.clear();
         assert_eq!(woken.load(Ordering::Acquire), 0);
-        tracker.failed(ErrorName::AuthFailed);
+        let now = Instant::now();
+        tracker.failed(&Status::new(ErrorName::AuthFailed, ""), now);
         assert_eq!(tracker.failure(), Some(ErrorName::AuthFailed));
         assert!(signal.take());
-        tracker.failed(ErrorName::AuthFailed);
+        tracker.failed(&Status::new(ErrorName::AuthFailed, ""), now);
         assert!(!signal.take(), "the same failure again is no change");
-        tracker.failed(ErrorName::Timeout);
+        tracker.failed(&Status::new(ErrorName::Timeout, ""), now);
         assert_eq!(tracker.failure(), Some(ErrorName::Timeout));
         assert!(signal.take());
         tracker.clear();
@@ -212,5 +246,31 @@ mod tests {
         tracker.changed();
         assert!(signal.take());
         assert_eq!(woken.load(Ordering::Acquire), 4);
+    }
+
+    #[test]
+    fn a_failure_is_held_for_a_while() {
+        let tracker = StateTracker::new(StateSignal::default());
+        let now = Instant::now();
+        assert_eq!(tracker.held(now), None);
+        for (name, hold) in [
+            (ErrorName::AuthFailed, Duration::from_mins(1)),
+            (ErrorName::Timeout, Duration::from_secs(2)),
+            (ErrorName::ServerIdentityChanged, Duration::from_secs(2)),
+        ] {
+            let status = Status::new(name, "why").with_detail("detail");
+            tracker.failed(&status, now);
+            assert_eq!(tracker.held(now), Some(status.clone()), "{name:?}");
+            assert_eq!(
+                tracker.held(now + hold.saturating_sub(Duration::from_millis(1))),
+                Some(status),
+                "{name:?}"
+            );
+            assert_eq!(tracker.held(now + hold), None, "{name:?}");
+            assert_eq!(tracker.failure(), Some(name));
+        }
+        tracker.failed(&Status::new(ErrorName::AuthFailed, ""), now);
+        tracker.clear();
+        assert_eq!(tracker.held(now), None);
     }
 }

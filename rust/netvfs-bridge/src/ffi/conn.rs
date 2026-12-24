@@ -364,6 +364,17 @@ impl Conn {
         self.core.ready().is_ok_and(|conn| unsafe { (self.ffi().t.conn_alive)(conn) } != 0)
     }
 
+    /// Asks the server for a sign of life (`Backend::keepAlive`).
+    ///
+    /// # Errors
+    /// No answer, canceled, or `Internal` inside a callback.
+    pub fn keep_alive(&mut self) -> Result<(), Status> {
+        let conn = self.core.ready()?;
+        // SAFETY: owner thread, no call running.
+        let error = unsafe { (self.ffi().t.conn_keep_alive)(conn) };
+        self.ffi().check(error)
+    }
+
     /// Connects, has `hooks` judge the server's identity against `pin`, gets the credentials and authenticates, in one call: nothing is sent before the identity is accepted.
     ///
     /// # Errors

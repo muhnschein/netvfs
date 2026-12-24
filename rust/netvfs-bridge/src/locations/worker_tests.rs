@@ -2,8 +2,8 @@
 #![allow(clippy::assertions_on_result_states, clippy::arithmetic_side_effects)]
 
 use super::{
-    Arc, AtomicUsize, Attempts, ErrorName, Handles, Lane, Ordering, Phase, StateTracker, THREAD_NAME, Turn,
-    Work, Worker, drops_connection, retrying,
+    Arc, AtomicUsize, Attempts, ErrorName, Handles, Lane, Ordering, Phase, Probing, StateTracker,
+    THREAD_NAME, Turn, Work, Worker, drops_connection, retrying,
 };
 use crate::Status;
 use crate::locations::mock::{Mock, MockHandle, Seen, blocking, recv, reporting, spec, status, task};
@@ -11,7 +11,7 @@ use crate::locations::state::StateSignal;
 use crate::server::FlowBudget;
 use std::sync::atomic::AtomicBool;
 use std::sync::mpsc;
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 fn worker(mock: &Arc<Mock>) -> Worker<Mock> {
     Worker::start(
@@ -36,6 +36,17 @@ fn tracked(mock: &Arc<Mock>) -> (Worker<Mock>, Arc<StateTracker>, StateSignal) {
     )
     .unwrap();
     (w, tracker, signal)
+}
+
+fn probing(mock: &Arc<Mock>, limit: Duration) -> Worker<Mock> {
+    Worker::start_probing(
+        Arc::clone(mock),
+        spec("account:1", "h"),
+        Lane::Bulk,
+        (Arc::default(), StateSignal::default()),
+        Probing { after: Duration::ZERO, limit },
+    )
+    .unwrap()
 }
 
 fn wait_signal(signal: &StateSignal) {
@@ -162,15 +173,17 @@ fn canceled_while_queued_never_connects() {
 #[test]
 fn establish_and_create_failures_reach_the_item() {
     let mock = Mock::new();
-    let w = worker(&mock);
+    let (w, tracker, _signal) = tracked(&mock);
     let (tx, rx) = mpsc::channel();
     mock.fail_establish(status(ErrorName::AuthFailed));
     w.post(task(), reporting(&tx, Ok(())));
     assert_eq!(recv(&rx), Seen::Failed(ErrorName::AuthFailed));
     mock.wait_for("free 1", 1);
+    tracker.expire();
     mock.fail_create(status(ErrorName::Unsupported));
     w.post(task(), reporting(&tx, Ok(())));
     assert_eq!(recv(&rx), Seen::Failed(ErrorName::Unsupported));
+    tracker.expire();
     w.post(task(), reporting(&tx, Ok(())));
     assert_eq!(recv(&rx), Seen::Conn(2));
     wait_idle(&w);
@@ -453,14 +466,16 @@ fn a_failed_attempt_is_recorded_until_one_succeeds() {
     assert_eq!(recv(&rx), Seen::Failed(ErrorName::AuthFailed));
     assert_eq!((tracker.failure(), w.phase()), (Some(ErrorName::AuthFailed), Phase::Closed));
     assert!(signal.take());
+    tracker.expire();
     mock.fail_create(status(ErrorName::Unsupported));
     w.post(task(), reporting(&tx, Ok(())));
     assert_eq!(recv(&rx), Seen::Failed(ErrorName::Unsupported));
     assert_eq!((tracker.failure(), w.phase()), (Some(ErrorName::Unsupported), Phase::Closed));
+    tracker.expire();
     w.post(task(), reporting(&tx, Ok(())));
     assert_eq!(recv(&rx), Seen::Conn(2));
     assert_eq!((tracker.failure(), w.phase()), (None, Phase::Established));
-    tracker.failed(ErrorName::Timeout);
+    tracker.failed(&status(ErrorName::Timeout), Instant::now());
     w.post(task(), reporting(&tx, Err(status(ErrorName::AuthFailed))));
     assert_eq!(recv(&rx), Seen::Conn(2));
     wait_idle(&w);
@@ -471,7 +486,8 @@ fn a_failed_attempt_is_recorded_until_one_succeeds() {
 fn a_canceled_attempt_is_no_failure() {
     let mock = Mock::new();
     let (w, tracker, _signal) = tracked(&mock);
-    tracker.failed(ErrorName::NetworkUnreachable);
+    tracker.failed(&status(ErrorName::NetworkUnreachable), Instant::now());
+    tracker.expire();
     let (tx, rx) = mpsc::channel();
     mock.fail_establish(status(ErrorName::Canceled));
     w.post(task(), reporting(&tx, Ok(())));
@@ -531,6 +547,105 @@ fn a_connection_the_server_closed_is_replaced_before_the_next_item() {
             "reset 2"
         ]
     );
+}
+
+#[test]
+fn one_refused_sign_in_answers_every_waiting_item_and_the_next_ones() {
+    let mock = Mock::new();
+    let (w, tracker, _signal) = tracked(&mock);
+    let (tx, rx) = mpsc::channel();
+    mock.hold_establish(true);
+    mock.fail_establish(Status::new(ErrorName::AuthFailed, "refused"));
+    for _ in 0..20 {
+        w.post(task(), reporting(&tx, Ok(())));
+    }
+    mock.wait_for("establish 1", 1);
+    mock.hold_establish(false);
+    for _ in 0..20 {
+        assert_eq!(recv(&rx), Seen::Failed(ErrorName::AuthFailed));
+    }
+    let (message, refused) = mpsc::channel();
+    w.post(
+        task(),
+        Box::new(move |turn: Turn<'_, Mock>| {
+            message.send(turn.ready.map(|_| ()).unwrap_err().message).unwrap();
+            Ok(())
+        }),
+    );
+    assert_eq!(refused.recv_timeout(Duration::from_secs(10)).unwrap(), "refused");
+    assert_eq!(mock.count("create"), 1);
+    assert_eq!(w.phase(), Phase::Closed);
+    tracker.clear();
+    w.post(task(), reporting(&tx, Ok(())));
+    assert_eq!(recv(&rx), Seen::Conn(2));
+    w.post(task(), reporting(&tx, Err(status(ErrorName::ConnectionLost))));
+    w.post(task(), reporting(&tx, Ok(())));
+    assert_eq!(
+        [recv(&rx), recv(&rx)],
+        [Seen::Conn(2), Seen::Conn(3)],
+        "a lost connection is no failed attempt"
+    );
+}
+
+#[test]
+fn an_unused_connection_that_answers_is_kept() {
+    let mock = Mock::new();
+    let w = probing(&mock, Duration::from_mins(1));
+    let (tx, rx) = mpsc::channel();
+    w.post(task(), reporting(&tx, Ok(())));
+    w.post(task(), reporting(&tx, Ok(())));
+    assert_eq!([recv(&rx), recv(&rx)], [Seen::Conn(1), Seen::Conn(1)]);
+    wait_idle(&w);
+    assert_eq!(mock.log(), ["create 1 account:1", "establish 1 s0", "reset 1", "probe 1", "reset 1"]);
+}
+
+#[test]
+fn an_unused_connection_without_an_answer_is_replaced_before_the_next_item() {
+    let mock = Mock::new();
+    let w = probing(&mock, Duration::from_millis(50));
+    let (tx, rx) = mpsc::channel();
+    mock.silence(true);
+    w.post(task(), reporting(&tx, Ok(())));
+    w.post(task(), reporting(&tx, Ok(())));
+    assert_eq!([recv(&rx), recv(&rx)], [Seen::Conn(1), Seen::Conn(2)]);
+    wait_idle(&w);
+    assert_eq!(
+        mock.log(),
+        [
+            "create 1 account:1",
+            "establish 1 s0",
+            "reset 1",
+            "probe 1",
+            "cancel 1",
+            "free 1",
+            "create 2 account:1",
+            "establish 2 s0",
+            "reset 2"
+        ]
+    );
+    w.post_on_handle(task(), reporting(&tx, Ok(())));
+    assert_eq!(recv(&rx), Seen::Failed(ErrorName::ConnectionLost));
+    assert_eq!(mock.count("create"), 2);
+}
+
+#[test]
+fn an_item_canceled_while_its_connection_is_asked_never_connects() {
+    let mock = Mock::new();
+    let w = probing(&mock, Duration::from_mins(1));
+    let (tx, rx) = mpsc::channel();
+    w.post(task(), reporting(&tx, Ok(())));
+    assert_eq!(recv(&rx), Seen::Conn(1));
+    mock.silence(true);
+    let t = task();
+    let flag = Arc::clone(&t.cancel);
+    w.post(t, reporting(&tx, Ok(())));
+    mock.wait_for("probe 1", 1);
+    flag.store(true, Ordering::Release);
+    w.kick();
+    assert_eq!(recv(&rx), Seen::Failed(ErrorName::Canceled));
+    wait_idle(&w);
+    assert_eq!(mock.count("create"), 1);
+    assert_eq!(mock.live(), 0);
 }
 
 type Finished = mpsc::Receiver<Result<(), Status>>;

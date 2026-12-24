@@ -415,6 +415,9 @@ fn account_auth_failure_sets_attention(env: &Env) {
         matches!(seen.as_slice(), [Seen::Fetch(7), Seen::Attention(7, Attention::AuthFailed, pin)] if pin.is_empty()),
         "{seen:?}"
     );
+    assert_eq!(name_of(&connect(&mut rig, &loc)), Some(ErrorName::AuthFailed));
+    assert_eq!(rig.core.take().len(), 0, "signed in again with the refused password");
+    rig.book.disconnect(&loc);
     f.fail_op("connect", ErrorName::NetworkUnreachable);
     let failed = connect(&mut rig, &loc);
     assert_eq!(name_of(&failed), Some(ErrorName::NetworkUnreachable));

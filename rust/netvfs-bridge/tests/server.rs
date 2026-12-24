@@ -558,9 +558,11 @@ fn creates_that_never_ran_change_no_ownership(h: &Harness) {
         add_second_account(&f, &c, &mut signals).await;
         fake.fail_op("connect", ErrorName::ConnectionLost);
         assert_eq!(put(&c, &mut signals, b"/docs/a.txt", b"x", &no_opts()).await, "ConnectionLost");
+        p.disconnect(ACCOUNT_LOC).await.unwrap();
         fake.fail_op("connect", ErrorName::ConnectionLost);
         let copied = p.server_copy(ACCOUNT_LOC, b"/docs/a.txt", b"/docs/b.txt", &no_opts()).await;
         assert_eq!(error_name(&copied), name(ErrorName::ConnectionLost));
+        p.disconnect(ACCOUNT_LOC).await.unwrap();
         fake.fail_op("connect", ErrorName::ConnectionLost);
         let job = p
             .copy_across(ACCOUNT_LOC, b"/docs/a.txt", "account:2", b"/docs/c.txt", &no_opts())
@@ -1937,6 +1939,11 @@ fn connection_states(h: &Harness) {
         assert_eq!(error_name(&stat), name(ErrorName::NetworkUnreachable));
         assert_eq!(state_of(&c, ACCOUNT_LOC).await, failed(ErrorName::NetworkUnreachable));
         assert!(wait_signal(&mut signals, WAIT, is_locations_changed).await.is_some());
+        let connects = h.fake.log_count("connect");
+        let held = c.proxy().stat(ACCOUNT_LOC, b"/", true, "").await;
+        assert_eq!(error_name(&held), name(ErrorName::NetworkUnreachable));
+        assert_eq!(h.fake.log_count("connect"), connects, "asked the server again at once");
+        c.proxy().disconnect(ACCOUNT_LOC).await.unwrap();
         c.proxy().stat(ACCOUNT_LOC, b"/", true, "").await.unwrap();
         assert_eq!(state_of(&c, ACCOUNT_LOC).await, connected());
         assert!(wait_signal(&mut signals, WAIT, is_locations_changed).await.is_some());
@@ -1996,6 +2003,7 @@ fn connection_states_of_idle_connections(h: &Harness) {
         let caps = c.proxy().capabilities(ACCOUNT_LOC).await;
         assert_eq!(error_name(&caps), name(ErrorName::NetworkUnreachable));
         assert_eq!(state_of(&c, ACCOUNT_LOC).await, failed(ErrorName::NetworkUnreachable));
+        c.proxy().disconnect(ACCOUNT_LOC).await.unwrap();
         c.proxy().capabilities(ACCOUNT_LOC).await.unwrap();
         assert!(wait_for(MAINTENANCE_INTERVAL + WAIT, || h.fake.live_backends() == 0).await);
         assert_eq!(state_of(&c, ACCOUNT_LOC).await, disconnected());
