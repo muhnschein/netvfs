@@ -30,7 +30,7 @@ pub use conn::{
     Attributes, CancelHandle, Conn, EstablishError, Handle, Phase, Secret, Space, TreeCounts, UploadOptions,
     WalkOptions,
 };
-pub use discovery::Discovery;
+pub use discovery::{Discovery, FoundServer};
 pub use loader::LoadError;
 pub use marshal::{
     AccessRequest, Identity, IdentityKind, Params, ParamsBuf, ParsedUrl, Prompt, PromptRequest, Value,

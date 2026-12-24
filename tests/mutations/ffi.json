@@ -229,5 +229,19 @@
     "search": "summary.arg(toUtf8String(appName)).toUtf8()",
     "replace": "summary.toUtf8()",
     "test": "build/tests/bridge/ffi/tst_bridgeffi"
+  },
+  {
+    "name": "nearby servers lose their addresses",
+    "file": "src/bridge/ffi/discovery.cpp",
+    "search": "        item.addresses = arena.bytes(addresses.join(QLatin1Char(' ')).toUtf8());\n",
+    "replace": "",
+    "test": "build/tests/bridge/ffi/tst_bridgeffi"
+  },
+  {
+    "name": "a server with two SSH announcements is listed twice",
+    "file": "src/core/discovery.cpp",
+    "search": "const QString key = service.endpointKey();",
+    "replace": "const QString key = service.key();",
+    "test": "build/tests/bridge/ffi/tst_bridgeffi"
   }
 ]

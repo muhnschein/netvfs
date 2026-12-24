@@ -212,6 +212,7 @@ typedef struct nvb_nearby {
     nvb_bytes name;
     nvb_bytes provider;
     nvb_bytes host;
+    nvb_bytes addresses;
     uint16_t port;
 } nvb_nearby;
 

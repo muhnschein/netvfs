@@ -39,6 +39,14 @@ struct NETVFS_EXPORT DiscoveredService {
     QString endpointKey() const;
 };
 
+struct NETVFS_EXPORT ServiceEndpoint {
+    DiscoveredService service;
+    QStringList serviceTypes;
+};
+
+// One entry per server and port: SSH servers often announce _ssh._tcp and _sftp-ssh._tcp.
+NETVFS_EXPORT QVector<ServiceEndpoint> mergeByEndpoint(const QVector<DiscoveredService> &services);
+
 // false for types Discovery does not browse.
 NETVFS_EXPORT bool providerForServiceType(const QString &serviceType, QString *provider);
 NETVFS_EXPORT QStringList browsedServiceTypes();

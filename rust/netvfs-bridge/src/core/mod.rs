@@ -20,7 +20,7 @@ use crate::config::{ConsumerInfo, Env};
 use crate::consent::{Consent, ConsentStore, ConsentWatcher, Grant, Level};
 use crate::drives::DriveSource;
 use crate::drives::udisks::UDisks;
-use crate::ffi::{Conn, Ffi};
+use crate::ffi::{Conn, Ffi, FoundServer};
 use crate::handoff::{self, Handoff, HandoffCall, Launcher, SessionBusLauncher};
 use crate::jobs::JobOutcome;
 use crate::locations::book::LocationBook;
@@ -38,9 +38,9 @@ use crate::prompt::{ConsentPrompt, NotificationPrompt, PromptEvent};
 use crate::server::{self, Call, ListenAddress, Listener, OutSignal, Outbox, Reply, ReplyTo, SessionId};
 use crate::status::Status;
 use drives::DriveCall;
-use nearby::{FfiNearby, Nearby, NearbySource};
+use nearby::{AccountServer, FfiNearby, Nearby, NearbySource};
 use netvfs_bridge_proto::limits::POOL_PER_HOST;
-use netvfs_bridge_proto::{ErrorName, Lane, WireNearby};
+use netvfs_bridge_proto::{ErrorName, Lane};
 use own::OwnItems;
 use quota::Quota;
 use states::{StateReport, States};
@@ -48,6 +48,7 @@ use std::cell::Cell;
 use std::collections::{BTreeMap, HashMap};
 use std::fmt;
 use std::future::Future;
+use std::net::IpAddr;
 use std::path::PathBuf;
 use std::pin::Pin;
 use std::process::ExitCode;
@@ -277,7 +278,8 @@ pub(crate) enum Event {
     Prompt(PromptEvent),
     AccountsChanged,
     AccountsListed { generation: u64, accounts: Vec<AccountLocation> },
-    Nearby(Vec<WireNearby>),
+    Nearby(Vec<FoundServer>),
+    HostResolved { host: String, addresses: Vec<IpAddr> },
     ConnectionStates,
     ConnectionIdle,
     DrivesChanged,
@@ -315,7 +317,7 @@ impl CoreLink {
 
     /// The discovery's current list of nearby servers.
     #[must_use = "false: the core has stopped"]
-    pub fn nearby(&self, services: Vec<WireNearby>) -> bool {
+    pub fn nearby(&self, services: Vec<FoundServer>) -> bool {
         self.send(Event::Nearby(services))
     }
 
@@ -644,7 +646,13 @@ impl Core {
                     self.update_prompt();
                 }
             }
-            Event::Nearby(services) => self.nearby.changed(services, Instant::now()),
+            Event::Nearby(services) => {
+                self.nearby.changed(services, Instant::now());
+                self.resolve_accounts();
+            }
+            Event::HostResolved { host, addresses } => {
+                self.nearby.host_resolved(&host, addresses, Instant::now());
+            }
             Event::ConnectionStates => self.states.changed(Instant::now()),
             Event::ConnectionIdle => self.book.retry_waiting(),
             Event::DrivesChanged => self.broadcast(&OutSignal::DrivesChanged),
@@ -919,6 +927,8 @@ impl Core {
         self.book.set_accounts(specs);
         let states = self.connection_states();
         self.states.announced(states);
+        self.nearby.accounts_changed(Instant::now());
+        self.resolve_accounts();
     }
 
     fn pending(&self) -> bool {
@@ -1033,8 +1043,19 @@ impl Core {
         Some((op, cancel))
     }
 
+    fn resolve_accounts(&mut self) {
+        for host in self.nearby.hosts_to_resolve(&account_servers(&self.book)) {
+            let tx = self.tx.clone();
+            tokio::task::spawn_local(async move {
+                let found = tokio::net::lookup_host((host.as_str(), 0)).await;
+                let addresses = found.map(|all| all.map(|a| a.ip()).collect()).unwrap_or_default();
+                drop(tx.send(Event::HostResolved { host, addresses }));
+            });
+        }
+    }
+
     fn report_nearby(&mut self) {
-        let (to, services) = self.nearby.report();
+        let (to, services) = self.nearby.report(&account_servers(&self.book));
         if !self.consent.is_decided() {
             return;
         }
@@ -1044,6 +1065,10 @@ impl Core {
             }
         }
     }
+}
+
+fn account_servers(book: &LocationBook<Connector>) -> Vec<AccountServer<'_>> {
+    book.visible().map(|s| AccountServer { provider: &s.provider, host: &s.params.host }).collect()
 }
 
 fn account_spec(a: &AccountLocation) -> LocationSpec {
