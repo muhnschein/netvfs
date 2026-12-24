@@ -191,10 +191,6 @@ pub async fn lstat(
     }
 }
 
-/// Whether the server itself shows `path` as a link.
-///
-/// # Errors
-/// The connection's failures.
 pub(crate) async fn is_shown_as_link(
     conn: &Conn,
     target: Target,

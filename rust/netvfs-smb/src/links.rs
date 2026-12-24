@@ -90,7 +90,7 @@ pub fn own_id(entries: &[DirEntry]) -> u64 {
 /// Whether `entry` is shown as a plain folder, which a link may be behind.
 #[must_use]
 pub fn shown_as_folder(entry: &DirEntry) -> bool {
-    entry.attributes & (attributes::DIRECTORY | attributes::REPARSE_POINT) == attributes::DIRECTORY
+    entry.attributes & attributes::DIRECTORY != 0 && entry.attributes & attributes::REPARSE_POINT == 0
 }
 
 /// `dir\name`, or `name` in the share root.

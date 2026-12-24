@@ -442,8 +442,10 @@ async fn what_a_folder_holds_is_remembered_for_a_minute() {
     tokio::time::advance(Duration::from_millis(1)).await;
     assert!(!links.is_distinct(&a));
     links.note(&a, true);
+    links.note(&b, true);
+    assert!(links.is_distinct(&a) && links.is_distinct(&b));
     links.note(&a, false);
-    assert!(!links.is_distinct(&a));
+    assert!(!links.is_distinct(&a) && links.is_distinct(&b));
     for i in 0..=MAX_DISTINCT {
         links.note(&units(&i.to_string()), true);
         assert!(links.is_distinct(&units(&i.to_string())));
