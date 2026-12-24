@@ -656,6 +656,30 @@ private slots:
         QVERIFY(!fixture->value(id, QStringLiteral("CredentialsNeedUpdate")).toBool());
     }
 
+    void aGoodBackupClearsTheWarning_data()
+    {
+        QTest::addColumn<int>("attention");
+        QTest::newRow("sign-in") << int(Attention::AuthFailed);
+        QTest::newRow("server identity") << int(Attention::ServerIdentityChanged);
+    }
+
+    void aGoodBackupClearsTheWarning()
+    {
+        QFETCH(int, attention);
+        const int id = createAccount();
+        Accounts::Manager writer;
+        QVERIFY(AccountStore(&writer).setAttention(id, Service::Backup, static_cast<Attention>(attention), pinOf('b')).ok());
+        QVERIFY(!fixture->value(id, QStringLiteral("netvfs/attention")).toString().isEmpty());
+        Outcome outcome;
+        QVERIFY(startBackup(makeClient(Op::Backup, id), &outcome));
+        service->emitBackupStatus(id, QStringLiteral("UploadingBackup"));
+        QVERIFY(outcome.wait());
+        QCOMPARE(outcome.d->successes, 1);
+        QVERIFY(fixture->value(id, QStringLiteral("netvfs/attention")).toString().isEmpty());
+        QVERIFY(!fixture->value(id, QStringLiteral("CredentialsNeedUpdate")).toBool());
+        QVERIFY(!fixture->value(id, QStringLiteral("netvfs/fake/host_key_seen")).isValid());
+    }
+
     void backupAuthFailed()
     {
         FakeServer::instance()->secret = "other";
