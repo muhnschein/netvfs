@@ -8,6 +8,7 @@
 
 #include <fcntl.h>
 #include <poll.h>
+#include <sys/eventfd.h>
 #include <unistd.h>
 
 namespace NetVfs::Cli {
@@ -29,7 +30,8 @@ std::atomic<bool> &signalSeen()
     return seen;
 }
 
-void setHandler(int signal, void (*handler)(int))
+template <typename Handler>
+void setHandler(int signal, Handler handler)
 {
     struct sigaction action = {};
     action.sa_handler = handler;
@@ -38,9 +40,18 @@ void setHandler(int signal, void (*handler)(int))
     ::sigaction(signal, &action, nullptr);
 }
 
+template <typename Call>
+void untilNotInterrupted(Call call)
+{
+    ssize_t count = 0;
+    do {
+        count = call();
+    } while (count < 0 && errno == EINTR);
+}
+
 void wake(unsigned char what)
 {
-    while (::write(wakeFd(), &what, 1) < 0 && errno == EINTR) { }
+    untilNotInterrupted([&what] { return ::write(wakeFd(), &what, 1); });
 }
 
 void noteSignal(int signal)
@@ -60,11 +71,14 @@ SignalCancel::SignalCancel(const QVector<Backend *> &backends) : m_backends(back
     std::array<int, 2> fds = { -1, -1 };
     if (::pipe2(fds.data(), O_CLOEXEC) != 0)
         return;
+    m_canceledFd = ::eventfd(0, EFD_CLOEXEC);
     try {
         m_watcher = std::thread([this, fd = fds[0]] { watch(fd); });
     } catch (const std::system_error &) {
         ::close(fds[0]);
         ::close(fds[1]);
+        ::close(m_canceledFd);
+        m_canceledFd = -1;
         return;
     }
     wakeFd() = fds[1];
@@ -89,6 +103,7 @@ SignalCancel::~SignalCancel()
     wake(NoSignal);
     m_watcher.join();
     ::close(wakeFd().exchange(-1));
+    ::close(m_canceledFd);
     if (m_signal != 0)
         ::raise(m_signal);
 }
@@ -107,9 +122,28 @@ void SignalCancel::waitIfCanceled()
     m_ended.wait(lock, [this] { return m_canceled; });
 }
 
+qint64 SignalCancel::readUnlessCanceled(int fd, char *data, qint64 maxSize) const
+{
+    std::array<pollfd, 2> ready = { { { fd, POLLIN, 0 }, { m_canceledFd, POLLIN, 0 } } };
+    qint64 count = 0;
+    do {
+        count = ::poll(ready.data(), ready.size(), -1);
+        if (count > 0)
+            count = ready[1].revents != 0 ? 0 : ::read(fd, data, static_cast<size_t>(maxSize));
+    } while (count < 0 && errno == EINTR);
+    return count;
+}
+
 qint64 CancelableFile::readData(char *data, qint64 maxSize)
 {
-    const qint64 count = QFile::readData(data, maxSize);
+    qint64 count = 0;
+    if (isSequential()) {
+        count = m_ending->readUnlessCanceled(handle(), data, maxSize);
+        if (count < 0)
+            setErrorString(qt_error_string(errno));
+    } else {
+        count = QFile::readData(data, maxSize);
+    }
     m_ending->waitIfCanceled();
     return count;
 }
@@ -122,7 +156,7 @@ void SignalCancel::watch(int fd)
         ::sigaddset(&ending, signal);
     ::pthread_sigmask(SIG_BLOCK, &ending, nullptr);
     unsigned char seen = NoSignal;
-    while (::read(fd, &seen, 1) < 0 && errno == EINTR) { }
+    untilNotInterrupted([fd, &seen] { return ::read(fd, &seen, 1); });
     if (seen != NoSignal) {
         m_signal = seen;
         for (Backend *backend : m_backends)
@@ -130,6 +164,7 @@ void SignalCancel::watch(int fd)
         std::unique_lock lock(m_mutex);
         m_canceled = true;
         m_ended.notify_all();
+        ::eventfd_write(m_canceledFd, 1);
         if (!m_ended.wait_for(lock, CleanupTime, [this] { return m_finished; }))
             ::kill(::getpid(), seen);
     }
@@ -145,8 +180,8 @@ void endIfReaderIsGone(const QFileDevice *output)
 {
     if (output->error() == QFileDevice::NoError)
         return;
-    pollfd state = { output->handle(), POLLOUT, 0 };
-    if (::poll(&state, 1, 0) < 1 || !(state.revents & POLLERR))
+    if (pollfd state = { output->handle(), POLLOUT, 0 };
+        ::poll(&state, 1, 0) < 1 || !(state.revents & POLLERR))
         return;
     setHandler(SIGPIPE, SIG_DFL);
     ::raise(SIGPIPE);

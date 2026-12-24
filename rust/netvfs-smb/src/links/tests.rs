@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: LGPL-2.1-or-later
 use std::pin::pin;
 
-use netvfs_vfs::{Entry, EntryType, ErrorName, ListSink, Status};
+use netvfs_vfs::{Entry, EntryFlags, EntryType, ErrorName, ListSink, Status};
 
 use super::*;
 use crate::fake::{self, FT, Peer, Req, close_body, created_body, pair};
@@ -444,6 +444,25 @@ async fn lstat_describes_a_linked_folder_as_a_link() {
 }
 
 #[tokio::test]
+async fn each_of_three_names_of_one_folder_may_be_a_link() {
+    let links = &[("Musik", "Music"), ("Musique", "Music")];
+    let mut share = Share::new(Shows::Folder, &["", "Music"], &[], links);
+    assert_eq!(list(&mut share, &Links::default(), "").await.either(), ["Music", "Musik", "Musique"]);
+    for path in ["Music", "Musik", "Musique"] {
+        assert!(is_linked(&mut share, &Links::default(), path).await, "{path}");
+    }
+}
+
+#[tokio::test]
+async fn lstat_looks_only_into_what_the_server_shows_as_a_folder() {
+    let mut share = music(Shows::Link);
+    is_linked(&mut share, &Links::default(), r"Site\index.html").await;
+    assert_eq!(share.open.len(), 1);
+    is_linked(&mut share, &Links::default(), r"Site\media").await;
+    assert_eq!(share.open.len(), 3);
+}
+
+#[tokio::test]
 async fn lstat_in_an_unreadable_folder_describes_the_folder() {
     let mut share = music(Shows::Folder);
     share.unreadable = "Site";
@@ -476,27 +495,74 @@ async fn a_folder_with_two_names_of_one_folder_is_listed_for_each_lstat() {
     assert_eq!(share.listed, [""; 5]);
 }
 
+#[tokio::test]
+async fn a_link_made_after_its_folder_was_listed_is_told_apart() {
+    let links = Links::default();
+    let mut share = Share::new(Shows::Folder, &["", "Music", "Other"], &[r"Music\a.ogg"], &[]);
+    assert_eq!(list(&mut share, &links, "").await.either(), [""; 0]);
+    share.links.push(("Musik", "Music"));
+    let (conn, mut peer) = started().await;
+    let c = CancelToken::new();
+    let path = units("Musik");
+    let info = on(&mut peer, &mut share, fs::lstat(&conn, TREE, Some(&links), &path, &c)).await.unwrap();
+    let entry = info.entry(vec![]);
+    assert_eq!(
+        (entry.kind, entry.target_kind, entry.flags),
+        (EntryType::Symlink, EntryType::Directory, EntryFlags::TARGET_UNKNOWN)
+    );
+}
+
+fn folder(name: &str, file_id: u64) -> DirEntry {
+    DirEntry {
+        name: units(name),
+        times: file::Times::default(),
+        size: 0,
+        attributes: attributes::DIRECTORY,
+        ea_size: 0,
+        file_id,
+    }
+}
+
 #[tokio::test(start_paused = true)]
 async fn what_a_folder_holds_is_remembered_for_a_minute() {
     let links = Links::default();
     let (a, b) = (units("a"), units("b"));
-    assert!(!links.is_distinct(&a));
-    links.note(&a, true);
-    assert!(links.is_distinct(&a) && !links.is_distinct(&b));
+    let knows = |path: &str, id| links.is_distinct(&units(path), id);
+    assert!(!knows(r"a\x", 1));
+    links.note(&a, &[folder("x", 1), folder("y", 2)]);
+    assert!(knows(r"a\x", 1) && knows(r"a\y", 2));
+    assert!(!knows(r"a\x", 2) && !knows(r"a\z", 1) && !knows(r"b\x", 1) && !knows("x", 1));
     tokio::time::advance(Duration::from_millis(59_999)).await;
-    assert!(links.is_distinct(&a));
+    assert!(knows(r"a\x", 1));
     tokio::time::advance(Duration::from_millis(1)).await;
-    assert!(!links.is_distinct(&a));
-    links.note(&a, true);
-    links.note(&b, true);
-    assert!(links.is_distinct(&a) && links.is_distinct(&b));
-    links.note(&a, false);
-    assert!(!links.is_distinct(&a) && links.is_distinct(&b));
-    for i in 0..=MAX_DISTINCT {
-        links.note(&units(&i.to_string()), true);
-        assert!(links.is_distinct(&units(&i.to_string())));
-        assert!(links.distinct.lock().unwrap().len() <= MAX_DISTINCT);
+    assert!(!knows(r"a\x", 1));
+    links.note(&a, &[folder("x", 1)]);
+    links.note(&b, &[folder("x", 3)]);
+    assert!(knows(r"a\x", 1) && knows(r"b\x", 3));
+    links.note(&a, &[folder("x", 1), folder("z", 1)]);
+    assert!(!knows(r"a\x", 1) && knows(r"b\x", 3));
+    links.note(&b, &[]);
+    assert!(!knows(r"b\x", 3));
+}
+
+#[tokio::test(start_paused = true)]
+async fn what_is_remembered_of_folders_stays_small() {
+    let links = Links::default();
+    let kept = || links.distinct.lock().unwrap().len();
+    for i in 1..=MAX_DISTINCT {
+        links.note(&units(&i.to_string()), &[folder("x", 1)]);
+        assert_eq!(kept(), i);
     }
+    links.note(&units("a"), &[]);
+    assert_eq!(kept(), MAX_DISTINCT);
+    links.note(&units("a"), &[folder("x", 1)]);
+    assert_eq!(kept(), 1);
+    let many: Vec<_> = (2..=u64::try_from(MAX_NAMES).unwrap()).map(|i| folder(&i.to_string(), i)).collect();
+    links.note(&units("b"), &many);
+    assert_eq!(kept(), 2);
+    links.note(&units("c"), &[folder("x", 1)]);
+    assert_eq!(kept(), 1);
+    assert!(links.is_distinct(&units(r"c\x"), 1));
 }
 
 #[tokio::test]

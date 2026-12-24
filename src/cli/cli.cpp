@@ -282,14 +282,14 @@ int runWithBackend(const Prepared &prepared, const Options *options, const Conne
 
 Result useKeyFile(QByteArray *secret, ConnectionParams *params)
 {
-    if (params->provider != QLatin1String("sftp") || !secret->startsWith("-----BEGIN"))
+    if (params->provider != QLatin1String("sftp") || !secret->startsWith("-----BEGIN")
+        || params->options.value(QStringLiteral("auth_mode")).toString() == QLatin1String("password"))
         return Result::success();
     SshKeyTools *tools = BackendLoader::sshKeyTools();
     if (!tools)
         return Result(Error::Unsupported, QStringLiteral("SSH keys need the SFTP backend"));
     SshKeyMaterial key;
-    const Result imported = tools->importKey(*secret, QByteArray(), &key);
-    if (!imported.ok())
+    if (const Result imported = tools->importKey(*secret, QByteArray(), &key); !imported.ok())
         return imported;
     secureWipe(*secret);
     *secret = encodeKeySecret(key.privateKey);

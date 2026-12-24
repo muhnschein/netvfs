@@ -57,6 +57,14 @@ const TESTS: &[(&str, Test)] = &[
         "no_account_is_called_gone_before_the_first_listing",
         no_account_is_called_gone_before_the_first_listing,
     ),
+    (
+        "an_account_switched_off_is_cut_off_although_the_first_listing_fails",
+        an_account_switched_off_is_cut_off_although_the_first_listing_fails,
+    ),
+    (
+        "a_listing_that_keeps_failing_does_not_keep_the_bridge_running",
+        a_listing_that_keeps_failing_does_not_keep_the_bridge_running,
+    ),
     ("revocation_mid_job", revocation_mid_job),
     ("narrowing_closes_widening_keeps", narrowing_closes_widening_keeps),
     ("read_level", read_level),
@@ -315,7 +323,7 @@ fn a_failed_account_listing_keeps_the_last_accounts(h: &Harness) {
         let mut signals = c.signals();
         f.accounts.state().list_fails = true;
         f.accounts_changed();
-        assert!(wait_for(WAIT, || f.accounts.state().failed_lists == 1).await);
+        assert!(wait_for(WAIT, || f.accounts.state().failed_lists >= 1).await);
         assert!(c.proxy().stat(ACCOUNT_LOC, b"/", true, "").await.is_ok());
         assert_eq!(c.proxy().list_locations().await.unwrap().len(), 1);
         {
@@ -337,7 +345,43 @@ fn no_account_is_called_gone_before_the_first_listing(h: &Harness) {
         let c = f.hello_client().await;
         let unknown = c.proxy().stat(ACCOUNT_LOC, b"/", true, "").await;
         assert_eq!(refusal(unknown), (name(ErrorName::PermissionDenied), "denied".to_owned()));
-        assert_eq!(f.accounts.state().failed_lists, 1);
+        assert!(f.accounts.state().failed_lists >= 1);
+        let mut signals = c.signals();
+        f.accounts.state().list_fails = false;
+        assert!(wait_signal(&mut signals, WAIT, is_locations_changed).await.is_some());
+        assert!(c.proxy().stat(ACCOUNT_LOC, b"/", true, "").await.is_ok());
+    });
+}
+
+fn an_account_switched_off_is_cut_off_although_the_first_listing_fails(h: &Harness) {
+    let f = Fixture::new(h, Consent::all(FULL));
+    block_on(async {
+        let c = f.hello_client().await;
+        c.proxy().stat(ACCOUNT_LOC, b"/", true, "").await.unwrap();
+        assert_eq!(h.fake.live_backends(), 1);
+        {
+            let mut state = f.accounts.state();
+            state.accounts.clear();
+            state.off = vec![1];
+            state.list_fails = true;
+        }
+        f.accounts_changed();
+        assert!(wait_for(WAIT, || f.accounts.state().failed_lists >= 1).await);
+        f.accounts.state().list_fails = false;
+        assert!(wait_for(WAIT, || h.fake.live_backends() == 0).await);
+        let off = c.proxy().stat(ACCOUNT_LOC, b"/", true, "").await;
+        assert_eq!(refusal(off), (name(ErrorName::PermissionDenied), "denied".to_owned()));
+    });
+}
+
+fn a_listing_that_keeps_failing_does_not_keep_the_bridge_running(h: &Harness) {
+    let setup = Setup { hold_start: true, idle_exit: Duration::from_millis(300), ..Setup::default() };
+    let mut f = Fixture::start(h, setup);
+    f.accounts.state().list_fails = true;
+    f.release_start();
+    block_on(async {
+        assert_eq!(f.wait_exit(WAIT).await, Some(ExitCode::SUCCESS));
+        assert!(f.accounts.state().failed_lists >= 1);
     });
 }
 

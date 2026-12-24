@@ -70,4 +70,10 @@ rm "$work/order"
 NETVFS_INTEROP_JOBS=2 sh "$work/run.sh" "$work" >"$work/out" 2>&1
 check "suites run at the same time" grep -q met "$work/out"
 
+for jobs in 0 -1 wrong 10000; do
+    NETVFS_INTEROP_JOBS=$jobs timeout 20 sh "$work/run.sh" "$work" >"$work/out" 2>&1
+    echo $? >"$work/status"
+    check "NETVFS_INTEROP_JOBS=$jobs is refused" eval 'exited 2 && grep -q NETVFS_INTEROP_JOBS "$work/out"'
+done
+
 exit $status

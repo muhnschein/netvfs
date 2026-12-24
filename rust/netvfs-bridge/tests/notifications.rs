@@ -552,6 +552,7 @@ async fn a_closed_notification_leaves_consent_unknown() {
     let Some((_bus, mut fake, run, _child, client)) = bridge_on_bus().await else { return };
     let mut signals = client.signals();
     fake.notify().await;
+    assert!(wait_for(WAIT, || kept(&kept_by(&run)).is_some()).await);
     fake.closed(7).await;
     forgotten(&kept_by(&run)).await;
     client.proxy().request_consent().await.unwrap();

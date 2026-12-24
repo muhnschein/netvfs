@@ -429,8 +429,15 @@
   {
     "name": "SEC an SSH key file is sent as a password",
     "file": "src/cli/cli.cpp",
-    "search": "|| !secret->startsWith(\"-----BEGIN\"))",
-    "replace": "|| true)",
+    "search": "|| !secret->startsWith(\"-----BEGIN\")\n",
+    "replace": "|| true\n",
+    "test": "build/tests/unit/cli/tst_cli"
+  },
+  {
+    "name": "a password that looks like a key cannot be used",
+    "file": "src/cli/cli.cpp",
+    "search": ".toString() == QLatin1String(\"password\"))",
+    "replace": ".toString() == QLatin1String(\"never\"))",
     "test": "build/tests/unit/cli/tst_cli"
   },
   {
@@ -487,6 +494,27 @@
     "file": "src/cli/clisignals.cpp",
     "search": "    m_ending->waitIfCanceled();\n",
     "replace": "",
+    "test": "build/tests/unit/cli/tst_cli"
+  },
+  {
+    "name": "a silent pipe is not told of the ending signal",
+    "file": "src/cli/clisignals.cpp",
+    "search": "        ::eventfd_write(m_canceledFd, 1);\n",
+    "replace": "",
+    "test": "build/tests/unit/cli/tst_cli"
+  },
+  {
+    "name": "a pipe is read without looking for the ending signal",
+    "file": "src/cli/clisignals.cpp",
+    "search": "ready[1].revents != 0 ? 0 : ::read(",
+    "replace": "::read(",
+    "test": "build/tests/unit/cli/tst_cli"
+  },
+  {
+    "name": "a pipe that cannot be read gives no reason",
+    "file": "src/cli/clisignals.cpp",
+    "search": "            setErrorString(qt_error_string(errno));",
+    "replace": "            errno = 0;",
     "test": "build/tests/unit/cli/tst_cli"
   }
 ]

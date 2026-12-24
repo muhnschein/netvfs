@@ -259,6 +259,8 @@ Result MemoryBackend::lstat(const QString &path, Entry *out)
         const auto target = m_nodes.find(targetKey);
         if (target != m_nodes.end())
             out->targetType = target->second.type;
+        if (listSymlinksAsEither && !certainLinks.contains(key))
+            out->flags |= EntryFlag::TargetUnknown;
     }
     return r;
 }
