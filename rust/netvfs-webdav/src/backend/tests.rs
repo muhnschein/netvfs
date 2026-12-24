@@ -2173,13 +2173,13 @@ async fn an_upload_its_proxy_gave_up_on_fails_without_the_whole_file_in_place() 
                 s.canned.push((method.clone(), code, Vec::new(), Bytes::new()));
             }
         });
-        let new = WriteOptions { disposition: Disposition::CreateNew, ..REPLACE };
+        let mtime_ms = (there == Some("newer")).then_some(MTIME_MS);
+        let new = WriteOptions { disposition: Disposition::CreateNew, mtime_ms, ..REPLACE };
         let mut data = Data(b"newer".to_vec(), 0, false);
         let e = w.upload(b"f", &new, &mut data, &mut Moves::default(), &CancelToken::new()).await;
         assert_eq!(e.unwrap_err().detail, "HTTP 504 Gateway Timeout", "{there:?}");
         let after = fake.methods().split_off(4);
-        assert_eq!(after[..looks], ["PROPFIND", "PROPFIND"][..looks], "{there:?}: {after:?}");
-        assert!(!after.contains(&"DELETE".to_owned()), "{there:?}: {after:?}");
+        assert_eq!(after, vec!["PROPFIND"; looks], "{there:?}");
     }
 }
 
