@@ -212,11 +212,11 @@ mod tests {
         let dir = TempDir::new();
         let path = dir.join("l");
         let lock = LockFile::try_lock(&path).unwrap().unwrap();
+        let started = Instant::now();
         let releaser = std::thread::spawn(move || {
             std::thread::sleep(Duration::from_millis(150));
             drop(lock);
         });
-        let started = Instant::now();
         let again = LockFile::lock(&path, Duration::from_secs(5)).unwrap();
         assert!(started.elapsed() >= Duration::from_millis(150));
         releaser.join().unwrap();
