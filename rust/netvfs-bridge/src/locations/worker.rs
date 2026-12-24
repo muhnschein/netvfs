@@ -7,7 +7,7 @@
 //! [`Worker::stop`] cancels, ends every queued item with `Canceled` and ends the thread; [`Worker::finished`] says when it has.
 //!
 //! The worker reports its phase ([`Worker::phase`]) and how a connect attempt ended to its pool's [`StateTracker`]: a failed attempt is recorded unless canceled (`Canceled`, or the request's flag set by the consumer or a stop); a success clears the record.
-//! While the tracker holds a failure ([`StateTracker::held`]), an item that needs a new connection gets that failure and no attempt is made: a refused password is not sent again for every waiting thumbnail, and waiting items do not wait one timeout each.
+//! While the tracker holds a failure ([`StateTracker::held`]), an item that needs a new connection gets that failure and no attempt is made: a refused password is not sent again for every waiting thumbnail, and waiting items do not wait one timeout each. An attempt that failed quickly is not held: the next item tries anew.
 //! A connection unused for [`PROBE_AFTER`] is asked first ([`Backend::keep_alive`], at most [`PROBE_LIMIT`]): after a change of network the server's side is gone without a word, and a request would wait for its whole timeout.
 //! The record is set before the phase leaves `Connecting`, so the pool never shows the end of a failed attempt as a plain disconnect.
 //! Each time its queue runs empty, the worker raises the idle signal it was started with.
@@ -538,6 +538,7 @@ impl<B: Backend> Local<B> {
             return Err(status);
         }
         shared.set_phase(Phase::Connecting);
+        let started = Instant::now();
         let established = self.connect(shared, spec, task);
         match &established {
             Ok(()) => {
@@ -546,7 +547,7 @@ impl<B: Backend> Local<B> {
             }
             Err(status) => {
                 if status.name != ErrorName::Canceled && !task.canceled() {
-                    shared.tracker.failed(status, Instant::now());
+                    shared.tracker.failed(status, started, Instant::now());
                 }
                 self.reset(shared);
             }

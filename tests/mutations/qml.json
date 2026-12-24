@@ -710,7 +710,7 @@
     "name": "#436 guest account starts with @",
     "file": "src/qml/netvfshelpers.cpp",
     "search": "!user.isEmpty())\n        label = user",
-    "replace": "!user.isNull())\n        label = user",
+    "replace": "true)\n        label = user",
     "test": "build/tests/unit/qml/helpers/tst_qmlhelpers"
   }
 ]

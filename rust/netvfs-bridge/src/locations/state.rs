@@ -15,8 +15,10 @@ use std::time::{Duration, Instant};
 
 /// How long a refused sign-in answers further requests, so a changed password never adds up to a lock-out.
 pub const REFUSED_SIGN_IN_HOLD: Duration = Duration::from_mins(1);
-/// How long any other failed attempt to connect does: requests already waiting, and the next ones a consumer sends on an answer.
+/// How long any other attempt to connect that failed after [`SLOW_ATTEMPT`] or more does, so requests do not each wait for a timeout.
 pub const FAILED_CONNECT_HOLD: Duration = Duration::from_secs(2);
+/// A failed attempt to connect that took less is not held: trying anew costs little, and the server may be back.
+pub const SLOW_ATTEMPT: Duration = Duration::from_secs(1);
 
 /// What `ListLocations` says of a location's connections.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
@@ -151,13 +153,13 @@ impl StateTracker {
         }
     }
 
-    /// An attempt failed at `now` with `status`.
-    pub fn failed(&self, status: &Status, now: Instant) {
+    /// An attempt begun at `started` failed at `now` with `status`.
+    pub fn failed(&self, status: &Status, started: Instant, now: Instant) {
         let hold = match status.name {
-            ErrorName::AuthFailed => REFUSED_SIGN_IN_HOLD,
-            _ => FAILED_CONNECT_HOLD,
+            ErrorName::AuthFailed => Some(REFUSED_SIGN_IN_HOLD),
+            _ => (now.saturating_duration_since(started) >= SLOW_ATTEMPT).then_some(FAILED_CONNECT_HOLD),
         };
-        let held = now.checked_add(hold).map(|until| (status.clone(), until));
+        let held = hold.and_then(|hold| now.checked_add(hold)).map(|until| (status.clone(), until));
         self.set(LastAttempt { failure: Some(status.name), held });
     }
 
@@ -232,12 +234,12 @@ mod tests {
         tracker.clear();
         assert_eq!(woken.load(Ordering::Acquire), 0);
         let now = Instant::now();
-        tracker.failed(&Status::new(ErrorName::AuthFailed, ""), now);
+        tracker.failed(&Status::new(ErrorName::AuthFailed, ""), now, now);
         assert_eq!(tracker.failure(), Some(ErrorName::AuthFailed));
         assert!(signal.take());
-        tracker.failed(&Status::new(ErrorName::AuthFailed, ""), now);
+        tracker.failed(&Status::new(ErrorName::AuthFailed, ""), now, now);
         assert!(!signal.take(), "the same failure again is no change");
-        tracker.failed(&Status::new(ErrorName::Timeout, ""), now);
+        tracker.failed(&Status::new(ErrorName::Timeout, ""), now, now);
         assert_eq!(tracker.failure(), Some(ErrorName::Timeout));
         assert!(signal.take());
         tracker.clear();
@@ -251,15 +253,16 @@ mod tests {
     #[test]
     fn a_failure_is_held_for_a_while() {
         let tracker = StateTracker::new(StateSignal::default());
-        let now = Instant::now();
-        assert_eq!(tracker.held(now), None);
-        for (name, hold) in [
-            (ErrorName::AuthFailed, Duration::from_mins(1)),
-            (ErrorName::Timeout, Duration::from_secs(2)),
-            (ErrorName::ServerIdentityChanged, Duration::from_secs(2)),
+        let started = Instant::now();
+        assert_eq!(tracker.held(started), None);
+        for (name, took, hold) in [
+            (ErrorName::AuthFailed, Duration::from_millis(5), Duration::from_mins(1)),
+            (ErrorName::Timeout, Duration::from_secs(15), Duration::from_secs(2)),
+            (ErrorName::ServerIdentityChanged, Duration::from_secs(1), Duration::from_secs(2)),
         ] {
+            let now = started + took;
             let status = Status::new(name, "why").with_detail("detail");
-            tracker.failed(&status, now);
+            tracker.failed(&status, started, now);
             assert_eq!(tracker.held(now), Some(status.clone()), "{name:?}");
             assert_eq!(
                 tracker.held(now + hold.saturating_sub(Duration::from_millis(1))),
@@ -269,8 +272,13 @@ mod tests {
             assert_eq!(tracker.held(now + hold), None, "{name:?}");
             assert_eq!(tracker.failure(), Some(name));
         }
-        tracker.failed(&Status::new(ErrorName::AuthFailed, ""), now);
+        let now = started;
+        tracker.failed(&Status::new(ErrorName::AuthFailed, ""), now, now);
         tracker.clear();
         assert_eq!(tracker.held(now), None);
+        let quick = now + Duration::from_millis(999);
+        tracker.failed(&Status::new(ErrorName::NetworkUnreachable, ""), now, quick);
+        assert_eq!(tracker.held(quick), None);
+        assert_eq!(tracker.failure(), Some(ErrorName::NetworkUnreachable));
     }
 }

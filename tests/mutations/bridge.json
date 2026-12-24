@@ -387,7 +387,7 @@
   {
     "name": "XB-12 a failed attempt to connect not shown",
     "file": "rust/netvfs-bridge/src/locations/worker.rs",
-    "search": "                    shared.tracker.failed(status, Instant::now());",
+    "search": "                    shared.tracker.failed(status, started, Instant::now());",
     "replace": "                    let _unrecorded = status;",
     "test": "cd rust && cargo test --locked -q -p netvfs-bridge --lib locations::worker"
   },

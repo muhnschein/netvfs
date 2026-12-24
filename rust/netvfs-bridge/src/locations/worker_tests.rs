@@ -7,7 +7,7 @@ use super::{
 };
 use crate::Status;
 use crate::locations::mock::{Mock, MockHandle, Seen, blocking, recv, reporting, spec, status, task};
-use crate::locations::state::StateSignal;
+use crate::locations::state::{SLOW_ATTEMPT, StateSignal};
 use crate::server::FlowBudget;
 use std::sync::atomic::AtomicBool;
 use std::sync::mpsc;
@@ -475,7 +475,7 @@ fn a_failed_attempt_is_recorded_until_one_succeeds() {
     w.post(task(), reporting(&tx, Ok(())));
     assert_eq!(recv(&rx), Seen::Conn(2));
     assert_eq!((tracker.failure(), w.phase()), (None, Phase::Established));
-    tracker.failed(&status(ErrorName::Timeout), Instant::now());
+    tracker.failed(&status(ErrorName::Timeout), Instant::now(), Instant::now());
     w.post(task(), reporting(&tx, Err(status(ErrorName::AuthFailed))));
     assert_eq!(recv(&rx), Seen::Conn(2));
     wait_idle(&w);
@@ -486,8 +486,7 @@ fn a_failed_attempt_is_recorded_until_one_succeeds() {
 fn a_canceled_attempt_is_no_failure() {
     let mock = Mock::new();
     let (w, tracker, _signal) = tracked(&mock);
-    tracker.failed(&status(ErrorName::NetworkUnreachable), Instant::now());
-    tracker.expire();
+    tracker.failed(&status(ErrorName::NetworkUnreachable), Instant::now(), Instant::now());
     let (tx, rx) = mpsc::channel();
     mock.fail_establish(status(ErrorName::Canceled));
     w.post(task(), reporting(&tx, Ok(())));
@@ -585,6 +584,30 @@ fn one_refused_sign_in_answers_every_waiting_item_and_the_next_ones() {
         [Seen::Conn(2), Seen::Conn(3)],
         "a lost connection is no failed attempt"
     );
+}
+
+#[test]
+fn a_slow_failed_attempt_is_held_and_a_quick_one_is_not() {
+    let mock = Mock::new();
+    let (w, tracker, _signal) = tracked(&mock);
+    let (tx, rx) = mpsc::channel();
+    mock.hold_establish(true);
+    mock.fail_establish(status(ErrorName::Timeout));
+    w.post(task(), reporting(&tx, Ok(())));
+    mock.wait_for("establish 1", 1);
+    std::thread::sleep(SLOW_ATTEMPT);
+    let released = Instant::now();
+    mock.hold_establish(false);
+    assert_eq!(recv(&rx), Seen::Failed(ErrorName::Timeout));
+    assert_eq!(
+        tracker.held(released + Duration::from_millis(1500)).map(|status| status.name),
+        Some(ErrorName::Timeout)
+    );
+    tracker.expire();
+    mock.fail_establish(status(ErrorName::NetworkUnreachable));
+    w.post(task(), reporting(&tx, Ok(())));
+    w.post(task(), reporting(&tx, Ok(())));
+    assert_eq!([recv(&rx), recv(&rx)], [Seen::Failed(ErrorName::NetworkUnreachable), Seen::Conn(3)]);
 }
 
 #[test]
