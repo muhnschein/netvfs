@@ -326,7 +326,7 @@ async fn ntlm_final_response_refusals() {
     };
     for flags in [session_flags::IS_GUEST, session_flags::IS_NULL] {
         let (r, _peer) = ntlm_session(Profile::Signed, ciphers::AES128_GCM, flags, Final::Signed).await;
-        assert_eq!(policy_error(r), GUEST_MAPPED);
+        assert_eq!(r.unwrap_err(), Error::Local(Status::new(ErrorName::AuthFailed, GUEST_MAPPED)));
     }
     for (how, what) in [
         (Final::Unsigned, "the final SESSION_SETUP response is not signed"),

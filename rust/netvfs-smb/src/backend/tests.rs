@@ -4,6 +4,7 @@ use std::time::Duration;
 use netvfs_vfs::{Entry, ListSink};
 
 use super::*;
+use crate::crypto::Cipher;
 use crate::fake::{self, FT, LinkKind, LinkedShare, Peer, Req, close_body, created_body, four, pair};
 use crate::links::tests::{Kinds, Shows, music, on};
 use crate::msg::file::FileId;
@@ -513,14 +514,19 @@ async fn refused_shares() {
     let (r, ()) =
         tokio::join!(smb.stat(b"/secret/x", true, &c), tree_refused(&mut peer, NtStatus::ACCESS_DENIED));
     let e = r.unwrap_err();
-    assert_eq!(e.name, ErrorName::SecurityPolicy);
-    assert!(e.message.contains(crate::error::SHARE_REFUSED), "{e:?}");
+    assert_eq!(
+        (e.name, e.message.as_str()),
+        (
+            ErrorName::PermissionDenied,
+            "Sign-in failed: no permission for the share: access denied (NT status 0xc0000022)"
+        )
+    );
     let (r, ()) =
         tokio::join!(smb.make_dir(b"/nope", false, &c), tree_refused(&mut peer, NtStatus::BAD_NETWORK_NAME));
     assert_eq!(r, Err(Status::permission_denied("create folder: the server root holds only the shares")));
     let (r, ()) =
         tokio::join!(smb.make_dir(b"/secret", false, &c), tree_refused(&mut peer, NtStatus::ACCESS_DENIED));
-    assert_eq!(r.unwrap_err().name, ErrorName::SecurityPolicy);
+    assert_eq!(r.unwrap_err().name, ErrorName::PermissionDenied);
     let (r, ()) = tokio::join!(
         smb.make_dir(b"/nope/d", false, &c),
         tree_refused(&mut peer, NtStatus::BAD_NETWORK_NAME)
@@ -537,6 +543,35 @@ async fn refused_shares() {
         tree_connect(&mut peer, 31)
     );
     assert_eq!(r, Err(Status::unsupported("rename: SMB cannot move between shares")));
+}
+
+#[tokio::test]
+async fn a_refused_share_is_a_security_matter_only_without_a_common_cipher() {
+    for (cipher, name) in
+        [(None, ErrorName::SecurityPolicy), (Some(Cipher::Aes128Gcm), ErrorName::PermissionDenied)]
+    {
+        for share in [&share_mode()[..], &[]] {
+            let (mut smb, mut peer) = signed(share, 1 << 20).await;
+            let c = CancelToken::new();
+            let (client, server) = fake::session_keys(cipher);
+            smb.signed.as_ref().unwrap().conn().establish(Some(client), false);
+            peer.keys = Some(server);
+            let refuse = async {
+                let req = peer.recv_one().await;
+                let mut msg = fake::error(&req, NtStatus::ACCESS_DENIED, 1);
+                peer.sign(&mut msg);
+                peer.send(&[msg], false).await;
+            };
+            let e = if share.is_empty() {
+                tokio::join!(smb.stat(b"/secret/x", true, &c), refuse).0.unwrap_err()
+            } else {
+                let session = &smb.signed.as_ref().unwrap().session;
+                tokio::join!(main_tree(session, "srv", Some("secret"), &c), refuse).0.unwrap_err()
+            };
+            assert_eq!(e.name, name, "{cipher:?} {share:?}");
+            assert_eq!(e.message.contains(crate::error::SHARE_REFUSED), cipher.is_none(), "{e:?}");
+        }
+    }
 }
 
 #[tokio::test]

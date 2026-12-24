@@ -57,6 +57,8 @@ fn established(e: Error, context: &str) -> Status {
     e.status(context, Phase::Established)
 }
 
+const SHARE_DENIED: &str = "Sign-in failed: no permission for the share";
+
 fn tree_refused(e: Error) -> Status {
     let phase =
         if matches!(e, Error::Status(_) | Error::Policy(_)) { Phase::Setup } else { Phase::Established };
@@ -69,7 +71,12 @@ async fn connect_disk(
     share: &str,
     cancel: &CancelToken,
 ) -> std::result::Result<Tree, Error> {
-    let mut tree = session::tree_connect(conn, host, share, cancel).await?;
+    let mut tree = session::tree_connect(conn, host, share, cancel).await.map_err(|e| match e {
+        Error::Status(NtStatus::ACCESS_DENIED) if conn.can_encrypt() || !conn.has_keys() => {
+            Error::Local(Error::Status(NtStatus::ACCESS_DENIED).status(SHARE_DENIED, Phase::Established))
+        }
+        e => e,
+    })?;
     if tree.share_type != share_type::DISK {
         drop(session::tree_disconnect(conn, &tree, cancel).await);
         return Err(Error::Local(Status::new(

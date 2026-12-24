@@ -5,7 +5,7 @@
 
 use std::time::Duration;
 
-use netvfs_vfs::CancelToken;
+use netvfs_vfs::{CancelToken, ErrorName, Status};
 use tokio::net::TcpStream;
 
 use crate::auth::{Account, Authenticator, Step};
@@ -27,8 +27,8 @@ const MAX_SETUP_ROUNDS: usize = 4;
 const FRAME_SLACK: usize = 65_536 + TRANSFORM_HEADER_LEN;
 
 /// A session the server mapped to guest or anonymous.
-pub const GUEST_MAPPED: &str = "the server signed this account in as a guest instead of checking the password; \
-     the security profile does not allow that";
+pub const GUEST_MAPPED: &str = "the server does not know this user: it signed the account in as a guest, without \
+     checking the password";
 /// NEGOTIATE refused: no SMB 3.1.1.
 pub const NO_SMB311: &str = "the server does not support SMB 3.1.1 (NEGOTIATE: NT status 0xc00000bb, \
      STATUS_NOT_SUPPORTED: no common dialect); servers limited to SMB 2.x or 3.0.x are refused";
@@ -188,7 +188,7 @@ fn finish(
         return Ok(flags);
     }
     if flags & (session_flags::IS_GUEST | session_flags::IS_NULL) != 0 {
-        return Err(policy(GUEST_MAPPED));
+        return Err(Error::Local(Status::new(ErrorName::AuthFailed, GUEST_MAPPED)));
     }
     let gss_key = auth.session_key()?;
     let keys = derive_session_keys(&gss_key, hash, cipher, resp.header.session_id)

@@ -549,6 +549,12 @@ impl Conn {
         st.established = true;
     }
 
+    /// Whether requests are signed or sealed; a guest session has no keys.
+    #[must_use]
+    pub fn has_keys(&self) -> bool {
+        self.0.lock().keys.is_some()
+    }
+
     /// Whether requests can be encrypted (a cipher and keys).
     #[must_use]
     pub fn can_encrypt(&self) -> bool {
