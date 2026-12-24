@@ -6,28 +6,13 @@
     reason = "tests"
 )]
 use super::*;
-use crate::fake::{BrokenMove, CA, Cert, Described, Fake, LEAF, MTIME_MS, Node, PASSWORD, SELF, USER};
+use crate::fake::{BrokenMove, Described, Fake, MTIME_MS, Node, PASSWORD, USER};
+use netvfs_faults::kit::{Data, Entries, Moves, Out, credentials, names};
+use netvfs_tls::testing::{Cert, LEAF, SELF, anchors, pin, spki};
 use netvfs_vfs::{EntryFlags, IdentityKind, Value};
-use rustls::RootCertStore;
-use rustls::pki_types::CertificateDer;
 use std::sync::Arc;
 use std::sync::mpsc::Receiver;
 use tokio::sync::Notify;
-
-fn anchors() -> Anchors {
-    let mut store = RootCertStore::empty();
-    store.add(CertificateDer::from(CA.to_vec())).unwrap();
-    Anchors::Custom(Arc::new(store))
-}
-
-fn spki(cert: &[u8]) -> Vec<u8> {
-    let at = cert.windows(4).position(|w| w == [0x30, 0x59, 0x30, 0x13]).unwrap();
-    cert[at..at + 91].to_vec()
-}
-
-fn pin(cert: &[u8]) -> String {
-    format!("tls-spki-sha256 {}", data_encoding::BASE64.encode(&spki(cert)))
-}
 
 fn params(fake: &Fake, options: &[(&str, &str)]) -> Params {
     let mut p = Params {
@@ -44,83 +29,13 @@ fn params(fake: &Fake, options: &[(&str, &str)]) -> Params {
     p
 }
 
-fn creds(user: &str, secret: &str) -> Credentials {
-    Credentials {
-        user: user.into(),
-        secret: Zeroizing::new(secret.as_bytes().to_vec()),
-        domain: String::new(),
-    }
-}
-
 async fn signed_in(fake: &Fake) -> Ftps {
     let mut f = Ftps::with_anchors(anchors());
     let c = CancelToken::new();
     assert_eq!(f.connect(&params(fake, &[]), &c).await.unwrap(), None);
-    f.authenticate(&creds(USER, PASSWORD), None, &c).await.unwrap();
+    f.authenticate(&credentials(USER, PASSWORD), None, &c).await.unwrap();
     fake.with(|s| s.seen.clear());
     f
-}
-
-#[derive(Default)]
-struct Collect(Vec<Entry>, usize);
-
-impl ListSink for Collect {
-    fn entries(&mut self, batch: &[Entry]) -> bool {
-        self.0.extend_from_slice(batch);
-        self.1 += 1;
-        true
-    }
-}
-
-struct Data(Vec<u8>, usize, usize);
-
-impl Source for Data {
-    fn read(&mut self, buf: &mut [u8]) -> Result<usize, Status> {
-        self.2 = self.2.max(buf.len());
-        let n = buf.len().min(self.0.len() - self.1);
-        buf[..n].copy_from_slice(&self.0[self.1..self.1 + n]);
-        self.1 += n;
-        Ok(n)
-    }
-    fn size(&self) -> Option<u64> {
-        Some(self.0.len() as u64)
-    }
-}
-
-#[derive(Default)]
-struct Out(Vec<u8>);
-
-impl Sink for Out {
-    fn write(&mut self, data: &[u8]) -> Result<(), Status> {
-        self.0.extend_from_slice(data);
-        Ok(())
-    }
-}
-
-#[derive(Default)]
-struct Moves {
-    opened: bool,
-    after: Option<u64>,
-    last: (u64, Option<u64>),
-}
-
-impl Progress for Moves {
-    fn upload_opened(&mut self) {
-        self.opened = true;
-    }
-
-    fn update(&mut self, done: u64, total: Option<u64>) {
-        self.last = (done, total);
-    }
-    fn canceled(&mut self) -> bool {
-        self.after.is_some_and(|a| self.last.0 >= a)
-    }
-}
-
-fn names(entries: &[Entry]) -> Vec<String> {
-    let mut n: Vec<String> = entries.iter().map(|e| String::from_utf8_lossy(&e.name).into_owned()).collect();
-    n.sort();
-    n
 }
 
 fn file(data: &[u8]) -> Node {
@@ -150,7 +65,7 @@ async fn a_trusted_server_needs_no_pin_but_a_pinned_account_sees_the_key() {
     assert_eq!(f.connect(&params(&fake, &[]), &c).await.unwrap(), None);
     let id = f.connect(&params(&fake, &[("host_key", &pin(LEAF))]), &c).await.unwrap().unwrap();
     assert_eq!(id.public_key, spki(LEAF));
-    f.authenticate(&creds(USER, PASSWORD), None, &c).await.unwrap();
+    f.authenticate(&credentials(USER, PASSWORD), None, &c).await.unwrap();
     let mut system = Ftps::new();
     assert!(system.connect(&params(&fake, &[]), &c).await.unwrap().is_some());
 }
@@ -162,12 +77,12 @@ async fn a_key_other_than_the_pin_gets_no_credentials() {
     let c = CancelToken::new();
     for wrong in [pin(LEAF), "tls-spki-sha256 ***".to_owned()] {
         f.connect(&params(&fake, &[("host_key", &wrong)]), &c).await.unwrap().unwrap();
-        let e = f.authenticate(&creds(USER, PASSWORD), None, &c).await.unwrap_err();
+        let e = f.authenticate(&credentials(USER, PASSWORD), None, &c).await.unwrap_err();
         assert_eq!(e.name, ErrorName::ServerIdentityChanged);
     }
     assert!(!fake.verbs().contains(&"USER".to_owned()));
     f.connect(&params(&fake, &[("host_key", &pin(SELF))]), &c).await.unwrap();
-    f.authenticate(&creds(USER, PASSWORD), None, &c).await.unwrap();
+    f.authenticate(&credentials(USER, PASSWORD), None, &c).await.unwrap();
 }
 
 #[tokio::test]
@@ -176,7 +91,7 @@ async fn sign_in_protects_data_and_asks_for_utf8() {
     let mut f = Ftps::with_anchors(anchors());
     let c = CancelToken::new();
     f.connect(&params(&fake, &[]), &c).await.unwrap();
-    f.authenticate(&creds("", PASSWORD), None, &c).await.unwrap();
+    f.authenticate(&credentials("", PASSWORD), None, &c).await.unwrap();
     let seen = fake.with(|s| s.seen.clone());
     let lines: Vec<&[u8]> = seen.iter().map(Vec::as_slice).collect();
     assert_eq!(
@@ -194,7 +109,7 @@ async fn sign_in_protects_data_and_asks_for_utf8() {
     );
     fake.with(|s| s.features.retain(|f| *f != "UTF8"));
     f.connect(&params(&fake, &[]), &c).await.unwrap();
-    f.authenticate(&creds(USER, PASSWORD), None, &c).await.unwrap();
+    f.authenticate(&credentials(USER, PASSWORD), None, &c).await.unwrap();
     assert_eq!(fake.verbs().last().unwrap(), "FEAT");
 }
 
@@ -205,7 +120,7 @@ async fn sign_in_failures() {
     let c = CancelToken::new();
     let mut fail = async |user: &str, secret: &str| {
         f.connect(&params(&fake, &[]), &c).await.unwrap();
-        let e = f.authenticate(&creds(user, secret), None, &c).await.unwrap_err();
+        let e = f.authenticate(&credentials(user, secret), None, &c).await.unwrap_err();
         assert_eq!(f.stat(b"/", false, &c).await.unwrap_err().message, "Not signed in");
         e
     };
@@ -214,11 +129,11 @@ async fn sign_in_failures() {
     let mut p = params(&fake, &[]);
     p.username.clear();
     f.connect(&p, &c).await.unwrap();
-    let e = f.authenticate(&creds("", PASSWORD), None, &c).await.unwrap_err();
+    let e = f.authenticate(&credentials("", PASSWORD), None, &c).await.unwrap_err();
     assert_eq!((e.name, e.message.as_str()), (ErrorName::AuthFailed, "FTP needs a user name"));
     let mut fail = async |user: &str, secret: &str| {
         f.connect(&params(&fake, &[]), &c).await.unwrap();
-        f.authenticate(&creds(user, secret), None, &c).await.unwrap_err()
+        f.authenticate(&credentials(user, secret), None, &c).await.unwrap_err()
     };
     assert_eq!(fail(USER, "a\r\nDELE /x").await.message, "Unusable password");
     assert_eq!(fail("a\r\nDELE /x", PASSWORD).await.name, ErrorName::InvalidName);
@@ -240,7 +155,7 @@ async fn a_refused_protection_buffer_size_is_a_security_policy_not_a_wrong_passw
     for refusal in ["530 PBSZ not allowed", "502 Not implemented", "534 Policy"] {
         fake.with(|s| s.refuse = Some(("PBSZ", b"0".to_vec(), refusal)));
         f.connect(&params(&fake, &[]), &c).await.unwrap();
-        let e = f.authenticate(&creds(USER, PASSWORD), None, &c).await.unwrap_err();
+        let e = f.authenticate(&credentials(USER, PASSWORD), None, &c).await.unwrap_err();
         assert_eq!(
             (e.name, e.message.as_str(), e.detail.as_str()),
             (ErrorName::SecurityPolicy, "The server does not protect file transfers", refusal),
@@ -265,10 +180,16 @@ async fn authenticate_needs_a_fresh_connection() {
     let fake = Fake::start(Cert::Trusted).await;
     let mut f = signed_in(&fake).await;
     let c = CancelToken::new();
-    assert_eq!(f.authenticate(&creds(USER, PASSWORD), None, &c).await.unwrap_err().name, ErrorName::Internal);
+    assert_eq!(
+        f.authenticate(&credentials(USER, PASSWORD), None, &c).await.unwrap_err().name,
+        ErrorName::Internal
+    );
     f.stat(b"/", false, &c).await.unwrap();
     let mut idle = Ftps::new();
-    assert_eq!(idle.authenticate(&creds("a", "b"), None, &c).await.unwrap_err().name, ErrorName::Internal);
+    assert_eq!(
+        idle.authenticate(&credentials("a", "b"), None, &c).await.unwrap_err().name,
+        ErrorName::Internal
+    );
 }
 
 #[test]
@@ -348,7 +269,7 @@ async fn list_gives_children_in_batches_and_skips_hostile_lines() {
     });
     let mut f = signed_in(&fake).await;
     let c = CancelToken::new();
-    let mut sink = Collect::default();
+    let mut sink = Entries::default();
     f.list(b"/", ListOptions { batch_size: 2, ..ListOptions::default() }, &mut sink, &c).await.unwrap();
     assert_eq!(names(&sink.0), ["a", "b", "c", "caf\u{fffd}", "sub"]);
     assert_eq!(sink.1, 3);
@@ -356,7 +277,7 @@ async fn list_gives_children_in_batches_and_skips_hostile_lines() {
     assert_eq!((latin.flags, latin.size), (EntryFlags::NAME_NOT_UTF8, Some(2)));
     assert_eq!(fake.with(|s| s.resumed), 1, "the data connection resumed the control session");
     fake.with(|s| s.extra_lines.clear());
-    let mut empty = Collect::default();
+    let mut empty = Entries::default();
     f.list(b"/sub", ListOptions::default(), &mut empty, &c).await.unwrap();
     assert_eq!(names(&empty.0), Vec::<String>::new());
     struct Stop;
@@ -367,7 +288,7 @@ async fn list_gives_children_in_batches_and_skips_hostile_lines() {
     }
     let e = f.list(b"/", ListOptions::default(), &mut Stop, &c).await.unwrap_err();
     assert_eq!(e.name, ErrorName::Canceled);
-    let mut sink = Collect::default();
+    let mut sink = Entries::default();
     let e = f.list(b"/nope", ListOptions::default(), &mut sink, &c).await.unwrap_err();
     assert_eq!(e.name, ErrorName::NotFound);
     let e = f.list(b"/a", ListOptions::default(), &mut sink, &c).await.unwrap_err();
@@ -389,15 +310,15 @@ async fn the_empty_path_is_the_login_folder_not_the_servers_root() {
     fake.with(|s| s.home = b"/home/alice".to_vec());
     let mut f = signed_in(&fake).await;
     let c = CancelToken::new();
-    let mut own = Collect::default();
+    let mut own = Entries::default();
     f.list(b"", ListOptions::default(), &mut own, &c).await.unwrap();
     assert_eq!(names(&own.0), ["music", "note"]);
-    let mut top = Collect::default();
+    let mut top = Entries::default();
     f.list(b"/", ListOptions::default(), &mut top, &c).await.unwrap();
     assert_eq!(names(&top.0), ["etc", "home"]);
     fake.with(|s| s.refuse = Some(("MLST", b"/".to_vec(), "550 No access")));
     assert_eq!(f.stat(b"", true, &c).await.unwrap().kind, EntryType::Directory);
-    f.upload(b"up", &opts(Disposition::CreateNew), &mut Data(b"y".to_vec(), 0, 0), &mut Moves::default(), &c)
+    f.upload(b"up", &opts(Disposition::CreateNew), &mut Data::new(b"y"), &mut Moves::default(), &c)
         .await
         .unwrap();
     assert_eq!(fake.get("/home/alice/up"), Some(file(b"y")));
@@ -409,7 +330,7 @@ async fn data_connections_must_resume_the_control_session() {
     let mut f = signed_in(&fake).await;
     let c = CancelToken::new();
     for _ in 0..3 {
-        f.list(b"/", ListOptions::default(), &mut Collect::default(), &c).await.unwrap();
+        f.list(b"/", ListOptions::default(), &mut Entries::default(), &c).await.unwrap();
     }
     assert_eq!(fake.with(|s| s.resumed), 3);
 }
@@ -547,13 +468,13 @@ async fn the_folders_of_a_listing_are_told_from_links_without_listing_it_again()
     let mut f = signed_in(&fake).await;
     let c = CancelToken::new();
     let options = ListOptions::default();
-    f.list(b"/wide", options, &mut Collect::default(), &c).await.unwrap();
+    f.list(b"/wide", options, &mut Entries::default(), &c).await.unwrap();
     for n in 0..20 {
         let State::Ready(ftp) = &mut f.state else { panic!("signed out") };
         ftp.listed.iter_mut().for_each(|l| l.at = Instant::now());
         let folder = format!("/wide/{n}");
         assert_eq!(f.stat(folder.as_bytes(), false, &c).await.unwrap().kind, EntryType::Directory);
-        f.list(folder.as_bytes(), options, &mut Collect::default(), &c).await.unwrap();
+        f.list(folder.as_bytes(), options, &mut Entries::default(), &c).await.unwrap();
         let inner = format!("{folder}/in");
         assert_eq!(f.stat(inner.as_bytes(), false, &c).await.unwrap().kind, EntryType::Directory);
         f.remove_dir(inner.as_bytes(), &c).await.unwrap();
@@ -724,7 +645,7 @@ async fn listed(
     dir: &[u8],
     resolve: bool,
 ) -> Result<Vec<(String, EntryType, EntryFlags)>, Status> {
-    let mut got = Collect::default();
+    let mut got = Entries::default();
     let options = ListOptions { batch_size: 2, resolve_symlink_types: resolve };
     f.list(dir, options, &mut got, &CancelToken::new()).await?;
     Ok(got
@@ -869,9 +790,9 @@ async fn refusals_are_explained_by_their_parents() {
     assert_eq!(e.name, ErrorName::PermissionDenied);
     assert_eq!(e.detail, "550 Permission denied");
     let (o, mut p) = (opts(Disposition::Truncate), Moves::default());
-    let e = ftps.upload(b"/f/n", &o, &mut Data(b"x".to_vec(), 0, 0), &mut p, &c).await.unwrap_err();
+    let e = ftps.upload(b"/f/n", &o, &mut Data::new(b"x"), &mut p, &c).await.unwrap_err();
     assert_eq!(e.name, ErrorName::NotADirectory);
-    let e = ftps.upload(b"/no/n", &o, &mut Data(b"x".to_vec(), 0, 0), &mut p, &c).await.unwrap_err();
+    let e = ftps.upload(b"/no/n", &o, &mut Data::new(b"x"), &mut p, &c).await.unwrap_err();
     assert_eq!(e.name, ErrorName::NotFound);
     ftps.stat(b"/f", false, &c).await.unwrap();
 }
@@ -886,10 +807,10 @@ async fn other_refusals_of_a_path_whose_folder_is_missing_mean_not_found() {
     let (o, mut p) = (opts(Disposition::Truncate), Moves::default());
     let missing = "553 Can't open that file: No such file or directory";
     fake.with(|s| s.refuse = Some(("STOR", b"/no/n".to_vec(), missing)));
-    let e = ftps.upload(b"/no/n", &o, &mut Data(b"x".to_vec(), 0, 0), &mut p, &c).await.unwrap_err();
+    let e = ftps.upload(b"/no/n", &o, &mut Data::new(b"x"), &mut p, &c).await.unwrap_err();
     assert_eq!(e.name, ErrorName::NotFound);
     fake.with(|s| s.refuse = Some(("STOR", b"/d/n".to_vec(), "553 Prohibited file name")));
-    let e = ftps.upload(b"/d/n", &o, &mut Data(b"x".to_vec(), 0, 0), &mut p, &c).await.unwrap_err();
+    let e = ftps.upload(b"/d/n", &o, &mut Data::new(b"x"), &mut p, &c).await.unwrap_err();
     assert_eq!(e.name, ErrorName::InvalidName);
     let failed = "451 Rename/move failure: No such file or directory";
     fake.with(|s| s.refuse = Some(("RNTO", b"/no/f".to_vec(), failed)));
@@ -1025,7 +946,7 @@ async fn canceled_transfers_leave_the_connection_usable() {
         let token = CancelToken::new();
         let o = opts(Disposition::Truncate);
         let e =
-            f.upload(b"/u", &o, &mut Data(vec![1; 8 << 20], 0, 0), &mut Drop(token.clone()), &token).await;
+            f.upload(b"/u", &o, &mut Data::new(&vec![1; 8 << 20]), &mut Drop(token.clone()), &token).await;
         assert_eq!(e.unwrap_err().name, ErrorName::Canceled);
     }
     f.keep_alive(&c).await.unwrap();
@@ -1057,28 +978,23 @@ async fn uploads() {
     let c = CancelToken::new();
     let body: Vec<u8> = (0..=255u8).cycle().take(CHUNK + 5).collect();
     let mut p = Moves::default();
-    f.upload(b"/new", &opts(Disposition::CreateNew), &mut Data(body.clone(), 0, 0), &mut p, &c)
-        .await
-        .unwrap();
+    f.upload(b"/new", &opts(Disposition::CreateNew), &mut Data::new(&body), &mut p, &c).await.unwrap();
     assert_eq!(fake.get("/new"), Some(Node::File(body.clone())));
     assert!(p.opened);
     p.opened = false;
     assert_eq!(p.last, (CHUNK as u64 + 5, Some(CHUNK as u64 + 5)));
-    let e =
-        f.upload(b"/old", &opts(Disposition::CreateNew), &mut Data(b"x".to_vec(), 0, 0), &mut p, &c).await;
+    let e = f.upload(b"/old", &opts(Disposition::CreateNew), &mut Data::new(b"x"), &mut p, &c).await;
     assert_eq!(e.unwrap_err().name, ErrorName::AlreadyExists);
     assert!(!p.opened);
-    f.upload(b"/old", &opts(Disposition::Truncate), &mut Data(b"new".to_vec(), 0, 0), &mut p, &c)
-        .await
-        .unwrap();
+    f.upload(b"/old", &opts(Disposition::Truncate), &mut Data::new(b"new"), &mut p, &c).await.unwrap();
     assert_eq!(fake.get("/old"), Some(file(b"new")));
-    f.upload(b"/empty", &opts(Disposition::Truncate), &mut Data(Vec::new(), 0, 0), &mut p, &c).await.unwrap();
+    f.upload(b"/empty", &opts(Disposition::Truncate), &mut Data::new(b""), &mut p, &c).await.unwrap();
     assert_eq!(fake.get("/empty"), Some(file(b"")));
-    let e = f.upload(b"/old", &opts(Disposition::Resume), &mut Data(b"x".to_vec(), 0, 0), &mut p, &c).await;
+    let e = f.upload(b"/old", &opts(Disposition::Resume), &mut Data::new(b"x"), &mut p, &c).await;
     assert_eq!(e.unwrap_err().name, ErrorName::Unsupported);
     assert_eq!(fake.get("/old"), Some(file(b"new")));
     let mut stop = Moves { after: Some(1), ..Moves::default() };
-    let e = f.upload(b"/cut", &opts(Disposition::Truncate), &mut Data(body, 0, 0), &mut stop, &c).await;
+    let e = f.upload(b"/cut", &opts(Disposition::Truncate), &mut Data::new(&body), &mut stop, &c).await;
     assert_eq!(e.unwrap_err().name, ErrorName::Canceled);
     assert_eq!(f.stat(b"/new", false, &c).await.unwrap().size, Some(CHUNK as u64 + 5));
 }
@@ -1139,7 +1055,7 @@ async fn an_upload_to_a_server_with_mfmt_sets_the_modification_time_after_the_da
     let mut f = signed_in(&fake).await;
     assert_eq!(f.capabilities().names(), ["SetModifiedOnUpload"]);
     let c = CancelToken::new();
-    f.upload(b"/f", &dated(1_700_000_000_500), &mut Data(b"x".to_vec(), 0, 0), &mut Moves::default(), &c)
+    f.upload(b"/f", &dated(1_700_000_000_500), &mut Data::new(b"x"), &mut Moves::default(), &c)
         .await
         .unwrap();
     assert_eq!(fake.get("/f"), Some(file(b"x")));
@@ -1147,10 +1063,10 @@ async fn an_upload_to_a_server_with_mfmt_sets_the_modification_time_after_the_da
     let stor = seen.iter().position(|l| l == "STOR /f").unwrap();
     assert_eq!(seen[stor + 1..], ["MFMT 20231114221320 /f".to_owned()]);
     fake.with(|s| s.seen.clear());
-    f.upload(b"/g", &opts(Disposition::Truncate), &mut Data(b"y".to_vec(), 0, 0), &mut Moves::default(), &c)
+    f.upload(b"/g", &opts(Disposition::Truncate), &mut Data::new(b"y"), &mut Moves::default(), &c)
         .await
         .unwrap();
-    f.upload(b"/h", &dated(-1000), &mut Data(b"z".to_vec(), 0, 0), &mut Moves::default(), &c).await.unwrap();
+    f.upload(b"/h", &dated(-1000), &mut Data::new(b"z"), &mut Moves::default(), &c).await.unwrap();
     assert!(!fake.verbs().contains(&"MFMT".to_owned()), "{:?}", fake.verbs());
 }
 
@@ -1162,7 +1078,7 @@ async fn a_server_without_mfmt_hears_no_modification_time() {
     f.upload(
         b"/f",
         &dated(1_700_000_000_000),
-        &mut Data(b"x".to_vec(), 0, 0),
+        &mut Data::new(b"x"),
         &mut Moves::default(),
         &CancelToken::new(),
     )
@@ -1184,7 +1100,7 @@ async fn a_refused_modification_time_fails_the_upload() {
         .upload(
             b"/f",
             &dated(1_700_000_000_000),
-            &mut Data(b"x".to_vec(), 0, 0),
+            &mut Data::new(b"x"),
             &mut Moves::default(),
             &CancelToken::new(),
         )
@@ -1321,12 +1237,12 @@ async fn odd_sign_ins() {
     let mut f = Ftps::with_anchors(anchors());
     let c = CancelToken::new();
     f.connect(&params(&fake, &[]), &c).await.unwrap();
-    f.authenticate(&creds("guest", ""), None, &c).await.unwrap();
+    f.authenticate(&credentials("guest", ""), None, &c).await.unwrap();
     assert!(!fake.verbs().contains(&"PASS".to_owned()));
     f.stat(b"/", false, &c).await.unwrap();
     for user in ["acct", "pacct"] {
         f.connect(&params(&fake, &[]), &c).await.unwrap();
-        let e = f.authenticate(&creds(user, PASSWORD), None, &c).await.unwrap_err();
+        let e = f.authenticate(&credentials(user, PASSWORD), None, &c).await.unwrap_err();
         assert_eq!(
             (e.name, e.message.as_str()),
             (ErrorName::Unsupported, "The server asks for an account (ACCT)")
@@ -1345,7 +1261,7 @@ async fn refusals_other_than_missing_entries_are_errors() {
     let e = f.rename(b"/a", b"/b", RenameMode::Replace, &c).await.unwrap_err();
     assert_eq!(e.name, ErrorName::Unsupported);
     assert_eq!(fake.get("/a"), Some(file(b"a")));
-    let mut sink = Collect::default();
+    let mut sink = Entries::default();
     fake.with(|s| s.refuse = Some(("MLSD", b"/a".to_vec(), "425 Cannot open data connection")));
     let e = f.list(b"/a", ListOptions::default(), &mut sink, &c).await.unwrap_err();
     assert_eq!(e.name, ErrorName::ConnectionLost);
@@ -1387,7 +1303,7 @@ async fn a_passive_port_refused_with_425_is_asked_for_again_on_the_same_connecti
     };
     for refusals in [1, 2] {
         refuse(Some(refusals));
-        let mut sink = Collect::default();
+        let mut sink = Entries::default();
         f.list(b"/d", ListOptions::default(), &mut sink, &c).await.unwrap();
         assert_eq!(names(&sink.0), ["a"], "{refusals}");
         let mut epsv = vec!["EPSV"; refusals + 1];
@@ -1399,11 +1315,11 @@ async fn a_passive_port_refused_with_425_is_asked_for_again_on_the_same_connecti
     f.download(b"/d/a", 0, None, &mut out, &mut Moves::default(), &c).await.unwrap();
     assert_eq!(out.0, b"abc");
     refuse(Some(1));
-    let mut source = Data(b"xyz".to_vec(), 0, 0);
+    let mut source = Data::new(b"xyz");
     f.upload(b"/d/b", &opts(Disposition::Truncate), &mut source, &mut Moves::default(), &c).await.unwrap();
     assert_eq!(fake.get("/d/b"), Some(file(b"xyz")));
     refuse(None);
-    let e = f.list(b"/d", ListOptions::default(), &mut Collect::default(), &c).await.unwrap_err();
+    let e = f.list(b"/d", ListOptions::default(), &mut Entries::default(), &c).await.unwrap_err();
     assert_eq!(
         (e.name, e.message.as_str(), e.detail.as_str()),
         (
@@ -1431,10 +1347,10 @@ async fn the_parent_is_the_path_up_to_its_last_slash() {
 async fn uploads_read_256_kib_at_a_time() {
     let fake = Fake::start(Cert::Trusted).await;
     let mut f = signed_in(&fake).await;
-    let mut source = Data(vec![1; 10], 0, 0);
+    let mut source = Data::new(&[1; 10]);
     let o = opts(Disposition::Truncate);
     f.upload(b"/f", &o, &mut source, &mut Moves::default(), &CancelToken::new()).await.unwrap();
-    assert_eq!(source.2, 256 * 1024);
+    assert_eq!(source.largest, 256 * 1024);
 }
 
 #[tokio::test]
@@ -1444,7 +1360,7 @@ async fn an_upload_whose_source_ends_before_or_runs_past_the_expected_size_fails
     let c = CancelToken::new();
     let mut up = async |size: u64, data: &[u8]| {
         let o = WriteOptions { expected_size: Some(size), ..opts(Disposition::Truncate) };
-        f.upload(b"/f", &o, &mut Data(data.to_vec(), 0, 0), &mut Moves::default(), &c)
+        f.upload(b"/f", &o, &mut Data::new(data), &mut Moves::default(), &c)
             .await
             .map_err(|e| (e.name, e.message))
     };
@@ -1489,16 +1405,16 @@ async fn a_listing_the_server_cut_short_is_refused() {
     fake.with(|s| s.listing = Some(b"type=file; a\r\ntype=file; b\r\n".to_vec()));
     let mut f = signed_in(&fake).await;
     let c = CancelToken::new();
-    let mut sink = Collect::default();
+    let mut sink = Entries::default();
     fake.with(|s| s.list_end = Some("226 2 matches total"));
     f.list(b"/", ListOptions::default(), &mut sink, &c).await.unwrap();
     assert_eq!(names(&sink.0), ["a", "b"]);
     fake.with(|s| s.list_end = Some("226 Output truncated to 2 matches"));
-    let e = f.list(b"/", ListOptions::default(), &mut Collect::default(), &c).await.unwrap_err();
+    let e = f.list(b"/", ListOptions::default(), &mut Entries::default(), &c).await.unwrap_err();
     assert_eq!((e.name, e.message.as_str()), (ErrorName::ProtocolError, "The folder has too many entries"));
     assert_eq!(e.detail, "226 Output truncated to 2 matches");
     fake.with(|s| s.list_end = None);
-    let mut again = Collect::default();
+    let mut again = Entries::default();
     f.list(b"/", ListOptions::default(), &mut again, &c).await.unwrap();
     assert_eq!(names(&again.0), ["a", "b"]);
 }
@@ -1516,7 +1432,7 @@ async fn listings_are_read_up_to_32_mib() {
     fake.with(|s| s.listing = Some(listing.clone()));
     let mut f = signed_in(&fake).await;
     let c = CancelToken::new();
-    let mut sink = Collect::default();
+    let mut sink = Entries::default();
     f.list(b"/", ListOptions::default(), &mut sink, &c).await.unwrap();
     assert_eq!(names(&sink.0), ["a"]);
     listing.push(b'x');
@@ -1548,7 +1464,7 @@ async fn a_call_canceled_before_its_reply_arrives_leaves_the_session_signed_in()
     let mut f = Ftps::with_anchors(anchors());
     let c = CancelToken::new();
     f.connect(&Params { port: i32::from(proxy.port()), ..params(&fake, &[]) }, &c).await.unwrap();
-    f.authenticate(&creds(USER, PASSWORD), None, &c).await.unwrap();
+    f.authenticate(&credentials(USER, PASSWORD), None, &c).await.unwrap();
     fake.with(|s| s.seen.clear());
     proxy.arm(Fault { side: Side::ToClient, after: 0, action: Action::Stall, every: true });
     let token = CancelToken::new();
@@ -1572,7 +1488,7 @@ async fn a_reply_that_times_out_ends_the_connection() {
     let mut f = Ftps::with_anchors(anchors());
     let c = CancelToken::new();
     f.connect(&Params { port: i32::from(proxy.port()), ..params(&fake, &[]) }, &c).await.unwrap();
-    f.authenticate(&creds(USER, PASSWORD), None, &c).await.unwrap();
+    f.authenticate(&credentials(USER, PASSWORD), None, &c).await.unwrap();
     proxy.arm(Fault { side: Side::ToClient, after: 0, action: Action::Stall, every: true });
     assert_eq!(f.stat(b"/", false, &c).await.unwrap_err().name, ErrorName::Timeout);
     proxy.clear();
@@ -1595,14 +1511,14 @@ async fn a_server_that_hands_out_no_tickets_keeps_one_session_for_every_transfer
         f.upload(
             path.as_bytes(),
             &opts(Disposition::Truncate),
-            &mut Data(vec![b'x'], 0, 0),
+            &mut Data::new(b"x"),
             &mut Moves::default(),
             &c,
         )
         .await
         .unwrap();
     }
-    let mut sink = Collect(Vec::new(), 0);
+    let mut sink = Entries(Vec::new(), 0);
     f.list(b"/d", ListOptions::default(), &mut sink, &c).await.unwrap();
     assert_eq!(sink.0.len(), 3);
     let mut out = Out::default();
@@ -1622,7 +1538,7 @@ async fn a_fresh_session_brings_tickets_when_uploads_used_them_up() {
         f.upload(
             path.as_bytes(),
             &opts(Disposition::Truncate),
-            &mut Data(vec![b'x'], 0, 0),
+            &mut Data::new(b"x"),
             &mut Moves::default(),
             &c,
         )
@@ -1633,14 +1549,14 @@ async fn a_fresh_session_brings_tickets_when_uploads_used_them_up() {
     assert_eq!(fake.with(|s| *s.connections.borrow()), 3);
     f.stat(b"/d", true, &c).await.unwrap();
     assert_eq!(fake.with(|s| *s.connections.borrow()), 3, "no data connection, no fresh session");
-    let mut sink = Collect(Vec::new(), 0);
+    let mut sink = Entries(Vec::new(), 0);
     f.list(b"/d", ListOptions::default(), &mut sink, &c).await.unwrap();
     assert_eq!(sink.0.len(), 6);
     assert_eq!(fake.with(|s| *s.connections.borrow()), 4);
     let mut f = signed_in(&fake).await;
     for i in 0..2 {
         let path = format!("/d/{i}");
-        let mut source = Data(b"yz".to_vec(), 0, 0);
+        let mut source = Data::new(b"yz");
         f.upload(path.as_bytes(), &opts(Disposition::Truncate), &mut source, &mut Moves::default(), &c)
             .await
             .unwrap();
@@ -1658,7 +1574,7 @@ async fn a_fresh_session_replaces_the_old_one_where_the_server_allows_no_second(
     let mut f = signed_in(&fake).await;
     let c = CancelToken::new();
     for i in 0..6 {
-        let (path, mut source) = (format!("/{i}"), Data(vec![b'x'], 0, 0));
+        let (path, mut source) = (format!("/{i}"), Data::new(b"x"));
         f.upload(path.as_bytes(), &opts(Disposition::Truncate), &mut source, &mut Moves::default(), &c)
             .await
             .unwrap();
@@ -1667,7 +1583,7 @@ async fn a_fresh_session_replaces_the_old_one_where_the_server_allows_no_second(
     assert_eq!(fake.with(|s| (*s.connections.borrow(), s.now_signed_in)), (5, 1));
     let mut second = Ftps::with_anchors(anchors());
     second.connect(&params(&fake, &[]), &c).await.unwrap();
-    let e = second.authenticate(&creds(USER, PASSWORD), None, &c).await.unwrap_err();
+    let e = second.authenticate(&credentials(USER, PASSWORD), None, &c).await.unwrap_err();
     assert_eq!(e.name, ErrorName::TooManyConnections);
     assert_eq!(f.stat(b"/5", true, &c).await.unwrap().size, Some(1));
 }
@@ -1679,7 +1595,7 @@ async fn a_fresh_session_refused_for_another_reason_leaves_the_old_one_signed_in
     let c = CancelToken::new();
     fake.with(|s| s.refuse = Some(("PASS", PASSWORD.into(), "530 Login incorrect")));
     let mut upload = async |path: &[u8]| {
-        let mut source = Data(vec![b'x'], 0, 0);
+        let mut source = Data::new(b"x");
         f.upload(path, &opts(Disposition::Truncate), &mut source, &mut Moves::default(), &c).await
     };
     upload(b"/1").await.unwrap();

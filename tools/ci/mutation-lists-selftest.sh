@@ -28,6 +28,7 @@ says '["bridge"]' "a test folder named by a test command runs its list" \
 says '["bridge"]' "a mutated crate's other files run its list" \
     "rust/netvfs-bridge-proto/Cargo.toml"
 says '["smb"]' "an SMB interop test runs the SMB list" "tests/interop/smb/run.sh"
+says '["sftp","smb"]' "shared interop code runs every list with an interop test" "tests/interop/lib.sh"
 says '["ops"]' "a pipe test runs the ops list" "tests/unit/pipe/tst_boundedpipe.cpp"
 says '["accounts","bridge","cli","core","discovery","ffi","ops","url"]' \
     "the C++ core runs every list that mutates it" "src/core/url.cpp"

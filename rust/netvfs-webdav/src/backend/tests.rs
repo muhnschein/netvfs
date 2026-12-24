@@ -1,31 +1,12 @@
 // SPDX-License-Identifier: LGPL-2.1-or-later
 #![allow(clippy::arithmetic_side_effects, clippy::items_after_statements, reason = "tests")]
 use super::*;
-use crate::fake::{CA, Cert, Fake, LEAF, MTIME_MS, Node, OntoFolder, SELF};
+use crate::fake::{Fake, MTIME_MS, Node, OntoFolder};
+use netvfs_faults::kit::{Data, Entries, Moves, Out, credentials, names};
+use netvfs_tls::testing::{Cert, LEAF, SELF, anchors, pin, spki};
 use netvfs_vfs::{Disposition, IdentityKind, ReadHandle, Value};
-use rustls::RootCertStore;
-use rustls::pki_types::CertificateDer;
 
 const AUTH: &str = "Basic YWxpY2U6c2VjcmV0";
-
-fn anchors() -> Anchors {
-    let mut store = RootCertStore::empty();
-    store.add(CertificateDer::from(CA.to_vec())).unwrap();
-    Anchors::Custom(Arc::new(store))
-}
-
-fn spki(cert: &[u8]) -> Vec<u8> {
-    webpki_spki(cert)
-}
-
-fn webpki_spki(cert: &[u8]) -> Vec<u8> {
-    let at = cert.windows(4).position(|w| w == [0x30, 0x59, 0x30, 0x13]).unwrap();
-    cert[at..at + 91].to_vec()
-}
-
-fn pin(cert: &[u8]) -> String {
-    format!("tls-spki-sha256 {}", data_encoding::BASE64.encode(&spki(cert)))
-}
 
 fn params(fake: &Fake, options: &[(&str, &str)]) -> Params {
     let mut p = Params {
@@ -41,14 +22,6 @@ fn params(fake: &Fake, options: &[(&str, &str)]) -> Params {
     p
 }
 
-fn creds(user: &str, secret: &str) -> Credentials {
-    Credentials {
-        user: user.into(),
-        secret: Zeroizing::new(secret.as_bytes().to_vec()),
-        domain: String::new(),
-    }
-}
-
 async fn server(cert: Cert) -> Fake {
     let fake = Fake::start(cert).await;
     fake.with(|s| s.auth = Some(AUTH.to_owned()));
@@ -59,7 +32,7 @@ async fn signed_in(fake: &Fake, base: &str) -> Webdav {
     let mut w = Webdav::with_anchors(anchors());
     let c = CancelToken::new();
     assert_eq!(w.connect(&params(fake, &[("base_path", base)]), &c).await.unwrap(), None);
-    w.authenticate(&creds("alice", "secret"), None, &c).await.unwrap();
+    w.authenticate(&credentials("alice", "secret"), None, &c).await.unwrap();
     fake.clear_seen();
     w
 }
@@ -70,68 +43,9 @@ async fn signed_in_within(fake: &Fake, base: &str, request_timeout: Duration) ->
     let mut p = params(fake, &[("base_path", base)]);
     p.request_timeout_ms = i32::try_from(request_timeout.as_millis()).unwrap();
     w.connect(&p, &c).await.unwrap();
-    w.authenticate(&creds("alice", "secret"), None, &c).await.unwrap();
+    w.authenticate(&credentials("alice", "secret"), None, &c).await.unwrap();
     fake.clear_seen();
     w
-}
-
-#[derive(Default)]
-struct Collect(Vec<Entry>);
-
-impl ListSink for Collect {
-    fn entries(&mut self, batch: &[Entry]) -> bool {
-        self.0.extend_from_slice(batch);
-        true
-    }
-}
-
-struct Data(Vec<u8>, usize, bool);
-
-impl Source for Data {
-    fn read(&mut self, buf: &mut [u8]) -> Result<usize, Status> {
-        let n = buf.len().min(self.0.len() - self.1).min(100_000);
-        buf[..n].copy_from_slice(&self.0[self.1..self.1 + n]);
-        self.1 += n;
-        Ok(n)
-    }
-    fn size(&self) -> Option<u64> {
-        self.2.then_some(self.0.len() as u64)
-    }
-}
-
-#[derive(Default)]
-struct Out(Vec<u8>);
-
-impl Sink for Out {
-    fn write(&mut self, data: &[u8]) -> Result<(), Status> {
-        self.0.extend_from_slice(data);
-        Ok(())
-    }
-}
-
-#[derive(Default)]
-struct Moves {
-    after: Option<u64>,
-    last: (u64, Option<u64>),
-    opened: bool,
-}
-
-impl Progress for Moves {
-    fn upload_opened(&mut self) {
-        self.opened = true;
-    }
-    fn update(&mut self, done: u64, total: Option<u64>) {
-        self.last = (done, total);
-    }
-    fn canceled(&mut self) -> bool {
-        self.after.is_some_and(|a| self.last.0 >= a)
-    }
-}
-
-fn names(entries: &[Entry]) -> Vec<String> {
-    let mut n: Vec<String> = entries.iter().map(|e| String::from_utf8_lossy(&e.name).into_owned()).collect();
-    n.sort();
-    n
 }
 
 fn file(data: &[u8]) -> Node {
@@ -157,7 +71,7 @@ async fn a_trusted_server_needs_no_pin_but_a_pinned_account_sees_the_key() {
     assert_eq!(w.connect(&params(&fake, &[]), &c).await.unwrap(), None);
     let id = w.connect(&params(&fake, &[("host_key", &pin(LEAF))]), &c).await.unwrap().unwrap();
     assert_eq!(id.public_key, spki(LEAF));
-    w.authenticate(&creds("alice", "secret"), None, &c).await.unwrap();
+    w.authenticate(&credentials("alice", "secret"), None, &c).await.unwrap();
     let mut system = Webdav::new();
     assert!(system.connect(&params(&fake, &[]), &c).await.unwrap().is_some());
 }
@@ -168,14 +82,14 @@ async fn a_key_other_than_the_pin_gets_no_credentials() {
     let mut w = Webdav::with_anchors(anchors());
     let c = CancelToken::new();
     w.connect(&params(&fake, &[("host_key", &pin(LEAF))]), &c).await.unwrap().unwrap();
-    let e = w.authenticate(&creds("alice", "secret"), None, &c).await.unwrap_err();
+    let e = w.authenticate(&credentials("alice", "secret"), None, &c).await.unwrap_err();
     assert_eq!(e.name, ErrorName::ServerIdentityChanged);
     assert!(fake.seen().is_empty());
     w.connect(&params(&fake, &[("host_key", "tls-spki-sha256 ***")]), &c).await.unwrap();
-    let e = w.authenticate(&creds("alice", "secret"), None, &c).await.unwrap_err();
+    let e = w.authenticate(&credentials("alice", "secret"), None, &c).await.unwrap_err();
     assert_eq!(e.name, ErrorName::ServerIdentityChanged);
     w.connect(&params(&fake, &[("host_key", &pin(SELF))]), &c).await.unwrap();
-    w.authenticate(&creds("alice", "secret"), None, &c).await.unwrap();
+    w.authenticate(&credentials("alice", "secret"), None, &c).await.unwrap();
     assert_eq!(fake.methods(), ["PROPFIND"]);
 }
 
@@ -185,10 +99,10 @@ async fn sign_in_sends_basic_credentials() {
     let mut w = Webdav::with_anchors(anchors());
     let c = CancelToken::new();
     w.connect(&params(&fake, &[]), &c).await.unwrap();
-    let e = w.authenticate(&creds("alice", "wrong"), None, &c).await.unwrap_err();
+    let e = w.authenticate(&credentials("alice", "wrong"), None, &c).await.unwrap_err();
     assert_eq!(e.name, ErrorName::AuthFailed);
     w.connect(&params(&fake, &[]), &c).await.unwrap();
-    w.authenticate(&creds("", "secret"), None, &c).await.unwrap();
+    w.authenticate(&credentials("", "secret"), None, &c).await.unwrap();
     let seen = fake.seen();
     let last = seen.last().unwrap();
     assert_eq!(last.headers.get("authorization").unwrap(), AUTH);
@@ -200,7 +114,7 @@ async fn sign_in_sends_basic_credentials() {
     );
     fake.with(|s| s.quota = Some(("-3", "20")));
     w.connect(&params(&fake, &[]), &c).await.unwrap();
-    w.authenticate(&creds("", "secret"), None, &c).await.unwrap();
+    w.authenticate(&credentials("", "secret"), None, &c).await.unwrap();
     assert!(w.capabilities().names().contains(&"SpaceInfo"));
 }
 
@@ -271,13 +185,13 @@ async fn search_is_offered_where_the_dav_root_says_so() {
         let mut w = Webdav::with_anchors(anchors());
         let c = CancelToken::new();
         w.connect(&params(&fake, &[("base_path", base)]), &c).await.unwrap();
-        w.authenticate(&creds("alice", "secret"), None, &c).await.unwrap();
+        w.authenticate(&credentials("alice", "secret"), None, &c).await.unwrap();
         assert_eq!(w.capabilities().has(Capability::Search), offered, "{dasl:?}");
         let seen = fake.seen();
         let asked: Vec<(&str, &[u8])> = seen.iter().map(|s| (s.method.as_str(), s.path.as_slice())).collect();
         assert_eq!(asked, [("PROPFIND", CLOUD.as_bytes()), ("OPTIONS", b"/cloud/remote.php/dav/")]);
         if !offered {
-            let e = w.search(b"", "x", 10, &mut Collect::default(), &c).await.unwrap_err();
+            let e = w.search(b"", "x", 10, &mut Entries::default(), &c).await.unwrap_err();
             assert_eq!(e.name, ErrorName::Unsupported);
             assert!(fake.state.lock().unwrap().searches.is_empty(), "no request without the offer");
         }
@@ -301,7 +215,7 @@ async fn search_finds_names_below_a_folder() {
     fake.put(&format!("{CLOUD}/Pics/tax.jpg"), file(b"1"));
     let mut w = signed_in(&fake, CLOUD).await;
     let c = CancelToken::new();
-    let mut found = Collect::default();
+    let mut found = Entries::default();
     w.search(b"/Docs", "tax", 100, &mut found, &c).await.unwrap();
     assert_eq!(names(&found.0), ["Tax 2026", "Tax 2026/deep/TAX notes & more.txt", "tax-return.pdf"]);
     let pdf = found.0.iter().find(|e| e.name == b"tax-return.pdf").unwrap();
@@ -315,20 +229,20 @@ async fn search_finds_names_below_a_folder() {
     assert!(body.contains("<d:href>/files/alice/Docs</d:href><d:depth>infinity</d:depth>"), "{body}");
     assert!(body.contains("<d:literal>%tax%</d:literal>") && body.contains("<d:nresults>100</d:nresults>"));
 
-    let mut everywhere = Collect::default();
+    let mut everywhere = Entries::default();
     w.search(b"", "TAX", 100, &mut everywhere, &c).await.unwrap();
     assert_eq!(everywhere.0.len(), 4);
     assert!(names(&everywhere.0).contains(&"Pics/tax.jpg".to_owned()));
-    let mut two = Collect::default();
+    let mut two = Entries::default();
     w.search(b"", "tax", 2, &mut two, &c).await.unwrap();
     assert_eq!(two.0.len(), 2, "the limit holds");
-    let mut escaped = Collect::default();
+    let mut escaped = Entries::default();
     w.search(b"Docs", "notes & more", 5, &mut escaped, &c).await.unwrap();
     assert_eq!(names(&escaped.0), ["Tax 2026/deep/TAX notes & more.txt"]);
     let body = fake.state.lock().unwrap().searches.last().unwrap().clone();
     assert!(body.contains("<d:literal>%notes &amp; more%</d:literal>"), "{body}");
     assert_eq!(
-        w.search(b"/a/../b", "x", 5, &mut Collect::default(), &c).await.unwrap_err().name,
+        w.search(b"/a/../b", "x", 5, &mut Entries::default(), &c).await.unwrap_err().name,
         ErrorName::InvalidName
     );
 }
@@ -357,7 +271,7 @@ async fn search_results_are_checked_and_handed_on_in_batches() {
     let body = format!(r#"<?xml version="1.0"?><d:multistatus xmlns:d="DAV:">{hostile}</d:multistatus>"#);
     let search = Method::from_bytes(b"SEARCH").unwrap();
     fake.with(|s| s.canned.push((search.clone(), StatusCode::MULTI_STATUS, vec![], body.into())));
-    let mut found = Collect::default();
+    let mut found = Entries::default();
     w.search(b"Docs", "ok", 10, &mut found, &c).await.unwrap();
     assert_eq!(names(&found.0), ["ok.txt", "sub/also ok"], "only what lies below the folder");
 
@@ -368,7 +282,7 @@ async fn search_results_are_checked_and_handed_on_in_batches() {
         (StatusCode::OK, ErrorName::ProtocolError),
     ] {
         fake.with(|s| s.canned.push((search.clone(), code, vec![], "".into())));
-        let e = w.search(b"Docs", "ok", 10, &mut Collect::default(), &c).await.unwrap_err();
+        let e = w.search(b"Docs", "ok", 10, &mut Entries::default(), &c).await.unwrap_err();
         assert_eq!(e.name, name, "{code}");
     }
 
@@ -390,7 +304,7 @@ async fn search_results_are_checked_and_handed_on_in_batches() {
     assert_eq!(stop.0.len(), 1);
     let canceled = CancelToken::new();
     canceled.cancel();
-    let e = w.search(b"", "hit", 1000, &mut Collect::default(), &canceled).await.unwrap_err();
+    let e = w.search(b"", "hit", 1000, &mut Entries::default(), &canceled).await.unwrap_err();
     assert_eq!(e.name, ErrorName::Canceled);
 }
 
@@ -402,7 +316,7 @@ async fn an_open_server_signs_in_without_credentials() {
     let mut p = params(&fake, &[]);
     p.username.clear();
     w.connect(&p, &c).await.unwrap();
-    w.authenticate(&creds("", ""), None, &c).await.unwrap();
+    w.authenticate(&credentials("", ""), None, &c).await.unwrap();
     assert!(fake.seen()[0].headers.get("authorization").is_none());
 }
 
@@ -423,16 +337,16 @@ async fn sign_in_checks_the_folder() {
     let mut w = Webdav::with_anchors(anchors());
     let c = CancelToken::new();
     w.connect(&params(&fake, &[("base_path", "/missing")]), &c).await.unwrap();
-    let e = w.authenticate(&creds("alice", "secret"), None, &c).await.unwrap_err();
+    let e = w.authenticate(&credentials("alice", "secret"), None, &c).await.unwrap_err();
     assert_eq!((e.name, e.message.as_str()), (ErrorName::NotFound, "No WebDAV folder at this address"));
     w.connect(&params(&fake, &[("base_path", "/f")]), &c).await.unwrap();
-    let e = w.authenticate(&creds("alice", "secret"), None, &c).await.unwrap_err();
+    let e = w.authenticate(&credentials("alice", "secret"), None, &c).await.unwrap_err();
     assert_eq!(e.name, ErrorName::NotADirectory);
     fake.with(|s| {
         s.canned.push((Method::from_bytes(b"PROPFIND").unwrap(), StatusCode::OK, vec![], "<html/>".into()));
     });
     w.connect(&params(&fake, &[]), &c).await.unwrap();
-    let e = w.authenticate(&creds("alice", "secret"), None, &c).await.unwrap_err();
+    let e = w.authenticate(&credentials("alice", "secret"), None, &c).await.unwrap_err();
     assert_eq!(e.name, ErrorName::ProtocolError);
     assert_eq!(w.stat(b"/", false, &c).await.unwrap_err().message, "Not signed in");
 }
@@ -452,7 +366,7 @@ async fn folders_open_on_a_server_that_wants_a_slash_after_their_names() {
     assert_eq!(w.stat(b"d", false, &c).await.unwrap().kind, EntryType::Directory);
     let asked: Vec<Vec<u8>> = fake.seen().into_iter().map(|s| s.path).collect();
     assert_eq!(asked, [b"/dav/d".to_vec(), b"/dav/d/".to_vec()]);
-    let mut all = Collect::default();
+    let mut all = Entries::default();
     w.list(b"d", ListOptions::default(), &mut all, &c).await.unwrap();
     assert_eq!(names(&all.0), ["f"]);
     assert_eq!(w.space_info(b"d", &c).await.unwrap().free, Some(70));
@@ -494,11 +408,14 @@ async fn authenticate_needs_a_fresh_connection() {
     let fake = server(Cert::Trusted).await;
     let mut w = signed_in(&fake, "/").await;
     let c = CancelToken::new();
-    let e = w.authenticate(&creds("alice", "secret"), None, &c).await.unwrap_err();
+    let e = w.authenticate(&credentials("alice", "secret"), None, &c).await.unwrap_err();
     assert_eq!(e.name, ErrorName::Internal);
     w.stat(b"/", false, &c).await.unwrap();
     let mut idle = Webdav::new();
-    assert_eq!(idle.authenticate(&creds("a", "b"), None, &c).await.unwrap_err().name, ErrorName::Internal);
+    assert_eq!(
+        idle.authenticate(&credentials("a", "b"), None, &c).await.unwrap_err().name,
+        ErrorName::Internal
+    );
 }
 
 #[test]
@@ -621,7 +538,7 @@ async fn a_file_still_processing_when_the_request_timeout_runs_out_is_locked() {
     let mut p = params(&fake, &[("base_path", "/")]);
     p.request_timeout_ms = 300;
     assert_eq!(w.connect(&p, &c).await.unwrap(), None);
-    w.authenticate(&creds("alice", "secret"), None, &c).await.unwrap();
+    w.authenticate(&credentials("alice", "secret"), None, &c).await.unwrap();
     still_processing(&fake, "/f", 50);
     let e = w.rename(b"/f", b"/g", RenameMode::NoReplace, &c).await.unwrap_err();
     assert_eq!((e.name, e.message.as_str()), (ErrorName::Locked, "The server is still processing this file"));
@@ -660,7 +577,7 @@ async fn a_folder_copy_still_blocked_when_the_request_timeout_runs_out_is_locked
     let mut p = params(&fake, &[("base_path", "/")]);
     p.request_timeout_ms = 300;
     assert_eq!(w.connect(&p, &c).await.unwrap(), None);
-    w.authenticate(&creds("alice", "secret"), None, &c).await.unwrap();
+    w.authenticate(&credentials("alice", "secret"), None, &c).await.unwrap();
     let e = w.copy(b"/d", b"/e", true, RenameMode::NoReplace, &c).await.unwrap_err();
     assert_eq!((e.name, e.message.as_str()), (ErrorName::Locked, "The server is still processing this file"));
     assert_eq!(fake.get("/e"), None);
@@ -768,7 +685,7 @@ async fn an_empty_multistatus_is_not_found() {
         ));
     });
     let e = w
-        .list(b"/x", ListOptions::default(), &mut Collect::default(), &CancelToken::new())
+        .list(b"/x", ListOptions::default(), &mut Entries::default(), &CancelToken::new())
         .await
         .unwrap_err();
     assert_eq!(e.name, ErrorName::NotFound);
@@ -795,12 +712,12 @@ async fn list_gives_children_in_batches() {
     let mut b = Batches(Vec::new());
     w.list(b"/d", ListOptions { batch_size: 3, resolve_symlink_types: false }, &mut b, &c).await.unwrap();
     assert_eq!(b.0, [3, 1]);
-    let mut all = Collect::default();
+    let mut all = Entries::default();
     w.list(b"/d/", ListOptions::default(), &mut all, &c).await.unwrap();
     assert_eq!(names(&all.0), ["a", "b", "c", "sub"]);
     assert_eq!(fake.seen().last().unwrap().path, b"/d");
     assert_eq!(fake.seen().last().unwrap().headers.get("depth").unwrap(), "1");
-    let mut none = Collect::default();
+    let mut none = Entries::default();
     w.list(b"/d/sub/deep", ListOptions::default(), &mut none, &c).await.map(drop).unwrap_err();
     assert_eq!(
         w.list(b"/d/a", ListOptions::default(), &mut none, &c).await.unwrap_err().name,
@@ -867,7 +784,7 @@ async fn children_without_the_folder_itself_still_list() {
             body.into(),
         ));
     });
-    let mut all = Collect::default();
+    let mut all = Entries::default();
     w.list(b"/d", ListOptions::default(), &mut all, &CancelToken::new()).await.unwrap();
     assert_eq!(names(&all.0), ["a"]);
 }
@@ -877,7 +794,7 @@ async fn an_empty_folder_lists_nothing() {
     let fake = server(Cert::Trusted).await;
     fake.put("/d", Node::Dir);
     let mut w = signed_in(&fake, "").await;
-    let mut sink = Collect::default();
+    let mut sink = Entries::default();
     w.list(b"/d", ListOptions::default(), &mut sink, &CancelToken::new()).await.unwrap();
     assert_eq!(sink.0, []);
 }
@@ -913,7 +830,7 @@ async fn hostile_listings_yield_only_children() {
             body.into(),
         ));
     });
-    let mut all = Collect::default();
+    let mut all = Entries::default();
     w.list(b"/d", ListOptions::default(), &mut all, &CancelToken::new()).await.unwrap();
     assert_eq!(names(&all.0), ["ok", "x"]);
 }
@@ -1008,7 +925,7 @@ async fn listings_still_show_the_children_they_can_read() {
     let mut w = signed_in(&fake, "/").await;
     for (why, child) in hidden_children() {
         can_propfind(&fake, &[listed("/d/", "<d:collection/>"), child, listed("/d/ok", "")]);
-        let mut all = Collect::default();
+        let mut all = Entries::default();
         w.list(b"/d", ListOptions::default(), &mut all, &CancelToken::new()).await.unwrap();
         assert_eq!(names(&all.0), ["ok"], "{why}");
     }
@@ -1550,7 +1467,7 @@ async fn unresolved_paths_are_explained_by_their_parents() {
     assert_eq!(w.stat(b"/f/below", true, &c).await.unwrap_err().name, ErrorName::NotADirectory);
     fake.with(|s| s.canned.extend((0..2).map(|_| (propfind(), StatusCode::BAD_REQUEST, vec![], "".into()))));
     assert_eq!(w.stat(b"f/a/b", true, &c).await.unwrap_err().name, ErrorName::NotADirectory);
-    let mut sink = Collect::default();
+    let mut sink = Entries::default();
     fake.with(|s| s.canned.push((propfind(), StatusCode::BAD_REQUEST, vec![], "".into())));
     let e = w.list(b"/f/x", ListOptions::default(), &mut sink, &c).await.unwrap_err();
     assert_eq!(e.name, ErrorName::NotADirectory);
@@ -1632,7 +1549,7 @@ async fn names_nextcloud_forbids_are_invalid_names_for_every_request() {
     };
 
     refuse(b"PUT", NEXTCLOUD_FORBIDDEN);
-    let mut data = Data(b"x".to_vec(), 0, true);
+    let mut data = Data::new(b"x");
     let e = w
         .upload(b"/a.part", &WriteOptions::default(), &mut data, &mut Moves::default(), &c)
         .await
@@ -1654,7 +1571,7 @@ async fn names_nextcloud_forbids_are_invalid_names_for_every_request() {
     assert_eq!(invalid(e), want());
 
     refuse(b"PUT", SABRE_BAD_REQUEST);
-    let mut data = Data(b"x".to_vec(), 0, true);
+    let mut data = Data::new(b"x");
     let e =
         w.upload(b"/g", &WriteOptions::default(), &mut data, &mut Moves::default(), &c).await.unwrap_err();
     assert_eq!(e.name, ErrorName::ProtocolError, "{e:?}");
@@ -1911,15 +1828,12 @@ async fn a_create_only_upload_never_replaces_on_a_server_that_ignores_if_none_ma
     let new = WriteOptions { disposition: Disposition::CreateNew, ..WriteOptions::default() };
     for taken in [&b"/f"[..], b"/d"] {
         fake.clear_seen();
-        let e = w
-            .upload(taken, &new, &mut Data(b"new".to_vec(), 0, true), &mut Moves::default(), &c)
-            .await
-            .unwrap_err();
+        let e = w.upload(taken, &new, &mut Data::new(b"new"), &mut Moves::default(), &c).await.unwrap_err();
         assert_eq!(e.name, ErrorName::AlreadyExists);
         assert!(fake.seen().iter().all(|s| s.method != Method::PUT));
     }
     assert_eq!(fake.get("/f"), Some(file(b"old")));
-    w.upload(b"/d/g", &new, &mut Data(b"new".to_vec(), 0, true), &mut Moves::default(), &c).await.unwrap();
+    w.upload(b"/d/g", &new, &mut Data::new(b"new"), &mut Moves::default(), &c).await.unwrap();
     assert_eq!(fake.get("/d/g"), Some(file(b"new")));
 }
 
@@ -1938,10 +1852,7 @@ async fn a_create_only_upload_sends_nothing_when_the_name_check_fails() {
         ));
     });
     let new = WriteOptions { disposition: Disposition::CreateNew, ..WriteOptions::default() };
-    let e = w
-        .upload(b"/f", &new, &mut Data(b"x".to_vec(), 0, true), &mut Moves::default(), &c)
-        .await
-        .unwrap_err();
+    let e = w.upload(b"/f", &new, &mut Data::new(b"x"), &mut Moves::default(), &c).await.unwrap_err();
     assert_ne!(e.name, ErrorName::AlreadyExists);
     assert!(fake.seen().iter().all(|s| s.method != Method::PUT));
     assert_eq!(fake.get("/f"), None);
@@ -1956,10 +1867,7 @@ async fn an_upload_the_server_fails_with_500_into_a_missing_folder_is_not_found(
     let replace = WriteOptions { disposition: Disposition::Truncate, ..WriteOptions::default() };
     for (path, want) in [(&b"/missing/f"[..], ErrorName::NotFound), (b"/d/f", ErrorName::ProtocolError)] {
         fake.with(|s| s.canned.push((Method::PUT, StatusCode::INTERNAL_SERVER_ERROR, vec![], "".into())));
-        let e = w
-            .upload(path, &replace, &mut Data(b"x".to_vec(), 0, true), &mut Moves::default(), &c)
-            .await
-            .unwrap_err();
+        let e = w.upload(path, &replace, &mut Data::new(b"x"), &mut Moves::default(), &c).await.unwrap_err();
         assert_eq!(e.name, want);
     }
 }
@@ -1974,41 +1882,29 @@ async fn uploads() {
     let new = WriteOptions { disposition: Disposition::CreateNew, ..WriteOptions::default() };
     let replace = WriteOptions { disposition: Disposition::Truncate, ..WriteOptions::default() };
     let mut p = Moves::default();
-    w.upload(b"/f", &new, &mut Data(data.clone(), 0, true), &mut p, &c).await.unwrap();
+    w.upload(b"/f", &new, &mut Data::new(&data), &mut p, &c).await.unwrap();
     assert_eq!(fake.get("/f"), Some(Node::File(data.clone())));
     assert_eq!(p.last, (1_000_000, Some(1_000_000)));
     let put = fake.seen().into_iter().find(|s| s.method == Method::PUT).unwrap();
     assert_eq!(put.headers.get("content-length").unwrap(), "1000000");
     assert_eq!(put.headers.get("if-none-match").unwrap(), "*");
-    let e = w
-        .upload(b"/f", &new, &mut Data(b"x".to_vec(), 0, true), &mut Moves::default(), &c)
-        .await
-        .unwrap_err();
+    let e = w.upload(b"/f", &new, &mut Data::new(b"x"), &mut Moves::default(), &c).await.unwrap_err();
     assert_eq!(e.name, ErrorName::AlreadyExists);
     fake.clear_seen();
-    w.upload(b"/f", &replace, &mut Data(b"new".to_vec(), 0, false), &mut Moves::default(), &c).await.unwrap();
+    w.upload(b"/f", &replace, &mut Data::size_unknown(b"new"), &mut Moves::default(), &c).await.unwrap();
     assert_eq!(fake.get("/f"), Some(file(b"new")));
     let put = fake.seen().into_iter().find(|s| s.method == Method::PUT).unwrap();
     assert!(put.headers.get("if-none-match").is_none());
     assert_eq!(put.headers.get("transfer-encoding").unwrap(), "chunked");
-    let e = w
-        .upload(b"/d", &replace, &mut Data(b"x".to_vec(), 0, true), &mut Moves::default(), &c)
-        .await
-        .unwrap_err();
+    let e = w.upload(b"/d", &replace, &mut Data::new(b"x"), &mut Moves::default(), &c).await.unwrap_err();
     assert_eq!(e.name, ErrorName::IsADirectory);
-    let e = w
-        .upload(b"/no/f", &replace, &mut Data(b"x".to_vec(), 0, true), &mut Moves::default(), &c)
-        .await
-        .unwrap_err();
+    let e = w.upload(b"/no/f", &replace, &mut Data::new(b"x"), &mut Moves::default(), &c).await.unwrap_err();
     assert_eq!(e.name, ErrorName::NotFound);
     let resume =
         WriteOptions { disposition: Disposition::Resume, resume_offset: 3, ..WriteOptions::default() };
-    let e = w
-        .upload(b"/f", &resume, &mut Data(b"x".to_vec(), 0, true), &mut Moves::default(), &c)
-        .await
-        .unwrap_err();
+    let e = w.upload(b"/f", &resume, &mut Data::new(b"x"), &mut Moves::default(), &c).await.unwrap_err();
     assert_eq!(e.name, ErrorName::Unsupported);
-    w.upload(b"/empty", &new, &mut Data(Vec::new(), 0, true), &mut Moves::default(), &c).await.unwrap();
+    w.upload(b"/empty", &new, &mut Data::new(b""), &mut Moves::default(), &c).await.unwrap();
     assert_eq!(fake.get("/empty"), Some(file(b"")));
 }
 
@@ -2043,9 +1939,7 @@ async fn nextcloud_replaces_a_file_from_its_uploads_folder() {
     assert!(w.capabilities().has(Capability::AtomicPut));
     let options = WriteOptions { mtime_ms: Some(1_700_000_000_500), ..REPLACE };
     let mut p = Moves::default();
-    w.upload(b"a file", &options, &mut Data(b"new one".to_vec(), 0, true), &mut p, &CancelToken::new())
-        .await
-        .unwrap();
+    w.upload(b"a file", &options, &mut Data::new(b"new one"), &mut p, &CancelToken::new()).await.unwrap();
     assert_eq!(fake.get(&target), Some(file(b"new one")));
     assert_eq!((p.last, p.opened), ((7, Some(7)), true));
     let seen = fake.seen();
@@ -2069,7 +1963,7 @@ async fn every_upload_to_nextclouds_uploads_folder_has_its_own_name() {
     fake.put(&format!("{CLOUD}/f"), file(b"old"));
     let mut w = signed_in(&fake, CLOUD).await;
     for _ in 0..2 {
-        let mut data = Data(b"x".to_vec(), 0, true);
+        let mut data = Data::new(b"x");
         w.upload(b"f", &REPLACE, &mut data, &mut Moves::default(), &CancelToken::new()).await.unwrap();
     }
     let seen = fake.seen();
@@ -2083,9 +1977,9 @@ async fn a_new_file_of_known_size_goes_straight_to_its_place_on_nextcloud() {
     let fake = nextcloud().await;
     let mut w = signed_in(&fake, CLOUD).await;
     let c = CancelToken::new();
-    w.upload(b"f", &REPLACE, &mut Data(b"x".to_vec(), 0, true), &mut Moves::default(), &c).await.unwrap();
+    w.upload(b"f", &REPLACE, &mut Data::new(b"x"), &mut Moves::default(), &c).await.unwrap();
     let new = WriteOptions { disposition: Disposition::CreateNew, ..REPLACE };
-    w.upload(b"g", &new, &mut Data(b"y".to_vec(), 0, true), &mut Moves::default(), &c).await.unwrap();
+    w.upload(b"g", &new, &mut Data::new(b"y"), &mut Moves::default(), &c).await.unwrap();
     assert_eq!(fake.methods(), ["PROPFIND", "PUT", "PROPFIND", "PUT"]);
     assert_eq!(fake.get(&format!("{CLOUD}/f")), Some(file(b"x")));
     assert_eq!(fake.get(&format!("{CLOUD}/g")), Some(file(b"y")));
@@ -2097,7 +1991,7 @@ async fn a_new_file_of_unknown_size_is_assembled_on_nextcloud_and_never_replaces
     let mut w = signed_in(&fake, CLOUD).await;
     let c = CancelToken::new();
     let new = WriteOptions { disposition: Disposition::CreateNew, ..REPLACE };
-    w.upload(b"f", &new, &mut Data(b"abc".to_vec(), 0, false), &mut Moves::default(), &c).await.unwrap();
+    w.upload(b"f", &new, &mut Data::size_unknown(b"abc"), &mut Moves::default(), &c).await.unwrap();
     assert_eq!(fake.get(&format!("{CLOUD}/f")), Some(file(b"abc")));
     let seen = fake.seen();
     assert_eq!(fake.methods(), ["PROPFIND", "MKCOL", "PUT", "MOVE"]);
@@ -2113,7 +2007,8 @@ async fn an_upload_over_a_file_that_fails_leaves_it_whole_on_nextcloud() {
     let mut w = signed_in(&fake, CLOUD).await;
     let c = CancelToken::new();
     let mut p = Moves { after: Some(1), ..Moves::default() };
-    let mut data = Data(vec![1; 2_000_000], 0, true);
+    let bytes = vec![1; 2_000_000];
+    let mut data = Data::new(&bytes);
     let e = w.upload(b"f", &REPLACE, &mut data, &mut p, &c).await.unwrap_err();
     assert_eq!(e.name, ErrorName::Canceled);
     assert_eq!(fake.get(&target), Some(file(b"old")));
@@ -2124,7 +2019,7 @@ async fn an_upload_over_a_file_that_fails_leaves_it_whole_on_nextcloud() {
         fake.clear_seen();
         let method = Method::from_bytes(method.as_bytes()).unwrap();
         fake.with(|s| s.canned.push((method.clone(), busy, Vec::new(), Bytes::new())));
-        let mut data = Data(b"new".to_vec(), 0, true);
+        let mut data = Data::new(b"new");
         let e = w.upload(b"f", &REPLACE, &mut data, &mut Moves::default(), &c).await.unwrap_err();
         assert_eq!(e.name, ErrorName::Locked, "{method}");
         assert_eq!(fake.get(&target), Some(file(b"old")), "{method}");
@@ -2142,14 +2037,14 @@ async fn an_upload_is_done_when_nextcloud_puts_it_together_after_its_proxy_gave_
     let mut w = signed_in(&fake, CLOUD).await;
     let c = CancelToken::new();
     fake.with(|s| s.assembles_after = Some(2));
-    w.upload(b"f", &REPLACE, &mut Data(b"newer".to_vec(), 0, true), &mut Moves::default(), &c).await.unwrap();
+    w.upload(b"f", &REPLACE, &mut Data::new(b"newer"), &mut Moves::default(), &c).await.unwrap();
     assert_eq!((fake.get(&target), staged(&fake)), (Some(file(b"newer")), 0));
     let looked = ["PROPFIND", "PROPFIND", "PROPFIND", "PROPFIND"];
     assert_eq!(fake.methods(), [&["PROPFIND", "MKCOL", "PUT", "MOVE"][..], &looked].concat());
 
     let new = WriteOptions { disposition: Disposition::CreateNew, ..REPLACE };
     fake.with(|s| s.assembles_after = Some(2));
-    w.upload(b"g", &new, &mut Data(b"newer".to_vec(), 0, false), &mut Moves::default(), &c).await.unwrap();
+    w.upload(b"g", &new, &mut Data::size_unknown(b"newer"), &mut Moves::default(), &c).await.unwrap();
     assert_eq!(fake.get(&format!("{CLOUD}/g")), Some(file(b"newer")));
 }
 
@@ -2175,7 +2070,7 @@ async fn an_upload_its_proxy_gave_up_on_fails_without_the_whole_file_in_place() 
         });
         let mtime_ms = (there == Some("newer")).then_some(MTIME_MS);
         let new = WriteOptions { disposition: Disposition::CreateNew, mtime_ms, ..REPLACE };
-        let mut data = Data(b"newer".to_vec(), 0, false);
+        let mut data = Data::size_unknown(b"newer");
         let e = w.upload(b"f", &new, &mut data, &mut Moves::default(), &CancelToken::new()).await;
         assert_eq!(e.unwrap_err().detail, "HTTP 504 Gateway Timeout", "{there:?}");
         let after = fake.methods().split_off(4);
@@ -2192,14 +2087,14 @@ async fn an_old_file_of_the_same_size_does_not_pass_for_the_new_one_after_a_prox
     let c = CancelToken::new();
     let mut p = Moves::default();
     fake.with(|s| s.assembles_after = Some(2));
-    w.upload(b"f", &REPLACE, &mut Data(b"newer".to_vec(), 0, true), &mut p, &c).await.unwrap();
+    w.upload(b"f", &REPLACE, &mut Data::new(b"newer"), &mut p, &c).await.unwrap();
     assert_eq!(fake.get(&target), Some(file(b"newer")));
 
     fake.with(|s| {
         s.assembles_after = Some(0);
         s.lost = true;
     });
-    let e = w.upload(b"f", &REPLACE, &mut Data(b"other".to_vec(), 0, true), &mut p, &c).await.unwrap_err();
+    let e = w.upload(b"f", &REPLACE, &mut Data::new(b"other"), &mut p, &c).await.unwrap_err();
     assert_eq!(e.detail, "HTTP 504 Gateway Timeout");
     assert_eq!((fake.get(&target), staged(&fake)), (Some(file(b"newer")), 0));
 }
@@ -2250,7 +2145,7 @@ async fn an_upload_a_proxy_gave_up_on_counts_only_with_its_own_date_and_a_new_et
                 s.canned.push((method, code, Vec::new(), body));
             }
         });
-        let mut data = Data(b"newer".to_vec(), 0, false);
+        let mut data = Data::size_unknown(b"newer");
         let uploaded = w.upload(b"f", &dated, &mut data, &mut Moves::default(), &c).await;
         assert_eq!(uploaded.is_ok(), done, "{before:?} {after:?} {date:?}: {uploaded:?}");
         assert_eq!(fake.methods().len(), 6, "{before:?} {after:?} {date:?}");
@@ -2263,7 +2158,7 @@ async fn an_upload_nextcloud_never_puts_together_fails_in_the_end_and_keeps_what
     fake.put(&format!("{CLOUD}/f"), file(b"old"));
     let mut w = signed_in_within(&fake, CLOUD, Duration::from_secs(1)).await;
     fake.with(|s| s.assembles_after = Some(usize::MAX));
-    let mut data = Data(b"newer".to_vec(), 0, true);
+    let mut data = Data::new(b"newer");
     let e = w.upload(b"f", &REPLACE, &mut data, &mut Moves::default(), &CancelToken::new()).await;
     assert_eq!(e.unwrap_err().detail, "HTTP 504 Gateway Timeout");
     assert_eq!(staged(&fake), 2);
@@ -2363,7 +2258,7 @@ async fn what_a_refused_assembly_left_in_nextclouds_uploads_folder_is_removed() 
     let mut w = signed_in(&fake, CLOUD).await;
     let method = Method::from_bytes(b"MOVE").unwrap();
     fake.with(|s| s.canned.push((method, StatusCode::INSUFFICIENT_STORAGE, Vec::new(), Bytes::new())));
-    let mut data = Data(b"new".to_vec(), 0, true);
+    let mut data = Data::new(b"new");
     let e = w.upload(b"f", &REPLACE, &mut data, &mut Moves::default(), &CancelToken::new()).await;
     assert_eq!(e.unwrap_err().name, ErrorName::NoSpace);
     assert_eq!(staged(&fake), 0);
@@ -2375,7 +2270,7 @@ async fn an_assembly_whose_answer_is_lost_is_reported_as_lost() {
     fake.put(&format!("{CLOUD}/f"), file(b"old"));
     let mut w = signed_in(&fake, CLOUD).await;
     fake.with(|s| s.drop_answer_to = Some(Method::from_bytes(b"MOVE").unwrap()));
-    let mut data = Data(b"new".to_vec(), 0, true);
+    let mut data = Data::new(b"new");
     let e = w.upload(b"f", &REPLACE, &mut data, &mut Moves::default(), &CancelToken::new()).await;
     assert_eq!(e.unwrap_err().name, ErrorName::ConnectionLost);
     assert!(!fake.methods().contains(&"DELETE".to_owned()));
@@ -2386,7 +2281,7 @@ async fn an_upload_onto_a_folder_is_refused_before_it_starts_on_nextcloud() {
     let fake = nextcloud().await;
     fake.put(&format!("{CLOUD}/d"), Node::Dir);
     let mut w = signed_in(&fake, CLOUD).await;
-    let mut data = Data(b"new".to_vec(), 0, true);
+    let mut data = Data::new(b"new");
     let c = CancelToken::new();
     let e = w.upload(b"d", &REPLACE, &mut data, &mut Moves::default(), &c).await;
     assert_eq!(e.unwrap_err().name, ErrorName::IsADirectory);
@@ -2403,7 +2298,7 @@ async fn a_target_that_cannot_be_looked_up_is_not_uploaded_over_on_nextcloud() {
     fake.put(&target, file(b"old"));
     let mut w = signed_in(&fake, CLOUD).await;
     fake.with(|s| s.forbidden = Some(target.clone().into_bytes()));
-    let mut data = Data(b"new".to_vec(), 0, true);
+    let mut data = Data::new(b"new");
     let c = CancelToken::new();
     let e = w.upload(b"f", &REPLACE, &mut data, &mut Moves::default(), &c).await;
     assert_eq!(e.unwrap_err().name, ErrorName::PermissionDenied);
@@ -2419,7 +2314,7 @@ async fn other_servers_do_not_claim_that_an_upload_is_atomic() {
     fake.put(&format!("{CLOUD}/f"), file(b"old"));
     let mut w = signed_in(&fake, CLOUD).await;
     assert!(!w.capabilities().has(Capability::AtomicPut));
-    let mut data = Data(b"new".to_vec(), 0, true);
+    let mut data = Data::new(b"new");
     w.upload(b"f", &REPLACE, &mut data, &mut Moves::default(), &CancelToken::new()).await.unwrap();
     assert_eq!(fake.methods(), ["PUT"]);
 }
@@ -2438,12 +2333,10 @@ async fn an_upload_to_owncloud_or_nextcloud_sends_its_modification_time() {
     let mut w = signed_in(&fake, CLOUD).await;
     let c = CancelToken::new();
     let dated = WriteOptions { mtime_ms: Some(1_700_000_000_500), ..WriteOptions::default() };
-    w.upload(b"f", &dated, &mut Data(b"x".to_vec(), 0, true), &mut Moves::default(), &c).await.unwrap();
-    w.upload(b"g", &WriteOptions::default(), &mut Data(b"y".to_vec(), 0, true), &mut Moves::default(), &c)
-        .await
-        .unwrap();
+    w.upload(b"f", &dated, &mut Data::new(b"x"), &mut Moves::default(), &c).await.unwrap();
+    w.upload(b"g", &WriteOptions::default(), &mut Data::new(b"y"), &mut Moves::default(), &c).await.unwrap();
     let early = WriteOptions { mtime_ms: Some(86_400_000), ..WriteOptions::default() };
-    w.upload(b"h", &early, &mut Data(b"z".to_vec(), 0, true), &mut Moves::default(), &c).await.unwrap();
+    w.upload(b"h", &early, &mut Data::new(b"z"), &mut Moves::default(), &c).await.unwrap();
     let sent: Vec<Option<HeaderValue>> = fake
         .seen()
         .into_iter()
@@ -2460,9 +2353,7 @@ async fn an_upload_to_a_plain_webdav_server_sends_no_modification_time() {
     let mut w = signed_in(&fake, "").await;
     assert!(!w.capabilities().has(Capability::SetModifiedOnUpload));
     let dated = WriteOptions { mtime_ms: Some(1_700_000_000_000), ..WriteOptions::default() };
-    w.upload(b"/f", &dated, &mut Data(b"x".to_vec(), 0, true), &mut Moves::default(), &CancelToken::new())
-        .await
-        .unwrap();
+    w.upload(b"/f", &dated, &mut Data::new(b"x"), &mut Moves::default(), &CancelToken::new()).await.unwrap();
     let put = fake.seen().into_iter().find(|s| s.method == Method::PUT).unwrap();
     assert!(put.headers.get("x-oc-mtime").is_none());
     assert_eq!(fake.get("/f"), Some(file(b"x")));
@@ -2475,7 +2366,7 @@ async fn an_upload_from_a_stream_of_known_size_sends_its_length() {
     let data: Vec<u8> = (0..300_000u32).map(|i| (i % 251) as u8).collect();
     let options = WriteOptions { expected_size: Some(300_000), ..WriteOptions::default() };
     let mut p = Moves::default();
-    w.upload(b"/f", &options, &mut Data(data.clone(), 0, false), &mut p, &CancelToken::new()).await.unwrap();
+    w.upload(b"/f", &options, &mut Data::size_unknown(&data), &mut p, &CancelToken::new()).await.unwrap();
     assert_eq!(fake.get("/f"), Some(Node::File(data)));
     assert_eq!(p.last, (300_000, Some(300_000)));
     let put = fake.seen().into_iter().find(|s| s.method == Method::PUT).unwrap();
@@ -2488,7 +2379,7 @@ async fn an_upload_sends_the_expected_size_over_its_sources_size() {
     let fake = server(Cert::Trusted).await;
     let mut w = signed_in(&fake, "").await;
     let options = WriteOptions { expected_size: Some(3), ..WriteOptions::default() };
-    let mut source = Data(b"..new".to_vec(), 2, true);
+    let mut source = Data { size: Some(5), ..Data::new(b"new") };
     w.upload(b"/f", &options, &mut source, &mut Moves::default(), &CancelToken::new()).await.unwrap();
     assert_eq!(fake.get("/f"), Some(file(b"new")));
     let put = fake.seen().into_iter().find(|s| s.method == Method::PUT).unwrap();
@@ -2504,7 +2395,13 @@ async fn an_upload_whose_source_ends_before_or_runs_past_the_expected_size_fails
     {
         let options = WriteOptions { expected_size: Some(size), ..WriteOptions::default() };
         let e = w
-            .upload(b"/f", &options, &mut Data(data.to_vec(), 0, known), &mut Moves::default(), &c)
+            .upload(
+                b"/f",
+                &options,
+                &mut Data { size: known.then_some(data.len() as u64), ..Data::new(data) },
+                &mut Moves::default(),
+                &c,
+            )
             .await
             .unwrap_err();
         let message = format!("Local file changed during upload ({read} bytes read)");
@@ -2520,46 +2417,23 @@ async fn an_upload_from_a_stream_shorter_than_expected_fails() {
     let c = CancelToken::new();
     let options = WriteOptions { expected_size: Some(9), ..WriteOptions::default() };
     let e = w
-        .upload(b"/f", &options, &mut Data(b"new".to_vec(), 0, false), &mut Moves::default(), &c)
+        .upload(b"/f", &options, &mut Data::size_unknown(b"new"), &mut Moves::default(), &c)
         .await
         .unwrap_err();
     assert_eq!(e.name, ErrorName::Internal);
     assert_eq!(fake.get("/f"), None);
-    w.upload(
-        b"/f",
-        &WriteOptions::default(),
-        &mut Data(b"again".to_vec(), 0, true),
-        &mut Moves::default(),
-        &c,
-    )
-    .await
-    .unwrap();
+    w.upload(b"/f", &WriteOptions::default(), &mut Data::new(b"again"), &mut Moves::default(), &c)
+        .await
+        .unwrap();
     assert_eq!(fake.get("/f"), Some(file(b"again")));
-}
-
-struct Zeros {
-    left: usize,
-    largest: usize,
-}
-
-impl Source for Zeros {
-    fn read(&mut self, buf: &mut [u8]) -> Result<usize, Status> {
-        self.largest = self.largest.max(buf.len());
-        let n = buf.len().min(self.left);
-        buf[..n].fill(0);
-        self.left -= n;
-        Ok(n)
-    }
-    fn size(&self) -> Option<u64> {
-        None
-    }
 }
 
 #[tokio::test]
 async fn uploads_read_256_kib_at_a_time() {
     let fake = server(Cert::Trusted).await;
     let mut w = signed_in(&fake, "").await;
-    let mut source = Zeros { left: 1_000_000, largest: 0 };
+    let bytes = vec![0; 1_000_000];
+    let mut source = Data::size_unknown(&bytes);
     w.upload(b"/f", &WriteOptions::default(), &mut source, &mut Moves::default(), &CancelToken::new())
         .await
         .unwrap();
@@ -2572,7 +2446,7 @@ async fn a_failed_upload_does_not_reuse_its_connection() {
     let mut w = signed_in(&fake, "").await;
     let c = CancelToken::new();
     let upload = async |w: &mut Webdav, path: &[u8]| {
-        let mut data = Data(b"x".to_vec(), 0, true);
+        let mut data = Data::new(b"x");
         w.upload(path, &WriteOptions::default(), &mut data, &mut Moves::default(), &c).await
     };
     let connections = || fake.state.lock().unwrap().connections;
@@ -2607,8 +2481,7 @@ async fn an_upload_stops_when_progress_says_so_and_the_next_call_works() {
     let c = CancelToken::new();
     let data = vec![1u8; 2_000_000];
     let mut p = Moves { after: Some(1), ..Moves::default() };
-    let e =
-        w.upload(b"/f", &WriteOptions::default(), &mut Data(data, 0, true), &mut p, &c).await.unwrap_err();
+    let e = w.upload(b"/f", &WriteOptions::default(), &mut Data::new(&data), &mut p, &c).await.unwrap_err();
     assert_eq!(e.name, ErrorName::Canceled);
     assert!(p.opened);
     assert_eq!(fake.get("/f"), None, "the server got no complete body");
@@ -2625,7 +2498,7 @@ async fn an_upload_that_sends_nothing_does_not_claim_the_destination() {
     canceled.cancel();
     for (cancel, error) in [(CancelToken::new(), ErrorName::AlreadyExists), (canceled, ErrorName::Canceled)] {
         let mut p = Moves::default();
-        let e = w.upload(b"/f", &new, &mut Data(b"x".to_vec(), 0, true), &mut p, &cancel).await.unwrap_err();
+        let e = w.upload(b"/f", &new, &mut Data::new(b"x"), &mut p, &cancel).await.unwrap_err();
         assert_eq!(e.name, error);
         assert!(!p.opened, "{error:?}");
     }
@@ -2787,9 +2660,7 @@ async fn a_ranged_read_answered_to_its_end_keeps_the_connection() {
     fake.with(|s| s.no_ranges = true);
     let mut big = w.open_read(b"/big", &c).await.unwrap();
     assert_eq!(big.read(2, &mut buf, &c).await.unwrap(), 4);
-    w.upload(b"/g", &WriteOptions::default(), &mut Data(b"y".to_vec(), 0, true), &mut Moves::default(), &c)
-        .await
-        .unwrap();
+    w.upload(b"/g", &WriteOptions::default(), &mut Data::new(b"y"), &mut Moves::default(), &c).await.unwrap();
     assert_eq!(fake.get("/g"), Some(file(b"y")));
     assert_eq!(connections(), before + 1, "the rest of a whole-file answer is not read");
 }
@@ -2806,9 +2677,7 @@ async fn a_server_that_closes_each_connection_is_reopened() {
         w.stat(b"/f", false, &c).await.unwrap();
         assert!(w.alive(), "a closed HTTP connection is reopened by the next request");
     }
-    w.upload(b"/g", &WriteOptions::default(), &mut Data(b"y".to_vec(), 0, true), &mut Moves::default(), &c)
-        .await
-        .unwrap();
+    w.upload(b"/g", &WriteOptions::default(), &mut Data::new(b"y"), &mut Moves::default(), &c).await.unwrap();
     w.keep_alive(&c).await.unwrap();
     assert!(fake.state.lock().unwrap().connections >= before + 4);
     assert_eq!(fake.methods().last().unwrap(), "OPTIONS");
@@ -2831,7 +2700,7 @@ async fn a_request_the_server_drops_on_a_reused_connection_is_sent_again() {
     w.stat(b"/f", false, &c).await.unwrap();
     fake.with(|s| s.drop_after = Some(1));
     let e = w
-        .upload(b"/g", &WriteOptions::default(), &mut Data(b"y".to_vec(), 0, true), &mut Moves::default(), &c)
+        .upload(b"/g", &WriteOptions::default(), &mut Data::new(b"y"), &mut Moves::default(), &c)
         .await
         .unwrap_err();
     assert_eq!(e.name, ErrorName::ConnectionLost);
@@ -2867,7 +2736,7 @@ async fn alive_while_signed_in() {
     let c = CancelToken::new();
     w.connect(&params(&fake, &[]), &c).await.unwrap();
     assert!(!w.alive());
-    w.authenticate(&creds("alice", "secret"), None, &c).await.unwrap();
+    w.authenticate(&credentials("alice", "secret"), None, &c).await.unwrap();
     fake.clear_seen();
     assert!(w.alive());
     assert!(fake.seen().is_empty());
@@ -2953,7 +2822,7 @@ async fn a_folder_with_as_many_entries_as_a_listing_holds_lists() {
         fake.put(&format!("/d/file-{n:06}.txt"), file(b""));
     }
     let mut w = signed_in(&fake, "").await;
-    let mut all = Collect::default();
+    let mut all = Entries::default();
     w.list(b"/d", ListOptions::default(), &mut all, &CancelToken::new()).await.unwrap();
     assert_eq!(all.0.len(), children);
     assert_eq!(all.0.last().unwrap().name, format!("file-{:06}.txt", children - 1).into_bytes());

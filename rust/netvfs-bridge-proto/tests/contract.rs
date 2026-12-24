@@ -3,7 +3,7 @@
 
 use netvfs_bridge_proto::methods::{ENTRY_SIGNATURE, INTROSPECTION_XML};
 use netvfs_bridge_proto::{INTERFACE, METHODS, SIGNALS};
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
 
 fn source_dir() -> PathBuf {
     PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../..")
@@ -11,10 +11,6 @@ fn source_dir() -> PathBuf {
 
 fn contract_dir() -> PathBuf {
     source_dir().join("tests/bridge/contract")
-}
-
-fn read(path: &Path) -> String {
-    std::fs::read_to_string(path).unwrap_or_else(|e| panic!("{}: {e}", path.display()))
 }
 
 #[derive(Debug, PartialEq, Eq)]
@@ -64,15 +60,6 @@ fn members(xml: &str) -> (Vec<Member>, Vec<Member>) {
         }
     }
     (methods, signals)
-}
-
-#[test]
-fn xml_copy_is_current() {
-    let contract = read(&contract_dir().join("org.netvfs.Bridge1.xml"));
-    assert!(
-        INTROSPECTION_XML == contract,
-        "rust/netvfs-bridge-proto/org.netvfs.Bridge1.xml differs from the contract"
-    );
 }
 
 #[test]
@@ -132,8 +119,9 @@ fn the_xml_reader_follows_methods_and_signals_of_the_interface_only() {
 
 #[cfg(feature = "fake")]
 mod fake {
-    use super::{contract_dir, members, read};
+    use super::{contract_dir, members};
     use netvfs_bridge_proto::fake::{FakeBridge, replay};
+    use netvfs_bridge_proto::methods::INTROSPECTION_XML;
 
     #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
     async fn fake_replays() {
@@ -168,7 +156,7 @@ mod fake {
             signals.sort_by(|a, b| a.name.cmp(&b.name));
             (methods, signals)
         };
-        let want = sorted(&read(&contract_dir().join("org.netvfs.Bridge1.xml")));
+        let want = sorted(INTROSPECTION_XML);
         assert_eq!(want.0.len(), 40);
         assert_eq!(sorted(&served), want);
     }

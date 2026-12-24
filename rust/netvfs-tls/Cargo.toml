@@ -10,6 +10,9 @@ publish.workspace = true
 [lints]
 workspace = true
 
+[features]
+testing = []
+
 [dependencies]
 netvfs-vfs = { path = "../netvfs-vfs" }
 rustls = { version = "0.23", default-features = false, features = ["ring", "std"] }

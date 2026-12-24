@@ -19,7 +19,7 @@ impl Subject for Ftp {
     }
 
     async fn sign_in(&self, f: &mut Ftps, cancel: &CancelToken) -> Result<(), Status> {
-        f.authenticate(&creds(USER, PASSWORD), None, cancel).await
+        f.authenticate(&credentials(USER, PASSWORD), None, cancel).await
     }
 
     fn folder(&self) -> Vec<u8> {

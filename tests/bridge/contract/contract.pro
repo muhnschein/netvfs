@@ -2,4 +2,4 @@
 include(../bridge.pri)
 TARGET = tst_contract
 SOURCES += tst_contract.cpp
-OTHER_FILES += org.netvfs.Bridge1.xml *.json README.md
+OTHER_FILES += *.json README.md

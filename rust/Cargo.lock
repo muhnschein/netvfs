@@ -1127,6 +1127,7 @@ version = "2.0.2"
 dependencies = [
  "data-encoding",
  "libc",
+ "netvfs-faults",
  "netvfs-ftps",
  "netvfs-sftp",
  "netvfs-smb",

@@ -143,7 +143,7 @@ class Xml(unittest.TestCase):
 
     def test_bridge_interface_docs_kept(self):
         text = "<node>\n<!-- API doc -->\n</node>\n"
-        self.assertEqual(found("tests/bridge/contract/org.netvfs.Bridge1.xml", text), [])
+        self.assertEqual(found("rust/netvfs-bridge-proto/org.netvfs.Bridge1.xml", text), [])
         self.assertEqual(found("src/other.xml", text), ["<!-- API doc -->"])
 
 

@@ -8,8 +8,7 @@ pub const OBJECT_PATH: &str = "/org/netvfs/Bridge";
 pub const INTERFACE: &str = "org.netvfs.Bridge1";
 /// Signature of the `Entry` struct.
 pub const ENTRY_SIGNATURE: &str = "(ayyyxxxxixxssqays)";
-/// Introspection data the bridge serves, byte for byte; copy of the contract's
-/// `tests/bridge/contract/org.netvfs.Bridge1.xml`, kept equal by `tests/contract.rs`.
+/// Introspection data the bridge serves, byte for byte.
 pub const INTROSPECTION_XML: &str = include_str!("../org.netvfs.Bridge1.xml");
 
 /// Connection pool a call runs in. A call may hint a lane; an empty hint selects the method's

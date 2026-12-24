@@ -7,6 +7,7 @@ use netvfs_bridge::testutil::TestChild;
 use netvfs_bridge_proto::OBJECT_PATH;
 use netvfs_bridge_proto::fake::Consent as SeqConsent;
 use netvfs_bridge_proto::fake::replay::{self, Sequence};
+use netvfs_bridge_proto::methods::INTROSPECTION_XML;
 use std::path::{Path, PathBuf};
 
 const BRIDGE: &str = env!("CARGO_BIN_EXE_netvfs-bridge");
@@ -41,7 +42,6 @@ fn introspection_verbatim_and_ping() {
     if !have_ffi() {
         return;
     }
-    let contract = std::fs::read(contract_dir().join("org.netvfs.Bridge1.xml")).unwrap();
     let mut run = bridge(&Consent::unknown());
     let _child = run.spawn();
     runtime().block_on(async {
@@ -50,7 +50,7 @@ fn introspection_verbatim_and_ping() {
         for interface in [Some("org.freedesktop.DBus.Introspectable"), None] {
             let reply = z.call_method(None::<&str>, OBJECT_PATH, interface, "Introspect", &()).await.unwrap();
             let served: String = reply.body().deserialize().unwrap();
-            assert!(served.as_bytes() == contract.as_slice(), "the served XML differs from the contract");
+            assert!(served == INTROSPECTION_XML, "the served XML differs from the contract");
         }
         for path in [OBJECT_PATH, "/", "/other"] {
             let reply =
