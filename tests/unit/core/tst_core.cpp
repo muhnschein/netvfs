@@ -600,6 +600,96 @@ private slots:
         QCOMPARE(NetVfs::installAuthorizedKey(&backend, line).error(), Error::PermissionDenied);
     }
 
+    void installAuthorizedKeyInTheHomeFolderOfAServerThatStartsAboveIt()
+    {
+        FakeServer *server = FakeServer::instance();
+        FakeBackend backend;
+        QVERIFY(establish(&backend, ConnectionParams(), Credentials(QStringLiteral("user"), "secret")).ok());
+        const QString line = QStringLiteral("ssh-ed25519 AAAAC3Nza sailfish-backup");
+        const Result denied(Error::PermissionDenied);
+
+        server->addFile(QStringLiteral("home"), "a file");
+        server->failOps.insert(QStringLiteral("makeDir:.ssh"), denied);
+        QCOMPARE(NetVfs::installAuthorizedKey(&backend, line).error(), Error::PermissionDenied);
+
+        server->nodes.remove(QStringLiteral("home"));
+        server->addDir(QStringLiteral("home"));
+        server->failOps.insert(QStringLiteral("makeDir:.ssh"), denied);
+        QVERIFY(NetVfs::installAuthorizedKey(&backend, line).ok());
+        QCOMPARE(server->fileData(QStringLiteral("home/.ssh/authorized_keys")), line.toUtf8() + '\n');
+        QVERIFY(!server->exists(QStringLiteral(".ssh")));
+
+        server->failOps.insert(QStringLiteral("makeDir:.ssh"), Result(Error::Timeout));
+        QCOMPARE(NetVfs::installAuthorizedKey(&backend, line).error(), Error::Timeout);
+    }
+
+    void installAuthorizedKeyChecksThatTheServerTakesTheKey()
+    {
+        FakeServer *server = FakeServer::instance();
+        FakeBackend backend;
+        QVERIFY(establish(&backend, ConnectionParams(), Credentials(QStringLiteral("user"), "secret")).ok());
+        const QByteArray key = QByteArray(80, 'A') + "BCD=";
+        const QString line = QStringLiteral("ssh-ed25519 %1 sailfish-backup").arg(QString::fromLatin1(key));
+        const QByteArray keyLine = line.toUtf8() + '\n';
+        const QByteArray block = "---- BEGIN SSH2 PUBLIC KEY ----\nComment: \"sailfish-backup\"\n" + key.left(70) + '\n'
+                + key.mid(70) + "\n---- END SSH2 PUBLIC KEY ----\n";
+        const QString path = QStringLiteral(".ssh/authorized_keys");
+        QList<QByteArray> tried;
+        QList<Result> answers;
+        const auto signIn = [&]() {
+            tried << server->fileData(path);
+            return answers.takeFirst();
+        };
+
+        answers = { Result::success() };
+        QVERIFY(NetVfs::installAuthorizedKey(&backend, line, signIn).ok());
+        QCOMPARE(tried, QList<QByteArray>() << keyLine);
+
+        answers = { Result(Error::TooManyConnections) };
+        QVERIFY(NetVfs::installAuthorizedKey(&backend, line, signIn).ok());
+        QCOMPARE(server->fileData(path), keyLine);
+
+        tried.clear();
+        answers = { Result(Error::AuthFailed), Result(Error::AuthFailed) };
+        const Result refused = NetVfs::installAuthorizedKey(&backend, line, signIn);
+        QCOMPARE(refused.error(), Error::AuthFailed);
+        QCOMPARE(refused.detail(), QString::fromLatin1(KeyNotAcceptedDetail));
+        QCOMPARE(tried, QList<QByteArray>() << keyLine << keyLine + block);
+        QCOMPARE(server->fileData(path), keyLine);
+
+        const QByteArray other = "ssh-rsa AAAAB3 other\n";
+        const auto othersChangeTheFile = [&]() {
+            server->addFile(path, server->fileData(path) + other);
+            return Result(Error::AuthFailed);
+        };
+        QVERIFY(!NetVfs::installAuthorizedKey(&backend, line, othersChangeTheFile).ok());
+        QCOMPARE(server->fileData(path), keyLine + other + other);
+
+        server->failOps.insert(QStringLiteral("rename"), Result(Error::PermissionDenied, QStringLiteral("no")));
+        answers = { Result(Error::AuthFailed) };
+        const Result unwritten = NetVfs::installAuthorizedKey(&backend, line, signIn);
+        QCOMPARE(unwritten.detail(), QString::fromLatin1(KeyNotAcceptedDetail));
+        QCOMPARE(unwritten.message(), QStringLiteral("no"));
+        QCOMPARE(server->fileData(path), keyLine + other + other);
+
+        const auto fileGoesUnreadable = [&]() {
+            if (server->fileData(path).contains(block))
+                server->failOps.insert(QStringLiteral("download"), Result(Error::PermissionDenied, QStringLiteral("no")));
+            return Result(Error::AuthFailed);
+        };
+        QCOMPARE(NetVfs::installAuthorizedKey(&backend, line, fileGoesUnreadable).message(), QStringLiteral("no"));
+        QCOMPARE(server->fileData(path), keyLine + other + other + block);
+
+        server->addFile(path, keyLine);
+        answers = { Result(Error::AuthFailed), Result::success() };
+        QVERIFY(NetVfs::installAuthorizedKey(&backend, line, signIn).ok());
+        QCOMPARE(server->fileData(path), keyLine + block);
+
+        answers = { Result(Error::AuthFailed) };
+        QCOMPARE(NetVfs::installAuthorizedKey(&backend, line, signIn).detail(), QString::fromLatin1(KeyNotAcceptedDetail));
+        QCOMPARE(server->fileData(path), keyLine + block);
+    }
+
     void installAuthorizedKeyRefusesAFileOverOneMebibyteAndReadsNoMore()
     {
         FakeServer *server = FakeServer::instance();

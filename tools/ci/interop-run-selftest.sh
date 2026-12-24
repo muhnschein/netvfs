@@ -30,7 +30,7 @@ run() {
     NETVFS_INTEROP_SKIP=$1 sh "$work/run.sh" "$work" >"$work/out" 2>&1
     echo $? >"$work/status"
 }
-ran() { grep -qx "ran-$1" "$work/out"; }
+ran() { grep -Eqx "[0-9]{2}:[0-9]{2}:[0-9]{2} ran-$1" "$work/out"; }
 exited() { [ "$(cat "$work/status")" = "$1" ]; }
 
 run ""
@@ -48,5 +48,32 @@ check "a name only skips the suite of exactly that name" eval 'ran b && ! ran bb
 
 run "a b"
 check "a list of names skips each" eval '! ran a && ! ran b && ran bb'
+
+cat >"$work/meet.sh" <<'EOF'
+echo "$1" >>"$2/order"
+i=0
+while [ "$(wc -l <"$2/order")" -lt 2 ] && [ $i -lt 20 ]; do
+    sleep 0.1
+    i=$((i + 1))
+done
+[ "$(wc -l <"$2/order")" -lt 2 ] || [ "$(head -n 1 "$2/order")" != "$1" ] || echo met
+EOF
+rm -r "$work/b" "$work/bb"
+mkdir "$work/nextcloud"
+for name in a nextcloud; do
+    echo "sh '$work/meet.sh' $name '$work'" >"$work/$name/run.sh"
+done
+NETVFS_INTEROP_JOBS=1 sh "$work/run.sh" "$work" >"$work/out" 2>&1
+check "no more suites at once than allowed" eval '! grep -q met "$work/out"'
+check "the longest suite starts first" eval '[ "$(tr "\n" " " <"$work/order")" = "nextcloud a " ]'
+rm "$work/order"
+NETVFS_INTEROP_JOBS=2 sh "$work/run.sh" "$work" >"$work/out" 2>&1
+check "suites run at the same time" grep -q met "$work/out"
+
+for jobs in 0 -1 wrong 10000; do
+    NETVFS_INTEROP_JOBS=$jobs timeout 20 sh "$work/run.sh" "$work" >"$work/out" 2>&1
+    echo $? >"$work/status"
+    check "NETVFS_INTEROP_JOBS=$jobs is refused" eval 'exited 2 && grep -q NETVFS_INTEROP_JOBS "$work/out"'
+done
 
 exit $status

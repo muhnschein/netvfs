@@ -236,5 +236,12 @@
     "search": "    if (const Result r = Transfer::removeStaleParts(backend, remoteDir, now, StaleAfterSecs,\n                                                    QLatin1Char('*') + QLatin1String(OldPartSuffix));\n        !r.ok())\n        return r;\n",
     "replace": "",
     "test": "dbus-run-session -- build/tests/unit/buteo/tst_buteo"
+  },
+  {
+    "name": "#413 good backup keeps the warning",
+    "file": "src/buteo/lib/backuprun.cpp",
+    "search": "    if (!m_aborted && result.ok())\n        clearAttention();\n",
+    "replace": "",
+    "test": "dbus-run-session -- build/tests/unit/buteo/tst_buteo"
   }
 ]

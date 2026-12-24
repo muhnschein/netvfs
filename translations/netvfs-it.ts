@@ -104,8 +104,8 @@
         <translation>Nuovi account</translation>
     </message>
     <message id="settings-accounts-netvfs-la-access_request">
-        <source>Choose what %1 can access. It cannot see your passwords or keys. You can change this later in Settings | Accounts | App access.</source>
-        <translation>Scegli a cosa può accedere %1. L&apos;app non può vedere le tue password o le tue chiavi. Puoi cambiare questa impostazione in seguito in Impostazioni | Account | Accesso delle app.</translation>
+        <source>Choose what %1 can access. It cannot see your passwords or keys. You can change this later in the account&apos;s settings, under App access.</source>
+        <translation>Scegli a cosa può accedere %1. L&apos;app non può vedere le tue password o le tue chiavi. Puoi cambiare questa impostazione in seguito nelle impostazioni dell&apos;account, in &quot;Accesso delle app&quot;.</translation>
     </message>
     <message id="settings-accounts-netvfs-la-setup_busy">
         <source>Another account is being saved. Please try again in a moment.</source>
@@ -696,8 +696,8 @@
         <translation>Indirizzo server richiesto</translation>
     </message>
     <message id="settings-accounts-netvfs-la-host_url">
-        <source>Enter the address without sftp:// or smb://</source>
-        <translation>Inserisci l&apos;indirizzo senza sftp:// o smb://</translation>
+        <source>Enter only the server address, without https:// or a path</source>
+        <translation>Inserisci solo l&apos;indirizzo del server, senza https:// o percorso</translation>
     </message>
     <message id="settings-accounts-netvfs-la-host_user">
         <source>Enter the username in its own field</source>
@@ -744,16 +744,16 @@
         <translation>&quot;%1&quot; non è un nome di cartella valido. I nomi non possono contenere \ : * ? &quot; &lt; &gt; | né terminare con uno spazio o un punto.</translation>
     </message>
     <message id="settings-accounts-netvfs-la-attention_auth_failed">
-        <source>Could not sign in. Update sign-in credentials to continue backing up.</source>
-        <translation>Impossibile accedere. Aggiorna le credenziali di accesso per continuare i backup.</translation>
+        <source>Could not sign in. Update sign-in credentials to use this account again.</source>
+        <translation>Impossibile accedere. Aggiorna le credenziali di accesso per usare di nuovo questo account.</translation>
     </message>
     <message id="settings-accounts-netvfs-la-attention_identity_changed">
-        <source>The server key or certificate has changed. Backup is paused until you accept it.</source>
-        <translation>La chiave o il certificato del server è cambiato. Il backup è sospeso finché non accetti la modifica.</translation>
+        <source>The server key or certificate has changed. Check it to use this account again.</source>
+        <translation>La chiave o il certificato del server è cambiato. Verifica la modifica per usare di nuovo questo account.</translation>
     </message>
     <message id="settings-accounts-netvfs-la-attention_credentials_missing">
-        <source>Sign-in credentials are missing. Sign in again to continue backing up.</source>
-        <translation>Credenziali di accesso mancanti. Accedi di nuovo per continuare i backup.</translation>
+        <source>Sign-in credentials are missing. Sign in again to use this account.</source>
+        <translation>Credenziali di accesso mancanti. Accedi di nuovo per usare questo account.</translation>
     </message>
     <message id="settings-accounts-netvfs-la-certificate_hint">
         <source>To see the fingerprint, run this on the server certificate: %1</source>
@@ -794,6 +794,42 @@
     <message id="settings-accounts-netvfs-no-access_request_body">
         <source>Tap to choose what it can access</source>
         <translation>Tocca per scegliere a cosa può accedere</translation>
+    </message>
+    <message id="settings-accounts-netvfs-la-error_key_public">
+        <source>This is a public key. Choose the private key file.</source>
+        <translation>Questa è una chiave pubblica. Scegli il file della chiave privata.</translation>
+    </message>
+    <message id="settings-accounts-netvfs-la-error_key_putty">
+        <source>PuTTY keys are not supported. Export the key in OpenSSH format.</source>
+        <translation>Le chiavi PuTTY non sono supportate. Esporta la chiave in formato OpenSSH.</translation>
+    </message>
+    <message id="settings-accounts-netvfs-la-error_install_not_accepted">
+        <source>The key was saved, but the server does not accept it. Check the SSH settings on the server.</source>
+        <translation>La chiave è stata salvata, ma il server non la accetta. Controlla le impostazioni SSH sul server.</translation>
+    </message>
+    <message id="settings-accounts-netvfs-la-error_install_save">
+        <source>Could not save the key on the server. Add it there yourself.</source>
+        <translation>Impossibile salvare la chiave sul server. Aggiungila manualmente sul server.</translation>
+    </message>
+    <message id="settings-accounts-netvfs-la-error_share_not_found">
+        <source>Share not found</source>
+        <translation>Condivisione non trovata</translation>
+    </message>
+    <message id="settings-accounts-netvfs-la-error_share_permission">
+        <source>No permission to access the share</source>
+        <translation>Nessun permesso per accedere alla condivisione</translation>
+    </message>
+    <message id="settings-accounts-netvfs-la-error_webdav_path">
+        <source>WebDAV folder not found. Check the WebDAV path.</source>
+        <translation>Cartella WebDAV non trovata. Verifica il percorso WebDAV.</translation>
+    </message>
+    <message id="settings-accounts-netvfs-la-error_sftp_disabled">
+        <source>SFTP is not enabled on the server</source>
+        <translation>SFTP non è abilitato sul server</translation>
+    </message>
+    <message id="settings-accounts-netvfs-la-host_port">
+        <source>Enter the port under Advanced</source>
+        <translation>Inserisci la porta in &quot;Avanzate&quot;</translation>
     </message>
 </context>
 </TS>

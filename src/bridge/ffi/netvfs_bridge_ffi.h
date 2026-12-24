@@ -212,6 +212,7 @@ typedef struct nvb_nearby {
     nvb_bytes name;
     nvb_bytes provider;
     nvb_bytes host;
+    nvb_bytes addresses;
     uint16_t port;
 } nvb_nearby;
 
@@ -295,6 +296,7 @@ typedef struct nvb_ffi {
     int32_t (*conn_alive)(nvb_conn *conn);
     nvb_error *(*access_request)(nvb_bytes translations, nvb_bytes app_name,
                                  nvb_access_request **out);
+    nvb_error *(*conn_keep_alive)(nvb_conn *conn);
 } nvb_ffi;
 
 typedef const nvb_ffi *(*nvb_ffi_get_fn)(void);

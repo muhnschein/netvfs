@@ -52,6 +52,7 @@ cat > "$work/seen" << 'EOF_SEEN'
 id -u
 id -g
 id -G | tr ' ' '\n' | sort -n
+prlimit --core --raw --noheadings --output SOFT,HARD
 printf '%s\n' "$PATH" "$HOME" "$PWD" "${NETVFS_CAP_SELFTEST:-}"
 EOF_SEEN
 chmod +x "$work/fill" "$work/seen"
@@ -59,7 +60,7 @@ chmod +x "$work/fill" "$work/seen"
 cd "$work" || exit 1
 outside=$(NETVFS_CAP_SELFTEST="kept value" ./seen)
 inside=$(NETVFS_CAP_SELFTEST="kept value" sh "$script" 1G ./seen)
-check "the command keeps user, groups, PATH, HOME, folder and environment" test "$outside" = "$inside"
+check "the command keeps user, groups, core limit, PATH, HOME, folder and environment" test "$outside" = "$inside"
 
 sh "$script" 1G sh -c 'exit 7' >/dev/null 2>&1
 check "the command's exit status comes back" test $? -eq 7

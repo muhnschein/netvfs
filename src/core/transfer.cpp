@@ -60,6 +60,7 @@ void logRemovalFailure(const char *what, const Result &r)
 }
 
 constexpr std::chrono::seconds CleanupBudget(1);
+constexpr qint32 PermissionBits = 0777;
 
 class CancelLater
 {
@@ -271,13 +272,42 @@ Result writeFresh(Backend *backend, CountingReader *reader, const QString &path,
     return backend->upload(reader, path, options, progress);
 }
 
+Result lookAtTarget(Backend *backend, const QString &target, RenameMode mode, qint32 *keptMode)
+{
+    Entry existing;
+    const Result r = backend->stat(target, &existing);
+    if (r.error() == Error::NotFound)
+        return Result::success();
+    if (!r.ok())
+        return r;
+    if (existing.isDir())
+        return Result(Error::AlreadyExists, QStringLiteral("%1 is a folder").arg(target));
+    if (mode == RenameMode::NoReplace)
+        return Result(Error::AlreadyExists, QStringLiteral("%1 already exists").arg(target));
+    if (existing.mode >= 0 && backend->capabilities().has(Capability::PosixModes))
+        *keptMode = existing.mode & PermissionBits;
+    return Result::success();
+}
+
+void keepMode(Backend *backend, const QString &part, const Entry &written, qint32 mode)
+{
+    if (mode < 0 || written.mode < 0 || (written.mode & PermissionBits) == mode)
+        return;
+    AttributeChanges changes;
+    changes.mode = mode;
+    if (const Result r = backend->setAttributes(part, changes); !r.ok())
+        qCDebug(lcNetVfsCore) << "Cannot keep the permissions of a replaced file:" << r.toString();
+}
+
 Result commitUpload(Backend *backend, const QString &part, const QString &target, qint64 sent,
-                    const TransferPolicy &policy)
+                    const TransferPolicy &policy, qint32 keptMode)
 {
     Result r = Result::success();
     if (policy.verifySize) {
         Entry entry;
         r = backend->stat(part, &entry);
+        if (r.ok())
+            keepMode(backend, part, entry, keptMode);
         if (r.ok() && entry.size != sent) {
             r = Result(Error::ProtocolError,
                        QStringLiteral("Remote size %1 does not match %2 bytes sent")
@@ -297,8 +327,9 @@ void cleanupPartial(Backend *backend, const QString &part, const TransferPolicy 
 
 }
 Result upload(Backend *backend, QIODevice *source, qint64 size, const QString &finalPath,
-              Progress *progress, const TransferPolicy &policy)
+              Progress *progress, const TransferPolicy &wanted)
 {
+    TransferPolicy policy = wanted;
     QString target;
     Result r = Paths::normalize(finalPath, &target);
     if (!r.ok())
@@ -306,6 +337,15 @@ Result upload(Backend *backend, QIODevice *source, qint64 size, const QString &f
     r = checkPolicy(target, policy);
     if (!r.ok())
         return r;
+
+    qint32 keptMode = -1;
+    if (policy.checkTarget) {
+        r = lookAtTarget(backend, target, policy.commitMode, &keptMode);
+        if (!r.ok())
+            return r;
+        if (keptMode >= 0)
+            policy.createMode = keptMode;
+    }
 
     const qint64 base = policy.resume ? policy.resumeOffset : 0;
     r = checkFreeSpace(backend, target, size < 0 ? -1 : size - base);
@@ -341,7 +381,7 @@ Result upload(Backend *backend, QIODevice *source, qint64 size, const QString &f
                           .arg(sent).arg(size));
     }
 
-    r = commitUpload(backend, part, target, sent, policy);
+    r = commitUpload(backend, part, target, sent, policy, keptMode);
     if (!r.ok())
         cleanupPartial(backend, part, policy, r);
     return r;

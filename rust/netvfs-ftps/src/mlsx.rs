@@ -91,26 +91,34 @@ fn octal(value: &[u8]) -> Option<u32> {
     u32::from_str_radix(std::str::from_utf8(value).ok()?, 8).ok().map(|m| m & 0o7777)
 }
 
+fn facts_and_path(line: &[u8]) -> Option<(&[u8], &[u8])> {
+    if let Some(rest) = line.strip_prefix(b" ") {
+        return Some((b"", rest));
+    }
+    let at = line.windows(2).position(|w| w == b"; ")?;
+    Some((line.get(..at)?, line.get(at.saturating_add(2)..)?))
+}
+
+fn fact(fact: &[u8]) -> Option<(Vec<u8>, &[u8])> {
+    let eq = fact.iter().position(|b| *b == b'=')?;
+    Some((fact.get(..eq)?.to_ascii_lowercase(), fact.get(eq.saturating_add(1)..)?))
+}
+
+/// The `unique` fact of an entry line: the same for each name of one file or folder.
+#[must_use]
+pub fn unique(line: &[u8]) -> Option<&[u8]> {
+    let (facts, _) = facts_and_path(line)?;
+    facts.split(|b| *b == b';').filter_map(fact).find(|(key, _)| key == b"unique").map(|(_, value)| value)
+}
+
 /// One entry line. `name` is the last path component when the server sends a path (`MLST`).
 #[must_use]
 pub fn parse(line: &[u8]) -> Line {
-    let (facts, path) = if let Some(rest) = line.strip_prefix(b" ") {
-        (&b""[..], rest)
-    } else {
-        match line.windows(2).position(|w| w == b"; ") {
-            Some(at) => {
-                (line.get(..at).unwrap_or_default(), line.get(at.saturating_add(2)..).unwrap_or_default())
-            }
-            None => return Line::Skip,
-        }
-    };
+    let Some((facts, path)) = facts_and_path(line) else { return Line::Skip };
     let name = path.rsplit(|b| *b == b'/').next().unwrap_or_default();
     let mut entry = Entry { name: name.to_vec(), ..Entry::default() };
     let mut kind = None;
-    for fact in facts.split(|b| *b == b';') {
-        let Some(eq) = fact.iter().position(|b| *b == b'=') else { continue };
-        let key = fact.get(..eq).unwrap_or_default().to_ascii_lowercase();
-        let value = fact.get(eq.saturating_add(1)..).unwrap_or_default();
+    for (key, value) in facts.split(|b| *b == b';').filter_map(fact) {
         match key.as_slice() {
             b"type" => kind = Some(value.to_ascii_lowercase()),
             b"size" => entry.size = number(value),
@@ -194,6 +202,16 @@ mod tests {
         }
         assert_eq!(time_ms(b"20261028000000."), Some(1_793_145_600_000));
         assert_eq!(time_ms(b"20261028000060"), Some(1_793_145_660_000));
+    }
+
+    #[test]
+    fn the_unique_fact_is_read_with_any_case_and_only_from_the_facts() {
+        assert_eq!(unique(b"type=dir;Unique=801g1;modify=20261028000000; a"), Some(&b"801g1"[..]));
+        for without in
+            [&b"type=dir; unique=801g1;"[..], b" unique=801g1; a", b"unique=801g1", b"type=dir;unique; a"]
+        {
+            assert_eq!(unique(without), None, "{without:?}");
+        }
     }
 
     #[test]

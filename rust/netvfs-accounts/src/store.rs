@@ -140,6 +140,23 @@ impl Store {
         Ok((settings, enabled))
     }
 
+    /// Every account of a [`PROVIDERS`] provider, switched off or not, ascending id.
+    ///
+    /// # Errors
+    /// Database unreadable.
+    pub fn netvfs_accounts(&self) -> Result<Vec<i32>, Unusable> {
+        let mut ids = Vec::new();
+        for id in self.db.accounts_with_service_type(FILES_SERVICE_TYPE)? {
+            let provider = self.db.account(id)?.and_then(|a| a.provider);
+            if provider.is_some_and(|p| PROVIDERS.contains(&p.as_str())) {
+                ids.push(cut_to_int(id));
+            }
+        }
+        ids.sort_unstable();
+        ids.dedup();
+        Ok(ids)
+    }
+
     /// `filesAccounts()`: enabled accounts of a [`PROVIDERS`] provider with an enabled Files
     /// service, ascending id.
     ///
@@ -455,7 +472,9 @@ mod tests {
         create(&path);
         let store = Store::new(Database::open(&path, false).unwrap());
         assert_eq!(store.files_accounts().unwrap(), vec![1, 2, 5, 8, 9]);
+        assert_eq!(store.netvfs_accounts().unwrap(), vec![1, 2, 4, 5, 6, 8, 9]);
         assert_eq!(Store::new(Database::empty()).files_accounts().unwrap(), Vec::<i32>::new());
+        assert_eq!(Store::new(Database::empty()).netvfs_accounts().unwrap(), Vec::<i32>::new());
         std::fs::remove_dir_all(dir).ok();
     }
 

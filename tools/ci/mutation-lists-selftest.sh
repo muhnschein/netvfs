@@ -29,7 +29,7 @@ says '["bridge"]' "a mutated crate's other files run its list" \
     "rust/netvfs-bridge-proto/Cargo.toml"
 says '["smb"]' "an SMB interop test runs the SMB list" "tests/interop/smb/run.sh"
 says '["ops"]' "a pipe test runs the ops list" "tests/unit/pipe/tst_boundedpipe.cpp"
-says '["accounts","bridge","core","discovery","ops","url"]' \
+says '["accounts","bridge","cli","core","discovery","ffi","ops","url"]' \
     "the C++ core runs every list that mutates it" "src/core/url.cpp"
 says '["cli"]' "a list's own JSON runs it" "tests/mutations/cli.json"
 says '["bridge","helper","sftp","smb"]' "the lockfile runs the Rust lists" "rust/Cargo.lock"

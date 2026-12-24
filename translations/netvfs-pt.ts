@@ -104,8 +104,8 @@
         <translation>Contas novas</translation>
     </message>
     <message id="settings-accounts-netvfs-la-access_request">
-        <source>Choose what %1 can access. It cannot see your passwords or keys. You can change this later in Settings | Accounts | App access.</source>
-        <translation>Escolhe a que %1 pode aceder. A aplicação não consegue ver as tuas palavras-passe nem chaves. Podes alterar isto mais tarde em Definições | Contas | Acesso de aplicações.</translation>
+        <source>Choose what %1 can access. It cannot see your passwords or keys. You can change this later in the account&apos;s settings, under App access.</source>
+        <translation>Escolhe a que %1 pode aceder. A aplicação não consegue ver as tuas palavras-passe nem chaves. Podes alterar isto mais tarde nas definições da conta, em &quot;Acesso de aplicações&quot;.</translation>
     </message>
     <message id="settings-accounts-netvfs-la-setup_busy">
         <source>Another account is being saved. Please try again in a moment.</source>
@@ -696,8 +696,8 @@
         <translation>Necessário endereço do servidor</translation>
     </message>
     <message id="settings-accounts-netvfs-la-host_url">
-        <source>Enter the address without sftp:// or smb://</source>
-        <translation>Introduz o endereço sem sftp:// ou smb://</translation>
+        <source>Enter only the server address, without https:// or a path</source>
+        <translation>Introduz apenas o endereço do servidor, sem https:// nem caminho</translation>
     </message>
     <message id="settings-accounts-netvfs-la-host_user">
         <source>Enter the username in its own field</source>
@@ -744,16 +744,16 @@
         <translation>&quot;%1&quot; não é um nome de pasta válido. Os nomes não podem conter \ : * ? &quot; &lt; &gt; | nem terminar com um espaço ou ponto.</translation>
     </message>
     <message id="settings-accounts-netvfs-la-attention_auth_failed">
-        <source>Could not sign in. Update sign-in credentials to continue backing up.</source>
-        <translation>Não foi possível iniciar sessão. Atualiza as credenciais de início de sessão para continuares a criar cópias de segurança.</translation>
+        <source>Could not sign in. Update sign-in credentials to use this account again.</source>
+        <translation>Não foi possível iniciar sessão. Atualiza as credenciais de início de sessão para voltares a usar esta conta.</translation>
     </message>
     <message id="settings-accounts-netvfs-la-attention_identity_changed">
-        <source>The server key or certificate has changed. Backup is paused until you accept it.</source>
-        <translation>A chave ou o certificado do servidor mudou. A cópia de segurança está em pausa até aceitares a alteração.</translation>
+        <source>The server key or certificate has changed. Check it to use this account again.</source>
+        <translation>A chave ou o certificado do servidor mudou. Verifica a alteração para voltares a usar esta conta.</translation>
     </message>
     <message id="settings-accounts-netvfs-la-attention_credentials_missing">
-        <source>Sign-in credentials are missing. Sign in again to continue backing up.</source>
-        <translation>Faltam as credenciais de início de sessão. Inicia sessão novamente para continuares a criar cópias de segurança.</translation>
+        <source>Sign-in credentials are missing. Sign in again to use this account.</source>
+        <translation>Faltam as credenciais de início de sessão. Inicia sessão novamente para usares esta conta.</translation>
     </message>
     <message id="settings-accounts-netvfs-la-certificate_hint">
         <source>To see the fingerprint, run this on the server certificate: %1</source>
@@ -794,6 +794,42 @@
     <message id="settings-accounts-netvfs-no-access_request_body">
         <source>Tap to choose what it can access</source>
         <translation>Toca para escolher a que pode aceder</translation>
+    </message>
+    <message id="settings-accounts-netvfs-la-error_key_public">
+        <source>This is a public key. Choose the private key file.</source>
+        <translation>Esta é uma chave pública. Escolhe o ficheiro da chave privada.</translation>
+    </message>
+    <message id="settings-accounts-netvfs-la-error_key_putty">
+        <source>PuTTY keys are not supported. Export the key in OpenSSH format.</source>
+        <translation>As chaves PuTTY não são suportadas. Exporta a chave no formato OpenSSH.</translation>
+    </message>
+    <message id="settings-accounts-netvfs-la-error_install_not_accepted">
+        <source>The key was saved, but the server does not accept it. Check the SSH settings on the server.</source>
+        <translation>A chave foi guardada, mas o servidor não a aceita. Verifica as definições de SSH no servidor.</translation>
+    </message>
+    <message id="settings-accounts-netvfs-la-error_install_save">
+        <source>Could not save the key on the server. Add it there yourself.</source>
+        <translation>Não foi possível guardar a chave no servidor. Adiciona-a lá manualmente.</translation>
+    </message>
+    <message id="settings-accounts-netvfs-la-error_share_not_found">
+        <source>Share not found</source>
+        <translation>Partilha não encontrada</translation>
+    </message>
+    <message id="settings-accounts-netvfs-la-error_share_permission">
+        <source>No permission to access the share</source>
+        <translation>Sem permissão para aceder à partilha</translation>
+    </message>
+    <message id="settings-accounts-netvfs-la-error_webdav_path">
+        <source>WebDAV folder not found. Check the WebDAV path.</source>
+        <translation>Pasta WebDAV não encontrada. Verifica o caminho WebDAV.</translation>
+    </message>
+    <message id="settings-accounts-netvfs-la-error_sftp_disabled">
+        <source>SFTP is not enabled on the server</source>
+        <translation>O SFTP não está ativado no servidor</translation>
+    </message>
+    <message id="settings-accounts-netvfs-la-host_port">
+        <source>Enter the port under Advanced</source>
+        <translation>Introduz a porta em &quot;Avançadas&quot;</translation>
     </message>
 </context>
 </TS>

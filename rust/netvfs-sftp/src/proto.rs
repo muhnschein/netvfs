@@ -321,6 +321,8 @@ pub fn decode_version(body: &[u8]) -> Result<ServerVersion, WireError> {
     Ok(ServerVersion { version, extensions })
 }
 
+const STATVFS_READ_ONLY: u64 = 1;
+
 /// The reply of `statvfs@openssh.com` (struct statvfs).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub struct Statvfs {
@@ -334,21 +336,28 @@ pub struct Statvfs {
     pub bfree: u64,
     /// `f_bavail`.
     pub bavail: u64,
+    /// `SSH_FXE_STATVFS_ST_RDONLY` in `f_flag`.
+    pub read_only: bool,
 }
 
 impl Statvfs {
-    /// Reads the eleven `uint64` of the reply; the last six are not used.
+    /// Reads the eleven `uint64` of the reply.
     ///
     /// # Errors
     /// A short or long reply.
     pub fn decode(data: &[u8]) -> Result<Self, WireError> {
         let mut r = Reader::new(data);
-        let s =
-            Self { bsize: r.u64()?, frsize: r.u64()?, blocks: r.u64()?, bfree: r.u64()?, bavail: r.u64()? };
-        for _ in 0..6 {
-            r.u64()?;
+        let mut fields = [0; 11];
+        for field in &mut fields {
+            *field = r.u64()?;
         }
-        if r.is_empty() { Ok(s) } else { Err(WireError("a statvfs reply has bytes left over")) }
+        let [bsize, frsize, blocks, bfree, bavail, _files, _ffree, _favail, _fsid, flag, _namemax] = fields;
+        let read_only = flag & STATVFS_READ_ONLY != 0;
+        if r.is_empty() {
+            Ok(Self { bsize, frsize, blocks, bfree, bavail, read_only })
+        } else {
+            Err(WireError("a statvfs reply has bytes left over"))
+        }
     }
 }
 
@@ -621,7 +630,11 @@ mod tests {
     #[test]
     fn statvfs_and_limits() {
         let v: Vec<u8> = (1..=11u64).flat_map(u64::to_be_bytes).collect();
-        assert_eq!(Statvfs::decode(&v), Ok(Statvfs { bsize: 1, frsize: 2, blocks: 3, bfree: 4, bavail: 5 }));
+        let s = Statvfs { bsize: 1, frsize: 2, blocks: 3, bfree: 4, bavail: 5, read_only: false };
+        assert_eq!(Statvfs::decode(&v), Ok(s));
+        let mut mounted_read_only = v.clone();
+        mounted_read_only[9 * 8 + 7] = 0x0b;
+        assert_eq!(Statvfs::decode(&mounted_read_only), Ok(Statvfs { read_only: true, ..s }));
         Statvfs::decode(&v[..80]).unwrap_err();
         Statvfs::decode(&[v, vec![0]].concat()).unwrap_err();
         let l: Vec<u8> = (1..=4u64).flat_map(u64::to_be_bytes).collect();

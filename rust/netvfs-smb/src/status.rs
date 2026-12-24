@@ -79,6 +79,8 @@ statuses! {
     INSUFFICIENT_RESOURCES = 0xC000_009A,
     /// STATUS_MEDIA_WRITE_PROTECTED (a read-only file system).
     MEDIA_WRITE_PROTECTED = 0xC000_00A2,
+    /// STATUS_NOT_SAME_DEVICE.
+    NOT_SAME_DEVICE = 0xC000_00D4,
     /// STATUS_FILE_IS_A_DIRECTORY.
     FILE_IS_A_DIRECTORY = 0xC000_00BA,
     /// STATUS_NOT_SUPPORTED.
@@ -144,7 +146,7 @@ impl fmt::Debug for NtStatus {
 /// Detail for DFS statuses.
 pub const DFS_DETAIL: &str = "DFS referral";
 
-const TABLE: [(NtStatus, ErrorName, &str); 29] = [
+const TABLE: [(NtStatus, ErrorName, &str); 30] = [
     (NtStatus::LOGON_FAILURE, ErrorName::AuthFailed, "the server rejected the user name or password"),
     (NtStatus::WRONG_PASSWORD, ErrorName::AuthFailed, "the server rejected the password"),
     (NtStatus::NO_SUCH_USER, ErrorName::AuthFailed, "the server does not know this user"),
@@ -179,6 +181,7 @@ const TABLE: [(NtStatus, ErrorName, &str); 29] = [
         ErrorName::Unsupported,
         "a special file on the server, which can't be opened",
     ),
+    (NtStatus::NOT_SAME_DEVICE, ErrorName::Unsupported, "the server can't move it to another disk"),
     (NtStatus::NETWORK_NAME_DELETED, ErrorName::ConnectionLost, "the server disconnected the share"),
     (NtStatus::USER_SESSION_DELETED, ErrorName::ConnectionLost, "the server ended the session"),
     (NtStatus::NETWORK_SESSION_EXPIRED, ErrorName::ConnectionLost, "the session has expired"),
@@ -260,6 +263,7 @@ mod tests {
             (NtStatus::STOPPED_ON_SYMLINK, ErrorName::Unsupported),
             (NtStatus::IO_REPARSE_TAG_NOT_HANDLED, ErrorName::Unsupported),
             (NtStatus::PATH_NOT_COVERED, ErrorName::Unsupported),
+            (NtStatus(0xC000_00D4), ErrorName::Unsupported),
             (NtStatus::DFS_UNAVAILABLE, ErrorName::Unsupported),
             (NtStatus::INVALID_PARAMETER, ErrorName::ProtocolError),
             (NtStatus(0xC0FF_EE00), ErrorName::ProtocolError),

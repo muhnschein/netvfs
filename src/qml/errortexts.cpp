@@ -141,6 +141,27 @@ QString userErrorText(Error error, Activity activity)
     return specific.isEmpty() ? genericText(error) : specific;
 }
 
+QString signInErrorText(Error error, const QString &provider)
+{
+    if (provider == QLatin1String("smb") && error == Error::NotFound) {
+        //% "Share not found"
+        return qtTrId("settings-accounts-netvfs-la-error_share_not_found");
+    }
+    if (provider == QLatin1String("smb") && error == Error::PermissionDenied) {
+        //% "No permission to access the share"
+        return qtTrId("settings-accounts-netvfs-la-error_share_permission");
+    }
+    if (provider == QLatin1String("webdav") && (error == Error::NotFound || error == Error::Unsupported)) {
+        //% "WebDAV folder not found. Check the WebDAV path."
+        return qtTrId("settings-accounts-netvfs-la-error_webdav_path");
+    }
+    if (provider == QLatin1String("sftp") && error == Error::Unsupported) {
+        //% "SFTP is not enabled on the server"
+        return qtTrId("settings-accounts-netvfs-la-error_sftp_disabled");
+    }
+    return userErrorText(error);
+}
+
 QString backendMissingText()
 {
     //% "Support for this server type is not installed"

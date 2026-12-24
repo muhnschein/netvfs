@@ -24,6 +24,7 @@ pub struct FdDevice<'a> {
     length: i64,
     stream_pos: i64,
     transferred: i64,
+    write_error: Option<i32>,
     cancel: &'a AtomicBool,
 }
 
@@ -37,7 +38,7 @@ impl<'a> FdDevice<'a> {
         length: i64,
         cancel: &'a AtomicBool,
     ) -> Self {
-        Self { fd, info, offset, length, stream_pos: 0, transferred: 0, cancel }
+        Self { fd, info, offset, length, stream_pos: 0, transferred: 0, write_error: None, cancel }
     }
 
     /// A FIFO.
@@ -63,6 +64,12 @@ impl<'a> FdDevice<'a> {
     #[must_use]
     pub const fn transferred(&self) -> i64 {
         self.transferred
+    }
+
+    /// `errno` of the last failed write to a file.
+    #[must_use]
+    pub const fn write_error(&self) -> Option<i32> {
+        self.write_error
     }
 
     fn canceled(&self) -> bool {
@@ -144,8 +151,10 @@ impl WriteAt for FdDevice<'_> {
             return self.write_fifo(data);
         }
         let fd = self.fd;
-        let written =
-            write_chunks(data, self.offset.saturating_add(pos), |chunk, at| fd::pwrite(fd, chunk, at))?;
+        let start = self.offset.saturating_add(pos);
+        let written = write_chunks(data, start, |chunk, at| {
+            fd::pwrite(fd, chunk, at).inspect_err(|e| self.write_error = e.raw_os_error())
+        })?;
         self.transferred = self.transferred.saturating_add(i64::try_from(written).ok()?);
         Some(written)
     }
@@ -410,6 +419,11 @@ mod tests {
         assert_eq!(past.size(), 0);
         assert_eq!(all.read_at(-7, &mut buf), None);
         assert_eq!(all.write_at(-7, b"x"), None);
+        assert_eq!(all.write_error(), Some(libc::EINVAL));
+        let full = OpenOptions::new().write(true).open("/dev/full").unwrap();
+        let mut full = FdDevice::new(full.as_fd(), info, 0, -1, &canceled);
+        assert_eq!(full.write_error(), None);
+        assert_eq!((full.write_at(0, b"x"), full.write_error()), (None, Some(libc::ENOSPC)));
         let ro = File::open(&path).unwrap();
         let mut device = FdDevice::new(ro.as_fd(), info, 0, -1, &canceled);
         assert_eq!(device.write_at(0, b"x"), None);

@@ -45,7 +45,7 @@ impl Fixture {
 #[tokio::test]
 async fn directory_lists() {
     let fixture = Fixture::new(TABLE);
-    let accounts = fixture.directory().list().await;
+    let accounts = fixture.directory().list().await.unwrap().accounts;
     assert_eq!(accounts.len(), 2);
     let home = &accounts[0];
     assert_eq!(
@@ -74,9 +74,9 @@ async fn directory_lists() {
 #[tokio::test]
 async fn directory_failures() {
     let fixture = Fixture::new("account\tbad\n");
-    assert_eq!(fixture.directory().list().await.len(), 0);
+    assert_eq!(fixture.directory().list().await, None);
     assert_eq!(fixture.directory().files(1).await.unwrap_err().name, ErrorName::Internal);
-    assert_eq!(HelperDirectory::new("/nonexistent/netvfs-accounts").list().await.len(), 0);
+    assert_eq!(HelperDirectory::new("/nonexistent/netvfs-accounts").list().await, None);
 }
 
 #[tokio::test]
@@ -111,7 +111,7 @@ async fn directory_attention() {
     }));
     directory.set_attention(1, Attention::ServerIdentityChanged, "SHA256:pin").await;
     assert_eq!(count.load(Ordering::SeqCst), 1);
-    assert_eq!(directory.list().await[0].attention, Attention::ServerIdentityChanged);
+    assert_eq!(directory.list().await.unwrap().accounts[0].attention, Attention::ServerIdentityChanged);
     let table = std::fs::read_to_string(&fixture.table).unwrap();
     assert!(table.ends_with("attention\t1\tserver-identity-changed\tSHA256:pin\n"), "{table}");
 

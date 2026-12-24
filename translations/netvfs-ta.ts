@@ -104,8 +104,8 @@
         <translation>புதிய கணக்குகள்</translation>
     </message>
     <message id="settings-accounts-netvfs-la-access_request">
-        <source>Choose what %1 can access. It cannot see your passwords or keys. You can change this later in Settings | Accounts | App access.</source>
-        <translation>%1 எதை அணுகலாம் என்பதை தேர்ந்தெடுக்கவும். உங்கள் கடவுச்சொற்களையோ கீகளையோ அதனால் பார்க்க முடியாது. இதை பின்னர் அமைப்புகள் | கணக்குகள் | ஆப் அணுகல் பக்கத்தில் மாற்றலாம்.</translation>
+        <source>Choose what %1 can access. It cannot see your passwords or keys. You can change this later in the account&apos;s settings, under App access.</source>
+        <translation>%1 எதை அணுகலாம் என்பதை தேர்ந்தெடுக்கவும். உங்கள் கடவுச்சொற்களையோ கீகளையோ அதனால் பார்க்க முடியாது. இதை பின்னர் கணக்கின் அமைப்புகளில் ஆப் அணுகல் என்பதன் கீழ் மாற்றலாம்.</translation>
     </message>
     <message id="settings-accounts-netvfs-la-setup_busy">
         <source>Another account is being saved. Please try again in a moment.</source>
@@ -696,8 +696,8 @@
         <translation>சர்வர் முகவரி தேவை</translation>
     </message>
     <message id="settings-accounts-netvfs-la-host_url">
-        <source>Enter the address without sftp:// or smb://</source>
-        <translation>முகவரியை sftp:// அல்லது smb:// இல்லாமல் உள்ளிடவும்</translation>
+        <source>Enter only the server address, without https:// or a path</source>
+        <translation>சர்வர் முகவரியை மட்டும் உள்ளிடவும், https:// அல்லது பாதை இல்லாமல்</translation>
     </message>
     <message id="settings-accounts-netvfs-la-host_user">
         <source>Enter the username in its own field</source>
@@ -744,16 +744,16 @@
         <translation>“%1” செல்லுபடியாகும் கோப்புறை பெயர் அல்ல. பெயர்களில் \ : * ? &quot; &lt; &gt; | இருக்கக்கூடாது, இடைவெளியிலோ புள்ளியிலோ முடியக்கூடாது.</translation>
     </message>
     <message id="settings-accounts-netvfs-la-attention_auth_failed">
-        <source>Could not sign in. Update sign-in credentials to continue backing up.</source>
-        <translation>உள்நுழைய முடியவில்லை. பேக்கப்பை தொடர உள்நுழைவு விவரங்களை புதுப்பிக்கவும்.</translation>
+        <source>Could not sign in. Update sign-in credentials to use this account again.</source>
+        <translation>உள்நுழைய முடியவில்லை. இந்தக் கணக்கை மீண்டும் பயன்படுத்த உள்நுழைவு விவரங்களை புதுப்பிக்கவும்.</translation>
     </message>
     <message id="settings-accounts-netvfs-la-attention_identity_changed">
-        <source>The server key or certificate has changed. Backup is paused until you accept it.</source>
-        <translation>சர்வர் கீ அல்லது சான்றிதழ் மாறியுள்ளது. நீங்கள் அதை ஏற்றுக்கொள்ளும் வரை பேக்கப் இடைநிறுத்தப்பட்டுள்ளது.</translation>
+        <source>The server key or certificate has changed. Check it to use this account again.</source>
+        <translation>சர்வர் கீ அல்லது சான்றிதழ் மாறியுள்ளது. இந்தக் கணக்கை மீண்டும் பயன்படுத்த அதை சரிபார்க்கவும்.</translation>
     </message>
     <message id="settings-accounts-netvfs-la-attention_credentials_missing">
-        <source>Sign-in credentials are missing. Sign in again to continue backing up.</source>
-        <translation>உள்நுழைவு விவரங்கள் இல்லை. பேக்கப்பை தொடர மீண்டும் உள் நுழையவும்.</translation>
+        <source>Sign-in credentials are missing. Sign in again to use this account.</source>
+        <translation>உள்நுழைவு விவரங்கள் இல்லை. இந்தக் கணக்கை பயன்படுத்த மீண்டும் உள் நுழையவும்.</translation>
     </message>
     <message id="settings-accounts-netvfs-la-certificate_hint">
         <source>To see the fingerprint, run this on the server certificate: %1</source>
@@ -794,6 +794,42 @@
     <message id="settings-accounts-netvfs-no-access_request_body">
         <source>Tap to choose what it can access</source>
         <translation>அது எதை அணுகலாம் என்பதை தேர்ந்தெடுக்க தட்டவும்</translation>
+    </message>
+    <message id="settings-accounts-netvfs-la-error_key_public">
+        <source>This is a public key. Choose the private key file.</source>
+        <translation>இது ஒரு பப்ளிக் கீ. பிரைவேட் கீ கோப்பை தேர்ந்தெடுக்கவும்.</translation>
+    </message>
+    <message id="settings-accounts-netvfs-la-error_key_putty">
+        <source>PuTTY keys are not supported. Export the key in OpenSSH format.</source>
+        <translation>PuTTY கீகளுக்கு ஆதரவு இல்லை. கீயை OpenSSH வடிவத்தில் ஏற்றுமதி செய்யவும்.</translation>
+    </message>
+    <message id="settings-accounts-netvfs-la-error_install_not_accepted">
+        <source>The key was saved, but the server does not accept it. Check the SSH settings on the server.</source>
+        <translation>கீ சேமிக்கப்பட்டது, ஆனால் சர்வர் அதை ஏற்கவில்லை. சர்வரில் SSH அமைப்புகளை சரிபார்க்கவும்.</translation>
+    </message>
+    <message id="settings-accounts-netvfs-la-error_install_save">
+        <source>Could not save the key on the server. Add it there yourself.</source>
+        <translation>சர்வரில் கீயை சேமிக்க முடியவில்லை. அதை அங்கே நீங்களே சேர்க்கவும்.</translation>
+    </message>
+    <message id="settings-accounts-netvfs-la-error_share_not_found">
+        <source>Share not found</source>
+        <translation>பகிர்வு காணப்படவில்லை</translation>
+    </message>
+    <message id="settings-accounts-netvfs-la-error_share_permission">
+        <source>No permission to access the share</source>
+        <translation>பகிர்வை அணுக அனுமதியில்லை</translation>
+    </message>
+    <message id="settings-accounts-netvfs-la-error_webdav_path">
+        <source>WebDAV folder not found. Check the WebDAV path.</source>
+        <translation>WebDAV கோப்புறை காணப்படவில்லை. WebDAV பாதையை சரிபார்க்கவும்.</translation>
+    </message>
+    <message id="settings-accounts-netvfs-la-error_sftp_disabled">
+        <source>SFTP is not enabled on the server</source>
+        <translation>சர்வரில் SFTP இயக்கப்படவில்லை</translation>
+    </message>
+    <message id="settings-accounts-netvfs-la-host_port">
+        <source>Enter the port under Advanced</source>
+        <translation>மேம்பட்டவை என்பதன் கீழ் போர்ட்டை உள்ளிடவும்</translation>
     </message>
 </context>
 </TS>

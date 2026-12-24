@@ -104,8 +104,8 @@
         <translation>కొత్త అకౌంట్లు</translation>
     </message>
     <message id="settings-accounts-netvfs-la-access_request">
-        <source>Choose what %1 can access. It cannot see your passwords or keys. You can change this later in Settings | Accounts | App access.</source>
-        <translation>%1 వేటిని యాక్సెస్ చేయవచ్చో ఎంచుకోండి. అది మీ పాస్వర్డ్‌లను లేదా కీలను చూడలేదు. దీన్ని తర్వాత సెట్టింగులు | అకౌంట్లు | యాప్ యాక్సెస్‌లో మార్చవచ్చు.</translation>
+        <source>Choose what %1 can access. It cannot see your passwords or keys. You can change this later in the account&apos;s settings, under App access.</source>
+        <translation>%1 వేటిని యాక్సెస్ చేయవచ్చో ఎంచుకోండి. అది మీ పాస్వర్డ్‌లను లేదా కీలను చూడలేదు. దీన్ని తర్వాత అకౌంట్ సెట్టింగులలో యాప్ యాక్సెస్ కింద మార్చవచ్చు.</translation>
     </message>
     <message id="settings-accounts-netvfs-la-setup_busy">
         <source>Another account is being saved. Please try again in a moment.</source>
@@ -696,8 +696,8 @@
         <translation>సర్వర్ చిరునామా అవసరం</translation>
     </message>
     <message id="settings-accounts-netvfs-la-host_url">
-        <source>Enter the address without sftp:// or smb://</source>
-        <translation>sftp:// లేదా smb:// లేకుండా చిరునామాను ఎంటర్ చేయండి</translation>
+        <source>Enter only the server address, without https:// or a path</source>
+        <translation>సర్వర్ చిరునామాను మాత్రమే ఎంటర్ చేయండి, https:// లేదా పాత్ లేకుండా</translation>
     </message>
     <message id="settings-accounts-netvfs-la-host_user">
         <source>Enter the username in its own field</source>
@@ -744,16 +744,16 @@
         <translation>“%1” చెల్లుబాటయ్యే ఫోల్డర్ పేరు కాదు. పేర్లలో \ : * ? &quot; &lt; &gt; | ఉండకూడదు, అవి స్పేస్ లేదా చుక్కతో ముగియకూడదు.</translation>
     </message>
     <message id="settings-accounts-netvfs-la-attention_auth_failed">
-        <source>Could not sign in. Update sign-in credentials to continue backing up.</source>
-        <translation>సైన్ ఇన్ చేయడం కుదరలేదు. బ్యాకప్ కొనసాగించడానికి లాగ్ ఇన్ వివరాలను అప్డేట్ చేయండి.</translation>
+        <source>Could not sign in. Update sign-in credentials to use this account again.</source>
+        <translation>సైన్ ఇన్ చేయడం కుదరలేదు. ఈ అకౌంట్‌ను మళ్లీ ఉపయోగించడానికి లాగ్ ఇన్ వివరాలను అప్డేట్ చేయండి.</translation>
     </message>
     <message id="settings-accounts-netvfs-la-attention_identity_changed">
-        <source>The server key or certificate has changed. Backup is paused until you accept it.</source>
-        <translation>సర్వర్ కీ లేదా సర్టిఫికెట్ మారింది. మీరు దాన్ని అంగీకరించే వరకు బ్యాకప్ నిలిపివేయబడింది.</translation>
+        <source>The server key or certificate has changed. Check it to use this account again.</source>
+        <translation>సర్వర్ కీ లేదా సర్టిఫికెట్ మారింది. ఈ అకౌంట్‌ను మళ్లీ ఉపయోగించడానికి దాన్ని తనిఖీ చేయండి.</translation>
     </message>
     <message id="settings-accounts-netvfs-la-attention_credentials_missing">
-        <source>Sign-in credentials are missing. Sign in again to continue backing up.</source>
-        <translation>లాగ్ ఇన్ వివరాలు లేవు. బ్యాకప్ కొనసాగించడానికి మళ్లీ సైన్ ఇన్ అవ్వండి.</translation>
+        <source>Sign-in credentials are missing. Sign in again to use this account.</source>
+        <translation>లాగ్ ఇన్ వివరాలు లేవు. ఈ అకౌంట్‌ను ఉపయోగించడానికి మళ్లీ సైన్ ఇన్ అవ్వండి.</translation>
     </message>
     <message id="settings-accounts-netvfs-la-certificate_hint">
         <source>To see the fingerprint, run this on the server certificate: %1</source>
@@ -794,6 +794,42 @@
     <message id="settings-accounts-netvfs-no-access_request_body">
         <source>Tap to choose what it can access</source>
         <translation>అది వేటిని యాక్సెస్ చేయవచ్చో ఎంచుకోవడానికి ట్యాప్ చేయండి</translation>
+    </message>
+    <message id="settings-accounts-netvfs-la-error_key_public">
+        <source>This is a public key. Choose the private key file.</source>
+        <translation>ఇది పబ్లిక్ కీ. వ్యక్తిగత కీ ఫైల్ ఎంచుకోండి.</translation>
+    </message>
+    <message id="settings-accounts-netvfs-la-error_key_putty">
+        <source>PuTTY keys are not supported. Export the key in OpenSSH format.</source>
+        <translation>PuTTY కీలకు సపోర్ట్ లేదు. కీని OpenSSH ఫార్మాట్‌లో ఎగుమతి చేయండి.</translation>
+    </message>
+    <message id="settings-accounts-netvfs-la-error_install_not_accepted">
+        <source>The key was saved, but the server does not accept it. Check the SSH settings on the server.</source>
+        <translation>కీ సేవ్ చేయబడింది, కానీ సర్వర్ దాన్ని అంగీకరించడం లేదు. సర్వర్‌లో SSH సెట్టింగ్‌లు తనిఖీ చేయండి.</translation>
+    </message>
+    <message id="settings-accounts-netvfs-la-error_install_save">
+        <source>Could not save the key on the server. Add it there yourself.</source>
+        <translation>సర్వర్‌లో కీని సేవ్ చేయడం సాధ్యపడలేదు. దాన్ని అక్కడ మీరే జోడించండి.</translation>
+    </message>
+    <message id="settings-accounts-netvfs-la-error_share_not_found">
+        <source>Share not found</source>
+        <translation>షేర్ కనబడలేదు</translation>
+    </message>
+    <message id="settings-accounts-netvfs-la-error_share_permission">
+        <source>No permission to access the share</source>
+        <translation>షేర్‌ను యాక్సెస్ చేయడానికి అనుమతి లేదు</translation>
+    </message>
+    <message id="settings-accounts-netvfs-la-error_webdav_path">
+        <source>WebDAV folder not found. Check the WebDAV path.</source>
+        <translation>WebDAV ఫోల్డర్ కనబడలేదు. WebDAV పాత్‌ను తనిఖీ చేయండి.</translation>
+    </message>
+    <message id="settings-accounts-netvfs-la-error_sftp_disabled">
+        <source>SFTP is not enabled on the server</source>
+        <translation>సర్వర్‌లో SFTP ప్రారంభించబడలేదు</translation>
+    </message>
+    <message id="settings-accounts-netvfs-la-host_port">
+        <source>Enter the port under Advanced</source>
+        <translation>అడ్వాన్స్డ్ కింద పోర్ట్ ఎంటర్ చేయండి</translation>
     </message>
 </context>
 </TS>

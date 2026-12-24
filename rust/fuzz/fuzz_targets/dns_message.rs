@@ -2,9 +2,9 @@
 #![no_main]
 
 use libfuzzer_sys::fuzz_target;
-use netvfs_rs::dns::{self, Data, MAX_PACKET_SIZE, MAX_RECORDS, Section};
 use netvfs_rs::ffi::TABLE;
 use netvfs_rs::ffi::raw::{NVR_DNS_QUESTION, NvbBytes, NvrDnsMessage};
+use netvfs_vfs::dns::{self, Data, MAX_PACKET_SIZE, MAX_RECORDS, Section};
 use std::ffi::c_void;
 
 #[derive(Default)]

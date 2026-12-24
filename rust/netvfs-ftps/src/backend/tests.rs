@@ -6,11 +6,13 @@
     reason = "tests"
 )]
 use super::*;
-use crate::fake::{CA, Cert, Fake, LEAF, MTIME_MS, Node, PASSWORD, SELF, USER};
+use crate::fake::{BrokenMove, CA, Cert, Described, Fake, LEAF, MTIME_MS, Node, PASSWORD, SELF, USER};
 use netvfs_vfs::{EntryFlags, IdentityKind, Value};
 use rustls::RootCertStore;
 use rustls::pki_types::CertificateDer;
 use std::sync::Arc;
+use std::sync::mpsc::Receiver;
+use tokio::sync::Notify;
 
 fn anchors() -> Anchors {
     let mut store = RootCertStore::empty();
@@ -373,6 +375,35 @@ async fn list_gives_children_in_batches_and_skips_hostile_lines() {
 }
 
 #[tokio::test]
+async fn the_empty_path_is_the_login_folder_not_the_servers_root() {
+    let fake = Fake::start(Cert::Trusted).await;
+    for (path, node) in [
+        ("/etc", Node::Dir),
+        ("/home", Node::Dir),
+        ("/home/alice", Node::Dir),
+        ("/home/alice/music", Node::Dir),
+        ("/home/alice/note", file(b"x")),
+    ] {
+        fake.put(path, node);
+    }
+    fake.with(|s| s.home = b"/home/alice".to_vec());
+    let mut f = signed_in(&fake).await;
+    let c = CancelToken::new();
+    let mut own = Collect::default();
+    f.list(b"", ListOptions::default(), &mut own, &c).await.unwrap();
+    assert_eq!(names(&own.0), ["music", "note"]);
+    let mut top = Collect::default();
+    f.list(b"/", ListOptions::default(), &mut top, &c).await.unwrap();
+    assert_eq!(names(&top.0), ["etc", "home"]);
+    fake.with(|s| s.refuse = Some(("MLST", b"/".to_vec(), "550 No access")));
+    assert_eq!(f.stat(b"", true, &c).await.unwrap().kind, EntryType::Directory);
+    f.upload(b"up", &opts(Disposition::CreateNew), &mut Data(b"y".to_vec(), 0, 0), &mut Moves::default(), &c)
+        .await
+        .unwrap();
+    assert_eq!(fake.get("/home/alice/up"), Some(file(b"y")));
+}
+
+#[tokio::test]
 async fn data_connections_must_resume_the_control_session() {
     let fake = Fake::start(Cert::Trusted).await;
     let mut f = signed_in(&fake).await;
@@ -418,6 +449,377 @@ async fn remove_files_and_empty_folders_only() {
     f.remove_dir(b"/e", &c).await.unwrap();
     assert_eq!((fake.get("/f"), fake.get("/e")), (None, None));
     assert_eq!(fake.get("/d"), Some(Node::Dir));
+}
+
+fn link(target: &[u8]) -> Node {
+    Node::Link(target.to_vec())
+}
+
+#[tokio::test]
+async fn a_link_to_a_folder_is_removed_alone_where_the_server_describes_its_target() {
+    for (home, at) in [(&b"/"[..], &b"/"[..]), (b"/home/alice", b"/home/alice/"), (b"/home/alice", b"")] {
+        let fake = Fake::start(Cert::Trusted).await;
+        let inside = |name: &str| {
+            let base = if at.is_empty() { b"/home/alice/" } else { at };
+            format!("{}{name}", String::from_utf8_lossy(base))
+        };
+        fake.put("/home", Node::Dir);
+        fake.put("/home/alice", Node::Dir);
+        fake.put(&inside("music"), Node::Dir);
+        fake.put(&inside("music/song"), file(b"x"));
+        fake.put(&inside("a file"), file(b"y"));
+        fake.put(&inside("music-link"), link(inside("music").as_bytes()));
+        fake.with(|s| {
+            s.home = home.to_vec();
+            s.mlst_describes = Described::Targets;
+        });
+        let mut f = signed_in(&fake).await;
+        let c = CancelToken::new();
+        let named = |name: &[u8]| [at, name].concat();
+        let (link, folder) = (named(b"music-link"), named(b"music"));
+        assert_eq!(f.stat(&link, true, &c).await.unwrap().kind, EntryType::Directory);
+        let e = f.stat(&link, false, &c).await.unwrap();
+        assert_eq!((e.kind, e.name.as_slice()), (EntryType::Symlink, &b"music-link"[..]));
+        assert_eq!(f.stat(&folder, false, &c).await.unwrap().kind, EntryType::Directory);
+        assert_eq!(f.remove_file(&folder, &c).await.unwrap_err().name, ErrorName::IsADirectory);
+        f.remove_file(&link, &c).await.unwrap();
+        assert_eq!(fake.get(&inside("music-link")), None);
+        assert_eq!(fake.get(&inside("music/song")), Some(file(b"x")));
+    }
+}
+
+#[tokio::test]
+async fn only_a_folder_that_is_not_the_root_is_looked_up_in_its_parent() {
+    let fake = Fake::start(Cert::Trusted).await;
+    fake.put("/d", Node::Dir);
+    fake.put("/f", file(b"x"));
+    let mut f = signed_in(&fake).await;
+    let c = CancelToken::new();
+    for path in [&b"/f"[..], b"/", b""] {
+        f.stat(path, false, &c).await.unwrap();
+    }
+    f.stat(b"/d", true, &c).await.unwrap();
+    f.remove_file(b"/f", &c).await.unwrap();
+    assert_eq!(fake.verbs(), ["MLST", "MLST", "MLST", "MLST", "MLST", "DELE"]);
+    f.stat(b"/d", false, &c).await.unwrap();
+    assert_eq!(fake.verbs()[6..], ["MLST", "EPSV", "MLSD"]);
+}
+
+#[tokio::test]
+async fn a_folder_its_parent_does_not_list_may_be_a_link() {
+    let fake = Fake::start(Cert::Trusted).await;
+    fake.put("/d", Node::Dir);
+    let mut f = signed_in(&fake).await;
+    let c = CancelToken::new();
+    let unknown = (EntryType::Directory, EntryFlags::TARGET_UNKNOWN);
+    fake.with(|s| s.listing = Some(b"type=file;size=1; other\r\n".to_vec()));
+    let e = f.stat(b"/d", false, &c).await.unwrap();
+    assert_eq!((e.kind, e.flags), unknown, "missing");
+    fake.with(|s| {
+        s.listing = None;
+        s.list_end = Some("226 Output truncated to 1 matches");
+    });
+    let e = f.stat(b"/d", false, &c).await.unwrap();
+    assert_eq!((e.kind, e.flags), unknown, "cut short");
+    fake.with(|s| s.refuse = Some(("MLSD", b"/".to_vec(), "550 No access")));
+    let e = f.stat(b"/d", false, &c).await.unwrap();
+    assert_eq!((e.kind, e.flags), unknown, "refused");
+    fake.with(|s| s.refuse = Some(("MLSD", b"/".to_vec(), "425 No data connection")));
+    assert_eq!(f.stat(b"/d", false, &c).await.unwrap_err().name, ErrorName::ConnectionLost);
+    fake.with(|s| (s.refuse, s.list_end) = (None, None));
+    let e = f.stat(b"/d", false, &c).await.unwrap();
+    assert_eq!((e.kind, e.flags), (EntryType::Directory, EntryFlags::NONE), "listed");
+}
+
+fn times_listed(fake: &Fake, dir: &str) -> usize {
+    let line = format!("MLSD {dir}").into_bytes();
+    fake.with(|s| s.seen.iter().filter(|l| **l == line).count())
+}
+
+#[tokio::test]
+async fn the_folders_of_a_listing_are_told_from_links_without_listing_it_again() {
+    let fake = Fake::start(Cert::Trusted).await;
+    fake.put("/wide", Node::Dir);
+    for n in 0..20 {
+        fake.put(&format!("/wide/{n}"), Node::Dir);
+        fake.put(&format!("/wide/{n}/in"), Node::Dir);
+    }
+    let mut f = signed_in(&fake).await;
+    let c = CancelToken::new();
+    let options = ListOptions::default();
+    f.list(b"/wide", options, &mut Collect::default(), &c).await.unwrap();
+    for n in 0..20 {
+        let folder = format!("/wide/{n}");
+        assert_eq!(f.stat(folder.as_bytes(), false, &c).await.unwrap().kind, EntryType::Directory);
+        f.list(folder.as_bytes(), options, &mut Collect::default(), &c).await.unwrap();
+        let inner = format!("{folder}/in");
+        assert_eq!(f.stat(inner.as_bytes(), false, &c).await.unwrap().kind, EntryType::Directory);
+        f.remove_dir(inner.as_bytes(), &c).await.unwrap();
+        f.remove_dir(folder.as_bytes(), &c).await.unwrap();
+    }
+    assert_eq!(times_listed(&fake, "/wide"), 1);
+    assert_eq!(times_listed(&fake, "/wide/7"), 2, "to walk it and to see that it is empty");
+    let State::Ready(ftp) = &f.state else { panic!("signed out") };
+    let kept: Vec<_> = ftp.listed.iter().map(|l| l.dir.as_slice()).collect();
+    assert_eq!(kept, [&b"/wide"[..], b"/wide/19"]);
+}
+
+#[tokio::test]
+async fn a_folder_that_changed_since_it_was_listed_is_looked_up_again() {
+    let fake = Fake::start(Cert::Trusted).await;
+    fake.put("/music", Node::Dir);
+    fake.put("/d", Node::Dir);
+    fake.with(|s| {
+        s.features.push("MLST type*;modify*;unique*;");
+        s.mlst_describes = Described::Targets;
+    });
+    let mut f = signed_in(&fake).await;
+    let c = CancelToken::new();
+    f.stat(b"/d", false, &c).await.unwrap();
+    f.stat(b"/d", false, &c).await.unwrap();
+    assert_eq!(times_listed(&fake, "/"), 1);
+    fake.put("/d", link(b"/music"));
+    assert_eq!(f.stat(b"/d", false, &c).await.unwrap().kind, EntryType::Symlink);
+    assert_eq!(times_listed(&fake, "/"), 2);
+
+    fake.put("/d", Node::Dir);
+    fake.with(|s| {
+        s.features.pop();
+        s.listing = Some(b"type=dir;modify=20010101000000; d\r\n".to_vec());
+    });
+    f.stat(b"/d", false, &c).await.unwrap();
+    f.stat(b"/d", false, &c).await.unwrap();
+    assert_eq!(times_listed(&fake, "/"), 4, "listed with another date");
+}
+
+#[tokio::test]
+async fn a_listing_tells_folders_from_links_for_five_seconds() {
+    let fake = Fake::start(Cert::Trusted).await;
+    fake.put("/d", Node::Dir);
+    let mut f = signed_in(&fake).await;
+    let c = CancelToken::new();
+    f.stat(b"/d", false, &c).await.unwrap();
+    for (age, listed) in [(2, 1), (5, 2)] {
+        let State::Ready(ftp) = &mut f.state else { panic!("signed out") };
+        ftp.listed[0].at = Instant::now().checked_sub(Duration::from_secs(age)).unwrap();
+        f.stat(b"/d", false, &c).await.unwrap();
+        assert_eq!(times_listed(&fake, "/"), listed, "{age}");
+    }
+}
+
+#[tokio::test]
+async fn a_link_to_nothing_is_removed_where_the_server_does_not_describe_it() {
+    let fake = Fake::start(Cert::Trusted).await;
+    fake.put("/dangling", link(b"/gone"));
+    fake.with(|s| s.mlst_describes = Described::Targets);
+    let mut f = signed_in(&fake).await;
+    let c = CancelToken::new();
+    assert_eq!(f.stat(b"/dangling", false, &c).await.unwrap_err().name, ErrorName::NotFound);
+    f.remove_file(b"/dangling", &c).await.unwrap();
+    assert_eq!(fake.get("/dangling"), None);
+    let e = f.remove_file(b"/dangling", &c).await.unwrap_err();
+    assert_eq!((e.name, e.detail.as_str()), (ErrorName::NotFound, "550 No such file"));
+    fake.with(|s| s.refuse = Some(("DELE", b"/dangling".to_vec(), "421 Shutting down")));
+    assert_eq!(f.remove_file(b"/dangling", &c).await.unwrap_err().name, ErrorName::ConnectionLost);
+}
+
+#[tokio::test]
+async fn a_refused_removal_and_a_failed_lookup_are_reported_as_they_are() {
+    let fake = Fake::start(Cert::Trusted).await;
+    fake.put("/f", file(b"x"));
+    let mut f = signed_in(&fake).await;
+    let c = CancelToken::new();
+    fake.with(|s| s.refuse = Some(("DELE", b"/f".to_vec(), "550 Read only")));
+    assert_eq!(f.remove_file(b"/f", &c).await.unwrap_err().name, ErrorName::PermissionDenied);
+    fake.with(|s| s.refuse = Some(("MLST", b"/f".to_vec(), "500 Syntax error")));
+    assert_eq!(f.remove_file(b"/f", &c).await.unwrap_err().name, ErrorName::Unsupported);
+    assert_eq!(fake.get("/f"), Some(file(b"x")));
+}
+
+async fn with_links(described: Described) -> (Fake, Ftps) {
+    let fake = Fake::start(Cert::Trusted).await;
+    for folder in ["/home", "/home/al \"ice\"", "/disk", "/disk/films"] {
+        fake.put(folder, Node::Dir);
+    }
+    fake.put("/disk/song", file(&[7; 5000]));
+    fake.put("/home/al \"ice\"/plain", file(b"plain"));
+    for (name, target) in [("file", "/disk/song"), ("folder", "/disk"), ("nothing", "/gone")] {
+        fake.put(&format!("/home/al \"ice\"/{name}"), link(target.as_bytes()));
+    }
+    fake.with(|s| {
+        s.home = b"/home/al \"ice\"".to_vec();
+        s.mlst_describes = described;
+    });
+    let f = signed_in(&fake).await;
+    (fake, f)
+}
+
+#[tokio::test]
+async fn a_link_is_followed_to_the_type_and_size_of_its_target() {
+    for described in [Described::Links, Described::Targets] {
+        let (_fake, mut f) = with_links(described).await;
+        let c = CancelToken::new();
+        for _ in 0..2 {
+            let e = f.stat(b"file", true, &c).await.unwrap();
+            assert_eq!((e.kind, e.size, e.name.as_slice()), (EntryType::File, Some(5000), &b"file"[..]));
+            let e = f.stat(b"folder", true, &c).await.unwrap();
+            assert_eq!((e.kind, e.size, e.flags), (EntryType::Directory, None, EntryFlags::NONE));
+            let e = f.stat(b"folder/films", true, &c).await.unwrap();
+            assert_eq!(e.kind, EntryType::Directory);
+        }
+        let nothing = f.stat(b"nothing", true, &c).await;
+        if described == Described::Links {
+            let e = nothing.unwrap();
+            assert_eq!((e.kind, e.size, e.flags), (EntryType::Symlink, None, EntryFlags::TARGET_UNKNOWN));
+            let e = f.stat(b"file", false, &c).await.unwrap();
+            assert_eq!((e.kind, e.size), (EntryType::Symlink, Some(10)));
+        } else {
+            assert_eq!(nothing.unwrap_err().name, ErrorName::NotFound);
+        }
+    }
+}
+
+#[tokio::test]
+async fn linked_files_are_read_whole_and_in_parts() {
+    for described in [Described::Links, Described::Targets] {
+        let (_fake, mut f) = with_links(described).await;
+        let c = CancelToken::new();
+        for (offset, length, want) in
+            [(0, None, 5000), (4000, None, 1000), (4000, Some(10), 10), (5000, None, 0)]
+        {
+            let (mut out, mut moves) = (Out::default(), Moves::default());
+            f.download(b"file", offset, length, &mut out, &mut moves, &c).await.unwrap();
+            assert_eq!(out.0.len(), want, "{offset} {length:?}");
+            assert_eq!(moves.last.1.unwrap_or(0), want as u64);
+        }
+        let e = f.download(b"folder", 0, None, &mut Out::default(), &mut Moves::default(), &c).await;
+        assert_eq!(e.unwrap_err().name, ErrorName::IsADirectory);
+    }
+}
+
+#[tokio::test]
+async fn only_a_file_that_may_be_a_link_is_asked_for_its_size() {
+    let (fake, mut f) = with_links(Described::Links).await;
+    let c = CancelToken::new();
+    f.stat(b"plain", true, &c).await.unwrap();
+    assert_eq!(fake.verbs(), ["MLST"]);
+    fake.put("/long", link(&[b'x'; 4096]));
+    fake.put("/short", link(&[b'x'; 4095]));
+    for target in [&[b'x'; 4096][..], &[b'x'; 4095]] {
+        fake.with(|s| s.tree.insert(target.to_vec(), file(b"four")));
+    }
+    fake.with(|s| s.mlst_describes = Described::Targets);
+    assert_eq!(f.stat(b"/long", true, &c).await.unwrap().size, Some(4096));
+    assert_eq!(f.stat(b"/short", true, &c).await.unwrap().size, Some(4));
+    fake.with(|s| s.refuse = Some(("SIZE", b"/short".to_vec(), "550 No size")));
+    assert_eq!(f.stat(b"/short", true, &c).await.unwrap().size, Some(4095));
+    fake.with(|s| s.refuse = Some(("SIZE", b"/short".to_vec(), "200 12")));
+    assert_eq!(f.stat(b"/short", true, &c).await.unwrap().size, Some(4095));
+}
+
+async fn listed(
+    f: &mut Ftps,
+    dir: &[u8],
+    resolve: bool,
+) -> Result<Vec<(String, EntryType, EntryFlags)>, Status> {
+    let mut got = Collect::default();
+    let options = ListOptions { batch_size: 2, resolve_symlink_types: resolve };
+    f.list(dir, options, &mut got, &CancelToken::new()).await?;
+    Ok(got
+        .0
+        .iter()
+        .map(|e| (String::from_utf8_lossy(&e.name).into_owned(), e.target_kind, e.flags))
+        .collect())
+}
+
+#[tokio::test]
+async fn a_listing_names_what_links_lead_to_when_asked() {
+    let want = |file, folder, unknown| {
+        [
+            ("file", file, EntryFlags::NONE),
+            ("folder", folder, EntryFlags::NONE),
+            ("nothing", EntryType::Unknown, unknown),
+            ("plain", EntryType::Unknown, EntryFlags::NONE),
+        ]
+        .map(|(name, kind, flags)| (name.to_owned(), kind, flags))
+    };
+    let resolved = want(EntryType::File, EntryType::Directory, EntryFlags::TARGET_UNKNOWN);
+    let (fake, mut f) = with_links(Described::Links).await;
+    for dir in [&b""[..], b".", b"/home/al \"ice\"", b"/home/al \"ice\"/"] {
+        assert_eq!(listed(&mut f, dir, true).await.unwrap(), resolved);
+    }
+    assert_eq!(fake.verbs().iter().filter(|v| *v == "PWD").count(), 1);
+    fake.with(|s| s.seen.clear());
+    let plain = want(EntryType::Unknown, EntryType::Unknown, EntryFlags::NONE);
+    assert_eq!(listed(&mut f, b"", false).await.unwrap(), plain);
+    assert_eq!(fake.verbs(), ["EPSV", "MLSD"]);
+}
+
+#[tokio::test]
+async fn a_listing_follows_128_links_at_most() {
+    let fake = Fake::start(Cert::Trusted).await;
+    fake.put("/target", file(b"x"));
+    for i in 0..129 {
+        fake.put(&format!("/l{i:03}"), link(b"/target"));
+    }
+    let mut f = signed_in(&fake).await;
+    let got = listed(&mut f, b"/", true).await.unwrap();
+    assert!(got[..128].iter().all(|e| e.1 == EntryType::File));
+    assert_eq!((got[128].1, got[128].2), (EntryType::Unknown, EntryFlags::TARGET_UNKNOWN));
+    fake.with(|s| s.refuse = Some(("SIZE", b"/l000".to_vec(), "421 Shutting down")));
+    assert_eq!(listed(&mut f, b"/", true).await.unwrap_err().name, ErrorName::ConnectionLost);
+}
+
+#[tokio::test]
+async fn a_folder_link_stays_unknown_where_the_login_folder_has_no_name() {
+    let (fake, mut f) = with_links(Described::Links).await;
+    let c = CancelToken::new();
+    fake.with(|s| s.refuse = Some(("PWD", b"/".to_vec(), "502 Not implemented")));
+    assert_eq!(f.stat(b"folder", true, &c).await.unwrap().flags, EntryFlags::TARGET_UNKNOWN);
+    assert_eq!(f.stat(b"file", true, &c).await.unwrap().kind, EntryType::File);
+    assert_eq!(fake.verbs().iter().filter(|v| *v == "CWD").count(), 0);
+}
+
+#[tokio::test]
+async fn a_login_folder_that_cannot_be_entered_again_ends_the_connection() {
+    let (fake, mut f) = with_links(Described::Links).await;
+    let c = CancelToken::new();
+    fake.with(|s| s.refuse = Some(("CWD", s.home.clone(), "550 No access")));
+    assert_eq!(f.stat(b"folder", true, &c).await.unwrap().kind, EntryType::Directory);
+    assert_eq!(f.stat(b"plain", true, &c).await.unwrap_err().name, ErrorName::ConnectionLost);
+    assert!(!f.alive());
+}
+
+#[tokio::test]
+async fn a_folder_check_canceled_midway_leaves_relative_paths_in_the_login_folder() {
+    let (fake, mut f) = with_links(Described::Links).await;
+    let c = CancelToken::new();
+    f.stat(b"folder", true, &c).await.unwrap();
+    let (token, answer) = (CancelToken::new(), Arc::new(Notify::new()));
+    fake.with(|s| s.cancel_on = Some(("CWD", b"folder".to_vec(), token.clone(), Arc::clone(&answer))));
+    assert_eq!(f.stat(b"folder", true, &token).await.unwrap_err().name, ErrorName::Canceled);
+    answer.notify_one();
+    assert_eq!(f.stat(b"plain", true, &c).await.unwrap().size, Some(5));
+    assert_eq!(fake.with(|s| *s.connections.borrow()), 1);
+}
+
+#[tokio::test]
+async fn folders_are_made_below_a_linked_folder() {
+    let (fake, mut f) = with_links(Described::Links).await;
+    let c = CancelToken::new();
+    f.make_dir(b"folder", false, &c).await.unwrap();
+    assert_eq!(f.make_dir(b"folder", true, &c).await.unwrap_err().name, ErrorName::AlreadyExists);
+    assert_eq!(f.make_dir(b"file", false, &c).await.unwrap_err().name, ErrorName::AlreadyExists);
+    f.make_dir(b"folder/backups", false, &c).await.unwrap();
+    assert_eq!(fake.get("/disk/backups"), Some(Node::Dir));
+    fake.with(|s| s.refuse = Some(("MKD", b"/home/al \"ice\"/folder/x".to_vec(), "550 No access")));
+    assert_eq!(f.make_dir(b"folder/x", false, &c).await.unwrap_err().name, ErrorName::PermissionDenied);
+    assert_eq!(f.make_dir(b"file/x", false, &c).await.unwrap_err().name, ErrorName::NotADirectory);
+    let e = listed(&mut f, b"file", false).await.unwrap_err();
+    assert_eq!(e.name, ErrorName::NotADirectory);
+    fake.with(|s| s.refuse = Some(("MLSD", b"/home/al \"ice\"/folder".to_vec(), "550 No access")));
+    let e = listed(&mut f, b"folder", false).await.unwrap_err();
+    assert_eq!(e.name, ErrorName::PermissionDenied);
 }
 
 #[tokio::test]
@@ -491,10 +893,32 @@ async fn other_refusals_of_a_path_whose_folder_is_missing_mean_not_found() {
     fake.with(|s| s.refuse = Some(("RNTO", b"/no/f".to_vec(), failed)));
     let e = ftps.rename(b"/f", b"/no/f", RenameMode::NoReplace, &c).await.unwrap_err();
     assert_eq!(e.name, ErrorName::NotFound);
-    fake.with(|s| s.refuse = Some(("RNTO", b"/d/f".to_vec(), "451 Local error")));
-    let e = ftps.rename(b"/f", b"/d/f", RenameMode::NoReplace, &c).await.unwrap_err();
+    fake.with(|s| s.refuse = Some(("RNTO", b"/g".to_vec(), "451 Local error")));
+    let e = ftps.rename(b"/f", b"/g", RenameMode::NoReplace, &c).await.unwrap_err();
     assert_eq!(e.name, ErrorName::ProtocolError);
     ftps.stat(b"/f", false, &c).await.unwrap();
+}
+
+#[tokio::test]
+async fn a_move_to_another_disk_the_server_cannot_do_is_unsupported() {
+    let across = "451 Rename/move failure: Invalid cross-device link";
+    let denied = "550 Permission denied";
+    for (keeps_source, leaves_target, reply, name) in [
+        (true, false, across, ErrorName::Unsupported),
+        (true, false, "550 Rename failed", ErrorName::Unsupported),
+        (true, false, denied, ErrorName::PermissionDenied),
+        (true, true, across, ErrorName::ProtocolError),
+        (false, false, across, ErrorName::ProtocolError),
+        (false, true, across, ErrorName::ProtocolError),
+    ] {
+        let fake = Fake::start(Cert::Trusted).await;
+        fake.put("/d", Node::Dir);
+        fake.put("/f", file(b"x"));
+        fake.with(|s| s.broken_move = Some(BrokenMove { keeps_source, leaves_target, reply }));
+        let mut ftps = signed_in(&fake).await;
+        let e = ftps.rename(b"/f", b"/d/f", RenameMode::NoReplace, &CancelToken::new()).await.unwrap_err();
+        assert_eq!((e.name, e.detail.as_str()), (name, reply), "{keeps_source} {leaves_target}");
+    }
 }
 
 #[tokio::test]
@@ -603,7 +1027,7 @@ async fn canceled_transfers_leave_the_connection_usable() {
         assert_eq!(e.unwrap_err().name, ErrorName::Canceled);
     }
     f.keep_alive(&c).await.unwrap();
-    assert_eq!(fake.with(|s| s.connections), 1);
+    assert_eq!(fake.with(|s| *s.connections.borrow()), 1);
     assert_eq!(fake.verbs().iter().filter(|v| *v == "ABOR").count(), 3);
 }
 
@@ -620,7 +1044,7 @@ async fn stray_replies_after_abort_are_skipped() {
     let mut out = Out::default();
     f.download(b"/f", 0, Some(2000), &mut out, &mut Moves::default(), &c).await.unwrap();
     assert_eq!(out.0.len(), 2000);
-    assert_eq!(fake.with(|s| s.connections), 1);
+    assert_eq!(fake.with(|s| *s.connections.borrow()), 1);
 }
 
 #[tokio::test]
@@ -655,6 +1079,47 @@ async fn uploads() {
     let e = f.upload(b"/cut", &opts(Disposition::Truncate), &mut Data(body, 0, 0), &mut stop, &c).await;
     assert_eq!(e.unwrap_err().name, ErrorName::Canceled);
     assert_eq!(f.stat(b"/new", false, &c).await.unwrap().size, Some(CHUNK as u64 + 5));
+}
+
+struct AfterBreak {
+    broken: Receiver<()>,
+    left: Vec<Result<usize, Status>>,
+}
+
+impl Source for AfterBreak {
+    fn read(&mut self, buf: &mut [u8]) -> Result<usize, Status> {
+        if self.left.len() < 2 {
+            self.broken.recv().map_err(|_gone| Status::canceled())?;
+        }
+        self.left.pop().unwrap_or(Ok(0)).map(|n| n.min(buf.len()))
+    }
+    fn size(&self) -> Option<u64> {
+        None
+    }
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 1)]
+async fn a_broken_upload_gives_the_reason_the_server_names() {
+    let fake = Fake::start(Cert::Trusted).await;
+    let c = CancelToken::new();
+    for (reply, want) in [
+        ("452 Transfer aborted. No space left on device", ErrorName::NoSpace),
+        ("451 Error during write to file", ErrorName::ProtocolError),
+        ("426 Transfer aborted", ErrorName::ConnectionLost),
+        ("226 Stored", ErrorName::ConnectionLost),
+    ] {
+        let unread = Status::permission_denied("The source cannot be read");
+        for (more, want) in [(Ok(0), want), (Ok(CHUNK), want), (Err(unread), ErrorName::PermissionDenied)] {
+            let (tell, broken) = std::sync::mpsc::channel();
+            fake.with(|s| s.breaks_upload = Some((CHUNK, reply, tell)));
+            let mut f = signed_in(&fake).await;
+            let mut source = AfterBreak { broken, left: vec![more, Ok(CHUNK)] };
+            let options = opts(Disposition::Truncate);
+            let e = f.upload(b"/f", &options, &mut source, &mut Moves::default(), &c).await.unwrap_err();
+            assert_eq!(e.name, want, "{reply}");
+            assert_eq!(f.stat(b"/", true, &c).await.unwrap().kind, EntryType::Directory);
+        }
+    }
 }
 
 fn dated(ms: i64) -> WriteOptions {
@@ -739,7 +1204,7 @@ async fn keep_alive_disconnect_and_cancel() {
     f.disconnect().await;
     assert_eq!(fake.verbs(), ["NOOP", "QUIT"]);
     assert_eq!(f.keep_alive(&c).await.unwrap_err().name, ErrorName::Internal);
-    assert_eq!(fake.with(|s| s.connections), 1);
+    assert_eq!(fake.with(|s| *s.connections.borrow()), 1);
 }
 
 async fn until_gone(f: &mut Ftps) {
@@ -946,7 +1411,7 @@ async fn a_passive_port_refused_with_425_is_asked_for_again_on_the_same_connecti
         )
     );
     assert_eq!(fake.verbs(), ["EPSV", "EPSV", "EPSV"]);
-    assert_eq!(fake.with(|s| s.connections), 1);
+    assert_eq!(fake.with(|s| *s.connections.borrow()), 1);
 }
 
 #[tokio::test]
@@ -1094,7 +1559,7 @@ async fn a_call_canceled_before_its_reply_arrives_leaves_the_session_signed_in()
     assert_eq!(f.stat(b"/g", false, &c).await.unwrap().size, Some(2));
     assert_eq!(f.stat(b"/f", false, &c).await.unwrap().size, Some(1));
     assert_eq!(fake.verbs(), ["MLST", "MLST", "MLST"]);
-    assert_eq!(fake.with(|s| s.connections), 1);
+    assert_eq!(fake.with(|s| *s.connections.borrow()), 1);
 }
 
 #[tokio::test]
@@ -1141,7 +1606,7 @@ async fn a_server_that_hands_out_no_tickets_keeps_one_session_for_every_transfer
     let mut out = Out::default();
     f.download(b"/d/2", 0, None, &mut out, &mut Moves::default(), &c).await.unwrap();
     assert_eq!(out.0, b"x");
-    assert_eq!(fake.with(|s| (s.connections, s.resumed)), (1, 0));
+    assert_eq!(fake.with(|s| (*s.connections.borrow(), s.resumed)), (1, 0));
 }
 
 #[tokio::test]
@@ -1163,13 +1628,13 @@ async fn a_fresh_session_brings_tickets_when_uploads_used_them_up() {
         .unwrap();
     }
     assert_eq!(fake.get("/d/5"), Some(file(b"x")));
-    assert_eq!(fake.with(|s| s.connections), 3);
-    f.stat(b"/d", false, &c).await.unwrap();
-    assert_eq!(fake.with(|s| s.connections), 3, "no data connection, no fresh session");
+    assert_eq!(fake.with(|s| *s.connections.borrow()), 3);
+    f.stat(b"/d", true, &c).await.unwrap();
+    assert_eq!(fake.with(|s| *s.connections.borrow()), 3, "no data connection, no fresh session");
     let mut sink = Collect(Vec::new(), 0);
     f.list(b"/d", ListOptions::default(), &mut sink, &c).await.unwrap();
     assert_eq!(sink.0.len(), 6);
-    assert_eq!(fake.with(|s| s.connections), 4);
+    assert_eq!(fake.with(|s| *s.connections.borrow()), 4);
     let mut f = signed_in(&fake).await;
     for i in 0..2 {
         let path = format!("/d/{i}");
@@ -1181,6 +1646,45 @@ async fn a_fresh_session_brings_tickets_when_uploads_used_them_up() {
     let mut out = Out::default();
     f.download(b"/d/1", 1, None, &mut out, &mut Moves::default(), &c).await.unwrap();
     assert_eq!(out.0, b"z");
-    assert_eq!(fake.with(|s| s.connections), 6);
+    assert_eq!(fake.with(|s| *s.connections.borrow()), 6);
 }
+
+#[tokio::test]
+async fn a_fresh_session_replaces_the_old_one_where_the_server_allows_no_second() {
+    let fake = Fake::start(Cert::Trusted).await;
+    fake.with(|s| s.most_signed_in = 1);
+    let mut f = signed_in(&fake).await;
+    let c = CancelToken::new();
+    for i in 0..6 {
+        let (path, mut source) = (format!("/{i}"), Data(vec![b'x'], 0, 0));
+        f.upload(path.as_bytes(), &opts(Disposition::Truncate), &mut source, &mut Moves::default(), &c)
+            .await
+            .unwrap();
+    }
+    assert_eq!(fake.get("/5"), Some(file(b"x")));
+    assert_eq!(fake.with(|s| (*s.connections.borrow(), s.now_signed_in)), (5, 1));
+    let mut second = Ftps::with_anchors(anchors());
+    second.connect(&params(&fake, &[]), &c).await.unwrap();
+    let e = second.authenticate(&creds(USER, PASSWORD), None, &c).await.unwrap_err();
+    assert_eq!(e.name, ErrorName::TooManyConnections);
+    assert_eq!(f.stat(b"/5", true, &c).await.unwrap().size, Some(1));
+}
+
+#[tokio::test]
+async fn a_fresh_session_refused_for_another_reason_leaves_the_old_one_signed_in() {
+    let fake = Fake::start(Cert::Trusted).await;
+    let mut f = signed_in(&fake).await;
+    let c = CancelToken::new();
+    fake.with(|s| s.refuse = Some(("PASS", PASSWORD.into(), "530 Login incorrect")));
+    let mut upload = async |path: &[u8]| {
+        let mut source = Data(vec![b'x'], 0, 0);
+        f.upload(path, &opts(Disposition::Truncate), &mut source, &mut Moves::default(), &c).await
+    };
+    upload(b"/1").await.unwrap();
+    upload(b"/2").await.unwrap();
+    assert_eq!(upload(b"/3").await.unwrap_err().name, ErrorName::AuthFailed);
+    assert_eq!(f.stat(b"/2", true, &c).await.unwrap().size, Some(1));
+    assert_eq!(fake.with(|s| *s.connections.borrow()), 2);
+}
+
 mod faults;

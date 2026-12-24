@@ -104,8 +104,8 @@
         <translation>新帐户</translation>
     </message>
     <message id="settings-accounts-netvfs-la-access_request">
-        <source>Choose what %1 can access. It cannot see your passwords or keys. You can change this later in Settings | Accounts | App access.</source>
-        <translation>请选择 %1 可以访问的内容。它无法看到您的密码或密钥。您可以稍后在“设置 | 帐户 | 应用程序访问权限”中更改此设置。</translation>
+        <source>Choose what %1 can access. It cannot see your passwords or keys. You can change this later in the account&apos;s settings, under App access.</source>
+        <translation>请选择 %1 可以访问的内容。它无法看到您的密码或密钥。您可以稍后在帐户设置的“应用程序访问权限”中更改此设置。</translation>
     </message>
     <message id="settings-accounts-netvfs-la-setup_busy">
         <source>Another account is being saved. Please try again in a moment.</source>
@@ -696,8 +696,8 @@
         <translation>需要输入服务器地址</translation>
     </message>
     <message id="settings-accounts-netvfs-la-host_url">
-        <source>Enter the address without sftp:// or smb://</source>
-        <translation>输入地址时不要包含 sftp:// 或 smb://</translation>
+        <source>Enter only the server address, without https:// or a path</source>
+        <translation>请仅输入服务器地址，不要包含 https:// 或路径</translation>
     </message>
     <message id="settings-accounts-netvfs-la-host_user">
         <source>Enter the username in its own field</source>
@@ -744,16 +744,16 @@
         <translation>“%1”不是有效的文件夹名称。名称不能包含 \ : * ? &quot; &lt; &gt; |，也不能以空格或句点结尾。</translation>
     </message>
     <message id="settings-accounts-netvfs-la-attention_auth_failed">
-        <source>Could not sign in. Update sign-in credentials to continue backing up.</source>
-        <translation>无法登录。请更新登录凭据以继续备份。</translation>
+        <source>Could not sign in. Update sign-in credentials to use this account again.</source>
+        <translation>无法登录。请更新登录凭据以重新使用此帐户。</translation>
     </message>
     <message id="settings-accounts-netvfs-la-attention_identity_changed">
-        <source>The server key or certificate has changed. Backup is paused until you accept it.</source>
-        <translation>服务器密钥或证书已更改。备份已暂停，直到您接受更改。</translation>
+        <source>The server key or certificate has changed. Check it to use this account again.</source>
+        <translation>服务器密钥或证书已更改。请检查更改以重新使用此帐户。</translation>
     </message>
     <message id="settings-accounts-netvfs-la-attention_credentials_missing">
-        <source>Sign-in credentials are missing. Sign in again to continue backing up.</source>
-        <translation>缺少登录凭据。请重新登录以继续备份。</translation>
+        <source>Sign-in credentials are missing. Sign in again to use this account.</source>
+        <translation>缺少登录凭据。请重新登录以使用此帐户。</translation>
     </message>
     <message id="settings-accounts-netvfs-la-certificate_hint">
         <source>To see the fingerprint, run this on the server certificate: %1</source>
@@ -794,6 +794,42 @@
     <message id="settings-accounts-netvfs-no-access_request_body">
         <source>Tap to choose what it can access</source>
         <translation>点击选择它可以访问的内容</translation>
+    </message>
+    <message id="settings-accounts-netvfs-la-error_key_public">
+        <source>This is a public key. Choose the private key file.</source>
+        <translation>这是公钥。请选择私钥文件。</translation>
+    </message>
+    <message id="settings-accounts-netvfs-la-error_key_putty">
+        <source>PuTTY keys are not supported. Export the key in OpenSSH format.</source>
+        <translation>不支持 PuTTY 密钥。请以 OpenSSH 格式导出密钥。</translation>
+    </message>
+    <message id="settings-accounts-netvfs-la-error_install_not_accepted">
+        <source>The key was saved, but the server does not accept it. Check the SSH settings on the server.</source>
+        <translation>密钥已保存，但服务器不接受。请检查服务器上的 SSH 设置。</translation>
+    </message>
+    <message id="settings-accounts-netvfs-la-error_install_save">
+        <source>Could not save the key on the server. Add it there yourself.</source>
+        <translation>无法将密钥保存到服务器。请自行在服务器上添加。</translation>
+    </message>
+    <message id="settings-accounts-netvfs-la-error_share_not_found">
+        <source>Share not found</source>
+        <translation>未找到共享</translation>
+    </message>
+    <message id="settings-accounts-netvfs-la-error_share_permission">
+        <source>No permission to access the share</source>
+        <translation>没有访问共享的权限</translation>
+    </message>
+    <message id="settings-accounts-netvfs-la-error_webdav_path">
+        <source>WebDAV folder not found. Check the WebDAV path.</source>
+        <translation>未找到 WebDAV 文件夹。请检查 WebDAV 路径。</translation>
+    </message>
+    <message id="settings-accounts-netvfs-la-error_sftp_disabled">
+        <source>SFTP is not enabled on the server</source>
+        <translation>服务器未启用 SFTP</translation>
+    </message>
+    <message id="settings-accounts-netvfs-la-host_port">
+        <source>Enter the port under Advanced</source>
+        <translation>请在“高级选项”中输入端口</translation>
     </message>
 </context>
 </TS>

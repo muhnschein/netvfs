@@ -104,8 +104,8 @@
         <translation>Conturi noi</translation>
     </message>
     <message id="settings-accounts-netvfs-la-access_request">
-        <source>Choose what %1 can access. It cannot see your passwords or keys. You can change this later in Settings | Accounts | App access.</source>
-        <translation>Alege ce poate accesa %1. Nu îți poate vedea parolele sau cheile. Poți schimba asta mai târziu din Setări | Conturi | Acces aplicații.</translation>
+        <source>Choose what %1 can access. It cannot see your passwords or keys. You can change this later in the account&apos;s settings, under App access.</source>
+        <translation>Alege ce poate accesa %1. Nu îți poate vedea parolele sau cheile. Poți schimba asta mai târziu în setările contului, la „Acces aplicații”.</translation>
     </message>
     <message id="settings-accounts-netvfs-la-setup_busy">
         <source>Another account is being saved. Please try again in a moment.</source>
@@ -696,8 +696,8 @@
         <translation>Adresă server necesară</translation>
     </message>
     <message id="settings-accounts-netvfs-la-host_url">
-        <source>Enter the address without sftp:// or smb://</source>
-        <translation>Introdu adresa fără sftp:// sau smb://</translation>
+        <source>Enter only the server address, without https:// or a path</source>
+        <translation>Introdu doar adresa serverului, fără https:// sau cale</translation>
     </message>
     <message id="settings-accounts-netvfs-la-host_user">
         <source>Enter the username in its own field</source>
@@ -744,16 +744,16 @@
         <translation>„%1” nu e un nume de director valid. Numele nu pot conține \ : * ? &quot; &lt; &gt; | și nu se pot termina cu spațiu sau punct.</translation>
     </message>
     <message id="settings-accounts-netvfs-la-attention_auth_failed">
-        <source>Could not sign in. Update sign-in credentials to continue backing up.</source>
-        <translation>Autentificare eșuată. Actualizează detaliile de autentificare pentru a continua backup-ul.</translation>
+        <source>Could not sign in. Update sign-in credentials to use this account again.</source>
+        <translation>Autentificare eșuată. Actualizează detaliile de autentificare pentru a folosi din nou acest cont.</translation>
     </message>
     <message id="settings-accounts-netvfs-la-attention_identity_changed">
-        <source>The server key or certificate has changed. Backup is paused until you accept it.</source>
-        <translation>Cheia sau certificatul serverului s-a schimbat. Backup-ul e în pauză până când accepți schimbarea.</translation>
+        <source>The server key or certificate has changed. Check it to use this account again.</source>
+        <translation>Cheia sau certificatul serverului s-a schimbat. Verifică schimbarea pentru a folosi din nou acest cont.</translation>
     </message>
     <message id="settings-accounts-netvfs-la-attention_credentials_missing">
-        <source>Sign-in credentials are missing. Sign in again to continue backing up.</source>
-        <translation>Detaliile de autentificare lipsesc. Autentifică-te din nou pentru a continua backup-ul.</translation>
+        <source>Sign-in credentials are missing. Sign in again to use this account.</source>
+        <translation>Detaliile de autentificare lipsesc. Autentifică-te din nou pentru a folosi acest cont.</translation>
     </message>
     <message id="settings-accounts-netvfs-la-certificate_hint">
         <source>To see the fingerprint, run this on the server certificate: %1</source>
@@ -794,6 +794,42 @@
     <message id="settings-accounts-netvfs-no-access_request_body">
         <source>Tap to choose what it can access</source>
         <translation>Apasă pentru a alege ce poate accesa</translation>
+    </message>
+    <message id="settings-accounts-netvfs-la-error_key_public">
+        <source>This is a public key. Choose the private key file.</source>
+        <translation>Aceasta este o cheie publică. Alege fișierul cheii private.</translation>
+    </message>
+    <message id="settings-accounts-netvfs-la-error_key_putty">
+        <source>PuTTY keys are not supported. Export the key in OpenSSH format.</source>
+        <translation>Cheile PuTTY nu sunt acceptate. Exportă cheia în format OpenSSH.</translation>
+    </message>
+    <message id="settings-accounts-netvfs-la-error_install_not_accepted">
+        <source>The key was saved, but the server does not accept it. Check the SSH settings on the server.</source>
+        <translation>Cheia a fost salvată, dar serverul nu o acceptă. Verifică setările SSH de pe server.</translation>
+    </message>
+    <message id="settings-accounts-netvfs-la-error_install_save">
+        <source>Could not save the key on the server. Add it there yourself.</source>
+        <translation>Cheia nu a putut fi salvată pe server. Adaug-o acolo manual.</translation>
+    </message>
+    <message id="settings-accounts-netvfs-la-error_share_not_found">
+        <source>Share not found</source>
+        <translation>Directorul partajat nu a fost găsit</translation>
+    </message>
+    <message id="settings-accounts-netvfs-la-error_share_permission">
+        <source>No permission to access the share</source>
+        <translation>Lipsă permisiune de acces la directorul partajat</translation>
+    </message>
+    <message id="settings-accounts-netvfs-la-error_webdav_path">
+        <source>WebDAV folder not found. Check the WebDAV path.</source>
+        <translation>Directorul WebDAV nu a fost găsit. Verifică calea WebDAV.</translation>
+    </message>
+    <message id="settings-accounts-netvfs-la-error_sftp_disabled">
+        <source>SFTP is not enabled on the server</source>
+        <translation>SFTP nu este activat pe server</translation>
+    </message>
+    <message id="settings-accounts-netvfs-la-host_port">
+        <source>Enter the port under Advanced</source>
+        <translation>Introdu portul la „Avansat”</translation>
     </message>
 </context>
 </TS>

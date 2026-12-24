@@ -7,7 +7,7 @@
 use crate::http::{ALPN, Body, BodyReader, Http, Req, STALE_AFTER, Target};
 use crate::io::{self, WebdavRead};
 use crate::paths::{Base, below, child_name, encode, last_name, same};
-use crate::status::{self, Op, error, unresolved};
+use crate::status::{self, Op, error, moved, unresolved};
 use crate::xml::{self, PROPFIND_ENTRY, PROPFIND_QUOTA, Props, Response};
 use bytes::Bytes;
 use http::header::{CONTENT_TYPE, HeaderName};
@@ -158,19 +158,6 @@ fn propfind_req(path: Vec<u8>, depth: &'static str, body: &'static str) -> Resul
         .body(Body::Full(Some(Bytes::from_static(body.as_bytes())))))
 }
 
-/// PROPFIND `depth` on decoded `path`.
-///
-/// # Errors
-/// The answer's error; `ProtocolError` for anything but a multistatus.
-pub async fn propfind(
-    http: &mut Http,
-    path: Vec<u8>,
-    depth: &'static str,
-    body: &'static str,
-) -> Result<Vec<Response>, Status> {
-    multistatus(http, propfind_req(path, depth, body)?).await
-}
-
 /// Sends `req` and reads the multistatus it is answered with.
 ///
 /// # Errors
@@ -308,20 +295,58 @@ impl Dav {
         }
     }
 
+    async fn describe(
+        &self,
+        path: Vec<u8>,
+        depth: &'static str,
+        body: &'static str,
+        mut on: impl FnMut(Response) -> Result<(), Status>,
+        mut hidden: impl FnMut(Option<&[u8]>),
+    ) -> Result<(), Status> {
+        let http = &mut *self.http.lock().await;
+        let answer =
+            each_response(http, propfind_req(path.clone(), depth, body)?, &mut on, &mut hidden).await;
+        match answer {
+            Err(e) if moved(&e) && !path.ends_with(b"/") => {
+                let folder = [path.as_slice(), b"/"].concat();
+                each_response(http, propfind_req(folder, depth, body)?, on, hidden).await
+            }
+            other => other,
+        }
+    }
+
+    async fn own_props(&self, path: Vec<u8>, body: &'static str) -> Result<Option<Props>, Status> {
+        let mut own = None;
+        self.describe(
+            path,
+            "0",
+            body,
+            |r| {
+                own.get_or_insert(r.props);
+                Ok(())
+            },
+            |_| {},
+        )
+        .await?;
+        Ok(own)
+    }
+
     async fn props(&self, path: &[u8]) -> Result<Props, Status> {
         let decoded = self.base.resolve(path, false)?;
         let mut first = None;
         let mut hidden = false;
-        let answer = each_response(
-            &mut *self.http.lock().await,
-            propfind_req(decoded.clone(), "0", PROPFIND_ENTRY)?,
-            |r| {
-                first.get_or_insert(r.props);
-                Ok(())
-            },
-            |p| hidden |= p.is_none_or(|p| same(p, &decoded)),
-        )
-        .await;
+        let answer = self
+            .describe(
+                decoded.clone(),
+                "0",
+                PROPFIND_ENTRY,
+                |r| {
+                    first.get_or_insert(r.props);
+                    Ok(())
+                },
+                |p| hidden |= p.is_none_or(|p| same(p, &decoded)),
+            )
+            .await;
         if let Err(e) = answer {
             return Err(self.explain(path, e).await);
         }
@@ -362,27 +387,29 @@ impl Dav {
         let target = self.base.resolve(dir, false)?;
         let decoded = self.base.resolve(dir, true)?;
         let mut listing = Listing::default();
-        let answer = each_response(
-            &mut *self.http.lock().await,
-            propfind_req(target, "1", body)?,
-            |r| {
-                if same(&r.path, &decoded) {
-                    if !r.props.collection {
-                        return Err(Status::new(ErrorName::NotADirectory, "Not a folder"));
+        let answer = self
+            .describe(
+                target,
+                "1",
+                body,
+                |r| {
+                    if same(&r.path, &decoded) {
+                        if !r.props.collection {
+                            return Err(Status::new(ErrorName::NotADirectory, "Not a folder"));
+                        }
+                        listing.own = Some(r.props);
+                    } else if let Some(name) = child_name(&decoded, &r.path) {
+                        on(entry(name, &r.props))?;
                     }
-                    listing.own = Some(r.props);
-                } else if let Some(name) = child_name(&decoded, &r.path) {
-                    on(entry(name, &r.props))?;
-                }
-                Ok(())
-            },
-            |path| {
-                if path.is_none_or(|p| child_name(&decoded, p).is_some()) {
-                    listing.hidden = listing.hidden.saturating_add(1);
-                }
-            },
-        )
-        .await;
+                    Ok(())
+                },
+                |path| {
+                    if path.is_none_or(|p| child_name(&decoded, p).is_some()) {
+                        listing.hidden = listing.hidden.saturating_add(1);
+                    }
+                },
+            )
+            .await;
         match answer {
             Ok(()) => Ok(listing),
             Err(e) => Err(self.explain(dir, e).await),
@@ -391,8 +418,7 @@ impl Dav {
 
     async fn folder(&self) -> Result<Option<Props>, Status> {
         let decoded = self.base.resolve(b"", false)?;
-        let found = propfind(&mut *self.http.lock().await, decoded, "0", PROPFIND_QUOTA).await?;
-        let own = found.into_iter().next().map(|r| r.props);
+        let own = self.own_props(decoded, PROPFIND_QUOTA).await?;
         if own.as_ref().is_some_and(|p| !p.collection) {
             return Err(Status::new(ErrorName::NotADirectory, "Not a folder"));
         }
@@ -594,9 +620,10 @@ impl Dav {
         let mut busy = Vec::new();
         while let Some(folder) = folders.pop() {
             let decoded = self.base.resolve(&folder, true)?;
-            each_response(
-                &mut *self.http.lock().await,
-                propfind_req(self.base.resolve(&folder, false)?, "1", PROPFIND_ENTRY)?,
+            self.describe(
+                self.base.resolve(&folder, false)?,
+                "1",
+                PROPFIND_ENTRY,
                 |r| {
                     if let Some(name) = child_name(&decoded, &r.path) {
                         let path = [folder.as_slice(), b"/", name].concat();
@@ -648,8 +675,8 @@ impl Dav {
                 break;
             }
             let Ok(decoded) = self.base.resolve(parent, false) else { break };
-            let answer = propfind(&mut *self.http.lock().await, decoded, "0", PROPFIND_ENTRY).await;
-            match answer.map(|found| found.into_iter().next().map(|r| r.props.collection)) {
+            let answer = self.own_props(decoded, PROPFIND_ENTRY).await;
+            match answer.map(|own| own.map(|p| p.collection)) {
                 Ok(Some(false)) => return Status::new(ErrorName::NotADirectory, "A file is in the path"),
                 Err(found) if found.name == ErrorName::NotFound => {
                     return Status::new(ErrorName::NotFound, "The parent folder does not exist");
@@ -663,8 +690,7 @@ impl Dav {
 
     async fn space_info(&self, dir: &[u8]) -> Result<SpaceInfo, Status> {
         let decoded = self.base.resolve(dir, false)?;
-        let found = propfind(&mut *self.http.lock().await, decoded, "0", PROPFIND_QUOTA).await?;
-        let props = found.into_iter().next().map(|r| r.props).unwrap_or_default();
+        let props = self.own_props(decoded, PROPFIND_QUOTA).await?.unwrap_or_default();
         if props.quota_available.is_none() && props.quota_used.is_none() {
             return Err(Status::unsupported("The server reports no free space"));
         }

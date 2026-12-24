@@ -104,7 +104,8 @@ impl Authenticator {
     }
 
     /// Processes the token of the final STATUS_SUCCESS response. For NTLM in SPNEGO this
-    /// verifies the server's mechListMIC; an absent MIC fails.
+    /// verifies the server's mechListMIC. Without one (ksmbd) the token must still say "accepted":
+    /// NTLM is the only mechanism offered, so there is no choice to protect.
     ///
     /// # Errors
     /// The exchange is not complete afterwards.
@@ -240,15 +241,11 @@ impl NtlmSpnego {
             return Ok(());
         }
         if server_token.is_empty() {
-            return Err(policy("the server's final SPNEGO token is missing (no mechListMIC)"));
+            return Err(policy("the server's final SPNEGO token is missing"));
         }
-        let (status, _) = self.call(Some(server_token))?;
-        if status == SecurityStatus::Ok {
-            self.complete = true;
-            Ok(())
-        } else {
-            Err(policy(format!("SPNEGO not complete after the server's final token ({status:?})")))
-        }
+        self.call(Some(server_token))?;
+        self.complete = true;
+        Ok(())
     }
 
     fn session_key(&self) -> Result<Zeroizing<Vec<u8>>> {
@@ -400,6 +397,37 @@ mod tests {
         let units: Vec<u16> =
             m[offset..][..len].chunks(2).map(|c| u16::from_le_bytes([c[0], c[1]])).collect();
         assert_eq!(String::from_utf16(&units).unwrap(), "CORP");
+    }
+
+    #[test]
+    fn a_final_token_may_lack_the_mech_list_mic_but_not_carry_a_wrong_one() {
+        const ACCEPTED: [u8; 9] = [0xa1, 7, 0x30, 5, 0xa0, 3, 0x0a, 1, 0];
+        const INCOMPLETE: [u8; 9] = [0xa1, 7, 0x30, 5, 0xa0, 3, 0x0a, 1, 1];
+        const REJECTED: [u8; 9] = [0xa1, 7, 0x30, 5, 0xa0, 3, 0x0a, 1, 2];
+        const NO_RESULT: [u8; 4] = [0xa1, 2, 0x30, 0];
+        const EMPTY_MIC: [u8; 13] = [0xa1, 11, 0x30, 9, 0xa0, 3, 0x0a, 1, 0, 0xa3, 2, 4, 0];
+        let account = Account::User {
+            user: "alice".into(),
+            domain: String::new(),
+            password: Zeroizing::new("pw".into()),
+        };
+        let signed_in = || {
+            let (mut a, first) = Authenticator::start(&account, "server").unwrap();
+            let mut server = crate::fake::Acceptor::new("alice", "", "pw");
+            let Step::Continue(token) = a.step(&server.step(&first)).unwrap() else { panic!("no answer") };
+            (a, server.step(&token))
+        };
+        let (mut a, verified) = signed_in();
+        a.finish(&verified).unwrap();
+        let (mut a, mut forged) = signed_in();
+        *forged.last_mut().unwrap() ^= 1;
+        a.finish(&forged).unwrap_err();
+        signed_in().0.finish(&ACCEPTED).unwrap();
+        for refused in [&INCOMPLETE[..], &REJECTED, &NO_RESULT, &EMPTY_MIC, &[], b"garbage"] {
+            assert!(matches!(signed_in().0.finish(refused), Err(Error::Policy(_))), "{refused:02x?}");
+        }
+        let (mut a, _) = Authenticator::start(&account, "server").unwrap();
+        a.finish(&ACCEPTED).unwrap_err();
     }
 
     #[test]

@@ -114,30 +114,51 @@
   {
     "name": "authorized key duplicated",
     "file": "src/core/sshkeys.cpp",
-    "search": "    if (table->authorized_keys_has(bytesOf(existing), bytesOf(line)) > 0)\n        return Result::success();",
-    "replace": "",
+    "search": "    if (table->authorized_keys_has(bytesOf(keys), bytesOf(line)) <= 0) {",
+    "replace": "    if (true) {",
     "test": "build/tests/unit/core/tst_core"
   },
   {
     "name": "authorized_keys overwritten",
     "file": "src/core/sshkeys.cpp",
-    "search": "    QByteArray updated = existing;",
-    "replace": "    QByteArray updated;",
+    "search": "        keys = withLine(keys, line);",
+    "replace": "        keys = withLine(QByteArray(), line);",
     "test": "build/tests/unit/core/tst_core"
   },
   {
     "name": "authorized_keys read whole",
     "file": "src/core/sshkeys.cpp",
-    "search": "        options.length = AuthorizedKeysCap + 1;",
+    "search": "    options.length = AuthorizedKeysCap + 1;",
     "replace": "",
     "test": "build/tests/unit/core/tst_core"
   },
   {
     "name": "authorized_keys over cap accepted",
     "file": "src/core/sshkeys.cpp",
-    "search": "        if (existing.size() > AuthorizedKeysCap)",
-    "replace": "        if (false)",
+    "search": "    if (r.ok() && keys->size() > AuthorizedKeysCap)",
+    "replace": "    if (false)",
     "test": "build/tests/unit/core/tst_core"
+  },
+  {
+    "name": "key reported installed though the server refuses it",
+    "file": "src/core/sshkeys.cpp",
+    "search": "    if (!signIn || signIn().error() != Error::AuthFailed)",
+    "replace": "    if (!signIn || signIn().error() != Error::Canceled)",
+    "test": "build/tests/unit/core/tst_core"
+  },
+  {
+    "name": "key block the server did not take left in authorized_keys",
+    "file": "src/core/sshkeys.cpp",
+    "search": "        r = removeBlock(backend, path, block);\n",
+    "replace": "",
+    "test": "build/tests/unit/core/tst_core"
+  },
+  {
+    "name": "key block written over what others added to authorized_keys",
+    "file": "src/core/sshkeys.cpp",
+    "search": "        r = writeKeys(backend, path, withLine(keys, block));",
+    "replace": "        r = writeKeys(backend, path, withLine(keys.left(keys.indexOf('\\n') + 1), block));",
+    "test": "build/tests/unit/core/tst_core installAuthorizedKeyChecksThatTheServerTakesTheKey"
   },
   {
     "name": "too costly key detail differs from the SFTP backend's",

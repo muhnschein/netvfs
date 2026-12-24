@@ -92,11 +92,30 @@ cli_round_trip() {
     expect_code 20 ftps mv "/CLI run/other.bin" "/CLI run/cli.bin"
     ftps mv --replace "/CLI run/other.bin" "/CLI run/cli.bin"
     expect_code 28 ftps rmdir "/CLI run/tree"
+    mkdir "$work/ftp/linked"
+    echo kept > "$work/ftp/linked/file"
+    chmod 777 "$work/ftp/linked"
+    ln -s linked "$work/ftp/CLI link"
+    ftps mkdir -p "/CLI link/made/below"
+    [ -d "$work/ftp/linked/made/below" ]
+    ln -s "CLI run/cli.bin" "$work/ftp/CLI file link"
+    ftps get "/CLI file link" "$work/cli.linked"
+    cmp -s "$work/cli.bin" "$work/cli.linked"
+    [ "$(ftps cat --offset 1000 --length 500 "/CLI file link" | wc -c)" = 500 ]
+    ftps rm "/CLI file link"
+    ftps rm -r "/CLI link"
+    [ ! -L "$work/ftp/CLI link" ]
+    grep -q kept "$work/ftp/linked/file"
     ftps rm -r "/CLI run"
     expect_code 17 "$cli" --url "ftp://alice@127.0.0.1:$port/" ls /
     expect_code 17 "$cli" --url "ftps://alice:pw@127.0.0.1:$port/" ls /
 }
 
+mkdir "$work/ftp/links"
+ln -s .. "$work/ftp/links/folder"
+echo linked > "$work/ftp/linked.txt"
+ln -s ../linked.txt "$work/ftp/links/file"
+ln -s nowhere "$work/ftp/links/nothing"
 status=0
 if (cd "$here/../../../rust" && cargo test --locked -q -p netvfs-ftps --test server -- --test-threads=1); then
     echo "PASS   : rust/netvfs-ftps/tests/server.rs"

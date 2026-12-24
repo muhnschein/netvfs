@@ -22,7 +22,7 @@ enum class EntryFlag : quint16 {
     ReadOnly      = 0x0002,
     System        = 0x0004,
     NameNotUtf8   = 0x0008,
-    TargetUnknown = 0x0010
+    TargetUnknown = 0x0010  // on a Symlink to a Directory: may be that folder; on a Directory: may be a link
 };
 Q_DECLARE_FLAGS(EntryFlags, EntryFlag)
 
@@ -30,7 +30,7 @@ Q_DECLARE_FLAGS(EntryFlags, EntryFlag)
 struct NETVFS_EXPORT Entry {
     QString name;
     EntryType type = EntryType::Unknown;
-    EntryType targetType = EntryType::Unknown;
+    EntryType targetType = EntryType::Unknown;  // Directory on a Directory: may be a link to a folder beside it
     qint64 size = -1;  // -1 unknown
     QDateTime modified;
     QDateTime created;

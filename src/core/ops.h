@@ -6,6 +6,8 @@
 
 #include <QtCore/QSet>
 
+#include <functional>
+
 namespace NetVfs::Ops {
 
 class TreeProgress
@@ -85,6 +87,14 @@ struct CopyAcrossOptions {
     bool preserveModified = true;
     // Both backends reach the same files: a folder copied into itself, links resolved, is InvalidName.
     bool samePlace = false;
+    // TransferPolicy::checkTarget for a single file and, under Replace, for every file of a folder.
+    bool checkTarget = false;
+    // New files and folders get the source's permission bits less the server's umask, if both sides
+    // have PosixModes; a folder stays writable for its owner.
+    bool preserveMode = false;
+    // Set: a folder copy tells it each entry that failed, goes on with the next one and ends with
+    // the first error. Cancel, a full target and errors that concern the whole connection still end it.
+    std::function<void(const QString &sourcePath, const Result &result)> entryFailed;
 };
 
 // Copy between two backends through a BoundedPipe: source download on a worker thread, destination
@@ -93,7 +103,8 @@ struct CopyAcrossOptions {
 // the pipe; first failure is the result. Progress::update()/canceled() only on the calling thread;
 // canceled() polled once per destination chunk. Folder source needs `recursive` (else
 // IsADirectory): folders via makeDir (root exclusively under NoReplace), links to files copied as
-// files, links to folders and dangling links skipped. Recursive progress total is -1.
+// files, links to folders and dangling links skipped. Recursive progress total is -1. Without
+// options.entryFailed the first error ends a folder copy.
 NETVFS_EXPORT Result copyAcross(Backend *source, const QString &sourcePath,
                                 Backend *destination, const QString &destinationPath,
                                 const CopyAcrossOptions &options = CopyAcrossOptions(),

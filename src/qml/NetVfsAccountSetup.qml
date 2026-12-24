@@ -63,7 +63,7 @@ QtObject {
         _secret = secret
         _services = services
         _signInService = NetVfsHelpers.creationSettings(params, services)["signInService"]
-        displayName = name.length > 0 ? name : NetVfsHelpers.accountLabel(params.username, params.host)
+        displayName = name.length > 0 ? name : NetVfsHelpers.accountLabel(params)
         _stage = "account"
         if (!_manager.createAccount(_provider)) {
             _fail(_busyText())

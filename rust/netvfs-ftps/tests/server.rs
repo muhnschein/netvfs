@@ -168,6 +168,25 @@ async fn files_and_folders_round_trip() {
 }
 
 #[tokio::test]
+async fn a_listing_names_what_links_lead_to() {
+    let Some(s) = server() else { return };
+    let c = CancelToken::new();
+    let mut f = s.signed_in().await;
+    let options = ListOptions { resolve_symlink_types: true, ..ListOptions::default() };
+    for _ in 0..2 {
+        let mut got = Collect::default();
+        f.list(b"links", options, &mut got, &c).await.unwrap();
+        got.0.sort_by(|a, b| a.name.cmp(&b.name));
+        let seen: Vec<_> = got.0.iter().map(|e| (e.name.as_slice(), e.kind, e.target_kind)).collect();
+        assert_eq!(seen[0], (&b"file"[..], EntryType::Symlink, EntryType::File));
+        assert_eq!(seen[1], (&b"folder"[..], EntryType::Symlink, EntryType::Directory));
+        assert!(seen[2..].iter().all(|e| *e == (&b"nothing"[..], EntryType::Symlink, EntryType::Unknown)));
+    }
+    assert_eq!(f.stat(b"links/file", true, &c).await.unwrap().size, Some(7));
+    f.disconnect().await;
+}
+
+#[tokio::test]
 async fn an_upload_keeps_the_modification_time_it_names() {
     let Some(s) = server() else { return };
     let mut f = s.signed_in().await;

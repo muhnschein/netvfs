@@ -82,9 +82,13 @@ fn main() {
     params(&mut s, &empty());
     s.string(Some(""));
     s.i32(1);
+    s.i32(2);
+    s.i32(5);
+    s.i32(8);
     write("list.bin", s);
 
     let mut s = Stream::answer(&Outcome::success());
+    s.i32(0);
     s.i32(0);
     write("list-empty.bin", s);
 

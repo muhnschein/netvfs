@@ -481,7 +481,6 @@ async fn logged(run: &BridgeRun, text: &str) {
 #[tokio::test]
 async fn a_tapped_notification_opens_the_request() {
     let Some((_bus, mut fake, run, _child, client)) = bridge_on_bus().await else { return };
-    client.proxy().request_consent().await.unwrap();
     let (heading, _, _, summary, body, actions, _, _) = fake.notify().await;
     assert_eq!(
         (heading.as_str(), summary.as_str(), body.as_str()),
@@ -494,6 +493,17 @@ async fn a_tapped_notification_opens_the_request() {
     assert_eq!(client.proxy().get_consent().await.unwrap(), "unknown");
     client.proxy().request_consent().await.unwrap();
     assert_eq!(fake.notify().await.1, 0, "asked again until decided");
+}
+
+#[tokio::test]
+async fn asking_again_shows_the_open_request_again() {
+    let Some((_bus, mut fake, _run, _child, client)) = bridge_on_bus().await else { return };
+    assert_eq!(fake.notify().await.1, 0);
+    for _ in 0..2 {
+        client.proxy().request_consent().await.unwrap();
+        let (_, replaces, _, summary, ..) = fake.notify().await;
+        assert_eq!((replaces, summary.as_str()), (7, "Process test wants to use your accounts"));
+    }
 }
 
 #[tokio::test]
@@ -516,8 +526,7 @@ async fn the_request_speaks_the_phones_language() {
             ),
         ),
     ] {
-        let Some((_bus, mut fake, _run, _child, client)) = bridge_speaking(lang).await else { return };
-        client.proxy().request_consent().await.unwrap();
+        let Some((_bus, mut fake, _run, _child, _client)) = bridge_speaking(lang).await else { return };
         let (heading, _, _, summary, body, ..) = fake.notify().await;
         assert_eq!((heading.as_str(), summary.as_str(), body.as_str()), expected, "{lang}");
     }
@@ -527,7 +536,6 @@ async fn the_request_speaks_the_phones_language() {
 async fn a_decision_in_settings_withdraws_the_request() {
     let Some((_bus, mut fake, run, _child, client)) = bridge_on_bus().await else { return };
     let mut signals = client.signals();
-    client.proxy().request_consent().await.unwrap();
     fake.notify().await;
     let decided =
         Consent { new_accounts: Some(NewAccounts::Ask), accounts: [(1, Choice::Allow(Level::Read))].into() };
@@ -543,21 +551,12 @@ async fn a_decision_in_settings_withdraws_the_request() {
 async fn a_closed_notification_leaves_consent_unknown() {
     let Some((_bus, mut fake, run, _child, client)) = bridge_on_bus().await else { return };
     let mut signals = client.signals();
-    client.proxy().request_consent().await.unwrap();
     fake.notify().await;
+    assert!(wait_for(WAIT, || kept(&kept_by(&run)).is_some()).await);
     fake.closed(7).await;
-    let mut asked_again = None;
-    for _ in 0..50 {
-        client.proxy().request_consent().await.unwrap();
-        if let Ok(Some(call)) = tokio::time::timeout(Duration::from_millis(100), fake.calls.recv()).await {
-            asked_again = Some(call);
-            break;
-        }
-    }
-    let call = asked_again.expect("no second question after the dismissal");
-    assert_eq!(call.header().member().unwrap().as_str(), "Notify");
-    let (_, replaces, ..): NotifyArgs = call.body().deserialize().unwrap();
-    assert_eq!(replaces, 0);
+    forgotten(&kept_by(&run)).await;
+    client.proxy().request_consent().await.unwrap();
+    assert_eq!(fake.notify().await.1, 0);
     assert_eq!(stored(&run), Consent::unknown());
     assert_eq!(client.proxy().get_consent().await.unwrap(), "unknown");
     ConsentStore::new(run.consent_file()).set_consent(&run.consumer, &Consent::all(Choice::Deny)).unwrap();
@@ -576,8 +575,7 @@ fn kept_by(run: &BridgeRun) -> PathBuf {
 
 #[tokio::test]
 async fn sigterm_withdraws_the_request_and_exits() {
-    let Some((_bus, mut fake, run, mut child, client)) = bridge_on_bus().await else { return };
-    client.proxy().request_consent().await.unwrap();
+    let Some((_bus, mut fake, run, mut child, _client)) = bridge_on_bus().await else { return };
     fake.notify().await;
     assert!(wait_for(WAIT, || kept(&kept_by(&run)).is_some()).await);
     assert_eq!(kept(&kept_by(&run)).as_deref(), Some("7"));
@@ -596,7 +594,6 @@ async fn sigterm_withdraws_the_request_and_exits() {
 #[tokio::test]
 async fn a_restart_closes_the_request_a_killed_bridge_left_behind() {
     let Some((_bus, mut fake, mut run, mut child, client)) = bridge_on_bus().await else { return };
-    client.proxy().request_consent().await.unwrap();
     fake.notify().await;
     assert!(wait_for(WAIT, || kept(&kept_by(&run)).is_some()).await);
     child.child().kill().unwrap();

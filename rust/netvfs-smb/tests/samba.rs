@@ -323,6 +323,22 @@ async fn credentials_and_share_names() {
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_share_of_someone_else_is_a_missing_permission() {
+    let Some(servers) = Servers::get() else { return };
+    for profile in ["strict", "signed"] {
+        let options = [("share", "locked$"), ("security_profile", profile)];
+        let e = servers.backend("default", 445, &options).await.err().unwrap();
+        assert_eq!(e.name, ErrorName::PermissionDenied, "{profile}: {}", e.message);
+        let mut smb = servers.backend("default", 445, &[("security_profile", profile)]).await.unwrap();
+        let e = stat(&mut smb, "/locked$").await.unwrap_err();
+        assert_eq!(e.name, ErrorName::PermissionDenied, "{profile}: {}", e.message);
+    }
+    let options = [("share", "locked$"), ("security_profile", "guest")];
+    let e = servers.backend("guest", 445, &options).await.err().unwrap();
+    assert_eq!(e.name, ErrorName::PermissionDenied, "{}", e.message);
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn guest_mapping_and_the_guest_profile() {
     let Some(servers) = Servers::get() else { return };
     let stranger = Account::User {
@@ -332,7 +348,7 @@ async fn guest_mapping_and_the_guest_profile() {
     };
     for profile in [Profile::Strict, Profile::Signed] {
         let e = servers.sign_in("guest", 445, profile, &stranger).await.unwrap_err();
-        assert_eq!(e, Error::Policy(GUEST_MAPPED.into()), "{profile:?}");
+        assert_eq!(e, Error::Local(Status::new(ErrorName::AuthFailed, GUEST_MAPPED)), "{profile:?}");
     }
     let mut smb =
         servers.backend("guest", 445, &[("share", "public"), ("security_profile", "guest")]).await.unwrap();
@@ -556,6 +572,37 @@ async fn fifos_and_sockets_are_special_files_that_refuse_to_open() {
         assert_eq!(e.name, ErrorName::Unsupported, "{name}: {}", e.message);
     }
     assert_eq!(get(&mut smb, "special/plain.txt").await.unwrap(), b"plain\n");
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_linked_folder_is_a_link_on_old_and_new_servers() {
+    let Some(servers) = Servers::get() else { return };
+    for server in ["strict", "current"] {
+        let mut smb = servers.backend(server, 445, &share("readonly")).await.unwrap();
+        let cancel = CancelToken::new();
+        let mut names = Names::default();
+        smb.list(b"links/site", ListOptions::default(), &mut names, &cancel).await.unwrap();
+        let mut kinds: Vec<_> = names.0.iter().map(|e| (e.name.as_slice(), e.kind, e.target_kind)).collect();
+        kinds.sort_by_key(|(name, ..)| *name);
+        assert_eq!(
+            kinds,
+            [
+                (&b"media"[..], EntryType::Symlink, EntryType::Directory),
+                (&b"real"[..], EntryType::Directory, EntryType::Unknown)
+            ],
+            "{server}"
+        );
+        for (path, kind) in
+            [("links/site/media", EntryType::Symlink), ("links/site/real", EntryType::Directory)]
+        {
+            assert_eq!(
+                smb.stat(path.as_bytes(), false, &cancel).await.unwrap().kind,
+                kind,
+                "{server} {path}"
+            );
+        }
+        assert_eq!(get(&mut smb, "links/site/media/a.ogg").await.unwrap(), b"song\n");
+    }
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]

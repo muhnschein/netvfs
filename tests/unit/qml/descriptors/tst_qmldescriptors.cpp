@@ -438,6 +438,16 @@ private slots:
         QCOMPARE(d.serviceValue(p, values, QStringLiteral("backups_path")), QStringLiteral("Backups"));
     }
 
+    void typedTextIsTrimmed()
+    {
+        ProviderDescriptors d;
+        const QString p = QStringLiteral("webdav");
+        QVariantMap values = d.initialValues(p);
+        values.insert(QStringLiteral("base_path"), QStringLiteral(" /remote.php/dav/files/alice/ "));
+        QCOMPARE(NetVfsUi::paramsFromVariant(d.makeParams(p, values, QVariantMap())).option(QStringLiteral("base_path")),
+                 QStringLiteral("/remote.php/dav/files/alice/"));
+    }
+
     void smbForm()
     {
         ProviderDescriptors d;

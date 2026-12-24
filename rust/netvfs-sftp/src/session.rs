@@ -496,10 +496,9 @@ async fn tcp(target: &Target) -> Result<TcpStream, Status> {
     let unreachable = |what: String, e: &io::Error| {
         Status::new(ErrorName::NetworkUnreachable, what).with_detail(e.to_string())
     };
-    let addresses: Vec<SocketAddr> = tokio::net::lookup_host((target.host.as_str(), target.port))
+    let addresses: Vec<SocketAddr> = netvfs_vfs::net::resolve(&target.host, target.port)
         .await
-        .map_err(|e| unreachable(format!("Cannot find the server {}", target.host), &e))?
-        .collect();
+        .map_err(|e| unreachable(format!("Cannot find the server {}", target.host), &e))?;
     tcp_to(&addresses, target).await
 }
 

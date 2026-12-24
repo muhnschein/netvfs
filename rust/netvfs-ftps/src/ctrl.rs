@@ -26,11 +26,12 @@ pub struct Target {
 }
 
 const EPSV_TRIES: usize = 3;
+const PROBE_EVERY: Duration = Duration::from_mins(1);
 
 /// A protected data connection.
 pub type Data = TlsStream<TcpStream>;
 
-/// A path argument: protocol bytes without line breaks, NUL or Telnet IAC; empty is `/`.
+/// A path argument: protocol bytes without line breaks, NUL or Telnet IAC; empty is `.`, the login folder.
 ///
 /// # Errors
 /// `InvalidName` for a byte a command line cannot carry.
@@ -38,7 +39,7 @@ pub fn arg(path: &[u8]) -> Result<&[u8], Status> {
     if path.iter().any(|b| matches!(b, b'\r' | b'\n' | 0 | 0xff)) {
         return Err(Status::invalid_name("FTP cannot carry this name"));
     }
-    Ok(if path.is_empty() { b"/" } else { path })
+    Ok(if path.is_empty() { b"." } else { path })
 }
 
 async fn timed<T>(
@@ -94,6 +95,8 @@ pub struct Session {
     pending: u32,
     torn: bool,
     unfinished: Option<Box<Unfinished>>,
+    login_folder: Option<Vec<u8>>,
+    elsewhere: bool,
 }
 
 impl Session {
@@ -106,6 +109,7 @@ impl Session {
         let (stream, peer) = timed(limit, "connecting", async {
             let addrs = netvfs_tls::resolve(&target.host, target.port).await?;
             let tcp = netvfs_tls::connect_tcp(&addrs, limit).await?;
+            netvfs_tls::keep_alive(&tcp, PROBE_EVERY)?;
             let peer = tcp.peer_addr().map_err(|e| lost(&e.to_string()))?;
             let mut plain = BufReader::new(tcp);
             greeting(&mut plain).await?;
@@ -132,6 +136,8 @@ impl Session {
             pending: 0,
             torn: false,
             unfinished: None,
+            login_folder: None,
+            elsewhere: false,
         })
     }
 
@@ -146,7 +152,43 @@ impl Session {
     /// # Errors
     /// `ConnectionLost` on a torn or failed connection; `Timeout`; reply errors.
     pub async fn cmd(&mut self, line: &[u8]) -> Result<Reply, Status> {
+        self.ready().await?;
+        self.exchange(line).await
+    }
+
+    async fn ready(&mut self) -> Result<(), Status> {
         self.settle().await;
+        if !self.elsewhere {
+            return Ok(());
+        }
+        let back = [b"CWD ", self.login_folder.as_deref().unwrap_or(b".")].concat();
+        if self.exchange(&back).await?.class() != 2 {
+            self.torn = true;
+            return Err(lost("the login folder cannot be entered again"));
+        }
+        self.elsewhere = false;
+        Ok(())
+    }
+
+    /// Whether `change` (`CWD <path>`) enters a folder; `false` where `PWD` does not name the login folder. The
+    /// next command first goes back to the login folder, also when this call was dropped.
+    ///
+    /// # Errors
+    /// As `cmd`.
+    pub async fn enters(&mut self, change: &[u8]) -> Result<bool, Status> {
+        if self.login_folder.is_none() {
+            self.login_folder = quoted_folder(&self.cmd(b"PWD").await?);
+            if self.login_folder.is_none() {
+                return Ok(false);
+            }
+        }
+        self.ready().await?;
+        self.elsewhere = true;
+        self.elsewhere = self.exchange(change).await?.class() == 2;
+        Ok(self.elsewhere)
+    }
+
+    async fn exchange(&mut self, line: &[u8]) -> Result<Reply, Status> {
         while self.pending > 0 {
             self.next().await?;
         }
@@ -373,8 +415,8 @@ impl Session {
         timed(self.target.request_timeout, "data", shut).await
     }
 
-    /// `QUIT`, best effort.
-    pub async fn quit(mut self) {
+    /// `QUIT`, best effort; the connection is torn then.
+    pub async fn quit(&mut self) {
         if !self.torn && self.unfinished.is_none() {
             let bye = async {
                 send(self.ctrl.get_mut(), b"QUIT").await?;
@@ -382,13 +424,38 @@ impl Session {
             };
             drop(tokio::time::timeout(Duration::from_secs(2), bye).await);
         }
+        self.torn = true;
         drop(tokio::time::timeout(Duration::from_secs(2), self.ctrl.get_mut().shutdown()).await);
+    }
+
+    /// `quit`, then waits for the server's close: until then it may count this connection.
+    pub async fn leave(&mut self) {
+        self.quit().await;
+        let mut sink = [0u8; 512];
+        let gone = async { while matches!(self.ctrl.read(&mut sink).await, Ok(n) if n > 0) {} };
+        drop(tokio::time::timeout(self.target.request_timeout, gone).await);
     }
 }
 
 const fn data_addr(mut control: SocketAddr, port: u16) -> SocketAddr {
     control.set_port(port);
     control
+}
+
+/// The folder a 257 reply names in quotes, a quote in it doubled (RFC 959 appendix II); `None` for anything else.
+#[must_use]
+pub fn quoted_folder(r: &Reply) -> Option<Vec<u8>> {
+    let mut rest = r.lines.first().filter(|_| r.code == 257)?.strip_prefix(b"\"")?;
+    let mut folder = Vec::new();
+    loop {
+        let at = rest.iter().position(|b| *b == b'"')?;
+        folder.extend_from_slice(rest.get(..at)?);
+        rest = rest.get(at.saturating_add(1)..)?;
+        let Some(more) = rest.strip_prefix(b"\"") else { break };
+        folder.push(b'"');
+        rest = more;
+    }
+    (!folder.is_empty() && arg(&folder).is_ok()).then_some(folder)
 }
 
 /// The port of a 229 reply: `(|||port|)`, any delimiter.
@@ -445,6 +512,19 @@ mod tests {
         epsv_port(&Reply { code: 229, lines: vec![] }).unwrap_err();
     }
 
+    #[test]
+    fn the_folder_of_a_257_reply() {
+        let of = |code, text: &[u8]| quoted_folder(&Reply { code, lines: vec![text.to_vec()] });
+        assert_eq!(of(257, b"\"/home/alice\" is the current directory").unwrap(), b"/home/alice");
+        assert_eq!(of(257, b"\"/\"").unwrap(), b"/");
+        assert_eq!(of(257, b"\"/a \"\"b\"\"\" is \"it\"").unwrap(), b"/a \"b\"");
+        for bad in [&b"/home/alice"[..], b"", b"\"", b"\"/a", b"\"\"", b"\"/a\"\"", b"\"/a\0\""] {
+            assert_eq!(of(257, bad), None, "{bad:?}");
+        }
+        assert_eq!(of(250, b"\"/a\""), None);
+        assert_eq!(quoted_folder(&Reply { code: 257, lines: vec![] }), None);
+    }
+
     fn poll_once<T>(work: Pin<&mut impl Future<Output = T>>) -> Poll<T> {
         work.poll(&mut Context::from_waker(Waker::noop()))
     }
@@ -485,6 +565,25 @@ mod tests {
         }
     }
 
+    #[tokio::test]
+    async fn the_control_connection_is_probed_every_minute() {
+        use crate::fake::{Cert, Fake};
+        let fake = Fake::start(Cert::SelfSigned).await;
+        let limit = Duration::from_secs(20);
+        let target = Target {
+            host: "localhost".into(),
+            port: fake.addr.port(),
+            connect_timeout: limit,
+            request_timeout: limit,
+        };
+        let tls = Tls::new("localhost", &[], &netvfs_tls::Anchors::System).unwrap();
+        let session = Session::open(tls, target).await.unwrap();
+        let socket = socket2::SockRef::from(session.ctrl.get_ref().get_ref().0);
+        assert!(socket.keepalive().unwrap());
+        assert_eq!(socket.tcp_keepalive_time().unwrap(), Duration::from_mins(1));
+        assert_eq!(socket.tcp_keepalive_interval().unwrap(), Duration::from_mins(1));
+    }
+
     #[test]
     fn data_connections_go_to_the_control_peer_with_its_ipv6_scope() {
         use std::net::{Ipv4Addr, SocketAddrV6};
@@ -501,7 +600,7 @@ mod tests {
 
     #[test]
     fn arguments_carry_no_line_breaks() {
-        assert_eq!(arg(b"").unwrap(), b"/");
+        assert_eq!(arg(b"").unwrap(), b".");
         assert_eq!(arg(b"/a b/c").unwrap(), b"/a b/c");
         for bad in [&b"/a\rb"[..], b"/a\nb", b"/a\0b", b"/a\xffb"] {
             assert_eq!(arg(bad).unwrap_err().name, ErrorName::InvalidName);

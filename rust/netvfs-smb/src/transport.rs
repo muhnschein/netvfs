@@ -30,8 +30,7 @@ pub async fn resolve(host: &str, port: u16) -> Result<Vec<SocketAddr>> {
             format!("Cannot resolve the server name: {why}"),
         ))
     };
-    let found = tokio::net::lookup_host((host, port)).await.map_err(|e| unresolved(&e.kind().to_string()))?;
-    let addrs: Vec<SocketAddr> = found.collect();
+    let addrs = netvfs_vfs::net::resolve(host, port).await.map_err(|e| unresolved(&e.kind().to_string()))?;
     if addrs.is_empty() {
         return Err(unresolved("no address"));
     }

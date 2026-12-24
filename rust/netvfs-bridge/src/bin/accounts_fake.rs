@@ -121,6 +121,7 @@ fn list(accounts: &[Account]) -> Writer {
         w.string(Some(&a.files_root));
         w.i32(a.attention as i32);
     }
+    w.i32(0);
     w
 }
 

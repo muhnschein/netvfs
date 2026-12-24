@@ -111,16 +111,33 @@ pub async fn read(r: &mut (impl AsyncBufRead + Unpin)) -> Result<Reply, Status> 
 /// The error a failed reply means, for an operation named `what`.
 #[must_use]
 pub fn error(reply: &Reply, what: &str) -> Status {
+    let text = reply.text();
+    let said = text.to_ascii_lowercase();
+    let full = ["no space left", "quota exceeded"].iter().any(|t| said.contains(t));
     let (name, message) = match reply.code {
+        _ if full => (ErrorName::NoSpace, format!("{what}: no space left on the server")),
         421 | 425 | 426 => (ErrorName::ConnectionLost, format!("{what}: the server closed the connection")),
         452 | 552 => (ErrorName::NoSpace, format!("{what}: no space left on the server")),
+        530 if said.contains("maximum number") => {
+            (ErrorName::TooManyConnections, "Too many connections to the server".to_owned())
+        }
         530 => (ErrorName::AuthFailed, "The server did not accept the user name or password".to_owned()),
         553 => (ErrorName::InvalidName, format!("{what}: the server refused the name")),
         500 | 502 | 504 => (ErrorName::Unsupported, format!("{what}: the server does not support this")),
         450 | 550 => (ErrorName::PermissionDenied, format!("{what}: the server refused")),
         _ => (ErrorName::ProtocolError, format!("{what}: unexpected reply from the server")),
     };
-    Status::new(name, message).with_detail(reply.text())
+    Status::new(name, message).with_detail(text)
+}
+
+const REASONS: [&str; 5] = ["denied", "not permitted", "read-only", "read only", "not allowed"];
+
+/// Whether `e` is a refusal whose text names neither a missing right nor a read-only disk.
+#[must_use]
+pub fn unexplained(e: &Status) -> bool {
+    let said = e.detail.to_ascii_lowercase();
+    matches!(e.name, ErrorName::PermissionDenied | ErrorName::ProtocolError)
+        && !REASONS.iter().any(|reason| said.contains(reason))
 }
 
 #[cfg(test)]
@@ -214,10 +231,42 @@ mod tests {
         ] {
             assert_eq!(e(code), name, "{code}");
         }
+        for text in ["/a/f: write: No space left on device", "Disk Quota Exceeded"] {
+            let e = error(&Reply { code: 550, lines: vec![text.into()] }, "Uploading");
+            assert_eq!(
+                (e.name, e.message.as_str()),
+                (ErrorName::NoSpace, "Uploading: no space left on the server")
+            );
+        }
+        let many = b"Sorry, the maximum number of clients (1) for this user are already connected.".to_vec();
+        let e = error(&Reply { code: 530, lines: vec![many] }, "Signing in");
+        assert_eq!(
+            (e.name, e.message.as_str()),
+            (ErrorName::TooManyConnections, "Too many connections to the server")
+        );
         let s = error(&Reply { code: 550, lines: vec![b"No access".to_vec()] }, "Removing");
         assert_eq!(
             (s.message.as_str(), s.detail.as_str()),
             ("Removing: the server refused", "550 No access")
         );
+    }
+
+    #[test]
+    fn a_refusal_is_unexplained_unless_it_names_a_missing_right_or_a_read_only_disk() {
+        let e = |code, text: &[u8]| unexplained(&error(&Reply { code, lines: vec![text.to_vec()] }, "Op"));
+        assert!(e(451, b"Rename/move failure: Invalid cross-device link"));
+        assert!(e(550, b"Rename failed"));
+        for text in [
+            &b"Permission Denied"[..],
+            b"Operation not permitted",
+            b"Read-only file system",
+            b"Read only",
+            b"Not allowed",
+        ] {
+            assert!(!e(550, text), "{text:?}");
+        }
+        for code in [421, 452, 502, 530, 553] {
+            assert!(!e(code, b"Rename failed"), "{code}");
+        }
     }
 }

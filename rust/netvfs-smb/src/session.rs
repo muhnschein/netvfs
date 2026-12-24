@@ -5,13 +5,14 @@
 
 use std::time::Duration;
 
-use netvfs_vfs::CancelToken;
+use netvfs_vfs::{CancelToken, ErrorName, Status};
 use tokio::net::TcpStream;
 
 use crate::auth::{Account, Authenticator, Step};
 use crate::conn::{Conn, Element, Response, Target};
 use crate::crypto::{Cipher, PreauthHash, TRANSFORM_HEADER_LEN, derive_session_keys};
 use crate::error::{Error, Result, policy, protocol};
+use crate::links::Links;
 use crate::msg::Command;
 use crate::msg::negotiate::{NegotiateResponse, security_mode};
 use crate::msg::session::{
@@ -26,8 +27,8 @@ const MAX_SETUP_ROUNDS: usize = 4;
 const FRAME_SLACK: usize = 65_536 + TRANSFORM_HEADER_LEN;
 
 /// A session the server mapped to guest or anonymous.
-pub const GUEST_MAPPED: &str = "the server signed this account in as a guest instead of checking the password; \
-     the security profile does not allow that";
+pub const GUEST_MAPPED: &str = "the server does not know this user: it signed the account in as a guest, without \
+     checking the password";
 /// NEGOTIATE refused: no SMB 3.1.1.
 pub const NO_SMB311: &str = "the server does not support SMB 3.1.1 (NEGOTIATE: NT status 0xc00000bb, \
      STATUS_NOT_SUPPORTED: no common dialect); servers limited to SMB 2.x or 3.0.x are refused";
@@ -44,7 +45,7 @@ pub struct Session {
 }
 
 /// A connected share.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug)]
 pub struct Tree {
     /// TreeId.
     pub id: u32,
@@ -52,6 +53,8 @@ pub struct Tree {
     pub encrypt: bool,
     /// ShareType.
     pub share_type: u8,
+    /// What is known of its links, on Samba.
+    pub links: Option<Links>,
 }
 
 impl Tree {
@@ -185,7 +188,7 @@ fn finish(
         return Ok(flags);
     }
     if flags & (session_flags::IS_GUEST | session_flags::IS_NULL) != 0 {
-        return Err(policy(GUEST_MAPPED));
+        return Err(Error::Local(Status::new(ErrorName::AuthFailed, GUEST_MAPPED)));
     }
     let gss_key = auth.session_key()?;
     let keys = derive_session_keys(&gss_key, hash, cipher, resp.header.session_id)
@@ -225,7 +228,7 @@ pub async fn tree_connect(conn: &Conn, host: &str, share: &str, cancel: &CancelT
     if encrypt && !conn.can_encrypt() {
         return Err(policy("the share requires encryption, which this session cannot do"));
     }
-    Ok(Tree { id: resp.header.tree_id, encrypt, share_type: tc.share_type })
+    Ok(Tree { id: resp.header.tree_id, encrypt, share_type: tc.share_type, links: None })
 }
 
 /// TREE_DISCONNECT.

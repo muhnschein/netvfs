@@ -42,6 +42,12 @@ public:
         if (contents.contains("COSTLY"))
             return Result(Error::Unsupported, QStringLiteral("Opening this key would take too long"),
                           QString::fromLatin1(KeyTooCostlyDetail));
+        if (contents.startsWith("ssh-"))
+            return Result(Error::Unsupported, QStringLiteral("This is a public key"), QString::fromLatin1(KeyPublicDetail));
+        if (contents.startsWith("PuTTY"))
+            return Result(Error::Unsupported, QStringLiteral("PuTTY"), QString::fromLatin1(KeyPuttyDetail));
+        if (contents.startsWith("%PDF"))
+            return Result(Error::Unsupported, QStringLiteral("The file is not"), QString::fromLatin1(KeyNoneDetail));
         if (contents.contains("ENCRYPTED") && passphrase != "open sesame")
             return Result(Error::AuthFailed);
         if (!contents.contains("PRIVATE KEY"))
@@ -208,6 +214,12 @@ private slots:
                              << "This key type is not supported. Use an Ed25519 or ECDSA key, or create a new one." << "DSA keys are not supported";
         QTest::newRow("too costly") << "id_ed25519" << QByteArray("COSTLY OPENSSH PRIVATE KEY")
                                     << "This key takes too long to unlock on this device. Create a new key." << "";
+        QTest::newRow("public key") << "id_ed25519.pub" << QByteArray("ssh-ed25519 AAAA")
+                                    << "This is a public key. Choose the private key file." << "";
+        QTest::newRow("putty") << "id.ppk" << QByteArray("PuTTY-User-Key-File-3")
+                               << "PuTTY keys are not supported. Export the key in OpenSSH format." << "";
+        QTest::newRow("another file") << "a.pdf" << QByteArray("%PDF")
+                                      << "This file is not a valid private key" << "";
         QTest::newRow("not a key") << "notes.txt" << QByteArray("hello")
                                    << "This file is not a valid private key" << "not a key";
         QTest::newRow("too large") << "huge" << QByteArray(70 * 1024, 'x')
@@ -331,6 +343,65 @@ private slots:
                  QStringLiteral("Incorrect password. The key was not installed."));
         QVERIFY(!tool.installErrorDetail().isEmpty());
         QVERIFY(!FakeServer::instance()->exists(QStringLiteral(".ssh/authorized_keys")));
+    }
+
+    void installAKeyInTheFormTheServerTakes()
+    {
+        FakeServer *server = FakeServer::instance();
+        server->identity = serverIdentity();
+        server->acceptedKeyText = "BEGIN SSH2 PUBLIC KEY";
+        SshKeyTool tool(&tools, nullptr);
+        makeReady(&tool);
+        tool.installWithPassword(sftpParams(serverIdentity().toPin()), QStringLiteral("secret"));
+        QTRY_COMPARE(tool.installState(), SshKeyTool::InstallState::Installed);
+        QCOMPARE(server->liveBackends, 0);
+        QCOMPARE(server->lastParams.option(QStringLiteral("auth_mode")), QStringLiteral("publickey"));
+    }
+
+    void installAKeyTheServerDoesNotAccept()
+    {
+        FakeServer *server = FakeServer::instance();
+        server->identity = serverIdentity();
+        server->acceptedKeyText = "none of these";
+        SshKeyTool tool(&tools, nullptr);
+        makeReady(&tool);
+        tool.installWithPassword(sftpParams(serverIdentity().toPin()), QStringLiteral("secret"));
+        QTRY_COMPARE(tool.installState(), SshKeyTool::InstallState::InstallFailed);
+        QCOMPARE(tool.installErrorText(),
+                 QStringLiteral("The key was saved, but the server does not accept it. "
+                                "Check the SSH settings on the server."));
+        QVERIFY(tool.installErrorDetail().isEmpty());
+        QCOMPARE(server->fileData(QStringLiteral(".ssh/authorized_keys")), PublicLine.toUtf8() + '\n');
+    }
+
+    void installWhereTheKeyCannotBeSaved_data()
+    {
+        QTest::addColumn<int>("error");
+        QTest::addColumn<QString>("text");
+        const QString byHand = QStringLiteral("Could not save the key on the server. Add it there yourself.");
+        QTest::newRow("no permission") << int(Error::PermissionDenied) << byHand;
+        QTest::newRow("no such folder") << int(Error::NotFound) << byHand;
+        QTest::newRow("server error") << int(Error::ProtocolError) << byHand;
+        QTest::newRow("full") << int(Error::NoSpace) << "Not enough space on the server";
+        QTest::newRow("read-only") << int(Error::ReadOnlyFilesystem) << "Server storage is read-only";
+        QTest::newRow("lost") << int(Error::ConnectionLost) << "Connection lost";
+        QTest::newRow("silent") << int(Error::Timeout) << "Server did not respond. Try again later.";
+        QTest::newRow("unreachable") << int(Error::NetworkUnreachable)
+                                     << "Could not connect to server. Check the server address, port and network connection.";
+        QTest::newRow("canceled") << int(Error::Canceled) << "Canceled";
+    }
+
+    void installWhereTheKeyCannotBeSaved()
+    {
+        QFETCH(int, error);
+        QFETCH(QString, text);
+        FakeServer::instance()->identity = serverIdentity();
+        FakeServer::instance()->failOps.insert(QStringLiteral("makeDir"), Result(Error(error)));
+        SshKeyTool tool(&tools, nullptr);
+        makeReady(&tool);
+        tool.installWithPassword(sftpParams(serverIdentity().toPin()), QStringLiteral("secret"));
+        QTRY_COMPARE(tool.installState(), SshKeyTool::InstallState::InstallFailed);
+        QCOMPARE(tool.installErrorText(), text);
     }
 
     void installChecksPin()

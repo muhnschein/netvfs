@@ -8,6 +8,7 @@ use crate::proto::{
     FXP_EXTENDED, FXP_EXTENDED_REPLY, FXP_LSTAT, FXP_MKDIR, FXP_NAME, FXP_OPEN, FXP_OPENDIR, FXP_READDIR,
     FXP_READLINK, FXP_REALPATH, FXP_REMOVE, FXP_RENAME, FXP_RMDIR, FXP_SETSTAT, FXP_STAT, FXP_SYMLINK,
 };
+use netvfs_vfs::{Disposition, WriteOptions};
 
 fn cancel() -> CancelToken {
     CancelToken::new()
@@ -172,11 +173,11 @@ fn attribute_checks() {
 
 #[test]
 fn space_in_bytes() {
-    let s = Statvfs { bsize: 4096, frsize: 1024, blocks: 100, bfree: 40, bavail: 30 };
+    let s = Statvfs { bsize: 4096, frsize: 1024, blocks: 100, bfree: 40, bavail: 30, read_only: false };
     assert_eq!(space_from(&s), SpaceInfo { free: Some(30_720), total: Some(102_400), used: Some(61_440) });
-    let s = Statvfs { bsize: 512, frsize: 0, blocks: 10, bfree: 11, bavail: 1 };
+    let s = Statvfs { bsize: 512, frsize: 0, blocks: 10, bfree: 11, bavail: 1, read_only: false };
     assert_eq!(space_from(&s), SpaceInfo { free: Some(512), total: Some(5120), used: None });
-    let s = Statvfs { bsize: 0, frsize: u64::MAX, blocks: 2, bfree: 0, bavail: 2 };
+    let s = Statvfs { bsize: 0, frsize: u64::MAX, blocks: 2, bfree: 0, bavail: 2, read_only: false };
     let max = i64::MAX.unsigned_abs();
     assert_eq!(space_from(&s), SpaceInfo { free: Some(max), total: Some(max), used: Some(max) });
 }
@@ -854,8 +855,94 @@ async fn rename_without_replacing_changes_only_case_on_a_server_that_ignores_cas
     let mut remote = fake.remote().await;
     remote.rename(b"a", b"A", RenameMode::NoReplace, &cancel()).await.unwrap();
     assert_eq!((fake.data("/home/u/a"), fake.data("/home/u/A")), (None, Some(b"A".to_vec())));
-    assert_eq!(fake.requests(FXP_RENAME)[0].strings, [b"/home/u/a".to_vec(), b"/home/u/A".to_vec()]);
+    assert_eq!(fake.requests(FXP_RENAME), []);
+    let sent = fake.requests(FXP_EXTENDED).pop().unwrap();
+    assert_eq!(sent.ext, "posix-rename@openssh.com");
     assert_eq!(fake.open_handles(), 0);
+}
+
+#[tokio::test]
+async fn rename_without_posix_rename_changes_only_case_with_the_plain_rename() {
+    let fake = Fake::new().with_extensions(&[]);
+    fake.file("/home/u/a", b"A");
+    fake.rule(Rule::new(FXP_LSTAT, Action::Reply(FXP_ATTRS, file_attrs())).on("/home/u/A").once());
+    let mut remote = fake.remote().await;
+    remote.rename(b"a", b"A", RenameMode::NoReplace, &cancel()).await.unwrap();
+    assert_eq!((fake.data("/home/u/a"), fake.data("/home/u/A")), (None, Some(b"A".to_vec())));
+    assert_eq!(fake.requests(FXP_RENAME)[0].strings, [b"/home/u/a".to_vec(), b"/home/u/A".to_vec()]);
+}
+
+#[tokio::test]
+async fn a_rename_refused_between_two_folders_is_unsupported() {
+    let fake = Fake::new();
+    fake.file("/home/u/a", b"A");
+    fake.dir("/home/u/disk");
+    let mut remote = fake.remote().await;
+    let c = cancel();
+    let refused = |status: Action| {
+        fake.rule(Rule::new(FXP_RENAME, status.clone()).once());
+        fake.rule(Rule::ext("posix-rename@openssh.com", status).once());
+    };
+    for (mode, name) in [(RenameMode::NoReplace, "RENAME"), (RenameMode::Replace, "posix-rename@openssh.com")]
+    {
+        refused(Action::Status(FX_FAILURE, "Failure"));
+        let e = remote.rename(b"a", b"disk/a", mode, &c).await.unwrap_err();
+        assert!(fake.kinds().iter().any(|k| k == name));
+        assert_eq!(e.name, ErrorName::Unsupported);
+        assert_eq!(e.message, "The server cannot move /home/u/a to /home/u/disk/");
+        assert_eq!(e.detail, "/home/u/a: Failure");
+        fake.state().rules.clear();
+        refused(Action::Status(FX_PERMISSION_DENIED, "no"));
+        let e = remote.rename(b"a", b"disk/a", mode, &c).await.unwrap_err();
+        assert_eq!(e.name, ErrorName::PermissionDenied);
+        fake.state().rules.clear();
+        refused(Action::Status(FX_FAILURE, "Failure"));
+        let e = remote.rename(b"a", b"b", mode, &c).await.unwrap_err();
+        assert_eq!((e.name, e.message.as_str()), (ErrorName::ProtocolError, "/home/u/a: Failure"));
+        fake.state().rules.clear();
+    }
+}
+
+#[tokio::test]
+async fn changes_of_a_read_only_disk_say_that_it_is_read_only() {
+    let fake = Fake::new();
+    fake.file("/home/u/f", b"data");
+    fake.dir("/home/u/d");
+    fake.file("/home/u/d/inside", b"");
+    fake.state().statvfs[9] = 1;
+    let mut remote = fake.remote().await;
+    let c = cancel();
+    for kind in [FXP_MKDIR, FXP_REMOVE, FXP_RMDIR, FXP_RENAME] {
+        fake.rule(Rule::new(kind, Action::Status(FX_FAILURE, "Failure")));
+    }
+    fake.rule(Rule::ext("posix-rename@openssh.com", Action::Status(FX_FAILURE, "Failure")));
+    let read_only =
+        |of: &str| named(ErrorName::ReadOnlyFilesystem, &format!("{of}: the file system is read-only"));
+    assert_eq!(err(remote.make_dir(b"new", true, &c).await), read_only("/home/u/new"));
+    assert_eq!(err(remote.remove_file(b"f", &c).await), read_only("/home/u/f"));
+    assert_eq!(err(remote.remove_dir(b"d", &c).await), read_only("/home/u/d"));
+    for mode in [RenameMode::NoReplace, RenameMode::Replace] {
+        assert_eq!(err(remote.rename(b"f", b"g", mode, &c).await), read_only("/home/u/f"));
+        assert_eq!(err(remote.rename(b"f", b"d/g", mode, &c).await), read_only("/home/u/f"));
+    }
+    let plain =
+        Failure::Server(crate::proto::StatusReply { code: FX_FAILURE, message: "Failure".to_owned() });
+    let ext = *remote.extensions();
+    let written = write_failure(remote.client(), &ext, b"/home/u/f", &plain, u64::MAX, &c).await;
+    assert_eq!((written.name, written.message), read_only("/home/u/f"));
+    fake.rule(Rule::new(FXP_OPEN, Action::Status(FX_FAILURE, "Failure")).on("/home/u/copy"));
+    assert_eq!(
+        err(remote.copy(b"f", b"copy", false, RenameMode::NoReplace, &c).await),
+        read_only("/home/u/copy")
+    );
+    let opened = |path: &'static [u8], disposition| {
+        let options = WriteOptions { disposition, ..WriteOptions::default() };
+        let (client, c) = (remote.client().clone(), c.clone());
+        async move { crate::io::open_for_write(&client, &ext, path, &options, &c).await }
+    };
+    assert_eq!(err(opened(b"/home/u/copy", Disposition::CreateNew).await), read_only("/home/u/copy"));
+    fake.rule(Rule::new(FXP_OPEN, Action::Status(FX_FAILURE, "Failure")).on("/home/u/f"));
+    assert_eq!(err(opened(b"/home/u/f", Disposition::Truncate).await), read_only("/home/u/f"));
 }
 
 #[tokio::test]
@@ -914,7 +1001,7 @@ async fn rename_without_replacing_changes_case_after_a_listing_of_exactly_200002
     fake.rule(Rule::new(FXP_READDIR, Action::Status(FX_EOF, "End of file")).once());
     let mut remote = fake.remote().await;
     remote.rename(b"a", b"A", RenameMode::NoReplace, &cancel()).await.unwrap();
-    assert_eq!(fake.requests(FXP_RENAME).len(), 1);
+    assert_eq!(fake.data("/home/u/A"), Some(b"A".to_vec()));
 }
 
 #[tokio::test]
@@ -1397,7 +1484,15 @@ async fn write_failure_names_a_full_disk() {
         (ErrorName::NoSpace, "The server has no space left for /home/u/f")
     );
     let fits = write_failure(remote.client(), &ext, b"/home/u/f", &plain, 500 * 4096, &c).await;
-    assert_eq!((fits.name, fits.message.as_str()), (ErrorName::ProtocolError, "/home/u/f: Failure"));
+    assert_eq!(
+        (fits.name, fits.message.as_str(), fits.detail.as_str()),
+        (
+            ErrorName::ProtocolError,
+            "The server could not store /home/u/f. A storage quota may be used up, or the file is too large for the \
+             server's disk",
+            "/home/u/f: Failure"
+        )
+    );
     let denied =
         Failure::Server(crate::proto::StatusReply { code: FX_PERMISSION_DENIED, message: String::new() });
     let asked = fake.requests(FXP_EXTENDED).len();

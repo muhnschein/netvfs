@@ -37,6 +37,12 @@ pub fn unresolved(e: &Status) -> bool {
         && (e.detail.starts_with("HTTP 400 ") || e.detail.starts_with("HTTP 500 "))
 }
 
+/// Whether `e` is a 301 answer: what Apache (`mod_dir`) gives for a folder asked for without a trailing `/`.
+#[must_use]
+pub fn moved(e: &Status) -> bool {
+    e.name == ErrorName::ProtocolError && e.detail.starts_with("HTTP 301 ")
+}
+
 const NO_SPACE: &str = "Not enough space on the server";
 
 const PROCESSING: &str = "The server is still processing this file";
@@ -201,6 +207,19 @@ mod tests {
         for code in [400, 403, 500] {
             assert_ne!(of(code, page).name, ErrorName::NoSpace, "{code}");
         }
+    }
+
+    #[test]
+    fn only_a_permanent_redirect_is_moved() {
+        let of = |code| {
+            let code = StatusCode::from_u16(code).unwrap();
+            error(code, Op::Other, &HeaderMap::new(), &[], SystemTime::UNIX_EPOCH)
+        };
+        assert!(moved(&of(301)));
+        for code in [302, 307, 400] {
+            assert!(!moved(&of(code)), "{code}");
+        }
+        assert!(!moved(&Status::new(ErrorName::NotFound, "x").with_detail("HTTP 301 Moved Permanently")));
     }
 
     #[test]

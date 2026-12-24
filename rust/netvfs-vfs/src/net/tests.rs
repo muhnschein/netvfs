@@ -148,3 +148,45 @@ async fn real_sockets_connect_to_the_first_address_that_listens() {
     let (stream, at) = connect_tcp(&[refused, live]).await.unwrap();
     assert_eq!((stream.peer_addr().unwrap(), at), (live, live));
 }
+
+async fn known(ms: u64, port: Option<u16>) -> io::Result<Vec<SocketAddr>> {
+    delayed(ms).await;
+    match port {
+        Some(0) => Ok(Vec::new()),
+        Some(port) => Ok(vec![addr(port)]),
+        None => Err(io::Error::other(ms.to_string())),
+    }
+}
+
+#[tokio::test(start_paused = true)]
+async fn the_first_lookup_with_an_address_wins() {
+    for (system, network, wanted, at) in [
+        ((10, Some(1)), (20, Some(2)), 1, 10),
+        ((20, Some(1)), (10, Some(2)), 2, 10),
+        ((10, None), (20, Some(2)), 2, 20),
+        ((10, Some(0)), (20, Some(2)), 2, 20),
+        ((20, Some(1)), (10, None), 1, 20),
+        ((20, Some(1)), (10, Some(0)), 1, 20),
+    ] {
+        let began = Instant::now();
+        let found = first_to_know(known(system.0, system.1), known(network.0, network.1)).await;
+        assert_eq!(found.unwrap(), [addr(wanted)], "{system:?} {network:?}");
+        assert_eq!(began.elapsed(), Duration::from_millis(at), "{system:?} {network:?}");
+    }
+}
+
+#[tokio::test(start_paused = true)]
+async fn an_unknown_name_fails_with_the_system_error() {
+    for (system, network) in [(10, 20), (20, 10)] {
+        for port in [None, Some(0)] {
+            let failed = first_to_know(known(system, None), known(network, port)).await;
+            assert_eq!(failed.unwrap_err().to_string(), system.to_string());
+        }
+    }
+}
+
+#[tokio::test]
+async fn names_and_addresses_go_to_the_system_resolver() {
+    assert_eq!(resolve("127.0.0.1", 22).await.unwrap(), [addr(22)]);
+    assert!(resolve("localhost", 22).await.unwrap().iter().all(|a| a.ip().is_loopback()));
+}

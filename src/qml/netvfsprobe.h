@@ -18,18 +18,22 @@ class AccountSession;
 
 namespace NetVfsUi {
 struct ProbeOutcome {
+    enum class Step { Policy, SignIn, Folder, StartFolder };
     NetVfs::Result result;
     NetVfs::ServerIdentity identity;
     NetVfs::Result identityCheck;
     qint64 freeBytes = -1;
-    bool refusedByPolicy = false;
+    Step step = Step::SignIn;
 };
 
 NetVfs::Result identityCheckFor(const NetVfs::ServerIdentity &seen, const NetVfs::ConnectionParams &params);
 
 ProbeOutcome runIdentify(NetVfs::Backend *backend, const NetVfs::ConnectionParams &params);
 ProbeOutcome runVerify(NetVfs::Backend *backend, const NetVfs::ConnectionParams &params,
-                       const NetVfs::Credentials &credentials, const QString &folder, NetVfs::Service service);
+                       const NetVfs::Credentials &credentials, const QString &folder, NetVfs::Service service,
+                       const QString &startFolder);
+
+QString verifyErrorText(const ProbeOutcome &outcome, NetVfs::Service service, const QString &provider);
 
 class NetVfsProbe : public QObject
 {
@@ -75,9 +79,11 @@ public:
 
     Q_INVOKABLE void identify(const QVariantMap &params);
     Q_INVOKABLE void verify(const QVariantMap &params, const QVariantMap &credentials,
-                            const QString &folder, const QString &service = QStringLiteral("backup"));
+                            const QString &folder, const QString &service = QStringLiteral("backup"),
+                            const QString &startFolder = QString());
     Q_INVOKABLE void verifyAccount(int accountId, const QVariantMap &pinOptions = QVariantMap(),
-                                   const QString &service = QStringLiteral("backup"));
+                                   const QString &service = QStringLiteral("backup"),
+                                   bool checkStartFolder = false);
     Q_INVOKABLE void cancel();
     Q_INVOKABLE void reset();
 
@@ -92,9 +98,9 @@ Q_SIGNALS:
 private:
     NetVfs::Backend *createBackend(const QString &provider);
     void startVerify(const NetVfs::ConnectionParams &params, const NetVfs::Credentials &credentials,
-                     const QString &folder, NetVfs::Service service);
+                     const QString &folder, NetVfs::Service service, const QString &startFolder);
     void finishIdentify(const ProbeOutcome &outcome);
-    void finishVerify(const ProbeOutcome &outcome, NetVfs::Service service);
+    void finishVerify(const ProbeOutcome &outcome, NetVfs::Service service, const QString &provider);
     void fail(NetVfs::Error error, const QString &text, const QString &detail);
     void setState(State state);
     void closeSession();

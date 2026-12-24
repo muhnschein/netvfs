@@ -2,8 +2,10 @@
 #include "cli.h"
 #include "cliformat.h"
 #include "cliprompt.h"
+#include "clisignals.h"
 #include "fakebackend.h"
 #include "names.h"
+#include "waituntil.h"
 
 #include <QtCore/QBuffer>
 #include <QtCore/QCryptographicHash>
@@ -13,13 +15,16 @@
 #include <QtCore/QJsonDocument>
 #include <QtCore/QJsonObject>
 #include <QtCore/QProcess>
+#include <QtCore/QRegularExpression>
 #include <QtCore/QTemporaryDir>
 #include <QtCore/QTextStream>
 #include <QtTest/QtTest>
 
+#include <atomic>
 #include <csignal>
 
 #include <fcntl.h>
+#include <sys/stat.h>
 #include <termios.h>
 #include <time.h>
 #include <unistd.h>
@@ -34,6 +39,19 @@ volatile sig_atomic_t &interruptsSeen()
     static volatile sig_atomic_t seen = 0;
     return seen;
 }
+
+bool mainThreadSleeps()
+{
+    QFile stat(QStringLiteral("/proc/self/stat"));
+    return stat.open(QIODevice::ReadOnly) && stat.readAll().contains(") S ");
+}
+
+class SlowlyCanceledBackend : public NetVfs::Test::FakeBackend
+{
+public:
+    void cancel() override { canceled = TestWait::waitUntil(mainThreadSleeps); }
+    std::atomic<bool> canceled { false };
+};
 
 void countInterrupt(int)
 {
@@ -54,6 +72,27 @@ QDateTime utc(const char *iso)
 {
     return QDateTime::fromString(QString::fromLatin1(iso), Qt::ISODate).toUTC();
 }
+
+class FakeAsSftp
+{
+public:
+    FakeAsSftp()
+    {
+        qputenv("NETVFS_FAKE_PROVIDER", "sftp");
+        const QString plugin = QStringLiteral(NETVFS_TEST_FAKE_BACKEND_DIR "/libnetvfs-fake.so");
+        QFile::copy(plugin, m_dir.filePath(QStringLiteral("libnetvfs-sftp.so")));
+        qputenv("NETVFS_BACKEND_PATH", QFile::encodeName(m_dir.path()) + ':' + m_before);
+    }
+    ~FakeAsSftp()
+    {
+        qputenv("NETVFS_BACKEND_PATH", m_before);
+        qunsetenv("NETVFS_FAKE_PROVIDER");
+    }
+
+private:
+    QByteArray m_before = qgetenv("NETVFS_BACKEND_PATH");
+    QTemporaryDir m_dir;
+};
 
 class EchoRecorder : public Cli::EchoControl
 {
@@ -113,6 +152,8 @@ private slots:
         qputenv("NETVFS_SECRET", "secret");
         qputenv("TZ", "Pacific/Auckland");
         ::tzset();
+        for (int signal : { SIGINT, SIGTERM, SIGHUP })
+            ::signal(signal, SIG_DFL);
     }
 
     void init() { FakeServer::instance()->reset(); }
@@ -338,6 +379,7 @@ private slots:
         QVERIFY(file.open(QIODevice::WriteOnly));
         file.write("payload");
         file.close();
+        QVERIFY(file.setPermissions(QFile::ReadOwner | QFile::WriteOwner | QFile::ReadGroup));
 
         QCOMPARE(run({ S("verify"), S("B") }), 0);
         QVERIFY(out.startsWith(S("ok free=")));
@@ -346,7 +388,7 @@ private slots:
         QCOMPARE(run({ S("ls"), S("a") }), 0);
         QCOMPARE(out, S("d -1 b\n"));
         QCOMPARE(run({ S("stat"), S("a/b/f") }), 0);
-        QVERIFY2(out.startsWith(S("-rw------- - - 7 ")), qPrintable(out));
+        QVERIFY2(out.startsWith(S("-rw-r----- - - 7 ")), qPrintable(out));
         QVERIFY(out.endsWith(S(" - a/b/f\n")));
         QCOMPARE(run({ S("mv"), S("a/b/f"), S("a/b/g") }), 0);
         QCOMPARE(run({ S("get"), S("a/b/g"), dir.filePath(S("out")) }), 0);
@@ -669,6 +711,326 @@ private slots:
         QCOMPARE(run({ S("cp"), S("--to-secret-env"), S("X"), S("src/f"), S("h") }), 2);
         QCOMPARE(run({ S("cp"), S("--to-url"), S("file://h.example/x"), S("src/f"), S("h") }), code(Error::Unsupported));
         QCOMPARE(run({ S("cp"), S("--to-url"), S("sftp://u:p@h/"), S("src/f"), S("h") }), code(Error::SecurityPolicy));
+    }
+
+    void copyToAnotherServerNeedsItsOwnSecret_data()
+    {
+        QTest::addColumn<QString>("from");
+        QTest::addColumn<QString>("to");
+        QTest::addColumn<bool>("refused");
+        QTest::newRow("other host") << S("sftp://a@one") << S("sftp://a@two") << true;
+        QTest::newRow("other user") << S("sftp://a@one") << S("sftp://b@one") << true;
+        QTest::newRow("other port") << S("sftp://a@one") << S("sftp://a@one:2222") << true;
+        QTest::newRow("other protocol") << S("sftp://a@one") << S("smb://a@one/share") << true;
+        QTest::newRow("same server") << S("sftp://a@one/x") << S("sftp://a@ONE/y") << false;
+        QTest::newRow("from the phone") << S("file:///tmp") << S("sftp://a@two") << false;
+        QTest::newRow("to the phone") << S("sftp://a@one") << S("file:///tmp") << false;
+    }
+
+    void copyToAnotherServerNeedsItsOwnSecret()
+    {
+        QFETCH(QString, from);
+        QFETCH(QString, to);
+        QFETCH(bool, refused);
+        FakeAsSftp fake;
+        const QStringList copy = { S("--url"), from, S("cp"), S("--to-url"), to };
+        const QStringList paths = { S("nothing"), S("copy") };
+        const int plain = runArgs(copy + paths);
+        QCOMPARE(plain == 2, refused);
+        QCOMPARE(err.contains(S("--to-secret-env")), refused);
+        QCOMPARE(FakeServer::instance()->log.isEmpty() && refused, refused);
+        QVERIFY(runArgs(copy + QStringList({ S("--to-secret-env"), S("NETVFS_SECRET") }) + paths) != 2);
+    }
+
+    void anUnknownTargetServerNamesTheOptionForItsPin()
+    {
+        FakeAsSftp fake;
+        ServerIdentity id;
+        id.kind = ServerIdentity::Kind::SshHostKey;
+        id.algorithm = S("ssh-ed25519");
+        id.publicKey = "KEYBLOB";
+        id.fingerprint = S("SHA256:fp");
+        FakeServer::instance()->identity = id;
+        QTemporaryDir dir;
+        const QString from = S("file://") + dir.path();
+        QCOMPARE(runArgs({ S("--url"), from, S("cp"), S("--to-url"), S("sftp://user@h"), S("f"), S("g") }),
+                 code(Error::ServerIdentityUnknown));
+        QVERIFY(err.contains(S("with --to-host-key\n")));
+        QCOMPARE(runArgs({ S("--url"), S("sftp://user@h"), S("cp"), S("f"), S("g") }),
+                 code(Error::ServerIdentityUnknown));
+        QVERIFY(err.contains(S("with --host-key\n")));
+    }
+
+    void copyAcrossNamesWhatItCannotCopyAndKeepsModes()
+    {
+        FakeServer *server = FakeServer::instance();
+        server->capabilities.flags.remove(Capability::ServerCopy);
+        server->addDir(S("src"), 0700);
+        server->addFile(S("src/a"), "a", utc("2020-01-01T00:00:00Z"), 0600);
+        server->addFile(S("src/z"), "z", utc("2020-01-01T00:00:00Z"), 0755);
+        server->addSpecial(S("src/fifo"));
+        server->failOps.insert(S("download:src/a"), Result(Error::PermissionDenied, S("no\x1b[2J")));
+        QCOMPARE(run({ S("cp"), S("-r"), S("src"), S("copy") }), code(Error::PermissionDenied));
+        QVERIFY2(err.startsWith(S("error: src/a: PermissionDenied: no")), qPrintable(err));
+        QVERIFY(!err.contains(QChar(0x1b)));
+        QVERIFY(err.contains(S("\nerror: PermissionDenied: 1 item could not be fully copied; 1 item was skipped")));
+        QCOMPARE(server->fileData(S("copy/z")), QByteArray("z"));
+        QCOMPARE(server->node(S("copy/z")).mode, 0755);
+        QCOMPARE(server->node(S("copy")).mode, 0700);
+        server->log.clear();
+        QCOMPARE(run({ S("cp"), S("src/z"), S("copy/z") }), code(Error::AlreadyExists));
+        QCOMPARE(server->log.filter(S("upload")), QStringList());
+    }
+
+    void putFollowsTheModeOfTheReplacedOrTheLocalFile()
+    {
+        FakeServer *server = FakeServer::instance();
+        QTemporaryDir dir;
+        QFile script(dir.filePath(S("run.sh")));
+        QVERIFY(script.open(QIODevice::WriteOnly));
+        QCOMPARE(script.write("echo"), qint64(4));
+        script.close();
+        QVERIFY(script.setPermissions(QFile::ReadOwner | QFile::WriteOwner | QFile::ExeOwner | QFile::ReadGroup));
+        QCOMPARE(run({ S("put"), script.fileName(), S("new") }), 0);
+        QCOMPARE(server->node(S("new")).mode, 0740);
+        server->addFile(S("page"), "old", utc("2020-01-01T00:00:00Z"), 0644);
+        QCOMPARE(run({ S("put"), script.fileName(), S("page") }), 0);
+        QCOMPARE(server->node(S("page")).mode, 0644);
+        QCOMPARE(server->fileData(S("page")), QByteArray("echo"));
+    }
+
+    void aFolderAsTargetGetsTheFileUnderItsOwnName()
+    {
+        FakeServer *server = FakeServer::instance();
+        server->addDir(S("inbox"));
+        server->addFile(S("docs/report"), "data");
+        QTemporaryDir dir;
+        QCOMPARE(run({ S("get"), S("docs/report"), dir.path() }), 0);
+        QFile got(dir.filePath(S("report")));
+        QVERIFY(got.open(QIODevice::ReadOnly));
+        QCOMPARE(got.readAll(), QByteArray("data"));
+        QCOMPARE(run({ S("put"), got.fileName(), S("inbox") }), 0);
+        QCOMPARE(server->fileData(S("inbox/report")), QByteArray("data"));
+    }
+
+    void anSshKeyFileIsNeverSentAsItIs()
+    {
+        qputenv("NETVFS_CLI_TEST_SECRET", "-----BEGIN OPENSSH PRIVATE KEY-----\nnonsense\n");
+        FakeAsSftp fake;
+        QVERIFY(runArgs({ S("--url"), S("sftp://user@h"), S("--secret-env"), S("NETVFS_CLI_TEST_SECRET"), S("ls"),
+                          S("") }) != 0);
+        qunsetenv("NETVFS_CLI_TEST_SECRET");
+        QVERIFY(!FakeServer::instance()->log.contains(S("authenticate")));
+    }
+
+    void aPasswordThatLooksLikeAKeyIsUsedWhenAskedFor()
+    {
+        const QByteArray password = "-----BEGIN my long password";
+        qputenv("NETVFS_CLI_TEST_SECRET", password);
+        FakeAsSftp fake;
+        FakeServer::instance()->secret = password;
+        const QStringList signIn = { S("--url"), S("sftp://user@h"), S("--secret-env"), S("NETVFS_CLI_TEST_SECRET"),
+                                     S("--option") };
+        const int asKey = runArgs(signIn + QStringList({ S("auth_mode=publickey"), S("ls"), S("") }));
+        const bool sentAsKey = FakeServer::instance()->log.contains(S("authenticate"));
+        const int asPassword = runArgs(signIn + QStringList({ S("auth_mode=password"), S("ls"), S("") }));
+        qunsetenv("NETVFS_CLI_TEST_SECRET");
+        QVERIFY(asKey != 0);
+        QVERIFY(!sentAsKey);
+        QVERIFY2(asPassword == 0, qPrintable(err));
+    }
+
+    static QStringList partsIn(const QTemporaryDir &dir)
+    {
+        return QDir(dir.path()).entryList({ S("*.partial") });
+    }
+
+    static bool hasSignal(qint64 pid, const char *set, int signal)
+    {
+        QFile status(S("/proc/%1/status").arg(pid));
+        if (!status.open(QIODevice::ReadOnly))
+            return false;
+        const QRegularExpressionMatch found = QRegularExpression(S(set) + S(":\\s*([0-9a-f]+)"))
+                                                  .match(QString::fromLatin1(status.readAll()));
+        return found.captured(1).toULongLong(nullptr, 16) & (1ULL << (signal - 1));
+    }
+
+    void uploadFromAPipe()
+    {
+        QTemporaryDir dir;
+        QProcess process;
+        process.start(S(NETVFS_TEST_CLI), { S("--url"), S("file://") + dir.path(), S("put"), S("/dev/stdin"), S("f") });
+        QVERIFY2(process.waitForStarted(), qPrintable(process.errorString()));
+        QCOMPARE(process.write(QByteArray(100000, 'x')), qint64(100000));
+        process.closeWriteChannel();
+        QVERIFY(process.waitForFinished());
+        QCOMPARE(process.readAllStandardError(), QByteArray());
+        QCOMPARE(process.exitCode(), 0);
+        QCOMPARE(QFileInfo(dir.filePath(S("f"))).size(), qint64(100000));
+        QCOMPARE(partsIn(dir), QStringList());
+    }
+
+    void anEndingSignalRemovesTheUnfinishedFile_data()
+    {
+        QTest::addColumn<int>("signal");
+        QTest::newRow("SIGINT") << SIGINT;
+        QTest::newRow("SIGTERM") << SIGTERM;
+        QTest::newRow("SIGHUP") << SIGHUP;
+    }
+
+    void anEndingSignalRemovesTheUnfinishedFile()
+    {
+        QFETCH(int, signal);
+        QTemporaryDir dir;
+        QProcess process;
+        process.start(S(NETVFS_TEST_CLI), { S("--url"), S("file://") + dir.path(), S("put"), S("/dev/stdin"), S("f") });
+        QVERIFY2(process.waitForStarted(), qPrintable(process.errorString()));
+        QVERIFY(TestWait::waitUntil([&dir] { return !partsIn(dir).isEmpty(); }));
+        QVERIFY(hasSignal(process.processId(), "SigIgn", SIGPIPE));
+        const auto pid = static_cast<pid_t>(process.processId());
+        QCOMPARE(::kill(pid, SIGSTOP), 0);
+        QCOMPARE(::kill(pid, signal), 0);
+        process.closeWriteChannel();
+        QCOMPARE(::kill(pid, SIGCONT), 0);
+        QVERIFY(process.waitForFinished());
+        QCOMPARE(process.exitStatus(), QProcess::CrashExit);
+        QCOMPARE(process.exitCode(), signal);
+        QCOMPARE(QDir(dir.path()).entryList(QDir::Files), QStringList());
+    }
+
+    void aSourceReadAfterASignalWaitsForTheBackendsToBeCanceled()
+    {
+        QTemporaryDir dir;
+        QFile content(dir.filePath(S("f")));
+        QVERIFY(content.open(QIODevice::WriteOnly));
+        QCOMPARE(content.write("content"), qint64(7));
+        content.close();
+        struct sigaction counting = {};
+        counting.sa_handler = countInterrupt;
+        ::sigemptyset(&counting.sa_mask);
+        struct sigaction original = {};
+        QCOMPARE(::sigaction(SIGTERM, &counting, &original), 0);
+        interruptsSeen() = 0;
+        SlowlyCanceledBackend backend;
+        bool canceledBefore = true;
+        bool canceled = false;
+        {
+            Cli::SignalCancel ending({ &backend });
+            Cli::CancelableFile file(content.fileName(), &ending);
+            if (file.open(QIODevice::ReadOnly | QIODevice::Unbuffered)) {
+                char byte = 0;
+                file.read(&byte, 1);
+                canceledBefore = backend.canceled;
+                ::raise(SIGTERM);
+                file.read(&byte, 1);
+                canceled = backend.canceled;
+            }
+        }
+        ::sigaction(SIGTERM, &original, nullptr);
+        QVERIFY(!canceledBefore);
+        QVERIFY(canceled);
+        QCOMPARE(int(interruptsSeen()), 1);
+    }
+
+    void aSignalIgnoredFromTheStartStaysIgnored()
+    {
+        QTemporaryDir dir;
+        QProcess process;
+        ::signal(SIGHUP, SIG_IGN);
+        process.start(S(NETVFS_TEST_CLI), { S("--url"), S("file://") + dir.path(), S("put"), S("/dev/stdin"), S("f") });
+        const bool started = process.waitForStarted();
+        ::signal(SIGHUP, SIG_DFL);
+        QVERIFY2(started, qPrintable(process.errorString()));
+        QVERIFY(TestWait::waitUntil([&dir] { return !partsIn(dir).isEmpty(); }));
+        QVERIFY(hasSignal(process.processId(), "SigIgn", SIGHUP));
+        QVERIFY(hasSignal(process.processId(), "SigCgt", SIGTERM));
+        process.closeWriteChannel();
+        QVERIFY(process.waitForFinished());
+        QCOMPARE(process.exitCode(), 0);
+    }
+
+    void aSecondSignalEndsAtOnce()
+    {
+        QTemporaryDir dir;
+        const QString pipe = dir.filePath(S("pipe"));
+        QCOMPARE(::mkfifo(QFile::encodeName(pipe).constData(), 0600), 0);
+        QProcess process;
+        process.start(S(NETVFS_TEST_CLI), { S("--url"), S("file://") + dir.path(), S("put"), pipe, S("f") });
+        QVERIFY2(process.waitForStarted(), qPrintable(process.errorString()));
+        const auto pid = static_cast<pid_t>(process.processId());
+        QVERIFY(TestWait::waitUntil([pid] { return hasSignal(pid, "SigCgt", SIGHUP); }));
+        QCOMPARE(::kill(pid, SIGINT), 0);
+        QVERIFY(TestWait::waitUntil([pid] { return !hasSignal(pid, "SigCgt", SIGTERM); }));
+        QCOMPARE(::kill(pid, SIGTERM), 0);
+        QVERIFY(process.waitForFinished());
+        QCOMPARE(process.exitStatus(), QProcess::CrashExit);
+        QCOMPARE(process.exitCode(), SIGTERM);
+    }
+
+    void aSourceThatStaysSilentLeavesNoUnfinishedFile()
+    {
+        QTemporaryDir dir;
+        QProcess process;
+        process.start(S(NETVFS_TEST_CLI), { S("--url"), S("file://") + dir.path(), S("put"), S("/dev/stdin"), S("f") });
+        QVERIFY2(process.waitForStarted(), qPrintable(process.errorString()));
+        QCOMPARE(process.write("first piece"), qint64(11));
+        QVERIFY(process.waitForBytesWritten());
+        QVERIFY(TestWait::waitUntil([&dir] {
+            const QStringList parts = partsIn(dir);
+            return !parts.isEmpty() && QFileInfo(dir.filePath(parts.first())).size() == 11;
+        }));
+        QCOMPARE(::kill(static_cast<pid_t>(process.processId()), SIGTERM), 0);
+        QVERIFY(process.waitForFinished());
+        QCOMPARE(process.exitStatus(), QProcess::CrashExit);
+        QCOMPARE(process.exitCode(), SIGTERM);
+        QCOMPARE(QDir(dir.path()).entryList(QDir::Files), QStringList());
+    }
+
+    void aSourceThatNeverOpensCannotHoldTheEnd()
+    {
+        QTemporaryDir dir;
+        const QString pipe = dir.filePath(S("pipe"));
+        QCOMPARE(::mkfifo(QFile::encodeName(pipe).constData(), 0600), 0);
+        QProcess process;
+        process.start(S(NETVFS_TEST_CLI), { S("--url"), S("file://") + dir.path(), S("put"), pipe, S("f") });
+        QVERIFY2(process.waitForStarted(), qPrintable(process.errorString()));
+        const auto pid = static_cast<pid_t>(process.processId());
+        QVERIFY(TestWait::waitUntil([pid] { return hasSignal(pid, "SigCgt", SIGHUP); }));
+        QCOMPARE(::kill(pid, SIGTERM), 0);
+        QVERIFY(process.waitForFinished());
+        QCOMPARE(process.exitStatus(), QProcess::CrashExit);
+        QCOMPARE(process.exitCode(), SIGTERM);
+    }
+
+    void aSourceThatCannotBeReadSaysWhy()
+    {
+        QTemporaryDir dir;
+        Cli::SignalCancel ending({});
+        Cli::CancelableFile file(dir.filePath(S("pipe")), &ending);
+        QCOMPARE(::mkfifo(QFile::encodeName(file.fileName()).constData(), 0600), 0);
+        QVERIFY(file.open(QIODevice::ReadWrite | QIODevice::Unbuffered));
+        QCOMPARE(file.write("x"), qint64(1));
+        const int other = ::open(QFile::encodeName(dir.path()).constData(), O_RDONLY | O_CLOEXEC);
+        QVERIFY(other >= 0);
+        QVERIFY(::dup2(other, file.handle()) >= 0);
+        ::close(other);
+        char byte = 0;
+        QCOMPARE(file.read(&byte, 1), qint64(-1));
+        QCOMPARE(file.errorString(), qt_error_string(EISDIR));
+    }
+
+    void aReaderThatWentAwayEndsItQuietly()
+    {
+        QTemporaryDir dir;
+        QFile source(dir.filePath(S("source")));
+        QVERIFY(source.open(QIODevice::WriteOnly));
+        QVERIFY(source.resize(1 << 20));
+        source.close();
+        QProcess shell;
+        shell.start(S("/bin/sh"), { S("-c"), S("{ \"$1\" --url \"file://$2\" cat source; echo \"code $?\" >&2; } | :"),
+                                    S("sh"), S(NETVFS_TEST_CLI), dir.path() });
+        QVERIFY2(shell.waitForFinished(), qPrintable(shell.errorString()));
+        QCOMPARE(shell.readAllStandardError(), QByteArray("code 141\n"));
     }
 
     void catRanges()
@@ -1070,6 +1432,7 @@ private slots:
         QVERIFY(source.open(QIODevice::WriteOnly));
         source.write("0123456789");
         source.close();
+        QVERIFY(source.setPermissions(QFile::ReadOwner | QFile::WriteOwner));
         QFile keep(outside.filePath(S("keep")));
         QVERIFY(keep.open(QIODevice::WriteOnly));
         keep.write("k");

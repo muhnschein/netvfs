@@ -30,8 +30,8 @@
   {
     "name": "accepted new pin ignored by verifyAccount (7.5)",
     "file": "src/qml/netvfsprobe.cpp",
-    "search": "            params.options.insert(it.key(), it.value());\n        const Credentials",
-    "replace": "            Q_UNUSED(it)\n        const Credentials",
+    "search": "withOptions(session->params(), pinOptions);",
+    "replace": "session->params();",
     "test": "dbus-run-session -- build/tests/unit/qml/probe/tst_qmlprobe"
   },
   {
@@ -86,7 +86,7 @@
   {
     "name": "Backup page label is the bare user name (A-2)",
     "file": "src/qml/netvfshelpers.cpp",
-    "search": "    QVariantMap global;\n    global.insert(str(Keys::DefaultCredentialsUsername), accountLabel(params.username, params.host));\n    QVariantMap result;",
+    "search": "    QVariantMap global;\n    global.insert(str(Keys::DefaultCredentialsUsername), accountLabel(paramsMap));\n    QVariantMap result;",
     "replace": "    QVariantMap global;\n    global.insert(str(Keys::DefaultCredentialsUsername), params.username);\n    QVariantMap result;",
     "test": "build/tests/unit/qml/helpers/tst_qmlhelpers"
   },
@@ -359,15 +359,15 @@
   {
     "name": "too costly key headed as an unsupported key type",
     "file": "src/qml/sshkeytool.cpp",
-    "search": "    if (result.detail() == QLatin1String(KeyTooCostlyDetail)) {",
-    "replace": "    if (result.detail() == QLatin1String(\"\")) {",
+    "search": "    if (detail == QLatin1String(KeyTooCostlyDetail))\n        return keyTooCostlyText();\n",
+    "replace": "",
     "test": "build/tests/unit/qml/keytool/tst_qmlkeytool"
   },
   {
-    "name": "too costly key repeats its headline as the detail line",
+    "name": "key file refusal repeats its headline as the detail line",
     "file": "src/qml/sshkeytool.cpp",
-    "search": "        setFailed(keyTooCostlyText(), QString());",
-    "replace": "        setFailed(keyTooCostlyText(), result.message());",
+    "search": "        setFailed(text, QString());",
+    "replace": "        setFailed(text, result.message());",
     "test": "build/tests/unit/qml/keytool/tst_qmlkeytool"
   },
   {
@@ -464,8 +464,8 @@
   {
     "name": "#333 re-read uses the settings page's cached account values",
     "file": "src/qml/NetVfsSettingsPage.qml",
-    "search": "_readStored(NetVfsAccounts.configuration(agent.accountId))",
-    "replace": "_readStored(account.configurationValues(\"\"))",
+    "search": "_updating = false\n        _readStored(NetVfsAccounts.configuration(agent.accountId))",
+    "replace": "_updating = false\n        _readStored(account.configurationValues(\"\"))",
     "test": "build/tests/unit/qml/module/tst_qmlmodule"
   },
   {
@@ -588,6 +588,20 @@
     "test": "dbus-run-session -- build/tests/unit/qml/probe/tst_qmlprobe"
   },
   {
+    "name": "refused key save told as a refused sign-in",
+    "file": "src/qml/sshkeytool.cpp",
+    "search": "    if (signedIn && !isTransient(result.error())) {",
+    "replace": "    if (!signedIn && !isTransient(result.error())) {",
+    "test": "build/tests/unit/qml/keytool/tst_qmlkeytool"
+  },
+  {
+    "name": "key check signs in with the password",
+    "file": "src/qml/sshkeytool.cpp",
+    "search": "    params.options.insert(QStringLiteral(\"auth_mode\"), QStringLiteral(\"publickey\"));\n",
+    "replace": "",
+    "test": "build/tests/unit/qml/keytool/tst_qmlkeytool"
+  },
+  {
     "name": "key tool failure detail not logged",
     "file": "src/qml/sshkeytool.cpp",
     "search": "    qCWarning(lcNetVfsUi) << \"SSH key action failed:\" << detail;\n",
@@ -600,5 +614,117 @@
     "search": "        _testOffersUpdate = false\n        _updating = true\n",
     "replace": "        _testDetail = \"\"\n        _testOffersUpdate = false\n        _updating = true\n",
     "test": "build/tests/unit/qml/module/tst_qmlmodule pagesAssignOnlyDeclaredProperties"
+  },
+  {
+    "name": "#409 failed sign-in called a missing folder",
+    "file": "src/qml/netvfsprobe.cpp",
+    "search": "        outcome.step = ProbeOutcome::Step::Folder;\n",
+    "replace": "",
+    "test": "dbus-run-session -- build/tests/unit/qml/probe/tst_qmlprobe"
+  },
+  {
+    "name": "#409 failed sign-in gets the generic text",
+    "file": "src/qml/netvfsprobe.cpp",
+    "search": "    return signInErrorText(error, provider);",
+    "replace": "    return userErrorText(error);",
+    "test": "dbus-run-session -- build/tests/unit/qml/probe/tst_qmlprobe"
+  },
+  {
+    "name": "#409 WebDAV server root says no backup",
+    "file": "src/qml/errortexts.cpp",
+    "search": "(error == Error::NotFound || error == Error::Unsupported)",
+    "replace": "error == Error::NotFound",
+    "test": "build/tests/unit/qml/helpers/tst_qmlhelpers"
+  },
+  {
+    "name": "#409 typed text keeps its spaces",
+    "file": "src/qml/providerdescriptors.cpp",
+    "search": "QVariant(values.value(key).toString().trimmed())",
+    "replace": "QVariant(values.value(key).toString())",
+    "test": "build/tests/unit/qml/descriptors/tst_qmldescriptors"
+  },
+  {
+    "name": "#413 working connection keeps the warning",
+    "file": "src/qml/netvfshelpers.cpp",
+    "search": "AccountStore(&manager).clearAttention(accountId)",
+    "replace": "Result()",
+    "test": "dbus-run-session -- build/tests/unit/qml/probe/tst_qmlprobe"
+  },
+  {
+    "name": "#413 Test connection keeps the warning",
+    "file": "src/qml/NetVfsSettingsPage.qml",
+    "search": "            NetVfsAccounts.clearAttention(agent.accountId)\n",
+    "replace": "",
+    "test": "build/tests/unit/qml/module/tst_qmlmodule"
+  },
+  {
+    "name": "#413 saved password not tried first",
+    "file": "src/qml/NetVfsUpdateAgent.qml",
+    "search": "_attention === \"auth-failed\" || ",
+    "replace": "",
+    "test": "build/tests/unit/qml/module/tst_qmlmodule"
+  },
+  {
+    "name": "#422 finish page cannot be left backwards",
+    "file": "src/qml/NetVfsCreationAgent.qml",
+    "search": "\"backNavigation\": true",
+    "replace": "\"backNavigation\": false",
+    "test": "build/tests/unit/qml/module/tst_qmlmodule"
+  },
+  {
+    "name": "#426 pin of an unpinned account stays stored",
+    "file": "src/qml/netvfshelpers.cpp",
+    "search": "    if (params.option(str(OptHostKey)).isEmpty())\n        remove",
+    "replace": "    if (false)\n        remove",
+    "test": "build/tests/unit/qml/helpers/tst_qmlhelpers"
+  },
+  {
+    "name": "#426 trusted certificate pinned again",
+    "file": "src/qml/NetVfsUpdateAgent.qml",
+    "search": "status === NetVfsProbe.NoIdentity ? { \"host_key\": \"\" } : _pinOptions",
+    "replace": "_pinOptions",
+    "test": "build/tests/unit/qml/module/tst_qmlmodule"
+  },
+  {
+    "name": "#433 port in the address called invalid",
+    "file": "src/qml/netvfshelpers.cpp",
+    "search": "withPort.match(value).hasMatch()",
+    "replace": "false",
+    "test": "build/tests/unit/qml/helpers/tst_qmlhelpers"
+  },
+  {
+    "name": "#433 switch hides its problem",
+    "file": "src/qml/ConnectionDialog.qml",
+    "search": "description: fieldItem.problem !== \"\" ? fieldItem.problem : fieldItem.description",
+    "replace": "description: fieldItem.description",
+    "test": "build/tests/unit/qml/module/tst_qmlmodule"
+  },
+  {
+    "name": "#434 start folder not checked beside the backup folder",
+    "file": "src/qml/netvfsprobe.cpp",
+    "search": "if (outcome.result.ok() && !startFolder.trimmed().isEmpty())",
+    "replace": "if (false)",
+    "test": "dbus-run-session -- build/tests/unit/qml/probe/tst_qmlprobe"
+  },
+  {
+    "name": "#434 stored start folder not checked",
+    "file": "src/qml/netvfsprobe.cpp",
+    "search": "checkStartFolder ? session->filesRoot() : QString()",
+    "replace": "QString()",
+    "test": "dbus-run-session -- build/tests/unit/qml/probe/tst_qmlprobe"
+  },
+  {
+    "name": "#436 accounts of two shares look the same",
+    "file": "src/qml/netvfshelpers.cpp",
+    "search": "        label += QLatin1Char('/') + share;",
+    "replace": "        Q_UNUSED(share)",
+    "test": "build/tests/unit/qml/helpers/tst_qmlhelpers"
+  },
+  {
+    "name": "#436 guest account starts with @",
+    "file": "src/qml/netvfshelpers.cpp",
+    "search": "!user.isEmpty())\n        label = user",
+    "replace": "true)\n        label = user",
+    "test": "build/tests/unit/qml/helpers/tst_qmlhelpers"
   }
 ]

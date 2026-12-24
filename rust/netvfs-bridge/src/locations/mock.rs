@@ -62,6 +62,7 @@ pub struct Inner {
     hold_create: AtomicBool,
     gone_through: AtomicU64,
     hold_reset: AtomicBool,
+    silent: AtomicBool,
 }
 
 impl Inner {
@@ -104,6 +105,10 @@ impl Mock {
 
     pub fn restart_server(&self) {
         self.0.gone_through.store(self.0.next.load(Ordering::Acquire), Ordering::Release);
+    }
+
+    pub fn silence(&self, on: bool) {
+        self.0.silent.store(on, Ordering::Release);
     }
 
     pub fn hold_create(&self, on: bool) {
@@ -175,6 +180,17 @@ impl Backend for Mock {
 
     fn alive(&self, conn: &mut MockConn) -> bool {
         conn.id > self.0.gone_through.load(Ordering::Acquire)
+    }
+
+    fn keep_alive(&self, conn: &mut MockConn) -> Result<(), Status> {
+        self.0.log(format!("probe {}", conn.id));
+        while self.0.silent.load(Ordering::Acquire) {
+            if conn.canceled() {
+                return Err(Status::new(ErrorName::Canceled, "silent"));
+            }
+            thread::sleep(Duration::from_millis(2));
+        }
+        Ok(())
     }
 }
 

@@ -1,7 +1,6 @@
 // SPDX-License-Identifier: LGPL-2.1-or-later
 #include "ops.h"
 #include "boundedpipe.h"
-#include "logging.h"
 #include "paths.h"
 #include "transfer.h"
 
@@ -19,6 +18,8 @@ namespace NetVfs::Ops {
 namespace {
 constexpr int MaxTreeDepth = 4096;
 constexpr int MaxLinkHops = 40;
+constexpr qint32 PermissionBits = 0777;
+constexpr qint32 OwnerBits = 0700;
 
 bool isFatal(const Result &r)
 {
@@ -258,6 +259,23 @@ Result walk(Backend *backend, const QString &root, WalkVisitor *visitor, const W
 
 namespace {
 
+bool mayBeFolderOrLink(const Entry &listed, const Entry &real)
+{
+    return listed.type == EntryType::Directory && listed.targetType == EntryType::Directory
+        && real.flags.testFlag(EntryFlag::TargetUnknown);
+}
+
+bool linkUnsettled(const Entry &entry)
+{
+    return entry.type == EntryType::Directory && entry.flags.testFlag(EntryFlag::TargetUnknown);
+}
+
+Result unsettledLink()
+{
+    return Result(Error::Unsupported,
+                  QStringLiteral("Not deleted: the server does not show whether this folder is a link to another one"));
+}
+
 class RemoveVisitor : public WalkVisitor
 {
 public:
@@ -270,11 +288,16 @@ public:
         if (entry.type != EntryType::Directory)
             return removeEntry(path, false);
         Entry real;
-        if (const Result r = m_backend->lstat(path, &real); !r.ok() || real.type != EntryType::Directory) {
+        if (const Result r = m_backend->lstat(path, &real);
+            !r.ok() || (real.type != EntryType::Directory && !mayBeFolderOrLink(entry, real))) {
             *descend = false;
             if (r.error() == Error::NotFound)
                 return true;
             return r.ok() ? removeEntry(path, false) : fail(path, r);
+        }
+        if (linkUnsettled(real)) {
+            *descend = false;
+            return fail(path, unsettledLink());
         }
         m_marks.append(m_failures);
         return true;
@@ -417,6 +440,8 @@ Result removeTree(Backend *backend, const QString &path, TreeProgress *progress,
         if (r.error() != Error::Unsupported)
             return r;
     }
+    if (linkUnsettled(entry))
+        return unsettledLink();
     return removeContents(backend, normalized, progress, options, tally);
 }
 
@@ -468,6 +493,7 @@ struct FileJob {
     QDateTime modified;
     qint64 base = 0;
     qint64 total = -1;
+    qint32 mode = -1;
 };
 
 Transfer::TransferPolicy policyFor(const FileJob &job, const CopyAcrossOptions &options)
@@ -476,7 +502,8 @@ Transfer::TransferPolicy policyFor(const FileJob &job, const CopyAcrossOptions &
     Transfer::TransferPolicy policy;
     policy.useTempName = !caps.has(Capability::AtomicPut);
     policy.commitMode = options.mode;
-    policy.createMode = -1;
+    policy.createMode = job.mode;
+    policy.checkTarget = options.checkTarget;
     if (options.preserveModified && job.modified.isValid()
         && (caps.has(Capability::SetModified) || caps.has(Capability::SetModifiedOnUpload))) {
         policy.modified = job.modified;
@@ -547,12 +574,63 @@ Result copyFile(const FileJob &job, const CopyAcrossOptions &options, Progress *
     return Result(Error::Internal, QStringLiteral("The source delivered more data than the destination consumed"));
 }
 
+bool endsTheCopy(const Result &r)
+{
+    switch (r.error()) {
+    case Error::Canceled:
+    case Error::ConnectionLost:
+    case Error::NetworkUnreachable:
+    case Error::Timeout:
+    case Error::AuthFailed:
+    case Error::ServerIdentityUnknown:
+    case Error::ServerIdentityChanged:
+    case Error::NoSpace:
+    case Error::TooManyConnections:
+    case Error::RateLimited:
+        return true;
+    default:
+        return false;
+    }
+}
+
+bool copiesModes(const Backend *source, const Backend *destination, const CopyAcrossOptions &options)
+{
+    return options.preserveMode && source->capabilities().has(Capability::PosixModes)
+        && destination->capabilities().has(Capability::PosixModes);
+}
+
+qint32 fileMode(const Entry &entry, bool copyModes)
+{
+    return copyModes && entry.mode >= 0 ? entry.mode & PermissionBits : -1;
+}
+
+Result restrictFolder(Backend *backend, const QString &path, qint32 mode)
+{
+    Entry made;
+    if (const Result r = backend->stat(path, &made); !r.ok() || made.mode < 0)
+        return r;
+    AttributeChanges changes;
+    changes.mode = made.mode & (mode | OwnerBits | ~PermissionBits);
+    return changes.mode == made.mode ? Result::success() : backend->setAttributes(path, changes);
+}
+
+Result makeFolder(Backend *backend, const QString &path, bool exclusive, qint32 mode, Result *restricted)
+{
+    if (mode < 0)
+        return backend->makeDir(path, exclusive);
+    const Result r = backend->makeDir(path, true);
+    if (r.ok())
+        *restricted = restrictFolder(backend, path, mode);
+    return !exclusive && r.error() == Error::AlreadyExists ? backend->makeDir(path, false) : r;
+}
+
 class CopyTreeVisitor : public WalkVisitor
 {
 public:
     CopyTreeVisitor(Backend *source, const QString &sourceRoot, Backend *destination, const QString &destinationRoot,
                     const CopyAcrossOptions &options, Progress *progress)
         : m_source(source), m_destination(destination), m_options(options), m_progress(progress),
+          m_modes(copiesModes(source, destination, options)),
           m_sourcePrefix(sourceRoot.isEmpty() || sourceRoot.endsWith(QLatin1Char('/'))
                              ? sourceRoot : sourceRoot + QLatin1Char('/')),
           m_destinationRoot(destinationRoot)
@@ -562,27 +640,61 @@ public:
     bool visit(const QString &path, const Entry &entry, int depth, bool *descend) override
     {
         Q_UNUSED(depth)
-        Q_UNUSED(descend)
         if (m_progress && m_progress->canceled()) {
             m_result = Result(Error::Canceled);
             return false;
         }
         const QString target = Paths::join(m_destinationRoot, path.mid(m_sourcePrefix.size()));
         if (entry.type == EntryType::Directory)
-            m_result = m_destination->makeDir(target, false);
-        else if (entry.type == EntryType::File)
-            m_result = copyOne(path, target, entry);
-        else if (entry.type == EntryType::Symlink)
-            m_result = copyLinked(path, target);
+            m_result = copyFolder(path, target, false, entry.mode);
+        else if (entry.type == EntryType::File || entry.type == EntryType::Symlink)
+            m_result = copyLeaf(path, target, entry.type == EntryType::Symlink);
         else
             ++m_skipped;
-        return m_result.ok();
+        if (m_result.ok())
+            return true;
+        *descend = false;
+        if (!passOver(path, m_result))
+            return false;
+        m_result = Result::success();
+        return true;
+    }
+
+    bool listFailed(const QString &path, const Result &result) override { return passOver(path, result); }
+
+    Result copyFolder(const QString &path, const QString &target, bool exclusive, qint32 mode)
+    {
+        Result restricted;
+        const Result made = makeFolder(m_destination, target, exclusive, m_modes ? mode : -1, &restricted);
+        if (!made.ok() || restricted.ok())
+            return made;
+        if (endsTheCopy(restricted))
+            return restricted;
+        const Result open(restricted.error(),
+                          QStringLiteral("The copy may be open to more users than the original: %1")
+                              .arg(restricted.message()));
+        return passOver(path, open) ? made : open;
     }
 
     const Result &result() const { return m_result; }
+    const Result &firstFailure() const { return m_firstFailure; }
+    int failed() const { return m_failed; }
     int skipped() const { return m_skipped; }
 
 private:
+    bool passOver(const QString &path, const Result &result)
+    {
+        if (!m_options.entryFailed)
+            return false;
+        if (result.error() != Error::Canceled)
+            m_options.entryFailed(path, result);
+        if (endsTheCopy(result))
+            return false;
+        if (m_failed++ == 0)
+            m_firstFailure = result;
+        return true;
+    }
+
     Result copyOne(const QString &path, const QString &target, const Entry &entry)
     {
         FileJob job;
@@ -593,30 +705,37 @@ private:
         job.size = entry.size;
         job.modified = entry.modified;
         job.base = m_done;
+        job.mode = fileMode(entry, m_modes);
         const Result r = copyFile(job, m_options, m_progress);
         if (r.ok() && entry.size > 0)
             m_done += entry.size;
         return r;
     }
 
-    Result copyLinked(const QString &path, const QString &target)
+    Result copyLeaf(const QString &path, const QString &target, bool link)
     {
-        Entry resolved;
-        if (!m_source->stat(path, &resolved).ok() || resolved.type != EntryType::File) {
+        Entry current;
+        const Result looked = m_source->stat(path, &current);
+        if (!looked.ok() && (!link || endsTheCopy(looked)))
+            return looked;
+        if (!looked.ok() || current.type != EntryType::File) {
             ++m_skipped;
             return Result::success();
         }
-        return copyOne(path, target, resolved);
+        return copyOne(path, target, current);
     }
 
     Backend *m_source;
     Backend *m_destination;
     CopyAcrossOptions m_options;
     Progress *m_progress;
+    bool m_modes;
     QString m_sourcePrefix;
     QString m_destinationRoot;
     qint64 m_done = 0;
     int m_skipped = 0;
+    int m_failed = 0;
+    Result m_firstFailure;
     Result m_result;
 };
 
@@ -670,19 +789,32 @@ bool holds(const QString &folder, const QString &path)
     return path.startsWith(prefix);
 }
 
-Result copyTree(Backend *source, const QString &sourcePath, Backend *destination, const QString &destinationPath,
-                const CopyAcrossOptions &options, Progress *progress)
+Result failedResult(const CopyTreeVisitor &visitor)
 {
+    QString message = visitor.failed() == 1 ? QStringLiteral("1 item could not be fully copied")
+                                            : QStringLiteral("%1 items could not be fully copied").arg(visitor.failed());
+    if (visitor.skipped() > 0)
+        message += QStringLiteral("; ") + skippedResult(visitor.skipped()).message();
+    return Result(visitor.firstFailure().error(), message);
+}
+
+Result copyTree(Backend *source, const QString &sourcePath, qint32 mode, Backend *destination,
+                const QString &destinationPath, const CopyAcrossOptions &wanted, Progress *progress)
+{
+    CopyAcrossOptions options = wanted;
+    options.checkTarget = wanted.checkTarget && wanted.mode == RenameMode::Replace;
     if (options.samePlace
         && holds(resolvedPath(source, sourcePath), resolvedPath(destination, destinationPath)))
         return Result(Error::InvalidName, QStringLiteral("A folder cannot be copied into itself"));
-    Result r = destination->makeDir(destinationPath, options.mode == RenameMode::NoReplace);
+    CopyTreeVisitor visitor(source, sourcePath, destination, destinationPath, options, progress);
+    Result r = visitor.copyFolder(sourcePath, destinationPath, options.mode == RenameMode::NoReplace, mode);
     if (!r.ok())
         return r;
-    CopyTreeVisitor visitor(source, sourcePath, destination, destinationPath, options, progress);
     r = walk(source, sourcePath, &visitor);
     if (!visitor.result().ok())
         return visitor.result();
+    if (r.ok() && visitor.failed() > 0)
+        return failedResult(visitor);
     if (r.ok() && visitor.skipped() > 0)
         return skippedResult(visitor.skipped());
     return r;
@@ -711,7 +843,7 @@ Result copyAcross(Backend *source, const QString &sourcePath, Backend *destinati
     if (entry.type == EntryType::Directory) {
         if (!options.recursive)
             return Result(Error::IsADirectory, QStringLiteral("The source is a folder and recursive is not set"));
-        return copyTree(source, from, destination, to, options, progress);
+        return copyTree(source, from, entry.mode, destination, to, options, progress);
     }
 
     FileJob job;
@@ -722,6 +854,7 @@ Result copyAcross(Backend *source, const QString &sourcePath, Backend *destinati
     job.size = entry.size;
     job.modified = entry.modified;
     job.total = entry.size;
+    job.mode = fileMode(entry, copiesModes(source, destination, options));
     return copyFile(job, options, progress);
 }
 

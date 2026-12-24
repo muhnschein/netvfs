@@ -183,8 +183,10 @@ enum Identity {
     Distinct,
 }
 
-fn folder_of(path: &[u8]) -> &[u8] {
-    path.strip_suffix(last_component(path)).unwrap_or_default()
+/// The folder `path` lies in, `.` for a bare name.
+#[must_use]
+pub fn folder_of(path: &[u8]) -> &[u8] {
+    path.strip_suffix(last_component(path)).filter(|f| !f.is_empty()).unwrap_or(b".")
 }
 
 fn seconds(ms: i64) -> Option<u32> {
@@ -241,8 +243,41 @@ pub async fn statvfs(client: &Client, remote: &[u8], cancel: &CancelToken) -> Re
     }
 }
 
-/// The failure of a WRITE, CLOSE or fsync of `remote`: `NoSpace` when the server reports a plain failure and its
-/// free space is below `attempted` bytes.
+async fn space_after(
+    client: &Client,
+    ext: &Extensions,
+    place: &[u8],
+    failure: &Failure,
+    cancel: &CancelToken,
+) -> Option<Statvfs> {
+    if failure.code() != Some(FX_FAILURE) || !ext.statvfs || cancel.is_canceled() {
+        return None;
+    }
+    statvfs(client, place, cancel).await.ok()
+}
+
+fn read_only(remote: &[u8]) -> Status {
+    Status::new(ErrorName::ReadOnlyFilesystem, format!("{}: the file system is read-only", display(remote)))
+}
+
+/// The failure of a change of `remote`: `ReadOnlyFilesystem` when the server reports a plain failure and the file
+/// system of `place` is read-only.
+pub async fn change_failure(
+    client: &Client,
+    ext: &Extensions,
+    remote: &[u8],
+    place: &[u8],
+    failure: &Failure,
+    cancel: &CancelToken,
+) -> Status {
+    match space_after(client, ext, place, failure, cancel).await {
+        Some(s) if s.read_only => read_only(remote),
+        _ => failure.status(&display(remote)),
+    }
+}
+
+/// The failure of a WRITE, CLOSE or fsync of `remote`; after a plain failure of the server `ReadOnlyFilesystem`, or
+/// `NoSpace` when its free space is below `attempted` bytes.
 pub async fn write_failure(
     client: &Client,
     ext: &Extensions,
@@ -252,14 +287,21 @@ pub async fn write_failure(
     cancel: &CancelToken,
 ) -> Status {
     let status = failure.status(&display(remote));
-    if failure.code() != Some(FX_FAILURE) || !ext.statvfs || cancel.is_canceled() {
-        return status;
-    }
-    match statvfs(client, remote, cancel).await {
-        Ok(s) if space_from(&s).free.is_some_and(|free| free < attempted) => {
+    match space_after(client, ext, remote, failure, cancel).await {
+        Some(s) if s.read_only => read_only(remote),
+        Some(s) if space_from(&s).free.is_some_and(|free| free < attempted) => {
             Status::new(ErrorName::NoSpace, format!("The server has no space left for {}", display(remote)))
         }
-        _ => status,
+        Some(_) => Status::new(
+            status.name,
+            format!(
+                "The server could not store {}. A storage quota may be used up, or the file is too large for the \
+                 server's disk",
+                display(remote)
+            ),
+        )
+        .with_detail(status.message),
+        None => status,
     }
 }
 
@@ -614,7 +656,7 @@ impl Remote {
             return Err(status);
         }
         let Ok(existing) = self.stat_remote(&remote, true, cancel).await else {
-            return Err(status);
+            return Err(self.change_failure(&remote, &f, cancel).await);
         };
         if exclusive {
             return Err(Status::new(ErrorName::AlreadyExists, format!("{} exists", display(&remote))));
@@ -641,7 +683,7 @@ impl Remote {
         {
             return Err(Status::new(ErrorName::IsADirectory, format!("{} is a folder", display(&remote))));
         }
-        Err(status)
+        Err(self.change_failure(&remote, &f, cancel).await)
     }
 
     /// A non-empty folder is `DirectoryNotEmpty`.
@@ -666,7 +708,10 @@ impl Remote {
                 format!("{} is not a folder", display(&remote)),
             ));
         }
-        if status.name != ErrorName::PermissionDenied && self.has_children(&remote, cancel).await {
+        let status = self.change_failure(&remote, &f, cancel).await;
+        if !matches!(status.name, ErrorName::PermissionDenied | ErrorName::ReadOnlyFilesystem)
+            && self.has_children(&remote, cancel).await
+        {
             return Err(Status::new(
                 ErrorName::DirectoryNotEmpty,
                 format!("{} is not empty", display(&remote)),
@@ -693,6 +738,43 @@ impl Remote {
         }
         self.client.close_detached(&handle);
         found
+    }
+
+    async fn change_failure(&self, remote: &[u8], failure: &Failure, cancel: &CancelToken) -> Status {
+        change_failure(&self.client, &self.ext, remote, folder_of(remote), failure, cancel).await
+    }
+
+    async fn rename_failure(
+        &self,
+        source: &[u8],
+        target: &[u8],
+        failure: &Failure,
+        cancel: &CancelToken,
+    ) -> Status {
+        let place = folder_of(target);
+        let status = change_failure(&self.client, &self.ext, source, place, failure, cancel).await;
+        if failure.code() != Some(FX_FAILURE)
+            || status.name == ErrorName::ReadOnlyFilesystem
+            || folder_of(source) == place
+        {
+            return status;
+        }
+        Status::unsupported(format!("The server cannot move {} to {}", display(source), display(place)))
+            .with_detail(status.message)
+    }
+
+    async fn send_rename(
+        &self,
+        source: &[u8],
+        target: &[u8],
+        replace: bool,
+        cancel: &CancelToken,
+    ) -> Result<(), Failure> {
+        if !replace {
+            return self.client.simple(Simple::Rename(source, target), cancel).await;
+        }
+        let fields = [Field::Str(source), Field::Str(target)];
+        ok(self.client.extended("posix-rename@openssh.com", &fields, cancel).await?)
     }
 
     async fn exists_as(&self, remote: &[u8], failure: Status, cancel: &CancelToken) -> Status {
@@ -727,19 +809,22 @@ impl Remote {
         target: &[u8],
         cancel: &CancelToken,
     ) -> Result<(), Status> {
-        if self.stat_remote(target, false, cancel).await.is_ok()
-            && !self.only_case_differs(source, target, cancel).await
-        {
+        let shown = self.stat_remote(target, false, cancel).await.is_ok();
+        if shown && !self.only_case_differs(source, target, cancel).await {
             return Err(Status::new(ErrorName::AlreadyExists, format!("{} exists", display(target))));
         }
-        let Err(f) = self.client.simple(Simple::Rename(source, target), cancel).await else {
+        let Err(f) = self.send_rename(source, target, shown && self.ext.posix_rename, cancel).await else {
             return Ok(());
         };
         let status = f.status(&display(source));
         if status.name == ErrorName::NotFound {
             return Err(status);
         }
-        Err(self.exists_as(target, status, cancel).await)
+        let status = self.exists_as(target, status, cancel).await;
+        if status.name == ErrorName::AlreadyExists {
+            return Err(status);
+        }
+        Err(self.rename_failure(source, target, &f, cancel).await)
     }
 
     async fn only_case_differs(&self, source: &[u8], target: &[u8], cancel: &CancelToken) -> bool {
@@ -747,9 +832,7 @@ impl Remote {
             return false;
         }
         let name = last_component(target);
-        let folder = folder_of(target);
-        let Ok(handle) = self.client.opendir(if folder.is_empty() { b"." } else { folder }, cancel).await
-        else {
+        let Ok(handle) = self.client.opendir(folder_of(target), cancel).await else {
             return false;
         };
         let mut listed = true;
@@ -801,7 +884,6 @@ impl Remote {
 
     async fn canonical(&self, path: &[u8], cancel: &CancelToken) -> Result<Vec<u8>, Status> {
         let folder = folder_of(path);
-        let folder = if folder.is_empty() { b"." } else { folder };
         let real = self
             .client
             .path_of(PathOf::Realpath(folder), cancel)
@@ -878,16 +960,9 @@ impl Remote {
         if !self.ext.posix_rename && existing.is_some() {
             return self.replace_nonatomic(source, target, cancel).await;
         }
-        let renamed = if self.ext.posix_rename {
-            let fields = [Field::Str(source), Field::Str(target)];
-            match self.client.extended("posix-rename@openssh.com", &fields, cancel).await {
-                Ok(reply) => ok(reply),
-                Err(f) => Err(f),
-            }
-        } else {
-            self.client.simple(Simple::Rename(source, target), cancel).await
-        };
-        renamed.map_err(|f| f.status(&display(source)))?;
+        if let Err(f) = self.send_rename(source, target, self.ext.posix_rename, cancel).await {
+            return Err(self.rename_failure(source, target, &f, cancel).await);
+        }
         if self.ext.posix_rename
             && existing.is_some_and(|e| e.kind == EntryType::File)
             && self.stat_remote(source, false, cancel).await.is_ok()
@@ -1102,7 +1177,8 @@ impl Remote {
             Ok(handle) => handle,
             Err(f) => {
                 c.close_detached(&read);
-                return Err(self.exists_as(target, f.status(&display(target)), cancel).await);
+                let status = self.change_failure(target, &f, cancel).await;
+                return Err(self.exists_as(target, status, cancel).await);
             }
         };
         let mut result = copy_pieces(c, &read, &write, size.unwrap_or_default(), cancel).await;

@@ -83,6 +83,7 @@ strip = "symbols"
 
 [profile.rs-release]
 inherits = "release"
+opt-level = 3
 panic = "unwind"
 lto = "fat"
 

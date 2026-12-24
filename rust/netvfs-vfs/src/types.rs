@@ -44,7 +44,7 @@ impl EntryFlags {
     pub const SYSTEM: Self = Self(0x0004);
     /// The name is not well-formed UTF-8.
     pub const NAME_NOT_UTF8: Self = Self(0x0008);
-    /// A symlink whose target type could not be determined.
+    /// A symlink whose target type could not be determined; on one to a `Directory`: may be that folder itself; on a folder: may be a link to one (`lstat`).
     pub const TARGET_UNKNOWN: Self = Self(0x0010);
 
     /// The bits (`nvb_entry.flags`).
@@ -73,7 +73,7 @@ pub struct Entry {
     pub name: Vec<u8>,
     /// Its type.
     pub kind: EntryType,
-    /// For a symlink, its target's type when resolved.
+    /// For a symlink, its target's type when resolved. `Directory` on a folder: may be a link to a folder beside it.
     pub target_kind: EntryType,
     /// Flags.
     pub flags: EntryFlags,

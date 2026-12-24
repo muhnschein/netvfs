@@ -225,7 +225,7 @@
   },
   {
     "name": "discover does not merge _ssh and _sftp-ssh",
-    "file": "src/cli/cliformat.cpp",
+    "file": "src/core/discovery.cpp",
     "search": "const QString key = service.endpointKey();",
     "replace": "const QString key = service.key();",
     "test": "build/tests/unit/cli/tst_cli"
@@ -338,8 +338,8 @@
   {
     "name": "Failed flush of stdout not seen",
     "file": "src/cli/cli.cpp",
-    "search": "out.status() == QTextStream::Ok && (!file || file->flush())",
-    "replace": "out.status() == QTextStream::Ok",
+    "search": "(!file || file->flush()) && out.status()",
+    "replace": "out.status()",
     "test": "build/tests/unit/cli/tst_cli"
   },
   {
@@ -347,6 +347,160 @@
     "file": "src/cli/cli.cpp",
     "search": "file && file->error() == QFileDevice::ResourceError",
     "replace": "false && file",
+    "test": "build/tests/unit/cli/tst_cli"
+  },
+  {
+    "name": "SEC the first server's secret goes to another server",
+    "file": "src/cli/clicommands.cpp",
+    "search": "&& target.params.provider != local && !sameSignIn(source, target);",
+    "replace": "&& target.params.provider != local && false;",
+    "test": "build/tests/unit/cli/tst_cli"
+  },
+  {
+    "name": "SEC another user counts as the same sign-in",
+    "file": "src/cli/clicommands.cpp",
+    "search": "\n        && a.params.username == b.params.username;\n}\n\nbool samePlace",
+    "replace": ";\n}\n\nbool samePlace",
+    "test": "build/tests/unit/cli/tst_cli"
+  },
+  {
+    "name": "cp names --host-key for the pin of an unknown target",
+    "file": "src/cli/clicommands.cpp",
+    "search": "*c.pinOption = QStringLiteral(\"--to-host-key\");",
+    "replace": "*c.pinOption = QStringLiteral(\"--host-key\");",
+    "test": "build/tests/unit/cli/tst_cli"
+  },
+  {
+    "name": "cp -r stays silent about what failed",
+    "file": "src/cli/clicommands.cpp",
+    "search": "    options.entryFailed = [&c]",
+    "replace": "    const auto unused = [&c]",
+    "test": "build/tests/unit/cli/tst_cli"
+  },
+  {
+    "name": "cp drops the modes",
+    "file": "src/cli/clicommands.cpp",
+    "search": "    options.preserveMode = true;\n",
+    "replace": "",
+    "test": "build/tests/unit/cli/tst_cli"
+  },
+  {
+    "name": "cp sends before it looks at the target",
+    "file": "src/cli/clicommands.cpp",
+    "search": "    options.checkTarget = true;\n",
+    "replace": "",
+    "test": "build/tests/unit/cli/tst_cli"
+  },
+  {
+    "name": "put stores every file as 0600",
+    "file": "src/cli/clicommands.cpp",
+    "search": "    policy.createMode = permissionsOf(local);\n",
+    "replace": "",
+    "test": "build/tests/unit/cli/tst_cli"
+  },
+  {
+    "name": "put ignores the mode of the replaced file",
+    "file": "src/cli/clicommands.cpp",
+    "search": "    policy.checkTarget = true;\n",
+    "replace": "",
+    "test": "build/tests/unit/cli/tst_cli"
+  },
+  {
+    "name": "get into a folder keeps the folder as name",
+    "file": "src/cli/clicommands.cpp",
+    "search": "    if (QFileInfo(local).isDir())\n",
+    "replace": "    if (false)\n",
+    "test": "build/tests/unit/cli/tst_cli"
+  },
+  {
+    "name": "SEC an SSH key file is sent as a password",
+    "file": "src/cli/cli.cpp",
+    "search": "|| !secret->startsWith(\"-----BEGIN\")\n",
+    "replace": "|| true\n",
+    "test": "build/tests/unit/cli/tst_cli"
+  },
+  {
+    "name": "a password that looks like a key cannot be used",
+    "file": "src/cli/cli.cpp",
+    "search": ".toString() == QLatin1String(\"password\"))",
+    "replace": ".toString() == QLatin1String(\"never\"))",
+    "test": "build/tests/unit/cli/tst_cli"
+  },
+  {
+    "name": "a broken pipe ends netvfs-cli",
+    "file": "src/cli/main.cpp",
+    "search": "    NetVfs::Cli::ignoreBrokenPipes();\n",
+    "replace": "",
+    "test": "build/tests/unit/cli/tst_cli"
+  },
+  {
+    "name": "a reader that went away gives an error",
+    "file": "src/cli/cli.cpp",
+    "search": "        endIfReaderIsGone(file);",
+    "replace": "        Q_UNUSED(file)",
+    "test": "build/tests/unit/cli/tst_cli"
+  },
+  {
+    "name": "an ending signal cancels nothing",
+    "file": "src/cli/clisignals.cpp",
+    "search": "            backend->cancel();",
+    "replace": "            Q_UNUSED(backend)",
+    "test": "build/tests/unit/cli/tst_cli"
+  },
+  {
+    "name": "an ending signal ends as a normal exit",
+    "file": "src/cli/clisignals.cpp",
+    "search": "    if (m_signal != 0)\n",
+    "replace": "    if (false)\n",
+    "test": "build/tests/unit/cli/tst_cli"
+  },
+  {
+    "name": "a second signal waits for the first",
+    "file": "src/cli/clisignals.cpp",
+    "search": "        setHandler(ending, SIG_DFL);",
+    "replace": "        Q_UNUSED(ending)",
+    "test": "build/tests/unit/cli/tst_cli"
+  },
+  {
+    "name": "a silent source holds the end",
+    "file": "src/cli/clisignals.cpp",
+    "search": "            ::kill(::getpid(), seen);",
+    "replace": "            Q_UNUSED(seen)",
+    "test": "build/tests/unit/cli/tst_cli"
+  },
+  {
+    "name": "an ignored signal is caught anyway",
+    "file": "src/cli/clisignals.cpp",
+    "search": "        if (m_previous[i].sa_handler != SIG_IGN)\n            setHandler(Signals[i], noteSignal);",
+    "replace": "        setHandler(Signals[i], noteSignal);",
+    "test": "build/tests/unit/cli/tst_cli"
+  },
+  {
+    "name": "a source cut short by the ending signal counts as whole",
+    "file": "src/cli/clisignals.cpp",
+    "search": "    m_ending->waitIfCanceled();\n",
+    "replace": "",
+    "test": "build/tests/unit/cli/tst_cli"
+  },
+  {
+    "name": "a silent pipe is not told of the ending signal",
+    "file": "src/cli/clisignals.cpp",
+    "search": "        ::eventfd_write(m_canceledFd, 1);\n",
+    "replace": "",
+    "test": "build/tests/unit/cli/tst_cli"
+  },
+  {
+    "name": "a pipe is read without looking for the ending signal",
+    "file": "src/cli/clisignals.cpp",
+    "search": "ready[1].revents != 0 ? 0 : ::read(",
+    "replace": "::read(",
+    "test": "build/tests/unit/cli/tst_cli"
+  },
+  {
+    "name": "a pipe that cannot be read gives no reason",
+    "file": "src/cli/clisignals.cpp",
+    "search": "            setErrorString(qt_error_string(errno));",
+    "replace": "            errno = 0;",
     "test": "build/tests/unit/cli/tst_cli"
   }
 ]

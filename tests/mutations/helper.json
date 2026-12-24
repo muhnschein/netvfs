@@ -355,5 +355,33 @@
     "search": "        (6, LandlockAccess { fs: 0, net: 0, scoped: l::SCOPE_SIGNAL | l::SCOPE_ABSTRACT_UNIX_SOCKET }),",
     "replace": "        (6, LandlockAccess { fs: 0, net: 0, scoped: l::SCOPE_ABSTRACT_UNIX_SOCKET }),",
     "test": "cd rust && cargo test --locked --features probe -q"
+  },
+  {
+    "name": "#402 helper stores setting names as BLOB",
+    "file": "rust/netvfs-accounts/src/db.rs",
+    "search": "VALUES (?1, 0, CAST(?2 AS TEXT), ?3, ?4)",
+    "replace": "VALUES (?1, 0, ?2, ?3, ?4)",
+    "test": "dbus-run-session -- build/tests/bridge/accounts/tst_bridgeaccounts"
+  },
+  {
+    "name": "#402 marks of old helpers stay",
+    "file": "rust/netvfs-accounts/src/serve.rs",
+    "search": "    if db.has_old_marks()? {",
+    "replace": "    if false && db.has_old_marks()? {",
+    "test": "dbus-run-session -- build/tests/bridge/accounts/tst_bridgeaccounts"
+  },
+  {
+    "name": "#402 clean-up deletes other providers' settings",
+    "file": "rust/netvfs-accounts/src/db.rs",
+    "search": "WHERE Accounts.id = Settings.account AND Services.type = ?1",
+    "replace": "WHERE Services.type = ?1",
+    "test": "cd rust && cargo test --locked -q -p netvfs-accounts --lib db::"
+  },
+  {
+    "name": "#402 clean-up deletes service settings",
+    "file": "rust/netvfs-accounts/src/db.rs",
+    "search": "\"service = 0 AND typeof(key) = 'blob'",
+    "replace": "\"typeof(key) = 'blob'",
+    "test": "cd rust && cargo test --locked -q -p netvfs-accounts --lib db::"
   }
 ]

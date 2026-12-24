@@ -104,8 +104,8 @@
         <translation>ਨਵੇਂ ਅਕਾਊਂਟ</translation>
     </message>
     <message id="settings-accounts-netvfs-la-access_request">
-        <source>Choose what %1 can access. It cannot see your passwords or keys. You can change this later in Settings | Accounts | App access.</source>
-        <translation>ਚੁਣੋ ਕਿ %1 ਨੂੰ ਕਿਸ ਚੀਜ਼ ਤੱਕ ਪਹੁੰਚ ਦੇਣੀ ਹੈ। ਇਹ ਤੁਹਾਡੇ ਪਾਸਵਰਡ ਜਾਂ ਕੁੰਜੀਆਂ ਨਹੀਂ ਦੇਖ ਸਕਦੀ। ਤੁਸੀਂ ਇਸਨੂੰ ਬਾਅਦ ਵਿੱਚ ਸੈਟਿੰਗ | ਅਕਾਊਂਟ | ਐਪਸ ਦੀ ਪਹੁੰਚ ਵਿੱਚ ਬਦਲ ਸਕਦੇ ਹੋ।</translation>
+        <source>Choose what %1 can access. It cannot see your passwords or keys. You can change this later in the account&apos;s settings, under App access.</source>
+        <translation>ਚੁਣੋ ਕਿ %1 ਨੂੰ ਕਿਸ ਚੀਜ਼ ਤੱਕ ਪਹੁੰਚ ਦੇਣੀ ਹੈ। ਇਹ ਤੁਹਾਡੇ ਪਾਸਵਰਡ ਜਾਂ ਕੁੰਜੀਆਂ ਨਹੀਂ ਦੇਖ ਸਕਦੀ। ਤੁਸੀਂ ਇਸਨੂੰ ਬਾਅਦ ਵਿੱਚ ਅਕਾਊਂਟ ਦੀਆਂ ਸੈਟਿੰਗਾਂ ਵਿੱਚ ਐਪਸ ਦੀ ਪਹੁੰਚ ਹੇਠ ਬਦਲ ਸਕਦੇ ਹੋ।</translation>
     </message>
     <message id="settings-accounts-netvfs-la-setup_busy">
         <source>Another account is being saved. Please try again in a moment.</source>
@@ -696,8 +696,8 @@
         <translation>ਸਰਵਰ ਪਤਾ ਲੋੜੀਂਦਾ ਹੈ</translation>
     </message>
     <message id="settings-accounts-netvfs-la-host_url">
-        <source>Enter the address without sftp:// or smb://</source>
-        <translation>ਪਤਾ sftp:// ਜਾਂ smb:// ਤੋਂ ਬਿਨਾਂ ਦਰਜ ਕਰੋ</translation>
+        <source>Enter only the server address, without https:// or a path</source>
+        <translation>ਸਿਰਫ਼ ਸਰਵਰ ਪਤਾ ਦਰਜ ਕਰੋ, https:// ਜਾਂ ਮਾਰਗ ਤੋਂ ਬਿਨਾਂ</translation>
     </message>
     <message id="settings-accounts-netvfs-la-host_user">
         <source>Enter the username in its own field</source>
@@ -744,16 +744,16 @@
         <translation>“%1” ਫੋਲਡਰ ਦਾ ਸਹੀ ਨਾਮ ਨਹੀਂ ਹੈ। ਨਾਮ ਵਿੱਚ \ : * ? &quot; &lt; &gt; | ਨਹੀਂ ਹੋ ਸਕਦੇ ਅਤੇ ਨਾਮ ਦੇ ਅੰਤ ਵਿੱਚ ਸਪੇਸ ਜਾਂ ਬਿੰਦੀ ਨਹੀਂ ਹੋ ਸਕਦੀ।</translation>
     </message>
     <message id="settings-accounts-netvfs-la-attention_auth_failed">
-        <source>Could not sign in. Update sign-in credentials to continue backing up.</source>
-        <translation>ਸਾਈਨ-ਇਨ ਨਹੀਂ ਹੋ ਸਕਿਆ। ਬੈਕਅੱਪ ਜਾਰੀ ਰੱਖਣ ਲਈ ਲਾਗਇਨ ਜਾਣਕਾਰੀ ਅੱਪਡੇਟ ਕਰੋ।</translation>
+        <source>Could not sign in. Update sign-in credentials to use this account again.</source>
+        <translation>ਸਾਈਨ-ਇਨ ਨਹੀਂ ਹੋ ਸਕਿਆ। ਇਸ ਅਕਾਊਂਟ ਨੂੰ ਦੁਬਾਰਾ ਵਰਤਣ ਲਈ ਲਾਗਇਨ ਜਾਣਕਾਰੀ ਅੱਪਡੇਟ ਕਰੋ।</translation>
     </message>
     <message id="settings-accounts-netvfs-la-attention_identity_changed">
-        <source>The server key or certificate has changed. Backup is paused until you accept it.</source>
-        <translation>ਸਰਵਰ ਦੀ ਕੁੰਜੀ ਜਾਂ ਸਰਟੀਫਿਕੇਟ ਬਦਲ ਗਿਆ ਹੈ। ਜਦੋਂ ਤੱਕ ਤੁਸੀਂ ਇਸਨੂੰ ਸਵੀਕਾਰ ਨਹੀਂ ਕਰਦੇ, ਬੈਕਅੱਪ ਰੁਕਿਆ ਰਹੇਗਾ।</translation>
+        <source>The server key or certificate has changed. Check it to use this account again.</source>
+        <translation>ਸਰਵਰ ਦੀ ਕੁੰਜੀ ਜਾਂ ਸਰਟੀਫਿਕੇਟ ਬਦਲ ਗਿਆ ਹੈ। ਇਸ ਅਕਾਊਂਟ ਨੂੰ ਦੁਬਾਰਾ ਵਰਤਣ ਲਈ ਇਸਦੀ ਜਾਂਚ ਕਰੋ।</translation>
     </message>
     <message id="settings-accounts-netvfs-la-attention_credentials_missing">
-        <source>Sign-in credentials are missing. Sign in again to continue backing up.</source>
-        <translation>ਲਾਗਇਨ ਜਾਣਕਾਰੀ ਮੌਜੂਦ ਨਹੀਂ ਹੈ। ਬੈਕਅੱਪ ਜਾਰੀ ਰੱਖਣ ਲਈ ਦੁਬਾਰਾ ਸਾਈਨ-ਇਨ ਕਰੋ।</translation>
+        <source>Sign-in credentials are missing. Sign in again to use this account.</source>
+        <translation>ਲਾਗਇਨ ਜਾਣਕਾਰੀ ਮੌਜੂਦ ਨਹੀਂ ਹੈ। ਇਸ ਅਕਾਊਂਟ ਨੂੰ ਵਰਤਣ ਲਈ ਦੁਬਾਰਾ ਸਾਈਨ-ਇਨ ਕਰੋ।</translation>
     </message>
     <message id="settings-accounts-netvfs-la-certificate_hint">
         <source>To see the fingerprint, run this on the server certificate: %1</source>
@@ -794,6 +794,42 @@
     <message id="settings-accounts-netvfs-no-access_request_body">
         <source>Tap to choose what it can access</source>
         <translation>ਇਸਨੂੰ ਕਿਸ ਚੀਜ਼ ਤੱਕ ਪਹੁੰਚ ਦੇਣੀ ਹੈ, ਇਹ ਚੁਣਨ ਲਈ ਟੈਪ ਕਰੋ</translation>
+    </message>
+    <message id="settings-accounts-netvfs-la-error_key_public">
+        <source>This is a public key. Choose the private key file.</source>
+        <translation>ਇਹ ਪਬਲਿਕ ਕੀ ਹੈ। ਨਿੱਜੀ ਕੁੰਜੀ ਦੀ ਫਾਈਲ ਚੁਣੋ।</translation>
+    </message>
+    <message id="settings-accounts-netvfs-la-error_key_putty">
+        <source>PuTTY keys are not supported. Export the key in OpenSSH format.</source>
+        <translation>PuTTY ਕੁੰਜੀਆਂ ਸਪੋਰਟ ਨਹੀਂ ਕੀਤੀਆਂ ਜਾਂਦੀਆਂ। ਕੁੰਜੀ ਨੂੰ OpenSSH ਫਾਰਮੈਟ ਵਿੱਚ ਐਕਸਪੋਰਟ ਕਰੋ।</translation>
+    </message>
+    <message id="settings-accounts-netvfs-la-error_install_not_accepted">
+        <source>The key was saved, but the server does not accept it. Check the SSH settings on the server.</source>
+        <translation>ਕੁੰਜੀ ਸੇਵ ਹੋ ਗਈ, ਪਰ ਸਰਵਰ ਇਸਨੂੰ ਸਵੀਕਾਰ ਨਹੀਂ ਕਰਦਾ। ਸਰਵਰ ਤੇ SSH ਸੈਟਿੰਗਾਂ ਜਾਂਚੋ।</translation>
+    </message>
+    <message id="settings-accounts-netvfs-la-error_install_save">
+        <source>Could not save the key on the server. Add it there yourself.</source>
+        <translation>ਕੁੰਜੀ ਸਰਵਰ ਤੇ ਸੇਵ ਨਹੀਂ ਹੋ ਸਕੀ। ਇਸਨੂੰ ਉੱਥੇ ਆਪ ਜੋੜੋ।</translation>
+    </message>
+    <message id="settings-accounts-netvfs-la-error_share_not_found">
+        <source>Share not found</source>
+        <translation>ਸਾਂਝਾ ਫੋਲਡਰ ਨਹੀਂ ਮਿਲਿਆ</translation>
+    </message>
+    <message id="settings-accounts-netvfs-la-error_share_permission">
+        <source>No permission to access the share</source>
+        <translation>ਸਾਂਝੇ ਫੋਲਡਰ ਨੂੰ ਐਕਸੈਸ ਕਰਨ ਲਈ ਮਨਜ਼ੂਰੀ ਨਹੀਂ ਹੈ</translation>
+    </message>
+    <message id="settings-accounts-netvfs-la-error_webdav_path">
+        <source>WebDAV folder not found. Check the WebDAV path.</source>
+        <translation>WebDAV ਫੋਲਡਰ ਨਹੀਂ ਮਿਲਿਆ। WebDAV ਮਾਰਗ ਦੀ ਜਾਂਚ ਕਰੋ।</translation>
+    </message>
+    <message id="settings-accounts-netvfs-la-error_sftp_disabled">
+        <source>SFTP is not enabled on the server</source>
+        <translation>ਸਰਵਰ &apos;ਤੇ SFTP ਸਮਰੱਥ ਨਹੀਂ ਹੈ</translation>
+    </message>
+    <message id="settings-accounts-netvfs-la-host_port">
+        <source>Enter the port under Advanced</source>
+        <translation>ਪੋਰਟ ਉੱਨਤ ਹੇਠ ਦਰਜ ਕਰੋ</translation>
     </message>
 </context>
 </TS>

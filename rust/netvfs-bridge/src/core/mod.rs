@@ -10,17 +10,18 @@ pub mod nearby;
 pub mod own;
 mod quiet;
 pub mod quota;
+pub mod relist;
 pub mod states;
 
 use crate::access::{After, Own};
 use crate::accounts::helper::HelperDirectory;
 use crate::accounts::watch::AccountChanges;
-use crate::accounts::{AccountDirectory, AccountLocation, Attention, FilesAccess};
+use crate::accounts::{AccountDirectory, AccountLocation, Attention, FilesAccess, Listing};
 use crate::config::{ConsumerInfo, Env};
 use crate::consent::{Consent, ConsentStore, ConsentWatcher, Grant, Level};
 use crate::drives::DriveSource;
 use crate::drives::udisks::UDisks;
-use crate::ffi::{Conn, Ffi};
+use crate::ffi::{Conn, Ffi, FoundServer};
 use crate::handoff::{self, Handoff, HandoffCall, Launcher, SessionBusLauncher};
 use crate::jobs::JobOutcome;
 use crate::locations::book::LocationBook;
@@ -38,16 +39,18 @@ use crate::prompt::{ConsentPrompt, NotificationPrompt, PromptEvent};
 use crate::server::{self, Call, ListenAddress, Listener, OutSignal, Outbox, Reply, ReplyTo, SessionId};
 use crate::status::Status;
 use drives::DriveCall;
-use nearby::{FfiNearby, Nearby, NearbySource};
+use nearby::{AccountServer, FfiNearby, Nearby, NearbySource};
 use netvfs_bridge_proto::limits::POOL_PER_HOST;
-use netvfs_bridge_proto::{ErrorName, Lane, WireNearby};
+use netvfs_bridge_proto::{ErrorName, Lane};
 use own::OwnItems;
 use quota::Quota;
+use relist::Relist;
 use states::{StateReport, States};
 use std::cell::Cell;
 use std::collections::{BTreeMap, HashMap};
 use std::fmt;
 use std::future::Future;
+use std::net::IpAddr;
 use std::path::PathBuf;
 use std::pin::Pin;
 use std::process::ExitCode;
@@ -99,7 +102,7 @@ pub type LocalFuture<'a, T> = Pin<Box<dyn Future<Output = T> + 'a>>;
 /// [`AccountDirectory`] as a trait object.
 pub trait Directory {
     /// [`AccountDirectory::list`].
-    fn list(&self) -> LocalFuture<'_, Vec<AccountLocation>>;
+    fn list(&self) -> LocalFuture<'_, Option<Listing>>;
     /// [`AccountDirectory::files`].
     fn files(&self, id: i32) -> LocalFuture<'_, Result<FilesAccess, Status>>;
     /// [`AccountDirectory::set_attention`].
@@ -107,7 +110,7 @@ pub trait Directory {
 }
 
 impl<A: AccountDirectory> Directory for A {
-    fn list(&self) -> LocalFuture<'_, Vec<AccountLocation>> {
+    fn list(&self) -> LocalFuture<'_, Option<Listing>> {
         Box::pin(AccountDirectory::list(self))
     }
 
@@ -276,8 +279,9 @@ pub(crate) enum Event {
     Own { effect: Effect, error: Option<ErrorName> },
     Prompt(PromptEvent),
     AccountsChanged,
-    AccountsListed { generation: u64, accounts: Vec<AccountLocation> },
-    Nearby(Vec<WireNearby>),
+    AccountsListed { generation: u64, listing: Option<Listing> },
+    Nearby(Vec<FoundServer>),
+    HostResolved { host: String, addresses: Vec<IpAddr> },
     ConnectionStates,
     ConnectionIdle,
     DrivesChanged,
@@ -315,7 +319,7 @@ impl CoreLink {
 
     /// The discovery's current list of nearby servers.
     #[must_use = "false: the core has stopped"]
-    pub fn nearby(&self, services: Vec<WireNearby>) -> bool {
+    pub fn nearby(&self, services: Vec<FoundServer>) -> bool {
         self.send(Event::Nearby(services))
     }
 
@@ -440,7 +444,9 @@ pub(crate) struct Core {
     prompt: Box<dyn ConsentPrompt>,
     accounts: Rc<dyn Directory>,
     accounts_generation: u64,
+    relist: Relist,
     all_accounts: Vec<AccountLocation>,
+    accounts_off: Option<Vec<i32>>,
     own: OwnItems,
     drives: Rc<dyn DriveSource>,
     network: Rc<dyn NetworkSource>,
@@ -496,8 +502,10 @@ pub(crate) async fn run(config: Config, deps: Deps) -> ExitCode {
     let services = (deps.services)(CoreLink(tx.clone())).await;
     let consent_watched = watch_consent_file(&config, &tx);
     let mut core = Core::new(config, deps.ffi, tx, services, consent_watched);
-    let accounts = core.accounts.list().await;
-    core.set_accounts(&accounts);
+    match core.accounts.list().await {
+        Some(listing) => core.set_accounts(listing),
+        None => core.relist.failed(Instant::now()),
+    }
     core.run(&mut rx).await;
     accepting.abort();
     core.prompt.close().await;
@@ -563,7 +571,9 @@ impl Core {
             prompt: services.prompt,
             accounts: services.accounts,
             accounts_generation: 0,
+            relist: Relist::default(),
             all_accounts: Vec::new(),
+            accounts_off: None,
             own: OwnItems::load(&config.added_file, own::now_ms()),
             drives: services.drives,
             network: services.network,
@@ -592,7 +602,7 @@ impl Core {
             self.update_quiet();
             self.update_maintenance();
             let (idle, nearby, states) = (self.idle_deadline, self.nearby.due(), self.states.due());
-            let maintenance = self.maintenance_deadline;
+            let (maintenance, relist) = (self.maintenance_deadline, self.relist.due());
             let flow = tokio::select! {
                 event = rx.recv() => match event {
                     Some(event) => self.handle(event),
@@ -602,6 +612,11 @@ impl Core {
                 () = sleep_until(maintenance) => {
                     self.maintenance_deadline = None;
                     self.book.maintain(Instant::now().into_std(), self.config.connection_idle);
+                    Flow::Continue
+                }
+                () = sleep_until(relist) => {
+                    self.relist.begun();
+                    self.list_accounts();
                     Flow::Continue
                 }
                 () = sleep_until(nearby) => {
@@ -635,16 +650,18 @@ impl Core {
             Event::Own { effect, error } => self.on_own(&effect, error),
             Event::Prompt(event) => self.on_prompt(event),
             Event::AccountsChanged => self.refresh_accounts(),
-            Event::AccountsListed { generation, accounts } => {
+            Event::AccountsListed { generation, listing } => {
                 if generation == self.accounts_generation {
-                    self.set_accounts(&accounts);
-                    if self.consent.is_decided() {
-                        self.locations_changed();
-                    }
-                    self.update_prompt();
+                    self.on_accounts_listed(listing);
                 }
             }
-            Event::Nearby(services) => self.nearby.changed(services, Instant::now()),
+            Event::Nearby(services) => {
+                self.nearby.changed(services, Instant::now());
+                self.resolve_accounts();
+            }
+            Event::HostResolved { host, addresses } => {
+                self.nearby.host_resolved(&host, addresses, Instant::now());
+            }
             Event::ConnectionStates => self.states.changed(Instant::now()),
             Event::ConnectionIdle => self.book.retry_waiting(),
             Event::DrivesChanged => self.broadcast(&OutSignal::DrivesChanged),
@@ -886,16 +903,34 @@ impl Core {
 
     fn refresh_accounts(&mut self) {
         self.accounts_generation = self.accounts_generation.wrapping_add(1);
+        self.relist = Relist::default();
+        self.list_accounts();
+    }
+
+    fn list_accounts(&self) {
         let generation = self.accounts_generation;
         let (accounts, tx) = (Rc::clone(&self.accounts), self.tx.clone());
         tokio::task::spawn_local(async move {
-            let accounts = accounts.list().await;
-            drop(tx.send(Event::AccountsListed { generation, accounts }));
+            let listing = accounts.list().await;
+            drop(tx.send(Event::AccountsListed { generation, listing }));
         });
     }
 
-    fn set_accounts(&mut self, accounts: &[AccountLocation]) {
-        accounts.clone_into(&mut self.all_accounts);
+    fn on_accounts_listed(&mut self, listing: Option<Listing>) {
+        let Some(listing) = listing else {
+            self.relist.failed(Instant::now());
+            return;
+        };
+        self.set_accounts(listing);
+        if self.consent.is_decided() {
+            self.locations_changed();
+        }
+        self.update_prompt();
+    }
+
+    fn set_accounts(&mut self, listing: Listing) {
+        self.all_accounts = listing.accounts;
+        self.accounts_off = Some(listing.off);
         self.apply_access();
     }
 
@@ -919,6 +954,8 @@ impl Core {
         self.book.set_accounts(specs);
         let states = self.connection_states();
         self.states.announced(states);
+        self.nearby.accounts_changed(Instant::now());
+        self.resolve_accounts();
     }
 
     fn pending(&self) -> bool {
@@ -942,6 +979,10 @@ impl Core {
         self.all_accounts
             .iter()
             .any(|a| account_location_id(a.account_id) == loc && self.level(a.account_id).is_none())
+            || self
+                .accounts_off
+                .as_ref()
+                .is_none_or(|off| off.iter().any(|id| account_location_id(*id) == loc))
     }
 
     fn on_own(&mut self, effect: &Effect, error: Option<ErrorName>) {
@@ -1033,8 +1074,19 @@ impl Core {
         Some((op, cancel))
     }
 
+    fn resolve_accounts(&mut self) {
+        for host in self.nearby.hosts_to_resolve(&account_servers(&self.book)) {
+            let tx = self.tx.clone();
+            tokio::task::spawn_local(async move {
+                let found = tokio::net::lookup_host((host.as_str(), 0)).await;
+                let addresses = found.map(|all| all.map(|a| a.ip()).collect()).unwrap_or_default();
+                drop(tx.send(Event::HostResolved { host, addresses }));
+            });
+        }
+    }
+
     fn report_nearby(&mut self) {
-        let (to, services) = self.nearby.report();
+        let (to, services) = self.nearby.report(&account_servers(&self.book));
         if !self.consent.is_decided() {
             return;
         }
@@ -1044,6 +1096,10 @@ impl Core {
             }
         }
     }
+}
+
+fn account_servers(book: &LocationBook<Connector>) -> Vec<AccountServer<'_>> {
+    book.visible().map(|s| AccountServer { provider: &s.provider, host: &s.params.host }).collect()
 }
 
 fn account_spec(a: &AccountLocation) -> LocationSpec {

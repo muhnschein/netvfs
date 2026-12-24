@@ -9,7 +9,7 @@
   {
     "name": "XH-2 listed folder type trusted (symlink not verified with lstat)",
     "file": "src/core/ops.cpp",
-    "search": "!r.ok() || real.type != EntryType::Directory) {",
+    "search": "!r.ok() || (real.type != EntryType::Directory && !mayBeFolderOrLink(entry, real))) {",
     "replace": "!r.ok()) {",
     "test": "timeout 120 build/tests/unit/ops/tst_ops"
   },
@@ -149,15 +149,15 @@
   {
     "name": "XH-5 root folder created non-exclusively under NoReplace",
     "file": "src/core/ops.cpp",
-    "search": "destination->makeDir(destinationPath, options.mode == RenameMode::NoReplace);",
-    "replace": "destination->makeDir(destinationPath, false);",
+    "search": "copyFolder(sourcePath, destinationPath, options.mode == RenameMode::NoReplace, mode)",
+    "replace": "copyFolder(sourcePath, destinationPath, false, mode)",
     "test": "timeout 120 build/tests/unit/ops/tst_ops"
   },
   {
     "name": "XH-5 links to folders copied as files",
     "file": "src/core/ops.cpp",
-    "search": "resolved.type != EntryType::File)",
-    "replace": "resolved.type == EntryType::Unknown)",
+    "search": "current.type != EntryType::File)",
+    "replace": "current.type == EntryType::Unknown)",
     "test": "timeout 120 build/tests/unit/ops/tst_ops"
   },
   {
@@ -254,8 +254,8 @@
   {
     "name": "links that do not lead to a file not counted as skipped",
     "file": "src/core/ops.cpp",
-    "search": "resolved.type != EntryType::File) {\n            ++m_skipped;",
-    "replace": "resolved.type != EntryType::File) {",
+    "search": "current.type != EntryType::File) {\n            ++m_skipped;",
+    "replace": "current.type != EntryType::File) {",
     "test": "timeout 120 build/tests/unit/ops/tst_ops"
   },
   {
@@ -275,8 +275,8 @@
   {
     "name": "skipped count wins over a failed copy",
     "file": "src/core/ops.cpp",
-    "search": "    if (!visitor.result().ok())\n        return visitor.result();\n    if (r.ok() && visitor.skipped() > 0)",
-    "replace": "    if (visitor.skipped() > 0)\n        return skippedResult(visitor.skipped());\n    if (!visitor.result().ok())",
+    "search": "    if (!visitor.result().ok())\n        return visitor.result();\n    if (r.ok() && visitor.failed() > 0)",
+    "replace": "    if (visitor.skipped() > 0)\n        return skippedResult(visitor.skipped());\n    if (!visitor.result().ok())\n        return visitor.result();\n    if (r.ok() && visitor.failed() > 0)",
     "test": "timeout 120 build/tests/unit/ops/tst_ops"
   },
   {
@@ -317,8 +317,8 @@
   {
     "name": "#330 destination below the source not seen as inside it",
     "file": "src/core/ops.cpp",
-    "search": "    const QString prefix = folder.endsWith(QLatin1Char('/')) ? folder : folder + QLatin1Char('/');\n    return path.startsWith(prefix);\n}\n\nResult copyTree(",
-    "replace": "    const QString prefix = folder.endsWith(QLatin1Char('/')) ? folder : folder + QLatin1Char('/');\n    return path == prefix;\n}\n\nResult copyTree(",
+    "search": "    return path.startsWith(prefix);\n}\n\nResult failedResult(",
+    "replace": "    return path == prefix;\n}\n\nResult failedResult(",
     "test": "build/tests/unit/cli/tst_cli"
   },
   {
@@ -348,5 +348,145 @@
     "search": "    std::reverse(frame->remaining.begin(), frame->remaining.end());\n",
     "replace": "",
     "test": "build/tests/unit/ops/tst_ops"
+  },
+  {
+    "name": "cp -r stops at the first entry that fails",
+    "file": "src/core/ops.cpp",
+    "search": "        if (!m_options.entryFailed)\n            return false;",
+    "replace": "        if (true)\n            return false;",
+    "test": "build/tests/unit/ops/tst_ops"
+  },
+  {
+    "name": "cp -r goes on after a lost connection",
+    "file": "src/core/ops.cpp",
+    "search": "        if (endsTheCopy(result))\n            return false;\n",
+    "replace": "",
+    "test": "build/tests/unit/ops/tst_ops"
+  },
+  {
+    "name": "a lost connection counts as a link that leads nowhere",
+    "file": "src/core/ops.cpp",
+    "search": "(!link || endsTheCopy(looked))",
+    "replace": "!link",
+    "test": "build/tests/unit/ops/tst_ops"
+  },
+  {
+    "name": "a folder below which nothing can be made is entered",
+    "file": "src/core/ops.cpp",
+    "search": "        *descend = false;\n        if (!passOver",
+    "replace": "        if (!passOver",
+    "test": "build/tests/unit/ops/tst_ops"
+  },
+  {
+    "name": "a copied file keeps the size of the listing",
+    "file": "src/core/ops.cpp",
+    "search": "        return copyOne(path, target, current);",
+    "replace": "        current.size = 3;\n        return copyOne(path, target, current);",
+    "test": "build/tests/unit/ops/tst_ops"
+  },
+  {
+    "name": "a private folder is copied open",
+    "file": "src/core/ops.cpp",
+    "search": "        *restricted = restrictFolder(backend, path, mode);",
+    "replace": "        Q_UNUSED(mode)",
+    "test": "build/tests/unit/ops/tst_ops"
+  },
+  {
+    "name": "a folder left more open is not reported",
+    "file": "src/core/ops.cpp",
+    "search": "        if (!made.ok() || restricted.ok())",
+    "replace": "        if (true)",
+    "test": "build/tests/unit/ops/tst_ops"
+  },
+  {
+    "name": "a folder whose permissions cannot be read is not reported",
+    "file": "src/core/ops.cpp",
+    "search": "!r.ok() || made.mode < 0)\n        return r;",
+    "replace": "!r.ok() || made.mode < 0)\n        return Result::success();",
+    "test": "build/tests/unit/ops/tst_ops"
+  },
+  {
+    "name": "a folder left more open is skipped",
+    "file": "src/core/ops.cpp",
+    "search": "        return passOver(path, open) ? made : open;",
+    "replace": "        return open;",
+    "test": "build/tests/unit/ops/tst_ops"
+  },
+  {
+    "name": "a lost connection only leaves a folder more open",
+    "file": "src/core/ops.cpp",
+    "search": "        if (endsTheCopy(restricted))\n            return restricted;\n",
+    "replace": "",
+    "test": "build/tests/unit/ops/tst_ops"
+  },
+  {
+    "name": "a folder left more open is copied on without a way to say so",
+    "file": "src/core/ops.cpp",
+    "search": "        return passOver(path, open) ? made : open;",
+    "replace": "        passOver(path, open);\n        return made;",
+    "test": "build/tests/unit/ops/tst_ops"
+  },
+  {
+    "name": "a copied folder gets the source's mode past the umask",
+    "file": "src/core/ops.cpp",
+    "search": "changes.mode = made.mode & (mode | OwnerBits | ~PermissionBits);",
+    "replace": "changes.mode = mode;",
+    "test": "build/tests/unit/ops/tst_ops"
+  },
+  {
+    "name": "modes are copied unasked",
+    "file": "src/core/ops.cpp",
+    "search": "return options.preserveMode && source->",
+    "replace": "return source->",
+    "test": "build/tests/unit/ops/tst_ops"
+  },
+  {
+    "name": "the target is not looked at first",
+    "file": "src/core/transfer.cpp",
+    "search": "    if (policy.checkTarget) {",
+    "replace": "    if (false) {",
+    "test": "build/tests/unit/ops/tst_ops"
+  },
+  {
+    "name": "a replaced file loses its mode to the umask",
+    "file": "src/core/transfer.cpp",
+    "search": "            keepMode(backend, part, entry, keptMode);",
+    "replace": "            Q_UNUSED(keepMode)",
+    "test": "build/tests/unit/ops/tst_ops"
+  },
+  {
+    "name": "a failed look at the target is ignored",
+    "file": "src/core/transfer.cpp",
+    "search": "    if (!r.ok())\n        return r;\n    if (existing.isDir())",
+    "replace": "    if (!r.ok())\n        return Result::success();\n    if (existing.isDir())",
+    "test": "build/tests/unit/ops/tst_ops"
+  },
+  {
+    "name": "folder that may be a link beside its folder keeps the tree from being deleted",
+    "file": "src/core/ops.cpp",
+    "search": "(real.type != EntryType::Directory && !mayBeFolderOrLink(entry, real))",
+    "replace": "real.type != EntryType::Directory",
+    "test": "build/tests/unit/ops/tst_ops removeTreeOfFoldersThatMayBeLinksToEachOther"
+  },
+  {
+    "name": "folder that turned out to be a link is walked into",
+    "file": "src/core/ops.cpp",
+    "search": "        && real.flags.testFlag(EntryFlag::TargetUnknown);",
+    "replace": "        && real.type == EntryType::Symlink;",
+    "test": "build/tests/unit/ops/tst_ops removeTreeStopsAtAFolderThatTurnsOutToBeALink"
+  },
+  {
+    "name": "folder that may be a link is walked for deletion",
+    "file": "src/core/ops.cpp",
+    "search": "if (linkUnsettled(real)) {",
+    "replace": "if (false) {",
+    "test": "build/tests/unit/ops/tst_ops removeTreeKeepsOutOfAFolderThatMayBeALink"
+  },
+  {
+    "name": "folder that may be a link is emptied when it is the one to delete",
+    "file": "src/core/ops.cpp",
+    "search": "if (linkUnsettled(entry))",
+    "replace": "if (false)",
+    "test": "build/tests/unit/ops/tst_ops removeTreeKeepsOutOfAFolderThatMayBeALink"
   }
 ]

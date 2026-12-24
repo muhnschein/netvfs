@@ -18,6 +18,7 @@ use netvfs_bridge::consent::{Choice, Consent, Level, NewAccounts};
 const FULL: Choice = Choice::Allow(Level::Full);
 use netvfs_bridge::core::MAINTENANCE_INTERVAL;
 use netvfs_bridge::core::nearby::{self, NearbySource as _};
+use netvfs_bridge::ffi::FoundServer;
 use netvfs_bridge::handoff::HandoffArg;
 use netvfs_bridge::server::ListenAddress;
 use netvfs_bridge::testing::{
@@ -35,6 +36,7 @@ use netvfs_bridge_proto::{
 };
 use std::fs::{File, OpenOptions};
 use std::io::{Read as _, Seek as _, SeekFrom, Write as _};
+use std::net::Ipv4Addr;
 use std::os::fd::AsFd as _;
 use std::process::ExitCode;
 use std::rc::Rc;
@@ -46,6 +48,23 @@ const TESTS: &[(&str, Test)] = &[
     ("consent_unknown_then_decided", consent_unknown_then_decided),
     ("nothing_allowed", nothing_allowed),
     ("new_account_asks_again", new_account_asks_again),
+    (
+        "an_account_switched_off_is_denied_and_a_deleted_one_is_gone",
+        an_account_switched_off_is_denied_and_a_deleted_one_is_gone,
+    ),
+    ("a_failed_account_listing_keeps_the_last_accounts", a_failed_account_listing_keeps_the_last_accounts),
+    (
+        "no_account_is_called_gone_before_the_first_listing",
+        no_account_is_called_gone_before_the_first_listing,
+    ),
+    (
+        "an_account_switched_off_is_cut_off_although_the_first_listing_fails",
+        an_account_switched_off_is_cut_off_although_the_first_listing_fails,
+    ),
+    (
+        "a_listing_that_keeps_failing_does_not_keep_the_bridge_running",
+        a_listing_that_keeps_failing_does_not_keep_the_bridge_running,
+    ),
     ("revocation_mid_job", revocation_mid_job),
     ("narrowing_closes_widening_keeps", narrowing_closes_widening_keeps),
     ("read_level", read_level),
@@ -94,6 +113,7 @@ const TESTS: &[(&str, Test)] = &[
     ("account_keyboard_interactive_is_not_relayed", account_keyboard_interactive_is_not_relayed),
     ("peer_check_refuses", peer_check_refuses),
     ("discovery", discovery),
+    ("a_nearby_server_of_an_account_is_left_out", a_nearby_server_of_an_account_is_left_out),
     ("handoff", handoff),
     ("storage_settings", storage_settings),
     ("drives", drives),
@@ -200,8 +220,10 @@ fn consent_unknown_then_decided(h: &Harness) {
         assert_eq!(error_name(&stat), name(ErrorName::PermissionDenied));
         assert_eq!(error_name(&c.proxy().discover(true).await), name(ErrorName::PermissionDenied));
         c.proxy().hello("t").await.unwrap();
+        c.proxy().hello("t").await.unwrap();
+        assert_eq!(f.prompt.state().shown, 1, "an app start leaves the open request alone");
         c.proxy().request_consent().await.unwrap();
-        assert_eq!(f.prompt.state().shown, 1);
+        assert_eq!(f.prompt.state().shown, 2);
         assert_eq!(f.launcher.calls(), []);
         f.tap_prompt();
         assert!(wait_for(WAIT, || !f.launcher.calls().is_empty()).await);
@@ -211,7 +233,7 @@ fn consent_unknown_then_decided(h: &Harness) {
             ("showPage", &[HandoffArg::Str("system/access".to_owned())][..])
         );
         c.proxy().request_consent().await.unwrap();
-        assert_eq!(f.prompt.state().shown, 2, "asked again until decided");
+        assert_eq!(f.prompt.state().shown, 3, "asked again until decided");
         f.set_consent(&choices(NewAccounts::Ask, &[(1, Choice::Allow(Level::ReadAdd))]));
         let changed = wait_signal(&mut signals, WAIT, |s| matches!(s, Signal::ConsentChanged(_))).await;
         assert!(matches!(changed, Some(Signal::ConsentChanged(ref v)) if v == "decided"), "{changed:?}");
@@ -220,7 +242,7 @@ fn consent_unknown_then_decided(h: &Harness) {
         assert_eq!(f.prompt.state().withdrawn, 1);
         assert!(!f.prompt.state().visible);
         c.proxy().request_consent().await.unwrap();
-        assert_eq!(f.prompt.state().shown, 2, "nothing waits for the user");
+        assert_eq!(f.prompt.state().shown, 3, "nothing waits for the user");
     });
 }
 
@@ -267,6 +289,102 @@ fn new_account_asks_again(h: &Harness) {
         assert!(wait_for(WAIT, || !f.prompt.state().visible).await);
     });
 }
+
+fn an_account_switched_off_is_denied_and_a_deleted_one_is_gone(h: &Harness) {
+    let f = Fixture::new(h, Consent::all(FULL));
+    block_on(async {
+        let c = f.hello_client().await;
+        let mut signals = c.signals();
+        {
+            let mut state = f.accounts.state();
+            state.accounts.clear();
+            state.off = vec![1];
+        }
+        f.accounts_changed();
+        assert!(wait_signal(&mut signals, WAIT, |s| matches!(s, Signal::LocationsChanged)).await.is_some());
+        assert!(c.proxy().list_locations().await.unwrap().is_empty());
+        let off = c.proxy().stat(ACCOUNT_LOC, b"/", true, "").await;
+        assert_eq!(refusal(off), (name(ErrorName::PermissionDenied), "denied".to_owned()));
+        {
+            let mut state = f.accounts.state();
+            state.off.clear();
+            state.accounts.push(FakeAccounts::fake_account(2));
+        }
+        f.accounts_changed();
+        assert!(wait_signal(&mut signals, WAIT, |s| matches!(s, Signal::LocationsChanged)).await.is_some());
+        assert_eq!(error_name(&c.proxy().stat(ACCOUNT_LOC, b"/", true, "").await), name(ErrorName::NotFound));
+    });
+}
+
+fn a_failed_account_listing_keeps_the_last_accounts(h: &Harness) {
+    let f = Fixture::new(h, Consent::all(FULL));
+    block_on(async {
+        let c = f.hello_client().await;
+        let mut signals = c.signals();
+        f.accounts.state().list_fails = true;
+        f.accounts_changed();
+        assert!(wait_for(WAIT, || f.accounts.state().failed_lists >= 1).await);
+        assert!(c.proxy().stat(ACCOUNT_LOC, b"/", true, "").await.is_ok());
+        assert_eq!(c.proxy().list_locations().await.unwrap().len(), 1);
+        {
+            let mut state = f.accounts.state();
+            state.accounts = vec![FakeAccounts::fake_account(2)];
+            state.list_fails = false;
+        }
+        f.accounts_changed();
+        assert!(wait_signal(&mut signals, WAIT, |s| matches!(s, Signal::LocationsChanged)).await.is_some());
+        assert_eq!(error_name(&c.proxy().stat(ACCOUNT_LOC, b"/", true, "").await), name(ErrorName::NotFound));
+    });
+}
+
+fn no_account_is_called_gone_before_the_first_listing(h: &Harness) {
+    let f = Fixture::start(h, Setup { hold_start: true, ..Setup::default() });
+    f.accounts.state().list_fails = true;
+    f.release_start();
+    block_on(async {
+        let c = f.hello_client().await;
+        let unknown = c.proxy().stat(ACCOUNT_LOC, b"/", true, "").await;
+        assert_eq!(refusal(unknown), (name(ErrorName::PermissionDenied), "denied".to_owned()));
+        assert!(f.accounts.state().failed_lists >= 1);
+        let mut signals = c.signals();
+        f.accounts.state().list_fails = false;
+        assert!(wait_signal(&mut signals, WAIT, is_locations_changed).await.is_some());
+        assert!(c.proxy().stat(ACCOUNT_LOC, b"/", true, "").await.is_ok());
+    });
+}
+
+fn an_account_switched_off_is_cut_off_although_the_first_listing_fails(h: &Harness) {
+    let f = Fixture::new(h, Consent::all(FULL));
+    block_on(async {
+        let c = f.hello_client().await;
+        c.proxy().stat(ACCOUNT_LOC, b"/", true, "").await.unwrap();
+        assert_eq!(h.fake.live_backends(), 1);
+        {
+            let mut state = f.accounts.state();
+            state.accounts.clear();
+            state.off = vec![1];
+            state.list_fails = true;
+        }
+        f.accounts_changed();
+        assert!(wait_for(WAIT, || f.accounts.state().failed_lists >= 1).await);
+        f.accounts.state().list_fails = false;
+        assert!(wait_for(WAIT, || h.fake.live_backends() == 0).await);
+        let off = c.proxy().stat(ACCOUNT_LOC, b"/", true, "").await;
+        assert_eq!(refusal(off), (name(ErrorName::PermissionDenied), "denied".to_owned()));
+    });
+}
+
+fn a_listing_that_keeps_failing_does_not_keep_the_bridge_running(h: &Harness) {
+    let setup = Setup { hold_start: true, idle_exit: Duration::from_millis(300), ..Setup::default() };
+    let mut f = Fixture::start(h, setup);
+    f.accounts.state().list_fails = true;
+    f.release_start();
+    block_on(async {
+        assert_eq!(f.wait_exit(WAIT).await, Some(ExitCode::SUCCESS));
+        assert!(f.accounts.state().failed_lists >= 1);
+    });
+}
+
 async fn slow_download(f: &Fixture, c: &Connection) -> (u32, std::io::PipeReader) {
     f.harness.fake.add_file(b"/big", &vec![b'x'; 4 << 20]);
     f.harness.fake.set_chunk_delay_ms(50);
@@ -1147,6 +1265,11 @@ fn upload_and_download_regular(h: &Harness) {
         assert_eq!(error, "", "{message}");
         assert_eq!(count(&extra, "bytes"), 5);
         assert_eq!(std::fs::read(&target).unwrap(), b"...defgh");
+        let unwritable = OpenOptions::new().write(true).open("/proc/self/mem").unwrap();
+        let fd = Fd::from(unwritable.as_fd());
+        let job = c.proxy().download(ACCOUNT_LOC, b"/down.bin", fd, &no_opts()).await.unwrap();
+        let (error, message, _) = finished(&mut signals, job).await;
+        assert_eq!((error.as_str(), message.as_str()), ("Internal", "Cannot write the local file"));
         let wr = OpenOptions::new().write(true).open(&target).unwrap();
         let job = c.proxy().download(ACCOUNT_LOC, b"/none", Fd::from(wr.as_fd()), &no_opts()).await.unwrap();
         assert_eq!(finished(&mut signals, job).await.0, "NotFound");
@@ -1507,7 +1630,7 @@ fn discovery(h: &Harness) {
             host: "nas.local".to_owned(),
             port: 445,
         };
-        assert!(f.link().nearby(vec![server.clone()]));
+        assert!(f.link().nearby(vec![FoundServer { server: server.clone(), addresses: vec![] }]));
         let found = wait_signal(&mut signals, WAIT, |s| matches!(s, Signal::NearbyChanged(_))).await;
         assert!(matches!(found, Some(Signal::NearbyChanged(ref l)) if *l == [server.clone()]), "{found:?}");
         let other = f.hello_client().await;
@@ -1528,6 +1651,42 @@ fn discovery(h: &Harness) {
         let stopped = f.probe().wait_until(WAIT, |n| !n.discovering).await.unwrap();
         assert!(!stopped.discovering);
         assert_eq!(f.nearby.calls(), [true, false, true, false]);
+    });
+}
+
+fn a_nearby_server_of_an_account_is_left_out(h: &Harness) {
+    let f = Fixture::new(h, choices(NewAccounts::Set(FULL), &[(2, Choice::Deny)]));
+    let server = |name: &str, host: &str| netvfs_bridge_proto::WireNearby {
+        name: name.to_owned(),
+        provider: "fake".to_owned(),
+        host: host.to_owned(),
+        port: 1,
+    };
+    let (nas, other) = (server("nas", "fake.example"), server("other", "other.local"));
+    let found = vec![
+        FoundServer { server: nas.clone(), addresses: vec![Ipv4Addr::LOCALHOST.into()] },
+        FoundServer { server: other.clone(), addresses: vec![] },
+    ];
+    let account = |id: i32, host: &str| {
+        let mut account = FakeAccounts::fake_account(id);
+        host.clone_into(&mut account.params.host);
+        account
+    };
+    f.accounts.state().accounts.push(account(2, "other.local"));
+    f.accounts_changed();
+    block_on(async {
+        let c = f.hello_client().await;
+        let mut signals = c.signals();
+        c.proxy().discover(true).await.unwrap();
+        assert!(f.link().nearby(found));
+        let lists = |wanted: Vec<netvfs_bridge_proto::WireNearby>| move |s: &Signal| matches!(s, Signal::NearbyChanged(l) if *l == wanted);
+        assert!(wait_signal(&mut signals, WAIT, lists(vec![other.clone()])).await.is_some());
+        f.accounts.state().accounts.clear();
+        f.accounts_changed();
+        assert!(wait_signal(&mut signals, WAIT, lists(vec![nas, other.clone()])).await.is_some());
+        f.accounts.state().accounts.push(account(3, "localhost"));
+        f.accounts_changed();
+        assert!(wait_signal(&mut signals, WAIT, lists(vec![other])).await.is_some());
     });
 }
 

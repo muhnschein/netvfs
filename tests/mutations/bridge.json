@@ -387,8 +387,8 @@
   {
     "name": "XB-12 a failed attempt to connect not shown",
     "file": "rust/netvfs-bridge/src/locations/worker.rs",
-    "search": "                    shared.tracker.failed(status.name);",
-    "replace": "                    let _unrecorded = status.name;",
+    "search": "                    shared.tracker.failed(status, started, Instant::now());",
+    "replace": "                    let _unrecorded = status;",
     "test": "cd rust && cargo test --locked -q -p netvfs-bridge --lib locations::worker"
   },
   {
@@ -530,5 +530,33 @@
     "search": "            Event::DrivesChanged => self.broadcast(&OutSignal::DrivesChanged),",
     "replace": "            Event::DrivesChanged => (),",
     "test": "cd rust && NETVFS_BRIDGE_FFI=$PWD/../build/lib/netvfs/libnetvfs-bridge-ffi.so NETVFS_BRIDGE_FFI_FAKE=$PWD/../build/lib/libnetvfs-bridge-ffi-fake.so NETVFS_BACKEND_PATH=$PWD/../build/lib/netvfs/test-backends cargo test --locked -q -p netvfs-bridge --features testing --test server -- drives"
+  },
+  {
+    "name": "#421 asking again shows nothing",
+    "file": "rust/netvfs-bridge/src/core/admin.rs",
+    "search": "        if self.pending() {\n            self.prompt.show(",
+    "replace": "        if self.pending() && !self.prompt.is_shown() {\n            self.prompt.show(",
+    "test": "cd rust && NETVFS_BRIDGE_FFI=$PWD/../build/lib/netvfs/libnetvfs-bridge-ffi.so NETVFS_BRIDGE_FFI_FAKE=$PWD/../build/lib/libnetvfs-bridge-ffi-fake.so NETVFS_BACKEND_PATH=$PWD/../build/lib/netvfs/test-backends cargo test --locked -q -p netvfs-bridge --features testing --test server -- consent_unknown_then_decided"
+  },
+  {
+    "name": "a failed listing after a change is not tried again",
+    "file": "rust/netvfs-bridge/src/core/mod.rs",
+    "search": "            self.relist.failed(Instant::now());\n            return;",
+    "replace": "            return;",
+    "test": "cd rust && NETVFS_BRIDGE_FFI=$PWD/../build/lib/netvfs/libnetvfs-bridge-ffi.so NETVFS_BRIDGE_FFI_FAKE=$PWD/../build/lib/libnetvfs-bridge-ffi-fake.so NETVFS_BACKEND_PATH=$PWD/../build/lib/netvfs/test-backends cargo test --locked -q -p netvfs-bridge --features testing --test server -- listing"
+  },
+  {
+    "name": "a failed first listing is not tried again",
+    "file": "rust/netvfs-bridge/src/core/mod.rs",
+    "search": "        None => core.relist.failed(Instant::now()),",
+    "replace": "        None => {}",
+    "test": "cd rust && NETVFS_BRIDGE_FFI=$PWD/../build/lib/netvfs/libnetvfs-bridge-ffi.so NETVFS_BRIDGE_FFI_FAKE=$PWD/../build/lib/libnetvfs-bridge-ffi-fake.so NETVFS_BACKEND_PATH=$PWD/../build/lib/netvfs/test-backends cargo test --locked -q -p netvfs-bridge --features testing --test server -- listing"
+  },
+  {
+    "name": "tries of a failed listing keep the bridge running",
+    "file": "rust/netvfs-bridge/src/core/mod.rs",
+    "search": "            && self.connecting == 0",
+    "replace": "            && self.connecting == 0 && self.relist.due().is_none()",
+    "test": "cd rust && NETVFS_BRIDGE_FFI=$PWD/../build/lib/netvfs/libnetvfs-bridge-ffi.so NETVFS_BRIDGE_FFI_FAKE=$PWD/../build/lib/libnetvfs-bridge-ffi-fake.so NETVFS_BACKEND_PATH=$PWD/../build/lib/netvfs/test-backends cargo test --locked -q -p netvfs-bridge --features testing --test server -- listing"
   }
 ]

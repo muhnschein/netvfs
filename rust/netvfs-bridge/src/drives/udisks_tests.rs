@@ -195,7 +195,7 @@ fn errors_of_udisks_keep_their_name_as_the_detail() {
         let cases = [
             ("org.freedesktop.UDisks2.Error.NotAuthorizedCanObtain", ErrorName::PermissionDenied),
             ("org.freedesktop.UDisks2.Error.DeviceBusy", ErrorName::Locked),
-            ("org.freedesktop.UDisks2.Error.Failed", ErrorName::Internal),
+            ("org.freedesktop.UDisks2.Error.NotSupported", ErrorName::Unsupported),
         ];
         for (name, expected) in cases {
             fake.state.borrow_mut().error = Some((name.to_owned(), "refused".to_owned()));
@@ -203,6 +203,36 @@ fn errors_of_udisks_keep_their_name_as_the_detail() {
             assert_eq!((status.name, status.detail), (expected, format!("{name}: refused")));
         }
         assert_eq!(udisks.list().await[0].mount_point, b"");
+    });
+}
+
+#[test]
+fn a_drive_the_phone_cannot_read_is_unsupported() {
+    let Some(bus) = TestBus::start() else { return };
+    run(async {
+        let fake = FakeUDisks::start(&bus).await;
+        let udisks = client(&bus, CALL_TIMEOUT, &Rc::default());
+        let fs_type = udisks.list().await[0].fs_type.clone();
+        assert!(!fs_type.is_empty());
+        for name in
+            ["org.freedesktop.UDisks2.Error.Failed", "org.freedesktop.UDisks2.Error.OptionNotPermitted"]
+        {
+            fake.state.borrow_mut().error = Some((name.to_owned(), "exfat not configured".to_owned()));
+            let status = udisks.mount("mmcblk1p1").await.unwrap_err();
+            assert_eq!(
+                (status.name, status.message.as_str(), status.detail),
+                (
+                    ErrorName::Unsupported,
+                    "The phone cannot read this drive",
+                    format!("{fs_type}: {name}: exfat not configured")
+                )
+            );
+        }
+        fake.state.borrow_mut().error = None;
+        udisks.mount("mmcblk1p1").await.unwrap();
+        fake.state.borrow_mut().error =
+            Some(("org.freedesktop.UDisks2.Error.Failed".to_owned(), "target is odd".to_owned()));
+        assert_eq!(udisks.unmount("mmcblk1p1").await.unwrap_err().name, ErrorName::Internal);
     });
 }
 

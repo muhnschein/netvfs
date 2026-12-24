@@ -65,7 +65,7 @@ private:
     void runKeyJob(const std::function<NetVfs::Result(NetVfs::SshKeyMaterial *)> &operation, KeyJob job);
     void finishKeyJob(const NetVfs::Result &result, const NetVfs::SshKeyMaterial &material, KeyJob job);
     void setFailed(const QString &text, const QString &detail);
-    void finishInstall(const NetVfs::Result &result);
+    void finishInstall(const NetVfs::Result &result, bool signedIn);
     void setInstallState(InstallState state);
 
     NetVfs::SshKeyTools *m_tools;
