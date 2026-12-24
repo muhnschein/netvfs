@@ -6,7 +6,7 @@
     reason = "tests"
 )]
 use super::*;
-use crate::fake::{CA, Cert, Described, Fake, LEAF, MTIME_MS, Node, PASSWORD, SELF, USER};
+use crate::fake::{BrokenMove, CA, Cert, Described, Fake, LEAF, MTIME_MS, Node, PASSWORD, SELF, USER};
 use netvfs_vfs::{EntryFlags, IdentityKind, Value};
 use rustls::RootCertStore;
 use rustls::pki_types::CertificateDer;
@@ -805,10 +805,32 @@ async fn other_refusals_of_a_path_whose_folder_is_missing_mean_not_found() {
     fake.with(|s| s.refuse = Some(("RNTO", b"/no/f".to_vec(), failed)));
     let e = ftps.rename(b"/f", b"/no/f", RenameMode::NoReplace, &c).await.unwrap_err();
     assert_eq!(e.name, ErrorName::NotFound);
-    fake.with(|s| s.refuse = Some(("RNTO", b"/d/f".to_vec(), "451 Local error")));
-    let e = ftps.rename(b"/f", b"/d/f", RenameMode::NoReplace, &c).await.unwrap_err();
+    fake.with(|s| s.refuse = Some(("RNTO", b"/g".to_vec(), "451 Local error")));
+    let e = ftps.rename(b"/f", b"/g", RenameMode::NoReplace, &c).await.unwrap_err();
     assert_eq!(e.name, ErrorName::ProtocolError);
     ftps.stat(b"/f", false, &c).await.unwrap();
+}
+
+#[tokio::test]
+async fn a_move_to_another_disk_the_server_cannot_do_is_unsupported() {
+    let across = "451 Rename/move failure: Invalid cross-device link";
+    let denied = "550 Permission denied";
+    for (keeps_source, leaves_target, reply, name) in [
+        (true, false, across, ErrorName::Unsupported),
+        (true, false, "550 Rename failed", ErrorName::Unsupported),
+        (true, false, denied, ErrorName::PermissionDenied),
+        (true, true, across, ErrorName::ProtocolError),
+        (false, false, across, ErrorName::ProtocolError),
+        (false, true, across, ErrorName::ProtocolError),
+    ] {
+        let fake = Fake::start(Cert::Trusted).await;
+        fake.put("/d", Node::Dir);
+        fake.put("/f", file(b"x"));
+        fake.with(|s| s.broken_move = Some(BrokenMove { keeps_source, leaves_target, reply }));
+        let mut ftps = signed_in(&fake).await;
+        let e = ftps.rename(b"/f", b"/d/f", RenameMode::NoReplace, &CancelToken::new()).await.unwrap_err();
+        assert_eq!((e.name, e.detail.as_str()), (name, reply), "{keeps_source} {leaves_target}");
+    }
 }
 
 #[tokio::test]

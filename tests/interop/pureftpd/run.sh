@@ -30,7 +30,7 @@ chmod 644 "$certs"/*
 docker build -q -t "$image" "$here/server" >/dev/null
 docker run -d --init --name "$name" --network host --cap-add SYS_NICE --cap-add DAC_READ_SEARCH --cap-add AUDIT_WRITE \
     -e TEST_PASSWORD="$password" -e FTP_PORT=$port -e PASV_FIRST=$first -e PASV_LAST=$last \
-    -v "$certs:/etc/netvfs:ro" -v "$work/ftp:/srv/ftp" "$image" >/dev/null
+    -v "$certs:/etc/netvfs:ro" -v "$work/ftp:/srv/ftp" --tmpfs /srv/ftp/disk:mode=1777 "$image" >/dev/null
 i=0
 until printf 'QUIT\r\n' | timeout 2 openssl s_client -quiet -starttls ftp -connect "127.0.0.1:$port" 2>/dev/null | grep -q '^221'; do
     i=$((i + 1))
@@ -62,6 +62,8 @@ cli_round_trip() {
     ftps mv "CLI run/tree" "CLI run/renamed"
     ftps cp -r "CLI run/renamed" "CLI run/copied"
     cmp -s "$work/cli.bin" "$work/ftp/CLI run/copied/moved.bin"
+    across=$(ftps mv "CLI run/renamed/moved.bin" disk/moved.bin 2>&1) && return 1
+    case "$across" in *Unsupported*) ;; *) echo "a move to another disk gave: $across" >&2; return 1 ;; esac
     ftps get "CLI run/renamed/moved.bin" "$work/cli.out"
     cmp -s "$work/cli.bin" "$work/cli.out"
     ftps rmdir "CLI run/copied/inner"

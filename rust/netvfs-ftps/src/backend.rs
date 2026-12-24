@@ -375,7 +375,14 @@ impl Ftp {
             return Ok(());
         }
         let e = reply::error(&r, "Renaming");
-        Err(self.explain(to, e).await)
+        let e = self.explain(to, e).await;
+        if parent(from) == parent(to) || !reply::unexplained(&e) {
+            return Err(e);
+        }
+        if self.find(from).await?.is_some() && self.find(to).await?.is_none() {
+            return Err(Status::unsupported("The server cannot move this there").with_detail(e.detail));
+        }
+        Err(e)
     }
 
     async fn upload(

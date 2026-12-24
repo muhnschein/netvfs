@@ -130,6 +130,16 @@ pub fn error(reply: &Reply, what: &str) -> Status {
     Status::new(name, message).with_detail(text)
 }
 
+const REASONS: [&str; 5] = ["denied", "not permitted", "read-only", "read only", "not allowed"];
+
+/// Whether `e` is a refusal whose text names neither a missing right nor a read-only disk.
+#[must_use]
+pub fn unexplained(e: &Status) -> bool {
+    let said = e.detail.to_ascii_lowercase();
+    matches!(e.name, ErrorName::PermissionDenied | ErrorName::ProtocolError)
+        && !REASONS.iter().any(|reason| said.contains(reason))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -239,5 +249,24 @@ mod tests {
             (s.message.as_str(), s.detail.as_str()),
             ("Removing: the server refused", "550 No access")
         );
+    }
+
+    #[test]
+    fn a_refusal_is_unexplained_unless_it_names_a_missing_right_or_a_read_only_disk() {
+        let e = |code, text: &[u8]| unexplained(&error(&Reply { code, lines: vec![text.to_vec()] }, "Op"));
+        assert!(e(451, b"Rename/move failure: Invalid cross-device link"));
+        assert!(e(550, b"Rename failed"));
+        for text in [
+            &b"Permission Denied"[..],
+            b"Operation not permitted",
+            b"Read-only file system",
+            b"Read only",
+            b"Not allowed",
+        ] {
+            assert!(!e(550, text), "{text:?}");
+        }
+        for code in [421, 452, 502, 530, 553] {
+            assert!(!e(code, b"Rename failed"), "{code}");
+        }
     }
 }

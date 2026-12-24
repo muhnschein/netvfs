@@ -46,6 +46,13 @@ pub enum Described {
     Targets,
 }
 
+#[derive(Debug, Clone, Copy)]
+pub struct BrokenMove {
+    pub keeps_source: bool,
+    pub leaves_target: bool,
+    pub reply: &'static str,
+}
+
 #[derive(Debug)]
 pub struct State {
     pub home: Vec<u8>,
@@ -62,6 +69,7 @@ pub struct State {
     pub forbidden: Option<Vec<u8>>,
     pub refuse: Option<(&'static str, Vec<u8>, &'static str)>,
     pub refuse_times: Option<usize>,
+    pub broken_move: Option<BrokenMove>,
     pub greeting_wait: bool,
     pub listing: Option<Vec<u8>>,
     pub retr_end: Option<&'static str>,
@@ -96,6 +104,7 @@ impl Default for State {
             forbidden: None,
             refuse: None,
             refuse_times: None,
+            broken_move: None,
             greeting_wait: false,
             listing: None,
             retr_end: None,
@@ -596,7 +605,19 @@ impl Conn {
                 }
                 _ => match self.rename_from.take() {
                     None => "503 RNFR first".to_owned(),
-                    Some(from) => rename(&mut s.tree, &from, path),
+                    Some(from) => match s.broken_move {
+                        None => rename(&mut s.tree, &from, path),
+                        Some(broken) => {
+                            let node = s.tree.get(&from).cloned().unwrap();
+                            if !broken.keeps_source {
+                                s.tree.remove(&from);
+                            }
+                            if broken.leaves_target {
+                                s.tree.insert(path.to_vec(), node);
+                            }
+                            broken.reply.to_owned()
+                        }
+                    },
                 },
             }
         };
