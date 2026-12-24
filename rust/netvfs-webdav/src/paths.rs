@@ -47,6 +47,7 @@ impl Base {
 
 const OWNCLOUD_FILES: &[u8] = b"/remote.php/dav/files/";
 const OWNCLOUD_DAV: &[u8] = b"/remote.php/dav";
+const UPLOADS: &[u8] = b"/uploads/";
 
 impl Base {
     /// The DAV root of an ownCloud or Nextcloud account folder (`…/remote.php/dav/files/<user>…`), decoded and
@@ -59,6 +60,16 @@ impl Base {
             return None;
         }
         self.0.get(..at.checked_add(OWNCLOUD_DAV.len())?).map(<[u8]>::to_vec)
+    }
+
+    /// Where Nextcloud assembles this account's uploads (`…/remote.php/dav/uploads/<user>`), decoded and without
+    /// trailing `/`. `None` where [`Base::dav_root`] is.
+    #[must_use]
+    pub fn uploads(&self) -> Option<Vec<u8>> {
+        let root = self.dav_root()?;
+        let below = self.0.get(root.len()..)?.strip_prefix(b"/files/")?;
+        let user = below.split(|b| *b == b'/').next()?;
+        Some([root.as_slice(), UPLOADS, user].concat())
     }
 }
 
@@ -245,6 +256,17 @@ mod tests {
         {
             assert_eq!(root(other), None, "{other}");
         }
+    }
+
+    #[test]
+    fn the_uploads_folder_of_a_nextcloud_account() {
+        let uploads = |base: &str| Base::new(base).unwrap().uploads();
+        assert_eq!(uploads("/remote.php/dav/files/alice").unwrap(), b"/remote.php/dav/uploads/alice");
+        assert_eq!(
+            uploads("/cloud/remote.php/dav/files/al ice/Docs/x").unwrap(),
+            b"/cloud/remote.php/dav/uploads/al ice"
+        );
+        assert_eq!(uploads("/remote.php/webdav"), None);
     }
 
     #[test]

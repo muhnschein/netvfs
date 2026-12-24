@@ -14,6 +14,7 @@ use netvfs_vfs::{
 };
 use std::pin::pin;
 use std::sync::Arc;
+use std::sync::atomic::{AtomicU32, Ordering};
 use std::time::SystemTime;
 use tokio::sync::{Mutex, mpsc};
 
@@ -193,10 +194,23 @@ fn oc_mtime(ms: i64) -> Option<HeaderValue> {
     (seconds > OC_MTIME_FLOOR_SECONDS).then(|| HeaderValue::from(seconds))
 }
 
-/// `Backend::upload`: one PUT, the body streamed from `source`.
+const CHUNK_NAME: &[u8] = b"/00001";
+
+fn staging(uploads: &[u8]) -> Vec<u8> {
+    static COUNT: AtomicU32 = AtomicU32::new(0);
+    let now = SystemTime::now().duration_since(SystemTime::UNIX_EPOCH).unwrap_or_default().as_nanos();
+    let name =
+        format!("/netvfs-{now:x}-{:x}-{:x}", std::process::id(), COUNT.fetch_add(1, Ordering::Relaxed));
+    [uploads, name.as_bytes()].concat()
+}
+
+/// `Backend::upload`: one PUT, the body streamed from `source`. On Nextcloud a file that is replaced, and one of
+/// unknown size, goes to the account's uploads folder first and is assembled from there: the target keeps its
+/// identity (shares, versions) and never holds part of an upload.
 ///
 /// # Errors
-/// `AlreadyExists` (`CreateNew`), `Unsupported` (`Resume`), request errors, the source's errors, `Canceled`.
+/// `AlreadyExists` (`CreateNew`), `IsADirectory`, `Unsupported` (`Resume`), request errors, the source's errors,
+/// `Canceled`.
 pub async fn upload(
     dav: &Dav,
     path: &[u8],
@@ -207,34 +221,63 @@ pub async fn upload(
     if options.disposition == Disposition::Resume {
         return Err(Status::unsupported("WebDAV cannot append to a file"));
     }
-    if options.disposition == Disposition::CreateNew && dav.exists(path).await? {
+    let create = options.disposition == Disposition::CreateNew;
+    if create && dav.exists(path).await? {
         return Err(Status::new(ErrorName::AlreadyExists, "The target already exists"));
     }
     let decoded = dav.base.resolve(path, false)?;
     let size = options.expected_size.or_else(|| source.size());
     let mut source = ExactSource::new(source, options);
+    let mtime = options.mtime_ms.and_then(oc_mtime).filter(|_| dav.owncloud).map(|m| (X_OC_MTIME, m));
+    let done = match &dav.uploads {
+        Some(uploads) if size.is_none() || (!create && dav.holds_file(path).await?) => {
+            let staging = staging(uploads);
+            dav.make_staging(&staging).await?;
+            let chunk = Req::new(Method::PUT, [staging.as_slice(), CHUNK_NAME].concat());
+            let sent = put(dav, chunk, size, &mut source, progress).await?;
+            dav.assemble(&staging, &decoded, !create, sent, mtime).await
+        }
+        _ => {
+            let mut req = Req::new(Method::PUT, decoded);
+            if create {
+                req = req.header(IF_NONE_MATCH, HeaderValue::from_static("*"));
+            }
+            if let Some((name, value)) = mtime {
+                req = req.header(name, value);
+            }
+            put(dav, req, size, &mut source, progress).await.map(drop)
+        }
+    };
+    match done {
+        Ok(()) => Ok(()),
+        Err(e) => Err(dav.explain(path, e).await),
+    }
+}
+
+async fn put(
+    dav: &Dav,
+    req: Req,
+    size: Option<u64>,
+    source: &mut dyn Source,
+    progress: &mut dyn Progress,
+) -> Result<u64, Status> {
     let (tx, rx) = mpsc::channel::<Bytes>(2);
-    let mut req = Req::new(Method::PUT, decoded).body(Body::Stream(rx, size));
-    if options.disposition == Disposition::CreateNew {
-        req = req.header(IF_NONE_MATCH, HeaderValue::from_static("*"));
-    }
-    if let Some(mtime) = options.mtime_ms.and_then(oc_mtime).filter(|_| dav.owncloud) {
-        req = req.header(X_OC_MTIME, mtime);
-    }
+    let req = req.body(Body::Stream(rx, size));
     let mut http = dav.http.lock().await;
     progress.upload_opened();
-    let feed = async move {
-        let mut sent = 0u64;
+    let mut sent = 0u64;
+    let feed = async {
+        let tx = tx;
         loop {
             let mut buf = vec![0u8; CHUNK];
             let n = source.read(&mut buf)?;
             if n == 0 {
-                return Ok::<u64, Status>(sent);
+                return Ok::<(), Status>(());
             }
             buf.truncate(n);
             sent = sent.saturating_add(n as u64);
             if tx.send(Bytes::from(buf)).await.is_err() {
-                return Ok(sent);
+                return Ok(());
             }
             progress.update(sent, size);
             if progress.canceled() {
@@ -259,15 +302,12 @@ pub async fn upload(
     };
     let (head, body) = answer?.into_parts();
     let page = http.error_page(body, MAX_ERROR_BODY).await;
-    let ok = head.status.is_success();
-    if !ok {
-        http.close();
+    if head.status.is_success() {
+        return Ok(sent);
     }
+    http.close();
     drop(http);
-    if ok {
-        return Ok(());
-    }
-    Err(dav.explain(path, error(head.status, Op::Put, &head.headers, &page, SystemTime::now())).await)
+    Err(error(head.status, Op::Put, &head.headers, &page, SystemTime::now()))
 }
 
 /// `Backend::openRead`.

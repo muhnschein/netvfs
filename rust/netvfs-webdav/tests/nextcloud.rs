@@ -15,7 +15,7 @@ use netvfs_vfs::{
     ListSink, Params, Progress, ReadHandle, RenameMode, Source, Status, Value, WriteOptions, Zeroizing,
 };
 use netvfs_webdav::backend::Webdav;
-use netvfs_webdav::http::{ALPN, Http, Req, STALE_AFTER, Target};
+use netvfs_webdav::http::{ALPN, Body, Http, Req, STALE_AFTER, Target};
 use rustls::RootCertStore;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicU32, Ordering};
@@ -26,7 +26,6 @@ const HOME: &str = "/remote.php/dav/files/alice";
 struct Server {
     port: i32,
     password: String,
-    major: Option<u32>,
 }
 
 fn server() -> Option<Server> {
@@ -38,9 +37,6 @@ fn server() -> Option<Server> {
     Some(Server {
         port: port.unwrap_or_else(|| panic!("NETVFS_INTEROP_NEXTCLOUD_PORT is not a port")),
         password,
-        major: std::env::var("NETVFS_INTEROP_NEXTCLOUD_VERSION")
-            .ok()
-            .and_then(|v| v.split('.').next().and_then(|m| m.parse().ok())),
     })
 }
 
@@ -298,6 +294,10 @@ async fn an_app_password_signs_in_and_a_wrong_one_is_auth_failed() {
 }
 
 async fn ocs(s: &Server, method: Method, path: &str, secret: &str) -> (u16, String) {
+    ocs_form(s, method, path, secret, String::new()).await
+}
+
+async fn ocs_form(s: &Server, method: Method, path: &str, secret: &str, form: String) -> (u16, String) {
     let tls =
         netvfs_tls::Client::new("127.0.0.1", &[ALPN], &Anchors::Custom(Arc::new(RootCertStore::empty())))
             .unwrap();
@@ -313,7 +313,9 @@ async fn ocs(s: &Server, method: Method, path: &str, secret: &str) -> (u16, Stri
     http.set_auth(HeaderValue::from_str(&format!("Basic {basic}")).unwrap());
     let req = Req::new(method, path.as_bytes().to_vec())
         .header(HeaderName::from_static("ocs-apirequest"), HeaderValue::from_static("true"))
-        .header(http::header::ACCEPT, HeaderValue::from_static("application/json"));
+        .header(http::header::ACCEPT, HeaderValue::from_static("application/json"))
+        .header(http::header::CONTENT_TYPE, HeaderValue::from_static("application/x-www-form-urlencoded"))
+        .body(Body::Full(Some(form.into_bytes().into())));
     let (head, mut body) = http.send(req).await.unwrap().into_parts();
     let mut text = Vec::new();
     while let Some(chunk) = http.chunk(&mut body).await.unwrap() {
@@ -360,16 +362,12 @@ async fn a_full_quota_is_no_space_and_leaves_no_file() {
 #[tokio::test]
 async fn an_upload_of_unknown_size_into_a_full_quota_is_no_space() {
     let Some(s) = server() else { return };
-    if s.major.is_some_and(|major| major < 35) {
-        eprintln!("skipped: Nextcloud before 35 stores an upload of unknown size past the quota");
-        return;
-    }
     let mut w = s.sign_in("carol", &s.password, "/remote.php/dav/files/carol").await.unwrap();
     let name = unique("big-unsized");
     let options = WriteOptions { disposition: Disposition::CreateNew, ..WriteOptions::default() };
     let mut data = SizeUnknown(Bytes(vec![7; 2 << 20], 0));
     let e = w.upload(name.as_bytes(), &options, &mut data, &mut Quiet, &c()).await.unwrap_err();
-    assert_eq!((e.name, e.detail.as_str()), (ErrorName::NoSpace, "HTTP 413 Payload Too Large"), "{e:?}");
+    assert_eq!((e.name, e.detail.as_str()), (ErrorName::NoSpace, "HTTP 507 Insufficient Storage"), "{e:?}");
     assert_eq!(w.stat(name.as_bytes(), true, &c()).await.unwrap_err().name, ErrorName::NotFound);
 }
 
@@ -429,4 +427,82 @@ async fn names_nextcloud_forbids_are_invalid_names_and_leave_nothing() {
     w.list(top.as_bytes(), ListOptions::default(), &mut sink, &c()).await.unwrap();
     let listed: Vec<_> = sink.0.into_iter().map(|e| String::from_utf8(e.name).unwrap()).collect();
     assert_eq!(listed, ["seed.txt"]);
+}
+
+const SHARES: &str = "/ocs/v2.php/apps/files_sharing/api/v1/shares";
+
+async fn content(w: &mut Webdav, path: &str) -> Vec<u8> {
+    let mut handle = w.open_read(path.as_bytes(), &c()).await.unwrap();
+    let mut data = vec![0; usize::try_from(handle.size().unwrap()).unwrap()];
+    let mut at = 0;
+    while at < data.len() {
+        let n = handle.read(at as u64, &mut data[at..], &c()).await.unwrap();
+        assert!(n > 0, "{path} ends at {at}");
+        at = at.saturating_add(n);
+    }
+    handle.close(&c()).await.unwrap();
+    data
+}
+
+const REPLACE: WriteOptions = WriteOptions {
+    disposition: Disposition::Truncate,
+    create_mode: None,
+    resume_offset: 0,
+    expected_size: None,
+    mtime_ms: Some(1_500_000_000_000),
+};
+
+#[tokio::test]
+async fn a_replaced_file_keeps_its_share_link() {
+    let Some(s) = server() else { return };
+    let mut w = s.signed_in(HOME).await;
+    assert!(w.capabilities().has(Capability::AtomicPut), "{:?}", w.capabilities().names());
+    let path = unique("shared");
+    file(&mut w, &path).await;
+    let form = format!("path=/{path}&shareType=3");
+    let (code, text) = ocs_form(&s, Method::POST, SHARES, &s.password, form).await;
+    assert_eq!(code, 200, "{text}");
+    for (known, new) in [(true, b"first".to_vec()), (false, vec![7; 3 << 20]), (true, Vec::new())] {
+        let mut data = Bytes(new.clone(), 0);
+        if known {
+            w.upload(path.as_bytes(), &REPLACE, &mut data, &mut Quiet, &c()).await.unwrap();
+        } else {
+            w.upload(path.as_bytes(), &REPLACE, &mut SizeUnknown(data), &mut Quiet, &c()).await.unwrap();
+        }
+        assert_eq!(content(&mut w, &path).await, new);
+        assert_eq!(w.stat(path.as_bytes(), true, &c()).await.unwrap().mtime_ms, Some(1_500_000_000_000));
+        let (code, text) = ocs(&s, Method::GET, SHARES, &s.password).await;
+        assert_eq!(code, 200, "{text}");
+        assert!(text.contains(&path), "{} bytes: {text}", new.len());
+    }
+    w.remove_file(path.as_bytes(), &c()).await.unwrap();
+}
+
+struct Cut(u32);
+
+impl Source for Cut {
+    fn read(&mut self, buf: &mut [u8]) -> Result<usize, Status> {
+        self.0 = self.0.checked_sub(1).ok_or_else(Status::canceled)?;
+        buf.fill(b'y');
+        Ok(buf.len())
+    }
+    fn size(&self) -> Option<u64> {
+        Some(1 << 30)
+    }
+}
+
+#[tokio::test]
+async fn an_upload_cut_short_leaves_the_file_it_was_to_replace_and_no_new_one() {
+    let Some(s) = server() else { return };
+    let mut w = s.signed_in(HOME).await;
+    let path = unique("cut");
+    file(&mut w, &path).await;
+    let new = format!("{path}-new");
+    for target in [&path, &new] {
+        let e = w.upload(target.as_bytes(), &REPLACE, &mut Cut(40), &mut Quiet, &c()).await.unwrap_err();
+        assert_eq!(e.name, ErrorName::Canceled, "{target}: {e:?}");
+    }
+    let mut other = s.signed_in(HOME).await;
+    assert_eq!(content(&mut other, &path).await, b"x");
+    assert_eq!(other.stat(new.as_bytes(), true, &c()).await.unwrap_err().name, ErrorName::NotFound);
 }

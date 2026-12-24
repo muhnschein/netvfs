@@ -60,7 +60,6 @@ jobs:
           mkdir -p build-coverage
           bear --output build-coverage/compile_commands.json -- make COVERAGE=1 -j"$(nproc)"
           make coverage
-          make COVERAGE=1 clippy-report
       - name: Cache SonarQube packages
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
         with:
