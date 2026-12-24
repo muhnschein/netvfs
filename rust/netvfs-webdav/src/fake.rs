@@ -73,6 +73,7 @@ pub struct State {
     pub plain_destination: Option<StatusCode>,
     pub done_all_the_same: bool,
     pub assembles_after: Option<usize>,
+    pub lost: bool,
     pub late: Option<(Vec<u8>, HeaderMap)>,
 }
 
@@ -229,7 +230,8 @@ fn props(s: &State, path: &[u8], node: &Node, quota: Option<(&str, &str)>) -> St
             p.push_str("<d:resourcetype/>");
             p.push_str(&format!("<d:getcontentlength>{}</d:getcontentlength>", data.len()));
             p.push_str("<d:getcontenttype>application/octet-stream</d:getcontenttype>");
-            p.push_str(&format!("<d:getetag>\"{}\"</d:getetag>", data.len()));
+            let sum: u64 = data.iter().map(|b| u64::from(*b)).sum();
+            p.push_str(&format!("<d:getetag>\"{}.{sum}\"</d:getetag>", data.len()));
         }
     }
     p.push_str(&format!("<d:getlastmodified>{MTIME}</d:getlastmodified>"));
@@ -512,8 +514,14 @@ fn assemble_late(s: &mut State, k: &[u8]) {
     match s.assembles_after.filter(|_| asked) {
         Some(0) => {
             s.assembles_after = None;
-            if let Some((file, headers)) = s.late.take() {
-                transfer(s, &file, true, &headers);
+            match s.late.take() {
+                Some(_) if s.lost => {
+                    delete(s, k);
+                }
+                Some((file, headers)) => {
+                    transfer(s, &file, true, &headers);
+                }
+                None => {}
             }
         }
         left => s.assembles_after = left.map(|n| n - 1).or(s.assembles_after),

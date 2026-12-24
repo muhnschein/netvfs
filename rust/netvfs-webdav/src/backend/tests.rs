@@ -573,7 +573,7 @@ async fn stat_files_folders_and_missing_ones() {
             kind: EntryType::File,
             size: Some(5),
             mtime_ms: Some(MTIME_MS),
-            etag: b"\"5\"".to_vec(),
+            etag: b"\"5.532\"".to_vec(),
             content_type: "application/octet-stream".into(),
             ..Entry::default()
         }
@@ -1117,6 +1117,24 @@ async fn a_tree_removal_answered_with_a_failed_member_is_not_a_success() {
 }
 
 #[tokio::test]
+async fn only_a_server_that_refuses_the_whole_tree_removal_calls_it_unsupported() {
+    let fake = server(Cert::Trusted).await;
+    fake.put("/d", Node::Dir);
+    let mut w = signed_in(&fake, "").await;
+    let c = CancelToken::new();
+    for code in [405, 501] {
+        answer_with_multistatus(&fake, b"DELETE", &multistatus_of(&[&format!("HTTP/1.1 {code} No")]));
+        let e = w.remove_tree(b"/d", &c).await.unwrap_err();
+        assert_eq!(e.name, ErrorName::PermissionDenied, "{code}");
+        assert_eq!(e.detail, format!("HTTP 207, an item HTTP {code}"));
+    }
+    for code in [StatusCode::METHOD_NOT_ALLOWED, StatusCode::NOT_IMPLEMENTED] {
+        fake.with(|s| s.canned.push((Method::DELETE, code, Vec::new(), Bytes::new())));
+        assert_eq!(w.remove_tree(b"/d", &c).await.unwrap_err().name, ErrorName::Unsupported, "{code}");
+    }
+}
+
+#[tokio::test]
 async fn a_large_folder_may_take_the_server_longer_than_the_request_timeout_to_remove() {
     let fake = server(Cert::Trusted).await;
     fake.put("/d", Node::Dir);
@@ -1231,6 +1249,55 @@ async fn a_move_refused_with_both_addresses_reports_the_first_answer_and_forgets
     assert_eq!(destinations(&fake).len(), 2);
     w.rename(b"f", b"g", RenameMode::Replace, &c).await.unwrap();
     assert!(destinations(&fake)[2].starts_with("https://"));
+}
+
+#[tokio::test]
+async fn the_second_address_is_remembered_only_once_it_worked() {
+    let method = Method::from_bytes(b"MOVE").unwrap();
+    let c = CancelToken::new();
+    for code in [StatusCode::FORBIDDEN, StatusCode::SERVICE_UNAVAILABLE] {
+        let (fake, mut w) = behind_a_proxy(502).await;
+        for code in [StatusCode::BAD_GATEWAY, code] {
+            fake.with(|s| s.canned.push((method.clone(), code, Vec::new(), Bytes::new())));
+        }
+        let e = w.rename(b"f", b"g", RenameMode::Replace, &c).await.unwrap_err();
+        assert!(e.detail.starts_with(&format!("HTTP {}", code.as_u16())), "{}", e.detail);
+        w.rename(b"f", b"g", RenameMode::Replace, &c).await.unwrap();
+        w.rename(b"g", b"f", RenameMode::Replace, &c).await.unwrap();
+        let schemes: Vec<String> =
+            destinations(&fake).iter().map(|d| d.split(':').next().unwrap().to_owned()).collect();
+        assert_eq!(schemes, ["https", "http", "https", "http", "http"], "{code}");
+    }
+}
+
+#[tokio::test]
+async fn a_copy_is_repeated_only_while_its_target_is_as_before() {
+    let c = CancelToken::new();
+    for (there, mode) in
+        [(None, RenameMode::NoReplace), (Some("old"), RenameMode::Replace), (Some("y"), RenameMode::Replace)]
+    {
+        for done in [true, false] {
+            let (fake, mut w) = behind_a_proxy(502).await;
+            if let Some(there) = there {
+                fake.put("/g", file(there.as_bytes()));
+            }
+            fake.with(|s| s.done_all_the_same = done);
+            let copied = w.copy(b"f", b"g", false, mode, &c).await;
+            assert_eq!(fake.get("/g"), Some(file(b"x")), "{there:?} {done}");
+            if done {
+                assert_eq!(copied.unwrap_err().detail, "HTTP 502 Bad Gateway", "{there:?}");
+                assert_eq!(destinations(&fake).len(), 1, "{there:?}");
+            } else {
+                copied.unwrap();
+                assert_eq!(destinations(&fake).len(), 2, "{there:?}");
+            }
+        }
+    }
+    let (fake, mut w) = behind_a_proxy(502).await;
+    fake.with(|s| s.done_all_the_same = true);
+    let e = w.copy(b"d", b"e", true, RenameMode::NoReplace, &c).await.unwrap_err();
+    assert_eq!((e.detail.as_str(), destinations(&fake).len()), ("HTTP 502 Bad Gateway", 1));
+    assert_eq!(fake.get("/e"), Some(Node::Dir));
 }
 
 #[tokio::test]
@@ -1622,8 +1689,10 @@ async fn a_bad_request_for_a_folder_where_a_file_is_means_the_name_is_taken() {
         assert_eq!(e.unwrap_err().name, ErrorName::AlreadyExists, "{name}");
     }
     canned(b"MOVE");
+    canned(b"MOVE");
     let e = w.rename(b"/d", b"/new", RenameMode::NoReplace, &c).await.unwrap_err();
     assert_eq!((e.name, e.detail.as_str()), (ErrorName::ProtocolError, "HTTP 400 Bad Request"));
+    canned(b"MOVE");
     canned(b"MOVE");
     let e = w.rename(b"/f", b"/g", RenameMode::NoReplace, &c).await.unwrap_err();
     assert_eq!(e.name, ErrorName::ProtocolError, "a file move keeps the server's answer");
@@ -2090,6 +2159,61 @@ async fn an_upload_its_proxy_gave_up_on_fails_without_the_whole_file_in_place() 
 }
 
 #[tokio::test]
+async fn an_old_file_of_the_same_size_does_not_pass_for_the_new_one_after_a_proxy_gave_up() {
+    let fake = nextcloud().await;
+    let target = format!("{CLOUD}/f");
+    fake.put(&target, file(b"older"));
+    let mut w = signed_in(&fake, CLOUD).await;
+    let c = CancelToken::new();
+    let mut p = Moves::default();
+    fake.with(|s| s.assembles_after = Some(2));
+    w.upload(b"f", &REPLACE, &mut Data(b"newer".to_vec(), 0, true), &mut p, &c).await.unwrap();
+    assert_eq!(fake.get(&target), Some(file(b"newer")));
+
+    fake.with(|s| {
+        s.assembles_after = Some(0);
+        s.lost = true;
+    });
+    let e = w.upload(b"f", &REPLACE, &mut Data(b"other".to_vec(), 0, true), &mut p, &c).await.unwrap_err();
+    assert_eq!(e.detail, "HTTP 504 Gateway Timeout");
+    assert_eq!((fake.get(&target), staged(&fake)), (Some(file(b"newer")), 0));
+}
+
+#[tokio::test]
+async fn only_two_different_etags_tell_a_new_file_from_an_old_one_of_its_size() {
+    let c = CancelToken::new();
+    for (before, after, done) in
+        [("a", "b", true), ("a", "a", false), ("", "", false), ("a", "", false), ("", "b", false)]
+    {
+        let fake = nextcloud().await;
+        let mut w = signed_in(&fake, CLOUD).await;
+        let look = |etag: &str| {
+            let etag = if etag.is_empty() { String::new() } else { format!("<d:getetag>{etag}</d:getetag>") };
+            let props = format!("<d:resourcetype/><d:getcontentlength>5</d:getcontentlength>{etag}");
+            Bytes::from(format!(
+                "<d:multistatus xmlns:d=\"DAV:\"><d:response><d:href>{CLOUD}/f</d:href><d:propstat><d:prop>{props}\
+                 </d:prop><d:status>HTTP/1.1 200 OK</d:status></d:propstat></d:response></d:multistatus>"
+            ))
+        };
+        fake.with(|s| {
+            for (method, code, body) in [
+                ("PROPFIND", StatusCode::MULTI_STATUS, look(before)),
+                ("MOVE", StatusCode::GATEWAY_TIMEOUT, Bytes::new()),
+                ("PROPFIND", StatusCode::NOT_FOUND, Bytes::new()),
+                ("PROPFIND", StatusCode::MULTI_STATUS, look(after)),
+            ] {
+                let method = Method::from_bytes(method.as_bytes()).unwrap();
+                s.canned.push((method, code, Vec::new(), body));
+            }
+        });
+        let mut data = Data(b"newer".to_vec(), 0, true);
+        let uploaded = w.upload(b"f", &REPLACE, &mut data, &mut Moves::default(), &c).await;
+        assert_eq!(uploaded.is_ok(), done, "{before:?} {after:?}: {uploaded:?}");
+        assert_eq!(fake.methods().len(), 6, "{before:?} {after:?}");
+    }
+}
+
+#[tokio::test]
 async fn an_upload_nextcloud_never_puts_together_fails_in_the_end_and_keeps_what_is_there() {
     let fake = nextcloud().await;
     fake.put(&format!("{CLOUD}/f"), file(b"old"));
@@ -2219,9 +2343,13 @@ async fn an_upload_onto_a_folder_is_refused_before_it_starts_on_nextcloud() {
     fake.put(&format!("{CLOUD}/d"), Node::Dir);
     let mut w = signed_in(&fake, CLOUD).await;
     let mut data = Data(b"new".to_vec(), 0, true);
-    let e = w.upload(b"d", &REPLACE, &mut data, &mut Moves::default(), &CancelToken::new()).await;
+    let c = CancelToken::new();
+    let e = w.upload(b"d", &REPLACE, &mut data, &mut Moves::default(), &c).await;
     assert_eq!(e.unwrap_err().name, ErrorName::IsADirectory);
     assert_eq!(fake.methods(), ["PROPFIND"]);
+    let e = w.upload(b"d", &REPLACE, &mut Long(PIECE + 1, true), &mut Moves::default(), &c).await;
+    assert_eq!(e.unwrap_err().name, ErrorName::IsADirectory);
+    assert_eq!(fake.methods(), ["PROPFIND", "PROPFIND"]);
 }
 
 #[tokio::test]
@@ -2232,9 +2360,13 @@ async fn a_target_that_cannot_be_looked_up_is_not_uploaded_over_on_nextcloud() {
     let mut w = signed_in(&fake, CLOUD).await;
     fake.with(|s| s.forbidden = Some(target.clone().into_bytes()));
     let mut data = Data(b"new".to_vec(), 0, true);
-    let e = w.upload(b"f", &REPLACE, &mut data, &mut Moves::default(), &CancelToken::new()).await;
+    let c = CancelToken::new();
+    let e = w.upload(b"f", &REPLACE, &mut data, &mut Moves::default(), &c).await;
     assert_eq!(e.unwrap_err().name, ErrorName::PermissionDenied);
     assert_eq!(fake.methods(), ["PROPFIND"]);
+    let e = w.upload(b"f", &REPLACE, &mut Long(PIECE + 1, true), &mut Moves::default(), &c).await;
+    assert_eq!(e.unwrap_err().name, ErrorName::PermissionDenied);
+    assert_eq!(fake.methods(), ["PROPFIND", "PROPFIND"]);
 }
 
 #[tokio::test]

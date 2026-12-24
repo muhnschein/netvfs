@@ -316,12 +316,13 @@ pub async fn upload(
     let size = options.expected_size.or_else(|| source.size());
     let mut source = ExactSource::new(source, options);
     let mtime = options.mtime_ms.and_then(oc_mtime).filter(|_| dav.owncloud).map(|m| (X_OC_MTIME, m));
+    let before = if dav.uploads.is_some() && !create { dav.replaceable(path).await? } else { None };
     let done = match &dav.uploads {
-        Some(uploads) if size.is_none_or(|s| s > PIECE) || (!create && dav.holds_file(path).await?) => {
+        Some(uploads) if size.is_none_or(|s| s > PIECE) || before.is_some() => {
             let staging = staging(uploads);
             dav.make_staging(&staging).await?;
             match put_pieces(dav, &staging, size, &mut source, progress).await {
-                Ok(sent) => dav.assemble(&staging, &decoded, !create, sent, mtime).await,
+                Ok(sent) => dav.assemble(&staging, &decoded, !create, before.as_ref(), sent, mtime).await,
                 Err(e) => return Err(dav.drop_staging(&staging, e).await),
             }
         }

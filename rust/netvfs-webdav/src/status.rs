@@ -60,6 +60,12 @@ pub fn proxy_gave_up(e: &Status) -> bool {
     ["HTTP 502 ", "HTTP 504 ", "HTTP 524 "].iter().any(|code| e.detail.starts_with(code))
 }
 
+/// Whether `e` is about one item of an order the server otherwise carried out (207).
+#[must_use]
+pub fn member_failed(e: &Status) -> bool {
+    e.detail.starts_with("HTTP 207, ")
+}
+
 const NO_SPACE: &str = "Not enough space on the server";
 
 const PROCESSING: &str = "The server is still processing this file";
