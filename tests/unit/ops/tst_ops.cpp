@@ -1259,6 +1259,83 @@ private slots:
         }
     }
 
+    void copyAcrossSaysWhichFoldersMayBeMoreOpen_data()
+    {
+        QTest::addColumn<QString>("refused");
+        QTest::newRow("no chmod") << QStringLiteral("setAttributes");
+        QTest::newRow("permissions unreadable") << QStringLiteral("stat");
+    }
+
+    void copyAcrossSaysWhichFoldersMayBeMoreOpen()
+    {
+        QFETCH(QString, refused);
+        MemoryBackend source;
+        MemoryBackend destination;
+        enableModes(&source);
+        enableModes(&destination);
+        source.addDir(QStringLiteral("src"), 0700);
+        source.addDir(QStringLiteral("src/private"), 0700);
+        source.addFile(QStringLiteral("src/private/f"), "s", 0644);
+        destination.intercept = [refused](const QString &op, const QString &path) {
+            const bool folder = path == QLatin1String("dst") || path == QLatin1String("dst/private");
+            return folder && op == refused ? Result(Error::PermissionDenied, QStringLiteral("no")) : Result::success();
+        };
+        QStringList failed;
+        CopyAcrossOptions options;
+        options.recursive = true;
+        options.preserveMode = true;
+        options.entryFailed = [&failed](const QString &path, const Result &result) {
+            failed << path + QLatin1Char(' ') + result.toString();
+        };
+        const Result r = copyAcross(&source, QStringLiteral("src"), &destination, QStringLiteral("dst"), options);
+        QCOMPARE(r.error(), Error::PermissionDenied);
+        QCOMPARE(r.message(), QStringLiteral("2 items could not be fully copied"));
+        const QString text = QStringLiteral(" PermissionDenied: The copy may be open to more users than the original: no");
+        QCOMPARE(failed, QStringList({ QStringLiteral("src") + text, QStringLiteral("src/private") + text }));
+        QCOMPARE(destination.fileData(QStringLiteral("dst/private/f")), QByteArray("s"));
+    }
+
+    void copyAcrossEndsWhenAFolderCannotBeRestrictedForGood_data()
+    {
+        QTest::addColumn<QString>("folder");
+        QTest::addColumn<int>("error");
+        QTest::addColumn<bool>("goesOn");
+        QTest::addColumn<int>("told");
+        QTest::newRow("the first folder, connection") << QStringLiteral("dst") << int(Error::ConnectionLost) << true << 0;
+        QTest::newRow("the first folder, no list") << QStringLiteral("dst") << int(Error::PermissionDenied) << false << 0;
+        QTest::newRow("a folder in it, connection") << QStringLiteral("dst/a") << int(Error::ConnectionLost) << true << 1;
+        QTest::newRow("a folder in it, canceled") << QStringLiteral("dst/a") << int(Error::Canceled) << true << 0;
+        QTest::newRow("a folder in it, no list") << QStringLiteral("dst/a") << int(Error::PermissionDenied) << false << 0;
+    }
+
+    void copyAcrossEndsWhenAFolderCannotBeRestrictedForGood()
+    {
+        QFETCH(QString, folder);
+        QFETCH(int, error);
+        QFETCH(bool, goesOn);
+        QFETCH(int, told);
+        MemoryBackend source;
+        MemoryBackend destination;
+        enableModes(&source);
+        enableModes(&destination);
+        source.addDir(QStringLiteral("src"), 0700);
+        source.addDir(QStringLiteral("src/a"), 0700);
+        source.addFile(QStringLiteral("src/a/f"), "s", 0644);
+        destination.intercept = [folder, error](const QString &op, const QString &path) {
+            return op == QLatin1String("setAttributes") && path == folder ? Result(Error(error)) : Result::success();
+        };
+        int failures = 0;
+        CopyAcrossOptions options;
+        options.recursive = true;
+        options.preserveMode = true;
+        if (goesOn)
+            options.entryFailed = [&failures](const QString &, const Result &) { ++failures; };
+        QCOMPARE(int(copyAcross(&source, QStringLiteral("src"), &destination, QStringLiteral("dst"), options).error()),
+                 error);
+        QCOMPARE(failures, told);
+        QVERIFY(!destination.exists(QStringLiteral("dst/a/f")));
+    }
+
     void copyAcrossReplacedFileKeepsItsMode_data()
     {
         QTest::addColumn<qint32>("mode");
@@ -1344,7 +1421,7 @@ private slots:
         };
         const Result r = copyAcross(&source, QStringLiteral("src"), &destination, QStringLiteral("copy"), options);
         QCOMPARE(r.message(),
-                 QStringLiteral("3 items could not be copied; 1 item was skipped: a special file or a link that does "
+                 QStringLiteral("3 items could not be fully copied; 1 item was skipped: a special file or a link that does "
                                 "not lead to a file"));
         failed.sort();
         QCOMPARE(failed, QStringList({ QStringLiteral("src/a InvalidName"), QStringLiteral("src/b NotFound"),
@@ -1370,7 +1447,7 @@ private slots:
         options.entryFailed = [](const QString &, const Result &) {};
         const Result r = copyAcross(&source, QStringLiteral("src"), &destination, QStringLiteral("copy"), options);
         QCOMPARE(r.error(), Error::NotFound);
-        QCOMPARE(r.message(), QStringLiteral("1 item could not be copied"));
+        QCOMPARE(r.message(), QStringLiteral("1 item could not be fully copied"));
         QVERIFY(destination.exists(QStringLiteral("copy/d1/b.bin")));
     }
 

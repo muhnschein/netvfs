@@ -772,7 +772,7 @@ private slots:
         QCOMPARE(run({ S("cp"), S("-r"), S("src"), S("copy") }), code(Error::PermissionDenied));
         QVERIFY2(err.startsWith(S("error: src/a: PermissionDenied: no")), qPrintable(err));
         QVERIFY(!err.contains(QChar(0x1b)));
-        QVERIFY(err.contains(S("\nerror: PermissionDenied: 1 item could not be copied; 1 item was skipped")));
+        QVERIFY(err.contains(S("\nerror: PermissionDenied: 1 item could not be fully copied; 1 item was skipped")));
         QCOMPARE(server->fileData(S("copy/z")), QByteArray("z"));
         QCOMPARE(server->node(S("copy/z")).mode, 0755);
         QCOMPARE(server->node(S("copy")).mode, 0700);

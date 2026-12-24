@@ -149,8 +149,8 @@
   {
     "name": "XH-5 root folder created non-exclusively under NoReplace",
     "file": "src/core/ops.cpp",
-    "search": "makeFolder(destination, destinationPath, options.mode == RenameMode::NoReplace,",
-    "replace": "makeFolder(destination, destinationPath, false,",
+    "search": "copyFolder(sourcePath, destinationPath, options.mode == RenameMode::NoReplace, mode)",
+    "replace": "copyFolder(sourcePath, destinationPath, false, mode)",
     "test": "timeout 120 build/tests/unit/ops/tst_ops"
   },
   {
@@ -387,8 +387,43 @@
   {
     "name": "a private folder is copied open",
     "file": "src/core/ops.cpp",
-    "search": "        restrictFolder(backend, path, mode);",
+    "search": "        *restricted = restrictFolder(backend, path, mode);",
     "replace": "        Q_UNUSED(mode)",
+    "test": "build/tests/unit/ops/tst_ops"
+  },
+  {
+    "name": "a folder left more open is not reported",
+    "file": "src/core/ops.cpp",
+    "search": "        if (!made.ok() || restricted.ok())",
+    "replace": "        if (true)",
+    "test": "build/tests/unit/ops/tst_ops"
+  },
+  {
+    "name": "a folder whose permissions cannot be read is not reported",
+    "file": "src/core/ops.cpp",
+    "search": "!r.ok() || made.mode < 0)\n        return r;",
+    "replace": "!r.ok() || made.mode < 0)\n        return Result::success();",
+    "test": "build/tests/unit/ops/tst_ops"
+  },
+  {
+    "name": "a folder left more open is skipped",
+    "file": "src/core/ops.cpp",
+    "search": "        return passOver(path, open) ? made : open;",
+    "replace": "        return open;",
+    "test": "build/tests/unit/ops/tst_ops"
+  },
+  {
+    "name": "a lost connection only leaves a folder more open",
+    "file": "src/core/ops.cpp",
+    "search": "        if (endsTheCopy(restricted))\n            return restricted;\n",
+    "replace": "",
+    "test": "build/tests/unit/ops/tst_ops"
+  },
+  {
+    "name": "a folder left more open is copied on without a way to say so",
+    "file": "src/core/ops.cpp",
+    "search": "        return passOver(path, open) ? made : open;",
+    "replace": "        passOver(path, open);\n        return made;",
     "test": "build/tests/unit/ops/tst_ops"
   },
   {
