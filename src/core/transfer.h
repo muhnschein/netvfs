@@ -24,6 +24,9 @@ struct TransferPolicy {
     // remote size; `source` positioned to it first. Needs WriteResume.
     bool resume = false;
     qint64 resumeOffset = 0;
+    // Looks at the target before anything is sent: a folder, or under NoReplace any entry, is
+    // AlreadyExists; a replaced file's permission bits go to the new one instead of createMode.
+    bool checkTarget = false;
 };
 
 // Free-space check, upload to the temporary name, size check against bytes sent, rename to

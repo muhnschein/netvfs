@@ -19,12 +19,13 @@ public:
         QString target;
         QDateTime modified;
         qint64 generated = -1;
+        qint32 mode = -1;
     };
 
     MemoryBackend();
 
-    void addDir(const QString &path);
-    void addFile(const QString &path, const QByteArray &data);
+    void addDir(const QString &path, qint32 mode = -1);
+    void addFile(const QString &path, const QByteArray &data, qint32 mode = -1);
     void addGenerated(const QString &path, qint64 size);
     void addSymlink(const QString &path, const QString &target);
     void addSpecial(const QString &path);
@@ -61,6 +62,7 @@ public:
     NetVfs::Result removeDir(const QString &path) override;
     NetVfs::Result removeTreeNative(const QString &path) override;
     NetVfs::Result rename(const QString &from, const QString &to, NetVfs::RenameMode mode) override;
+    NetVfs::Result setAttributes(const QString &path, const NetVfs::AttributeChanges &changes) override;
     NetVfs::Result readLink(const QString &path, QString *target) override;
     NetVfs::Result upload(QIODevice *source, const QString &path, const NetVfs::UploadOptions &options,
                           NetVfs::Progress *progress) override;

@@ -13,6 +13,7 @@ namespace {
 constexpr int MaxLinkHops = 40;
 constexpr quint64 FnvOffset = 1469598103934665603ULL;
 constexpr quint64 FnvPrime = 1099511628211ULL;
+constexpr qint32 Umask = 022;
 
 QString keyOf(const QString &normalized)
 {
@@ -83,16 +84,18 @@ quint64 MemoryBackend::patternHash(qint64 size)
     return hash;
 }
 
-void MemoryBackend::addDir(const QString &path)
+void MemoryBackend::addDir(const QString &path, qint32 mode)
 {
     Node node;
+    node.mode = mode;
     node.type = EntryType::Directory;
     m_nodes[keyOf(path)] = node;
 }
 
-void MemoryBackend::addFile(const QString &path, const QByteArray &data)
+void MemoryBackend::addFile(const QString &path, const QByteArray &data, qint32 mode)
 {
     Node node;
+    node.mode = mode;
     node.data = data;
     node.size = data.size();
     node.hash = hashOf(data);
@@ -217,6 +220,7 @@ Entry MemoryBackend::entryFor(const QString &name, const Node &node) const
     entry.type = node.type;
     entry.size = node.type == EntryType::File ? node.size : -1;
     entry.modified = node.modified;
+    entry.mode = node.mode;
     return entry;
 }
 
@@ -320,7 +324,7 @@ Result MemoryBackend::makeDir(const QString &path, bool exclusive)
     const auto parent = m_nodes.find(parentKey(key));
     if (parent == m_nodes.end() || parent->second.type != EntryType::Directory)
         return Result(Error::NotFound, parentKey(key));
-    addDir(key);
+    addDir(key, caps.has(Capability::PosixModes) ? 0755 : -1);
     return Result::success();
 }
 
@@ -413,6 +417,16 @@ Result MemoryBackend::rename(const QString &from, const QString &to, RenameMode 
     return Result::success();
 }
 
+Result MemoryBackend::setAttributes(const QString &path, const AttributeChanges &changes)
+{
+    QString key;
+    Node *found = nullptr;
+    const Result r = find("setAttributes", path, true, &key, &found);
+    if (r.ok())
+        found->mode = changes.mode;
+    return r;
+}
+
 Result MemoryBackend::readLink(const QString &path, QString *target)
 {
     QString key;
@@ -459,6 +473,8 @@ Result MemoryBackend::upload(QIODevice *source, const QString &path, const Uploa
     Node &node = m_nodes[key];
     node = Node();
     node.hash = FnvOffset;
+    if (caps.has(Capability::PosixModes))
+        node.mode = (options.write.createMode < 0 ? 0666 : options.write.createMode) & ~Umask;
     if (options.write.modified.isValid() && caps.has(Capability::SetModifiedOnUpload))
         node.modified = options.write.modified;
     QByteArray buffer(int(chunkSize), Qt::Uninitialized);
