@@ -150,7 +150,7 @@ impl Core {
             }
             Call::RemoveTree { loc, path } => {
                 let Some((reply, _)) = self.admit(reply, &loc, &path, Op::Unrestricted) else { return };
-                self.on_remove_tree(sid, reply, (&loc, lane), path);
+                self.on_remove_tree(sid, reply, &loc, path);
             }
             Call::Walk { loc, path, opts } => {
                 let Some((reply, a)) = self.admit(reply, &loc, &path, Op::Browse) else { return };

@@ -119,6 +119,13 @@
     "test": "build/tests/bridge/ffi/tst_bridgeffi"
   },
   {
+    "name": "#415 the bridge deletes file by file where one request does it",
+    "file": "src/bridge/ffi/ops.cpp",
+    "search": "        options.useNative = true;\n",
+    "replace": "",
+    "test": "build/tests/bridge/ffi/tst_bridgeffi"
+  },
+  {
     "name": "XB-11 short writes to a regular file not retried",
     "file": "src/bridge/ffi/io.cpp",
     "search": "    while (written < maxSize) {",

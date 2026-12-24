@@ -8,7 +8,7 @@
 
 use std::io::{self, BufRead, BufReader, Read, Write};
 use std::os::unix::net::UnixStream;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::time::Duration;
 
 use crate::db::NewSetting;
@@ -21,6 +21,7 @@ pub const INTERFACE: &str = "com.google.code.AccountsSSO.Accounts";
 pub const MEMBER: &str = "AccountChanged";
 /// Path for changes of the account's global settings (service type "global").
 pub const GLOBAL_PATH: &str = "/ServiceType/global";
+const BUS_SOCKETS: [&str; 2] = ["dbus/user_bus_socket", "bus"];
 const BUS_NAME_PREFIX: &str = "com.google.code.AccountsSSO.Accounts.uuid_";
 const TIMEOUT: Duration = Duration::from_secs(5);
 const MAX_READ: usize = 256 * 1024;
@@ -35,18 +36,22 @@ pub enum Address {
     Abstract(Vec<u8>),
 }
 
-/// The session bus. A set-id process uses only its uid's runtime folder, as GLib does (ignores
-/// `DBUS_SESSION_BUS_ADDRESS`); otherwise the first unix address of `DBUS_SESSION_BUS_ADDRESS`,
-/// else `$XDG_RUNTIME_DIR/bus`.
+/// Where the session bus may listen, likeliest first. A set-id process uses only the fixed sockets
+/// in its uid's runtime folder (ignores `DBUS_SESSION_BUS_ADDRESS`, as GLib does); otherwise the
+/// first unix address of `DBUS_SESSION_BUS_ADDRESS`, else those sockets in `$XDG_RUNTIME_DIR`.
 #[must_use]
-pub fn session_bus(set_id: bool, runtime_dir: &std::path::Path) -> Option<Address> {
+pub fn session_bus(set_id: bool, runtime_dir: &Path) -> Vec<Address> {
     if set_id {
-        return Some(Address::Path(runtime_dir.join("bus")));
+        return bus_sockets(runtime_dir);
     }
     if let Some(address) = std::env::var_os("DBUS_SESSION_BUS_ADDRESS") {
-        return parse_address(&address.to_string_lossy());
+        return parse_address(&address.to_string_lossy()).into_iter().collect();
     }
-    std::env::var_os("XDG_RUNTIME_DIR").map(|dir| Address::Path(PathBuf::from(dir).join("bus")))
+    std::env::var_os("XDG_RUNTIME_DIR").map(|dir| bus_sockets(Path::new(&dir))).unwrap_or_default()
+}
+
+fn bus_sockets(runtime_dir: &Path) -> Vec<Address> {
+    BUS_SOCKETS.iter().map(|socket| Address::Path(runtime_dir.join(socket))).collect()
 }
 
 fn unescape(value: &str) -> Option<Vec<u8>> {
@@ -422,18 +427,29 @@ fn guid() -> String {
     hex(&random)
 }
 
-/// Sends `AccountChanged` for `change` to the bus at `address`.
-///
-/// # Errors
-/// Bus unreachable or refuses.
-pub fn announce(change: &Change, address: &Address) -> io::Result<()> {
-    let mut stream = match address {
-        Address::Path(path) => UnixStream::connect(path)?,
+fn connect(address: &Address) -> io::Result<UnixStream> {
+    match address {
+        Address::Path(path) => UnixStream::connect(path),
         Address::Abstract(name) => {
             use std::os::linux::net::SocketAddrExt;
-            UnixStream::connect_addr(&std::os::unix::net::SocketAddr::from_abstract_name(name)?)?
+            UnixStream::connect_addr(&std::os::unix::net::SocketAddr::from_abstract_name(name)?)
         }
-    };
+    }
+}
+
+/// Sends `AccountChanged` for `change` to the first of `addresses` that takes a connection.
+///
+/// # Errors
+/// No address, no bus reachable, or the bus refuses.
+pub fn announce(change: &Change, addresses: &[Address]) -> io::Result<()> {
+    let mut connected = Err(io::Error::other("no session bus"));
+    for address in addresses {
+        connected = connect(address);
+        if connected.is_ok() {
+            break;
+        }
+    }
+    let mut stream = connected?;
     stream.set_read_timeout(Some(TIMEOUT))?;
     stream.set_write_timeout(Some(TIMEOUT))?;
     let payload = messages(change, &guid(), crate::sandbox::monotonic_time());
@@ -444,6 +460,7 @@ pub fn announce(change: &Change, address: &Address) -> io::Result<()> {
 #[allow(clippy::arithmetic_side_effects)]
 mod tests {
     use super::*;
+    use std::os::unix::net::UnixListener;
 
     fn change() -> Change {
         Change {
@@ -473,8 +490,11 @@ mod tests {
         assert_eq!(parse_address("unix:path=/a%2"), None);
         assert_eq!(parse_address(""), None);
         assert_eq!(
-            session_bus(true, std::path::Path::new("/run/user/5")),
-            Some(Address::Path("/run/user/5/bus".into()))
+            session_bus(true, Path::new("/run/user/5")),
+            [
+                Address::Path("/run/user/5/dbus/user_bus_socket".into()),
+                Address::Path("/run/user/5/bus".into())
+            ]
         );
     }
 
@@ -666,6 +686,88 @@ mod tests {
     #[test]
     fn unreachable_bus() {
         let missing = Address::Path("/nonexistent/bus".into());
-        assert!(announce(&change(), &missing).is_err());
+        assert_eq!(announce(&change(), &[missing]).unwrap_err().kind(), io::ErrorKind::NotFound);
+        assert_eq!(announce(&change(), &[]).unwrap_err().to_string(), "no session bus");
+    }
+
+    struct RuntimeDir(PathBuf);
+
+    impl RuntimeDir {
+        fn new(name: &str) -> Self {
+            let dir = std::env::temp_dir().join(format!("netvfs-accounts-bus-{name}-{}", std::process::id()));
+            std::fs::remove_dir_all(&dir).ok();
+            std::fs::create_dir_all(dir.join("dbus")).unwrap();
+            Self(dir)
+        }
+
+        fn listen(&self, socket: &str) -> UnixListener {
+            UnixListener::bind(self.0.join(socket)).unwrap()
+        }
+
+        fn announce(&self) -> io::Result<()> {
+            announce(&change(), &session_bus(true, &self.0))
+        }
+    }
+
+    impl Drop for RuntimeDir {
+        fn drop(&mut self) {
+            std::fs::remove_dir_all(&self.0).ok();
+        }
+    }
+
+    struct Bus {
+        socket: PathBuf,
+        thread: std::thread::JoinHandle<Vec<u8>>,
+    }
+
+    impl Bus {
+        fn serve_one(dir: &RuntimeDir, socket: &str) -> Self {
+            let listener = dir.listen(socket);
+            let thread = std::thread::spawn(move || {
+                let (mut client, _) = listener.accept().unwrap();
+                client.write_all(b"OK 1234\r\n").unwrap();
+                client.write_all(&reply(kind::METHOD_RETURN, 1, LAST_SERIAL, b'l')).unwrap();
+                let mut received = Vec::new();
+                client.read_to_end(&mut received).unwrap();
+                received
+            });
+            Self { socket: dir.0.join(socket), thread }
+        }
+
+        fn got_the_signal(self) -> bool {
+            drop(UnixStream::connect(&self.socket));
+            let received = self.thread.join().unwrap_or_default();
+            received.windows(MEMBER.len()).any(|w| w == MEMBER.as_bytes())
+        }
+    }
+
+    #[test]
+    fn the_signal_reaches_the_bus_of_either_layout() {
+        for (name, socket) in [("sailfish", "dbus/user_bus_socket"), ("usual", "bus")] {
+            let dir = RuntimeDir::new(name);
+            let bus = Bus::serve_one(&dir, socket);
+            dir.announce().unwrap();
+            assert!(bus.got_the_signal(), "{name}");
+        }
+    }
+
+    #[test]
+    fn with_both_sockets_only_the_bus_of_sailfish_gets_the_signal() {
+        let dir = RuntimeDir::new("both");
+        let other = dir.listen("bus");
+        other.set_nonblocking(true).unwrap();
+        let bus = Bus::serve_one(&dir, "dbus/user_bus_socket");
+        dir.announce().unwrap();
+        assert!(bus.got_the_signal());
+        assert_eq!(other.accept().unwrap_err().kind(), io::ErrorKind::WouldBlock);
+    }
+
+    #[test]
+    fn a_socket_nobody_listens_on_is_passed_over() {
+        let dir = RuntimeDir::new("stale");
+        drop(dir.listen("dbus/user_bus_socket"));
+        let bus = Bus::serve_one(&dir, "bus");
+        dir.announce().unwrap();
+        assert!(bus.got_the_signal());
     }
 }

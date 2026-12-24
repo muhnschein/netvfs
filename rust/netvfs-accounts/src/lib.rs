@@ -32,8 +32,8 @@ pub fn run() -> u8 {
         return 1;
     }
     let env = db::Environment::from_process();
-    let bus = dbus::session_bus(set_id, &sandbox::runtime_dir());
-    let abstract_bus = matches!(bus, Some(dbus::Address::Abstract(_)));
+    let buses = dbus::session_bus(set_id, &sandbox::runtime_dir());
+    let abstract_bus = buses.iter().any(|b| matches!(b, dbus::Address::Abstract(_)));
     let _filesystem = sandbox::restrict_filesystem(&env.database_folders(), abstract_bus);
     let _syscalls = sandbox::restrict_syscalls();
 
@@ -44,13 +44,10 @@ pub fn run() -> u8 {
         report("cannot drop the group");
         return 1;
     }
-    if let Some(change) = &served.change {
-        let announced = bus
-            .ok_or_else(|| std::io::Error::other("no session bus"))
-            .and_then(|b| dbus::announce(change, &b));
-        if let Err(e) = announced {
-            report(&format!("cannot announce the change: {e}"));
-        }
+    if let Some(change) = &served.change
+        && let Err(e) = dbus::announce(change, &buses)
+    {
+        report(&format!("cannot announce the change: {e}"));
     }
     let mut stdout = std::io::stdout().lock();
     u8::from(stdout.write_all(&served.answer).and_then(|()| stdout.flush()).is_err())

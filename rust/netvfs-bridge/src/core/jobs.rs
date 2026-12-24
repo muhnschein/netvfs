@@ -144,17 +144,16 @@ impl Core {
         self.run_job_then(sid, (&call.loc, call.lane), started, body, effect);
     }
 
-    pub(super) fn on_remove_tree(
-        &mut self,
-        sid: SessionId,
-        reply: ReplyTo,
-        (loc, lane): (&LocId, Lane),
-        path: NPath,
-    ) {
-        if let Err(status) = self.pool_for(loc.as_str()) {
-            reply.fail(&status);
-            return;
-        }
+    pub(super) fn on_remove_tree(&mut self, sid: SessionId, reply: ReplyTo, loc: &LocId, path: NPath) {
+        let spec = match self.pool_for(loc.as_str()) {
+            Ok(spec) => spec,
+            Err(status) => {
+                reply.fail(&status);
+                return;
+            }
+        };
+        let bulk_busy = self.book.pools().get(loc.as_str()).is_some_and(|p| p.all_busy(Lane::Bulk));
+        let lane = spec.remove_tree_lane(bulk_busy);
         let Some(started) = self.start_job(sid, reply) else { return };
         let report = self.reporter(sid, started.0);
         self.run_job(sid, (loc, lane), started, move |conn, cancel| {

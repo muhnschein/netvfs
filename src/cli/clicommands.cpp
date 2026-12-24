@@ -209,6 +209,7 @@ Result cmdPut(const Context &c)
     if (Entry target; c.backend->stat(remote, &target).ok() && target.isDir())
         remote = Paths::join(remote, QFileInfo(local).fileName());
     Transfer::TransferPolicy policy;
+    policy.useTempName = !c.backend->capabilities().has(Capability::AtomicPut);
     policy.createMode = permissionsOf(local);
     policy.checkTarget = true;
     CancelableFile file(local, &ending);
@@ -250,8 +251,11 @@ Result cmdMkdir(const Context &c)
 Result cmdRm(const Context &c)
 {
     const QString &path = c.cmd.positional.at(0);
-    if (c.cmd.has(QStringLiteral("recursive")))
-        return Ops::removeTree(c.backend, path);
+    if (c.cmd.has(QStringLiteral("recursive"))) {
+        Ops::RemoveTreeOptions options;
+        options.useNative = true;
+        return Ops::removeTree(c.backend, path, nullptr, options);
+    }
     return c.backend->removeFile(path);
 }
 

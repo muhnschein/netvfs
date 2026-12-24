@@ -274,6 +274,8 @@ pub struct NvrTable {
     /// `NetVfs::installAuthorizedKey`: 1 when a line of the file holds the key of the line, 0 when none does, -1 when
     /// the line is not one key line.
     pub authorized_keys_has: unsafe extern "C" fn(NvbBytes, NvbBytes) -> i32,
+    /// `Backend::removeTreeNative`: the folder with everything below it, in one request.
+    pub remove_tree: unsafe extern "C" fn(*mut NvrConn, NvbBytes) -> *mut NvbError,
 }
 
 /// `nvr_get_fn`.
@@ -355,7 +357,7 @@ mod layout {
 
     #[test]
     fn table() {
-        assert_eq!((size_of::<NvrTable>(), align_of::<NvrTable>()), (336, 8));
+        assert_eq!((size_of::<NvrTable>(), align_of::<NvrTable>()), (344, 8));
         assert_eq!(
             [
                 offset_of!(NvrTable, free),
@@ -399,12 +401,13 @@ mod layout {
                 offset_of!(NvrTable, search),
                 offset_of!(NvrTable, alive),
                 offset_of!(NvrTable, dns_decode),
-                offset_of!(NvrTable, authorized_keys_has)
+                offset_of!(NvrTable, authorized_keys_has),
+                offset_of!(NvrTable, remove_tree)
             ],
             [
                 0, 8, 16, 24, 32, 40, 48, 56, 64, 72, 80, 88, 96, 104, 112, 120, 128, 136, 144, 152, 160,
                 168, 176, 184, 192, 200, 208, 216, 224, 232, 240, 248, 256, 264, 272, 280, 288, 296, 304,
-                312, 320, 328
+                312, 320, 328, 336
             ]
         );
     }

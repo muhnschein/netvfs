@@ -19,7 +19,7 @@ rustls-native-certs = "0.8"
 ring = "0.17"
 data-encoding = "2"
 der = { version = "0.8", default-features = false }
-socket2 = "0.6"
+socket2 = { version = "0.6", features = ["all"] }
 tokio = { version = "1", default-features = false, features = ["net", "time"] }
 
 [dev-dependencies]

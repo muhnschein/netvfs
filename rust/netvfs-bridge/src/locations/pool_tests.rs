@@ -104,8 +104,10 @@ fn lanes_and_their_limits() {
     assert_eq!(loads(&set, "a"), [(Lane::Interactive, 2)]);
     let (b1, seen) = busy(&mut set, "a", Lane::Bulk);
     assert_eq!(seen, Seen::Conn(2));
+    assert!(!set.get("a").unwrap().all_busy(Lane::Bulk), "one more may open");
     let (b2, seen) = busy(&mut set, "a", Lane::Bulk);
     assert_eq!(seen, Seen::Conn(3));
+    assert!(set.get("a").unwrap().all_busy(Lane::Bulk));
     set.submit("a", Lane::Interactive, task(), reporting(&done_tx, Ok(())));
     assert_eq!(loads(&set, "a"), [(Lane::Interactive, 3), (Lane::Bulk, 1), (Lane::Bulk, 1)]);
     set.submit("a", Lane::Bulk, task(), reporting(&done_tx, Ok(())));
@@ -126,6 +128,8 @@ fn lanes_and_their_limits() {
     }
     wait_until(|| set.is_idle());
     assert_eq!(mock.count("create"), 4);
+    let (_b1, _) = busy(&mut set, "a", Lane::Bulk);
+    assert!(!set.get("a").unwrap().all_busy(Lane::Bulk), "one is idle");
 }
 
 #[test]

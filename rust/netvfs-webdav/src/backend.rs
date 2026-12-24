@@ -5,9 +5,11 @@
 //! out before the identity check: `connect` only shakes hands, `authenticate` sends the first request.
 
 use crate::http::{ALPN, Body, BodyReader, Http, Req, STALE_AFTER, Target};
-use crate::io::{self, WebdavRead};
+use crate::io::{self, WebdavRead, X_OC_MTIME};
 use crate::paths::{Base, below, child_name, encode, last_name, same};
-use crate::status::{self, Op, error, moved, unresolved};
+use crate::status::{
+    self, Op, error, member_failed, moved, proxy_gave_up, refuses_destination, stopped_halfway, unresolved,
+};
 use crate::xml::{self, PROPFIND_ENTRY, PROPFIND_QUOTA, Props, Response};
 use bytes::Bytes;
 use http::header::{CONTENT_TYPE, HeaderName};
@@ -19,6 +21,7 @@ use netvfs_vfs::{
     SpaceInfo, Status, WriteOptions, Zeroizing,
 };
 use std::sync::Arc;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::{Duration, Instant, SystemTime};
 use tokio::sync::Mutex;
 
@@ -38,8 +41,9 @@ const DESTINATION: HeaderName = HeaderName::from_static("destination");
 const OVERWRITE: HeaderName = HeaderName::from_static("overwrite");
 const OC_TOTAL_LENGTH: HeaderName = HeaderName::from_static("oc-total-length");
 const ASSEMBLED: &[u8] = b"/.file";
-const ASSEMBLED_PER_SECOND: u64 = 5_000_000;
-const MAX_ASSEMBLING: Duration = Duration::from_mins(30);
+const STORED_PER_SECOND: u64 = 5_000_000;
+const MAX_STORING: Duration = Duration::from_mins(30);
+const REMOVING_A_TREE: Duration = Duration::from_mins(10);
 const DASL: HeaderName = HeaderName::from_static("dasl");
 const BASIC_SEARCH: &str = "DAV:basicsearch";
 const MULTI_STATUS: u16 = 207;
@@ -138,6 +142,8 @@ pub struct Dav {
     pub search_root: Option<Vec<u8>>,
     /// Where uploads are assembled before they replace a file, on Nextcloud (`AtomicPut`).
     pub uploads: Option<Vec<u8>>,
+    /// Whether the server took a `Destination` only as `http://`: it speaks plain HTTP behind the proxy that ends TLS.
+    pub plain_destination: AtomicBool,
     /// How long a file the server is still processing is waited for: the request timeout.
     pub patience: Duration,
 }
@@ -239,8 +245,10 @@ fn overwrite(replace: bool) -> HeaderValue {
     HeaderValue::from_static(if replace { "T" } else { "F" })
 }
 
-fn assembling(bytes: u64) -> Duration {
-    Duration::from_secs(bytes / ASSEMBLED_PER_SECOND).min(MAX_ASSEMBLING)
+/// How much longer than the request timeout a server may take to store `bytes` (`None`: any amount).
+#[must_use]
+pub fn storing(bytes: Option<u64>) -> Duration {
+    bytes.map_or(MAX_STORING, |b| Duration::from_secs(b / STORED_PER_SECOND)).min(MAX_STORING)
 }
 
 async fn search_offered(http: &mut Http, dav_root: Vec<u8>) -> bool {
@@ -284,15 +292,20 @@ impl Dav {
         }
     }
 
-    pub(crate) async fn holds_file(&self, path: &[u8]) -> Result<bool, Status> {
+    async fn found(&self, path: &[u8]) -> Result<Option<Entry>, Status> {
         match self.stat(path).await {
-            Ok(found) if found.kind == EntryType::Directory => {
-                Err(Status::new(ErrorName::IsADirectory, "A folder has this name"))
-            }
-            Ok(_) => Ok(true),
-            Err(e) if e.name == ErrorName::NotFound => Ok(false),
+            Ok(there) => Ok(Some(there)),
+            Err(e) if e.name == ErrorName::NotFound => Ok(None),
             Err(e) => Err(e),
         }
+    }
+
+    pub(crate) async fn replaceable(&self, path: &[u8]) -> Result<Option<Entry>, Status> {
+        let there = self.found(path).await?;
+        if there.as_ref().is_some_and(|e| e.kind == EntryType::Directory) {
+            return Err(Status::new(ErrorName::IsADirectory, "A folder has this name"));
+        }
+        Ok(there)
     }
 
     async fn describe(
@@ -515,6 +528,23 @@ impl Dav {
         simple(&mut http, Req::new(Method::DELETE, decoded), Op::Other).await.map(drop)
     }
 
+    async fn remove_tree(&self, path: &[u8]) -> Result<(), Status> {
+        if last_name(path).is_empty() {
+            return Err(Status::permission_denied("Refusing to remove the account's folder"));
+        }
+        if self.stat(path).await?.kind != EntryType::Directory {
+            return Err(Status::new(ErrorName::NotADirectory, "Not a folder"));
+        }
+        let req = Req::new(Method::DELETE, self.base.resolve(path, true)?).patience(REMOVING_A_TREE);
+        match simple(&mut *self.http.lock().await, req, Op::Other).await {
+            Err(e) if member_failed(&e) && e.name == ErrorName::Unsupported => {
+                Err(Status::permission_denied("The server refuses to delete a part of this folder")
+                    .with_detail(e.detail))
+            }
+            other => other.map(drop),
+        }
+    }
+
     async fn transfer(
         &self,
         method: &'static [u8],
@@ -533,37 +563,38 @@ impl Dav {
         if same(&src, &dst) {
             return Ok(());
         }
+        let mut target = None;
         if mode == RenameMode::Replace || !folder || method == b"COPY" {
-            match self.stat(to).await {
-                Ok(_) if mode == RenameMode::NoReplace => {
+            target = self.found(to).await?;
+            if let Some(there) = &target {
+                if mode == RenameMode::NoReplace {
                     return Err(Status::new(ErrorName::AlreadyExists, "The name is taken"));
                 }
-                Ok(target) if folder || target.kind == EntryType::Directory => {
+                if folder || there.kind == EntryType::Directory {
                     return Err(Status::new(ErrorName::AlreadyExists, "A folder cannot be replaced"));
                 }
-                Ok(_) => {}
-                Err(e) if e.name == ErrorName::NotFound => {}
-                Err(e) => return Err(e),
             }
         }
-        let destination = self.destination(&dst).await?;
         let overwrite = overwrite(mode == RenameMode::Replace);
         let depth = HeaderValue::from_static(if folder || method == b"MOVE" { "infinity" } else { "0" });
         let method = Method::from_bytes(method).map_err(|e| Status::internal(e.to_string()))?;
+        let patience = storing(source.size);
+        let (witness, before) = if method.as_str() == "COPY" { (to, target) } else { (from, Some(source)) };
         let since = Instant::now();
         let mut again = true;
         loop {
-            let req = Req::new(method.clone(), src.clone())
-                .header(DESTINATION, destination.clone())
-                .header(OVERWRITE, overwrite.clone())
-                .header(DEPTH, depth.clone());
-            let sent = simple(&mut *self.http.lock().await, req, Op::Other).await;
-            let e = match sent {
-                Ok(_) => return Ok(()),
+            let order = || {
+                Req::new(method.clone(), src.clone())
+                    .header(OVERWRITE, overwrite.clone())
+                    .header(DEPTH, depth.clone())
+                    .patience(patience)
+            };
+            let e = match self.relocate(order, &dst, witness, before.as_ref()).await {
+                Ok(()) => return Ok(()),
                 Err(e) if !folder => return Err(self.explain(to, e).await),
                 Err(e) => e,
             };
-            if method.as_str() != "COPY" || !unresolved(&e) {
+            if method.as_str() != "COPY" || !stopped_halfway(&e) {
                 return Err(self.taken(to, e).await);
             }
             self.discard(&dst).await?;
@@ -577,8 +608,43 @@ impl Dav {
         }
     }
 
-    async fn destination(&self, decoded: &[u8]) -> Result<HeaderValue, Status> {
-        HeaderValue::from_str(&format!("{}{}", self.http.lock().await.origin(), encode(decoded)))
+    async fn relocate(
+        &self,
+        order: impl Fn() -> Req,
+        dst: &[u8],
+        witness: &[u8],
+        before: Option<&Entry>,
+    ) -> Result<(), Status> {
+        let plain = self.plain_destination.load(Ordering::Relaxed);
+        let since = Instant::now();
+        let sent = self.send_to(order(), dst, plain).await;
+        let Err(refusal) = sent else { return Ok(()) };
+        if self.owncloud || plain || !refuses_destination(&refusal, since.elapsed()) {
+            return Err(refusal);
+        }
+        if !self.found(witness).await.is_ok_and(|now| now.as_ref() == before) {
+            return Err(refusal);
+        }
+        let since = Instant::now();
+        match self.send_to(order(), dst, true).await {
+            Ok(()) => {
+                self.plain_destination.store(true, Ordering::Relaxed);
+                Ok(())
+            }
+            Err(e) if refuses_destination(&e, since.elapsed()) => Err(refusal),
+            Err(e) => Err(e),
+        }
+    }
+
+    async fn send_to(&self, order: Req, dst: &[u8], plain: bool) -> Result<(), Status> {
+        let req = order.header(DESTINATION, self.destination(dst, plain).await?);
+        simple(&mut *self.http.lock().await, req, Op::Other).await.map(drop)
+    }
+
+    async fn destination(&self, decoded: &[u8], plain: bool) -> Result<HeaderValue, Status> {
+        let authority = self.http.lock().await.target().authority();
+        let scheme = if plain { "http" } else { "https" };
+        HeaderValue::from_str(&format!("{scheme}://{authority}{}", encode(decoded)))
             .map_err(|_bad| Status::invalid_name("Unusable target path"))
     }
 
@@ -593,26 +659,68 @@ impl Dav {
         staging: &[u8],
         dst: &[u8],
         replace: bool,
+        before: Option<&Entry>,
         bytes: u64,
-        mtime: Option<(HeaderName, HeaderValue)>,
+        modified: Option<i64>,
     ) -> Result<(), Status> {
         let method = Method::from_bytes(b"MOVE").map_err(|e| Status::internal(e.to_string()))?;
         let mut req = Req::new(method, [staging, ASSEMBLED].concat())
-            .header(DESTINATION, self.destination(dst).await?)
+            .header(DESTINATION, self.destination(dst, false).await?)
             .header(OVERWRITE, overwrite(replace))
             .header(OC_TOTAL_LENGTH, HeaderValue::from(bytes))
-            .patience(assembling(bytes));
-        if let Some((name, value)) = mtime {
-            req = req.header(name, value);
+            .patience(storing(Some(bytes)));
+        if let Some(seconds) = modified {
+            req = req.header(X_OC_MTIME, HeaderValue::from(seconds));
         }
         let moved = simple(&mut *self.http.lock().await, req, Op::Other).await;
-        if let Err(e) = moved {
-            if e.detail.starts_with("HTTP ") {
-                self.discard(staging).await.ok();
+        match moved {
+            Ok(_) => Ok(()),
+            Err(e) if proxy_gave_up(&e) => {
+                self.assembled_later(staging, dst, before, (bytes, modified), e).await
             }
-            return Err(e);
+            Err(e) => Err(self.drop_staging(staging, e).await),
         }
-        Ok(())
+    }
+
+    async fn assembled_later(
+        &self,
+        staging: &[u8],
+        dst: &[u8],
+        before: Option<&Entry>,
+        (bytes, modified): (u64, Option<i64>),
+        e: Status,
+    ) -> Result<(), Status> {
+        let since = Instant::now();
+        let patience = self.patience.saturating_add(storing(Some(bytes)));
+        let mut wait = FIRST_PROCESSING_WAIT;
+        while !patience.saturating_sub(since.elapsed()).is_zero() {
+            tokio::time::sleep(wait).await;
+            wait = wait.saturating_mul(2).min(MAX_PROCESSING_WAIT);
+            match self.own_props([staging, b"/"].concat(), PROPFIND_ENTRY).await {
+                Ok(_) => {}
+                Err(gone) if gone.name == ErrorName::NotFound => {
+                    let there = self.own_props(dst.to_vec(), PROPFIND_ENTRY).await.ok().flatten();
+                    let new = |p: Props| {
+                        let told_apart =
+                            |old: &Entry| !old.etag.is_empty() && !p.etag.is_empty() && old.etag != p.etag;
+                        let ours = |ms: i64| Some(ms.div_euclid(1000)) == modified;
+                        p.length == Some(bytes)
+                            && p.modified_ms.is_some_and(ours)
+                            && before.is_none_or(told_apart)
+                    };
+                    return if there.is_some_and(new) { Ok(()) } else { Err(e) };
+                }
+                Err(_) => break,
+            }
+        }
+        Err(e)
+    }
+
+    pub(crate) async fn drop_staging(&self, staging: &[u8], e: Status) -> Status {
+        if e.detail.starts_with("HTTP ") {
+            self.discard(staging).await.ok();
+        }
+        e
     }
 
     async fn processing_inside(&self, dir: &[u8]) -> Result<Vec<Vec<u8>>, Status> {
@@ -767,7 +875,7 @@ impl Webdav {
     }
 }
 
-const fn capabilities() -> [Capability; 10] {
+const fn capabilities() -> [Capability; 11] {
     [
         Capability::AtomicPut,
         Capability::DeepETags,
@@ -779,6 +887,7 @@ const fn capabilities() -> [Capability; 10] {
         Capability::ServerCopyRecursive,
         Capability::SpaceInfo,
         Capability::ETags,
+        Capability::RecursiveDelete,
     ]
 }
 
@@ -838,6 +947,7 @@ impl Backend for Webdav {
             owncloud: false,
             search_root: None,
             uploads: None,
+            plain_destination: AtomicBool::new(false),
             patience,
         };
         let probe = cancel.guard(dav.folder()).await;
@@ -962,6 +1072,11 @@ impl Backend for Webdav {
     async fn remove_dir(&mut self, path: &[u8], cancel: &CancelToken) -> Result<(), Status> {
         let dav = self.dav(cancel)?;
         cancel.guard(dav.remove_dir(path)).await
+    }
+
+    async fn remove_tree(&mut self, path: &[u8], cancel: &CancelToken) -> Result<(), Status> {
+        let dav = self.dav(cancel)?;
+        cancel.guard(dav.remove_tree(path)).await
     }
 
     async fn rename(

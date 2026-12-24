@@ -11,8 +11,10 @@
         { "call": "Close", "sig": "u", "args": ["$h"], "reply": [] },
         { "call": "Read", "sig": "uxu", "args": ["$h", 0, 1], "error": "org.netvfs.Error.NotFound" },
         { "call": "RemoveTree", "sig": "say", "args": ["account:1", { "bytes": "tree" }], "reply": ["$job"] },
-        { "signal": "JobFinished", "args": ["$job", "", "", { "files": 2, "dirs": 2 }] },
+        { "signal": "JobFinished", "args": ["$job", "", "", { "files": "*", "dirs": "*" }] },
         { "call": "Stat", "sig": "saybs", "args": ["account:1", { "bytes": "tree" }, true, ""],
-          "error": "org.netvfs.Error.NotFound" }
+          "error": "org.netvfs.Error.NotFound" },
+        { "call": "RemoveTree", "sig": "say", "args": ["account:1", { "bytes": "v.bin" }], "reply": ["$file"] },
+        { "signal": "JobFinished", "args": ["$file", "", "", { "files": 1, "dirs": 0 }] }
     ]
 }

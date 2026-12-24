@@ -510,6 +510,8 @@ private slots:
         RemoveTreeOptions options;
         options.useNative = true;
         QCOMPARE(removeTree(&be, QStringLiteral("a"), nullptr, options).error(), Error::PermissionDenied);
+        QVERIFY(withPrefix(be.log, QStringLiteral("list")).isEmpty());
+        QVERIFY(removals(be).isEmpty());
         QVERIFY(be.exists(QStringLiteral("a/f3")));
     }
 

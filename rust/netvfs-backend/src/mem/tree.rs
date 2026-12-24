@@ -312,6 +312,24 @@ impl Tree {
         self.unlink(dir, name)
     }
 
+    pub fn remove_tree(&mut self, path: &[u8]) -> Result<(), Status> {
+        let (dir, name) = self.parent_of(path)?;
+        let id = self.child(dir, name)?.ok_or_else(not_found)?;
+        if !self.is_dir(id) {
+            return Err(not_a_dir());
+        }
+        let names: Vec<Vec<u8>> = self.children(id)?.keys().cloned().collect();
+        for child in names {
+            let below = self.child(id, &child)?.ok_or_else(not_found)?;
+            if self.is_dir(below) {
+                self.remove_tree(&[path, b"/", &child].concat())?;
+            } else {
+                self.unlink(id, &child)?;
+            }
+        }
+        self.unlink(dir, name)
+    }
+
     pub fn rename(&mut self, from: &[u8], to: &[u8], replace: bool) -> Result<(), Status> {
         let (from_dir, from_name) = self.parent_of(from)?;
         let id = self.child(from_dir, from_name)?.ok_or_else(not_found)?;

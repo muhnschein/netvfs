@@ -235,6 +235,11 @@ pub trait Backend {
     fn remove_file(&mut self, path: &[u8], cancel: &CancelToken) -> impl Future<Output = Result<(), Status>>;
     /// A non-empty folder is `DirectoryNotEmpty`.
     fn remove_dir(&mut self, path: &[u8], cancel: &CancelToken) -> impl Future<Output = Result<(), Status>>;
+    /// The folder with everything below it, in one request (`RecursiveDelete`); a file is `NotADirectory`.
+    fn remove_tree(&mut self, path: &[u8], cancel: &CancelToken) -> impl Future<Output = Result<(), Status>> {
+        let _ = (path, cancel);
+        async { unsupported("removeTreeNative") }
+    }
     /// `NoReplace` fails with `AlreadyExists` if `to` exists; replacing a folder is `AlreadyExists`
     /// in both modes.
     fn rename(
@@ -490,6 +495,7 @@ mod tests {
         let mut b = Minimal;
         let c = CancelToken::new();
         unsupported_named(b.set_attributes(b"f", &Attributes::default(), &c).await, "setAttributes");
+        unsupported_named(b.remove_tree(b"d", &c).await, "removeTreeNative");
         unsupported_named(b.read_link(b"f", &c).await, "readLink");
         unsupported_named(b.make_symlink(b"t", b"l", &c).await, "makeSymlink");
         unsupported_named(b.make_hardlink(b"e", b"l", &c).await, "makeHardlink");

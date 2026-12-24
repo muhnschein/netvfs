@@ -39,7 +39,7 @@ static_assert(sizeof(void *) != 8
                   && offsetof(nvr_key, public_line) == 32
                   && offsetof(nvr_key, fingerprint) == 48));
 static_assert(sizeof(void *) != 8
-              || (sizeof(nvr_table) == 336
+              || (sizeof(nvr_table) == 344
                   && alignof(nvr_table) == 8
                   && offsetof(nvr_table, free) == 0
                   && offsetof(nvr_table, reply_set) == 8
@@ -82,7 +82,8 @@ static_assert(sizeof(void *) != 8
                   && offsetof(nvr_table, search) == 304
                   && offsetof(nvr_table, alive) == 312
                   && offsetof(nvr_table, dns_decode) == 320
-                  && offsetof(nvr_table, authorized_keys_has) == 328));
+                  && offsetof(nvr_table, authorized_keys_has) == 328
+                  && offsetof(nvr_table, remove_tree) == 336));
 
 namespace {
 QDateTime timeOf(int64_t ms)

@@ -193,6 +193,11 @@ Result RsBackend::removeDir(const QString &path)
     return onPath(path, [this](nvb_bytes p) { return m_t->remove_dir(m_conn, p); });
 }
 
+Result RsBackend::removeTreeNative(const QString &path)
+{
+    return onPath(path, [this](nvb_bytes p) { return m_t->remove_tree(m_conn, p); });
+}
+
 Result RsBackend::rename(const QString &from, const QString &to, RenameMode mode)
 {
     return onPaths(from, to, [this, mode](nvb_bytes a, nvb_bytes b) {

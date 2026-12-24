@@ -549,6 +549,8 @@ async fn the_folders_of_a_listing_are_told_from_links_without_listing_it_again()
     let options = ListOptions::default();
     f.list(b"/wide", options, &mut Collect::default(), &c).await.unwrap();
     for n in 0..20 {
+        let State::Ready(ftp) = &mut f.state else { panic!("signed out") };
+        ftp.listed.iter_mut().for_each(|l| l.at = Instant::now());
         let folder = format!("/wide/{n}");
         assert_eq!(f.stat(folder.as_bytes(), false, &c).await.unwrap().kind, EntryType::Directory);
         f.list(folder.as_bytes(), options, &mut Collect::default(), &c).await.unwrap();

@@ -3,13 +3,14 @@
 use super::*;
 use crate::backend::MAX_ERROR_BODY;
 use crate::fake::{CA, Cert, Fake, acceptor};
+use crate::testwait::eventually;
 use http::StatusCode;
 use netvfs_tls::Anchors;
 use rustls::RootCertStore;
 use rustls::pki_types::CertificateDer;
 use std::net::{Ipv4Addr, SocketAddr};
 use std::sync::Arc;
-use tokio::io::{AsyncReadExt, AsyncWriteExt};
+use tokio::io::{AsyncReadExt, AsyncWriteExt, DuplexStream};
 use tokio::net::TcpListener;
 
 const LONG: Duration = Duration::from_secs(20);
@@ -166,7 +167,7 @@ async fn a_body_left_unread_drops_the_connection() {
 async fn trickled(parts: Vec<&'static [u8]>, gap: Duration, request_timeout: Duration) -> Http {
     let (client, mut server) = tokio::io::duplex(64 * 1024);
     let (sender, conn) = http1::handshake::<_, Outgoing>(TokioIo::new(client)).await.unwrap();
-    tokio::spawn(async move { drop(conn.await) });
+    let task = tokio::spawn(async move { drop(conn.await) }).abort_handle();
     tokio::spawn(async move {
         let mut head = Vec::new();
         let mut buf = vec![0u8; 4096];
@@ -181,8 +182,7 @@ async fn trickled(parts: Vec<&'static [u8]>, gap: Duration, request_timeout: Dur
         while server.read(&mut buf).await.is_ok_and(|got| got > 0) {}
     });
     let mut http = http_to(SocketAddr::from((Ipv4Addr::LOCALHOST, 9)), request_timeout, STALE_AFTER);
-    http.conn =
-        Some(Conn { sender, busy: false, last: false, idle_since: Instant::now(), cookie_passed: false });
+    http.conn = Some(Conn::new(sender, task));
     http
 }
 
@@ -319,7 +319,7 @@ async fn closed_and_canceled_count_as_dropped_unanswered() {
     assert!(e.is_closed() && !e.is_canceled() && !e.is_incomplete_message(), "{e:?}");
     assert!(dropped_unanswered(&e));
     let e = sender
-        .send_request(Request::new(Outgoing { body: Body::Empty, handed: HandedOver::now() }))
+        .send_request(Request::new(Outgoing::new(Body::Empty, HandedOver::now(true))))
         .await
         .unwrap_err();
     assert!(e.is_canceled() && !e.is_closed() && !e.is_incomplete_message(), "{e:?}");
@@ -329,14 +329,20 @@ async fn closed_and_canceled_count_as_dropped_unanswered() {
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum Upload {
     Answered,
+    AnsweredAfter(Duration),
     Unanswered,
     Unread,
+}
+
+async fn created_after_stall(io: &mut DuplexStream, wait: Duration) {
+    tokio::time::sleep(wait).await;
+    io.write_all(b"HTTP/1.1 201 Created\r\ncontent-length: 0\r\n\r\n").await.unwrap();
 }
 
 async fn upload_to(server: Upload, body_len: usize, request_timeout: Duration) -> Http {
     let (client, mut io) = tokio::io::duplex(1024);
     let (sender, conn) = http1::handshake::<_, Outgoing>(TokioIo::new(client)).await.unwrap();
-    tokio::spawn(async move { drop(conn.await) });
+    let task = tokio::spawn(async move { drop(conn.await) }).abort_handle();
     tokio::spawn(async move {
         let mut seen = Vec::new();
         let mut buf = vec![0u8; 4096];
@@ -356,14 +362,15 @@ async fn upload_to(server: Upload, body_len: usize, request_timeout: Duration) -
             assert!(got > 0, "the client closed before its body ended");
             seen.extend_from_slice(&buf[..got]);
         }
-        if server == Upload::Answered {
-            io.write_all(b"HTTP/1.1 201 Created\r\ncontent-length: 0\r\n\r\n").await.unwrap();
+        match server {
+            Upload::Answered => created_after_stall(&mut io, Duration::ZERO).await,
+            Upload::AnsweredAfter(wait) => created_after_stall(&mut io, wait).await,
+            Upload::Unanswered | Upload::Unread => {}
         }
         while io.read(&mut buf).await.is_ok_and(|got| got > 0) {}
     });
     let mut http = http_to(SocketAddr::from((Ipv4Addr::LOCALHOST, 9)), request_timeout, STALE_AFTER);
-    http.conn =
-        Some(Conn { sender, busy: false, last: false, idle_since: Instant::now(), cookie_passed: false });
+    http.conn = Some(Conn::new(sender, task));
     http
 }
 
@@ -419,6 +426,49 @@ async fn a_request_with_patience_waits_that_much_longer_for_its_answer() {
     assert_eq!(answered_after(late, patience).await, Ok(StatusCode::CREATED));
     assert_eq!(answered_after(late, Duration::ZERO).await, Err(ErrorName::Timeout));
     assert_eq!(answered_after(Duration::from_secs(110), patience).await, Err(ErrorName::Timeout));
+}
+
+async fn upload_answered_after(gap: Duration, wait: Duration, sized: bool) -> Result<StatusCode, ErrorName> {
+    let (put, len) = paced(&[gap; 2], b"data");
+    let (put, len) = if sized { (put, len) } else { (unsized_body(put), len + 2 * 5 + 5) };
+    let mut http = upload_to(Upload::AnsweredAfter(wait), len, Duration::from_mins(1)).await;
+    let patience = Duration::from_secs(40);
+    http.send(put.patience(patience)).await.map(|a| a.status()).map_err(|e| e.name)
+}
+
+fn unsized_body(mut put: Req) -> Req {
+    if let Body::Stream(_, size) = &mut put.body {
+        *size = None;
+    }
+    put
+}
+
+#[tokio::test(start_paused = true)]
+async fn an_uploads_patience_counts_only_once_its_whole_body_is_on_its_way() {
+    for sized in [true, false] {
+        let after = async |gap, wait| {
+            upload_answered_after(Duration::from_secs(gap), Duration::from_secs(wait), sized).await
+        };
+        assert_eq!(after(1, 90).await, Ok(StatusCode::CREATED), "{sized}");
+        assert_eq!(after(1, 110).await, Err(ErrorName::Timeout), "{sized}");
+        assert_eq!(after(90, 1).await, Err(ErrorName::Timeout), "{sized}: a gap in the body");
+    }
+}
+
+#[tokio::test(start_paused = true)]
+async fn a_call_cut_before_its_answer_closes_the_connection_to_a_stalled_server() {
+    let mut http = upload_to(Upload::Unread, 0, LONG).await;
+    let task = http.conn.as_ref().unwrap().task.clone();
+    let (tx, rx) = mpsc::channel(1);
+    let put = Req::new(Method::PUT, b"/up".to_vec()).body(Body::Stream(rx, None));
+    let feed = async { while tx.send(Bytes::from_static(&BLOCK)).await.is_ok() {} };
+    tokio::select! {
+        _ = http.send(put) => panic!("answered"),
+        () = feed => panic!("the body was dropped"),
+        () = tokio::time::sleep(Duration::from_secs(1)) => {}
+    }
+    assert!(http.conn.is_none());
+    eventually("the connection's task ends", || task.is_finished()).await;
 }
 
 static BLOCK: [u8; 64 * 1024] = [0; 64 * 1024];

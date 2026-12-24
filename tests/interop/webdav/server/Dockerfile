@@ -5,5 +5,5 @@ COPY start.sh /usr/local/bin/netvfs-start
 RUN chmod 0755 /usr/local/bin/netvfs-start \
     && mkdir -p /srv/dav /srv/small /usr/local/apache2/var \
     && chown -R daemon:daemon /srv/dav /srv/small /usr/local/apache2/var
-EXPOSE 443 8443 9443
+EXPOSE 443 8443 9443 10443
 CMD ["/usr/local/bin/netvfs-start"]

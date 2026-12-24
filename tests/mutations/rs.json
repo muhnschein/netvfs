@@ -28,6 +28,13 @@
     "test": "build/tests/backends/rs/tst_rsshim"
   },
   {
+    "name": "#415 a tree removal calls the plain folder removal",
+    "file": "src/backends/rs/rsbackend.cpp",
+    "search": "m_t->remove_tree(m_conn, p)",
+    "replace": "m_t->remove_dir(m_conn, p)",
+    "test": "build/tests/backends/rs/tst_rsshim"
+  },
+  {
     "name": "Errors: the detail is lost",
     "file": "src/backends/rs/rsmarshal.cpp",
     "search": "    return Result(errorFromName(toUtf8String(error->name)), toUtf8String(error->message),\n                  toUtf8String(error->detail), error->retry_after_ms);",

@@ -22,6 +22,7 @@ use rustls::pki_types::{CertificateDer, PrivateKeyDer, PrivatePkcs8KeyDer};
 use std::collections::BTreeMap;
 use std::net::{Ipv4Addr, SocketAddr};
 use std::sync::{Arc, Mutex};
+use std::time::Duration;
 use tokio::net::TcpListener;
 use tokio_rustls::TlsAcceptor;
 
@@ -68,6 +69,13 @@ pub struct State {
     pub processing: BTreeMap<Vec<u8>, usize>,
     pub ignore_if_none_match: bool,
     pub directory_slash: bool,
+    pub slow: Option<(Method, Duration)>,
+    pub plain_destination: Option<StatusCode>,
+    pub done_all_the_same: bool,
+    pub assembles_after: Option<usize>,
+    pub lost: bool,
+    pub modified: BTreeMap<Vec<u8>, u64>,
+    pub late: Option<(Vec<u8>, HeaderMap)>,
 }
 
 #[derive(Debug, Default, Clone, Copy, PartialEq, Eq)]
@@ -138,6 +146,7 @@ impl Fake {
                             }
                             let method = req.method().clone();
                             let out = handle(&state, req).await;
+                            answer_slowly(&state, &method).await;
                             let mut s = state.lock().unwrap();
                             if s.drop_answer_to.as_ref() == Some(&method) {
                                 s.drop_answer_to = None;
@@ -178,6 +187,13 @@ impl Fake {
     }
 }
 
+async fn answer_slowly(state: &Mutex<State>, method: &Method) {
+    let slow = state.lock().unwrap().slow.clone().filter(|(m, _)| m == method);
+    if let Some((_, delay)) = slow {
+        tokio::time::sleep(delay).await;
+    }
+}
+
 type Answer = Response<Full<Bytes>>;
 
 fn answer(code: StatusCode, body: impl Into<Bytes>) -> Answer {
@@ -215,10 +231,15 @@ fn props(s: &State, path: &[u8], node: &Node, quota: Option<(&str, &str)>) -> St
             p.push_str("<d:resourcetype/>");
             p.push_str(&format!("<d:getcontentlength>{}</d:getcontentlength>", data.len()));
             p.push_str("<d:getcontenttype>application/octet-stream</d:getcontenttype>");
-            p.push_str(&format!("<d:getetag>\"{}\"</d:getetag>", data.len()));
+            let sum: u64 = data.iter().map(|b| u64::from(*b)).sum();
+            p.push_str(&format!("<d:getetag>\"{}.{sum}\"</d:getetag>", data.len()));
         }
     }
-    p.push_str(&format!("<d:getlastmodified>{MTIME}</d:getlastmodified>"));
+    let modified = s.modified.get(path).map_or_else(
+        || MTIME.to_owned(),
+        |secs| httpdate::fmt_http_date(std::time::UNIX_EPOCH + Duration::from_secs(*secs)),
+    );
+    p.push_str(&format!("<d:getlastmodified>{modified}</d:getlastmodified>"));
     if let Some((available, used)) = quota {
         p.push_str(&format!(
             "<d:quota-available-bytes>{available}</d:quota-available-bytes><d:quota-used-bytes>{used}</d:quota-used-bytes>"
@@ -375,12 +396,23 @@ fn respond(s: &mut State, method: &Method, path: &[u8], headers: &HeaderMap, bod
             out
         }
         "SEARCH" => search(s, &k, body),
-        "PROPFIND" => propfind(s, &k, headers),
+        "PROPFIND" => {
+            assemble_late(s, &k);
+            propfind(s, &k, headers)
+        }
         "MKCOL" => mkcol(s, k),
         "DELETE" => delete(s, &k),
         "PUT" => put(s, k, headers, body),
         "GET" => get(s, &k, headers),
-        "MOVE" | "COPY" => transfer(s, &k, method.as_str() == "MOVE", headers),
+        "MOVE" | "COPY" => {
+            let foreign = headers.get("destination").is_some_and(|d| d.as_bytes().starts_with(b"https:"));
+            let refusal = s.plain_destination.filter(|_| foreign);
+            if let Some(code) = refusal.filter(|_| !s.done_all_the_same) {
+                return answer(code, "");
+            }
+            let done = transfer(s, &k, method.as_str() == "MOVE", headers);
+            refusal.map_or(done, |code| answer(code, ""))
+        }
         _ => answer(StatusCode::NOT_IMPLEMENTED, ""),
     }
 }
@@ -478,8 +510,30 @@ fn assemble(s: &mut State, staging: &[u8], target: Vec<u8>, headers: &HeaderMap)
         return answer(StatusCode::PRECONDITION_FAILED, "");
     }
     s.tree.retain(|p, _| p != staging && !p.starts_with(&prefix));
+    if let Some(secs) = headers.get("x-oc-mtime").and_then(|v| v.to_str().ok()?.parse().ok()) {
+        s.modified.insert(target.clone(), secs);
+    }
     s.tree.insert(target, Node::File(data));
     answer(if existed { StatusCode::NO_CONTENT } else { StatusCode::CREATED }, "")
+}
+
+fn assemble_late(s: &mut State, k: &[u8]) {
+    let asked = s.late.as_ref().is_some_and(|(file, _)| file.strip_suffix(b"/.file") == Some(k));
+    match s.assembles_after.filter(|_| asked) {
+        Some(0) => {
+            s.assembles_after = None;
+            match s.late.take() {
+                Some(_) if s.lost => {
+                    delete(s, k);
+                }
+                Some((file, headers)) => {
+                    transfer(s, &file, true, &headers);
+                }
+                None => {}
+            }
+        }
+        left => s.assembles_after = left.map(|n| n - 1).or(s.assembles_after),
+    }
 }
 
 fn transfer(s: &mut State, k: &[u8], remove: bool, headers: &HeaderMap) -> Answer {
@@ -488,6 +542,10 @@ fn transfer(s: &mut State, k: &[u8], remove: bool, headers: &HeaderMap) -> Answe
     };
     let mut dk = key(&dest);
     if let Some(staging) = k.strip_suffix(b"/.file").filter(|_| remove) {
+        if s.assembles_after.is_some() {
+            s.late = Some((k.to_vec(), headers.clone()));
+            return answer(StatusCode::GATEWAY_TIMEOUT, "");
+        }
         return assemble(s, staging, dk, headers);
     }
     if s.onto_folder == OntoFolder::Inside

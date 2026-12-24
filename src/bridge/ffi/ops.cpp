@@ -59,7 +59,9 @@ nvb_error *removeTree(nvb_conn *conn, nvb_bytes path, const nvb_progress *progre
         Backend *backend = backendOf(conn);
         ProgressAdapter adapter(progress);
         Ops::TreeCounts counts;
-        const Result r = Ops::removeTree(backend, toPath(path), &adapter, Ops::RemoveTreeOptions(), &counts);
+        Ops::RemoveTreeOptions options;
+        options.useNative = true;
+        const Result r = Ops::removeTree(backend, toPath(path), &adapter, options, &counts);
         if (files)
             *files = counts.files;
         if (dirs)

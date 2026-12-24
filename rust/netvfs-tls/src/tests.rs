@@ -516,4 +516,6 @@ async fn a_connection_is_probed_only_when_asked() {
     assert!(socket.keepalive().unwrap());
     assert_eq!(socket.tcp_keepalive_time().unwrap(), Duration::from_secs(45));
     assert_eq!(socket.tcp_keepalive_interval().unwrap(), Duration::from_secs(45));
+    assert_eq!(socket.tcp_keepalive_retries().unwrap(), 3);
+    assert_eq!(socket.tcp_user_timeout().unwrap(), Some(Duration::from_mins(3)));
 }

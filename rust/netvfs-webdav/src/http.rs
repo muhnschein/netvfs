@@ -19,6 +19,7 @@ use std::task::{Context, Poll, ready};
 use std::time::{Duration, Instant, SystemTime};
 use tokio::io::{AsyncBufRead, AsyncRead, ReadBuf};
 use tokio::sync::mpsc;
+use tokio::task::AbortHandle;
 use tokio::time::Sleep;
 
 use crate::cookies::Jar;
@@ -31,6 +32,7 @@ pub const ALPN: &[u8] = b"http/1.1";
 /// Bytes of an error page kept for [`crate::status::error`] to read.
 pub const ERROR_PAGE_KEPT: usize = 4096;
 
+const KEEP_ALIVE: Duration = Duration::from_secs(30);
 const REFUSAL_BODY: usize = 64 * 1024;
 const AGENT: &str = concat!("netvfs/", env!("CARGO_PKG_VERSION"));
 
@@ -88,27 +90,35 @@ impl HttpBody for Body {
     }
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+struct Sent {
+    at: tokio::time::Instant,
+    whole: bool,
+}
+
 #[derive(Debug, Clone)]
-struct HandedOver(Arc<Mutex<tokio::time::Instant>>);
+struct HandedOver(Arc<Mutex<Sent>>);
 
 impl HandedOver {
-    fn now() -> Self {
-        Self(Arc::new(Mutex::new(tokio::time::Instant::now())))
+    fn now(whole: bool) -> Self {
+        Self(Arc::new(Mutex::new(Sent { at: tokio::time::Instant::now(), whole })))
     }
 
-    fn last(&self) -> tokio::time::Instant {
+    fn last(&self) -> Sent {
         *self.0.lock().unwrap_or_else(PoisonError::into_inner)
     }
 
-    fn touch(&self) {
-        *self.0.lock().unwrap_or_else(PoisonError::into_inner) = tokio::time::Instant::now();
+    fn touch(&self, whole: bool) {
+        *self.0.lock().unwrap_or_else(PoisonError::into_inner) =
+            Sent { at: tokio::time::Instant::now(), whole };
     }
 
-    async fn within<F: Future>(&self, limit: Duration, work: F) -> Option<F::Output> {
+    async fn within<F: Future>(&self, limit: Duration, patience: Duration, work: F) -> Option<F::Output> {
         let mut work = pin!(work);
         loop {
             let last = self.last();
-            let left = limit.saturating_sub(last.elapsed());
+            let limit = if last.whole { limit.saturating_add(patience) } else { limit };
+            let left = limit.saturating_sub(last.at.elapsed());
             match tokio::time::timeout(left, &mut work).await {
                 Ok(done) => return Some(done),
                 Err(_elapsed) if self.last() == last => return None,
@@ -121,7 +131,14 @@ impl HandedOver {
 #[derive(Debug)]
 struct Outgoing {
     body: Body,
+    left: Option<u64>,
     handed: HandedOver,
+}
+
+impl Outgoing {
+    fn new(body: Body, handed: HandedOver) -> Self {
+        Self { left: body.size_hint().exact(), body, handed }
+    }
 }
 
 impl HttpBody for Outgoing {
@@ -134,7 +151,9 @@ impl HttpBody for Outgoing {
     ) -> Poll<Option<Result<Frame<Bytes>, Infallible>>> {
         let this = self.get_mut();
         let frame = ready!(Pin::new(&mut this.body).poll_frame(cx));
-        this.handed.touch();
+        let len = frame.as_ref().and_then(|f| f.as_ref().ok()?.data_ref()).map_or(0, |d| d.len() as u64);
+        this.left = this.left.map(|left| left.saturating_sub(len));
+        this.handed.touch(frame.is_none() || this.left == Some(0));
         Poll::Ready(frame)
     }
 
@@ -158,7 +177,7 @@ pub struct Req {
     pub headers: Vec<(HeaderName, HeaderValue)>,
     /// The body.
     pub body: Body,
-    /// How much longer than the request timeout the answer may take.
+    /// How much longer than the request timeout the answer may take once the whole body is on its way.
     pub patience: Duration,
 }
 
@@ -227,10 +246,38 @@ impl Target {
 #[derive(Debug)]
 struct Conn {
     sender: SendRequest<Outgoing>,
+    task: AbortHandle,
     busy: bool,
     last: bool,
     idle_since: Instant,
     cookie_passed: bool,
+}
+
+impl Conn {
+    fn new(sender: SendRequest<Outgoing>, task: AbortHandle) -> Self {
+        Self { sender, task, busy: false, last: false, idle_since: Instant::now(), cookie_passed: false }
+    }
+}
+
+impl Drop for Conn {
+    fn drop(&mut self) {
+        if self.busy {
+            self.task.abort();
+        }
+    }
+}
+
+struct InFlight<'a> {
+    conn: &'a mut Option<Conn>,
+    answered: bool,
+}
+
+impl Drop for InFlight<'_> {
+    fn drop(&mut self) {
+        if !self.answered {
+            *self.conn = None;
+        }
+    }
 }
 
 /// The connection.
@@ -317,12 +364,6 @@ impl Http {
         &self.target
     }
 
-    /// `https://authority`, for `Destination`.
-    #[must_use]
-    pub fn origin(&self) -> String {
-        format!("https://{}", self.target.authority())
-    }
-
     /// Sets the `Authorization` value of later requests; forgets the server's cookies.
     pub fn set_auth(&mut self, mut value: HeaderValue) {
         value.set_sensitive(true);
@@ -364,14 +405,14 @@ impl Http {
         let tls = tokio::time::timeout(t.connect_timeout, async {
             let addrs = resolve(&t.host, t.port).await?;
             let tcp = netvfs_tls::connect_tcp(&addrs, t.connect_timeout).await?;
+            netvfs_tls::keep_alive(&tcp, KEEP_ALIVE)?;
             self.tls.handshake(tcp, t.connect_timeout).await
         })
         .await
         .map_err(|_elapsed| timed_out())??;
         let (sender, conn) = http1::handshake(TokioIo::new(tls)).await.map_err(|e| lost(e.to_string()))?;
-        tokio::spawn(async move { drop(conn.await) });
-        self.conn =
-            Some(Conn { sender, busy: false, last: false, idle_since: Instant::now(), cookie_passed: false });
+        let task = tokio::spawn(async move { drop(conn.await) }).abort_handle();
+        self.conn = Some(Conn::new(sender, task));
         Ok(())
     }
 
@@ -431,13 +472,14 @@ impl Http {
         for (name, value) in &req.headers {
             b = b.header(name, value);
         }
-        b.body(Outgoing { body: req.body.take(), handed: handed.clone() })
+        b.body(Outgoing::new(req.body.take(), handed.clone()))
             .map_err(|e| Status::internal(format!("Cannot build the request: {e}")))
     }
 
     /// Sends `req` and returns the answer head; the body is the caller's to read, then [`done`](Self::done).
     /// The request timeout bounds each wait: for the connection and the first body chunk, between body chunks
-    /// handed over, for the answer head after the body.
+    /// handed over, for the answer head after the body (there [`Req::patience`] comes on top). Dropped before the
+    /// answer, it drops the connection.
     /// A read (`GET`, `HEAD`, `OPTIONS`, `PROPFIND`, `SEARCH`) without a streamed body that fails on a reused
     /// connection before any answer is sent once more on a new one; a write never is.
     /// Once the server took its cookies along with the credentials, the cookies stand in for the credentials;
@@ -458,21 +500,25 @@ impl Http {
             self.open().await?;
         }
         loop {
-            let handed = HandedOver::now();
+            let whole = req.body.size_hint().exact() == Some(0);
+            let handed = HandedOver::now(whole);
             let on_cookie = self.on_cookie(resendable);
             let carried = !self.jar.is_empty();
             let request = self.build(&mut req, &handed, on_cookie)?;
-            let timeout = self.target.request_timeout.saturating_add(req.patience);
-            let conn = self.conn.as_mut().ok_or_else(|| lost("no connection"))?;
+            let mut flight = InFlight { conn: &mut self.conn, answered: false };
+            let conn = flight.conn.as_mut().ok_or_else(|| lost("no connection"))?;
             conn.busy = true;
             let sent = handed
-                .within(timeout, async {
+                .within(self.target.request_timeout, req.patience, async {
                     conn.sender.ready().await?;
                     conn.sender.send_request(request).await
                 })
                 .await;
+            flight.answered = matches!(sent, Some(Ok(_)));
+            drop(flight);
             match sent {
                 Some(Ok(response)) => {
+                    let conn = self.conn.as_mut().ok_or_else(|| lost("no connection"))?;
                     conn.last = ends_connection(&response);
                     let refused = response.status() == StatusCode::UNAUTHORIZED;
                     conn.cookie_passed = !refused;
@@ -490,14 +536,8 @@ impl Http {
                     self.open().await?;
                     fresh = true;
                 }
-                Some(Err(e)) => {
-                    self.conn = None;
-                    return Err(lost(e.to_string()));
-                }
-                None => {
-                    self.conn = None;
-                    return Err(timed_out());
-                }
+                Some(Err(e)) => return Err(lost(e.to_string())),
+                None => return Err(timed_out()),
             }
         }
     }

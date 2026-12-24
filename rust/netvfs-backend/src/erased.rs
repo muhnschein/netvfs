@@ -57,6 +57,8 @@ pub trait DynBackend: Send {
     fn remove_file<'a>(&'a mut self, path: &'a [u8], cancel: &'a CancelToken)
     -> Call<'a, Result<(), Status>>;
     fn remove_dir<'a>(&'a mut self, path: &'a [u8], cancel: &'a CancelToken) -> Call<'a, Result<(), Status>>;
+    fn remove_tree<'a>(&'a mut self, path: &'a [u8], cancel: &'a CancelToken)
+    -> Call<'a, Result<(), Status>>;
     fn rename<'a>(
         &'a mut self,
         from: &'a [u8],
@@ -286,6 +288,14 @@ where
 
     fn remove_dir<'a>(&'a mut self, path: &'a [u8], cancel: &'a CancelToken) -> Call<'a, Result<(), Status>> {
         Box::pin(async move { Backend::remove_dir(self, path, cancel).await })
+    }
+
+    fn remove_tree<'a>(
+        &'a mut self,
+        path: &'a [u8],
+        cancel: &'a CancelToken,
+    ) -> Call<'a, Result<(), Status>> {
+        Box::pin(async move { Backend::remove_tree(self, path, cancel).await })
     }
 
     fn rename<'a>(

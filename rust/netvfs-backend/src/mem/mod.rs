@@ -145,6 +145,10 @@ impl Mem {
         })
     }
 
+    fn removes_trees(&self) -> bool {
+        self.params.option("recursive-delete").as_deref() == Some("true")
+    }
+
     fn sign_in(&self, credentials: &Credentials, prompter: Option<&mut dyn Prompter>) -> Result<(), Status> {
         let session = self.session()?;
         session.check()?;
@@ -203,7 +207,7 @@ impl Backend for Mem {
     fn capabilities(&self) -> Capabilities {
         use Capability::{
             AtomicReplace, Checksums, ETags, EfficientRanges, Hardlinks, NativeNoReplace, Ownership,
-            PosixModes, ReadHandles, Search, ServerCopy, ServerCopyRecursive, SetModified,
+            PosixModes, ReadHandles, RecursiveDelete, Search, ServerCopy, ServerCopyRecursive, SetModified,
             SetModifiedOnUpload, SpaceInfo, Symlinks, WriteResume,
         };
         if let Ok(session) = self.session() {
@@ -229,7 +233,9 @@ impl Backend for Mem {
                 ETags,
                 Search,
             ]
-            .into(),
+            .into_iter()
+            .chain(self.removes_trees().then_some(RecursiveDelete))
+            .collect(),
             checksum_algorithms: vec!["sha256".to_owned()],
             max_name_bytes: Some(tree::MAX_NAME),
         }
@@ -303,6 +309,14 @@ impl Backend for Mem {
 
     async fn remove_dir(&mut self, path: &[u8], cancel: &CancelToken) -> Result<(), Status> {
         self.enter("remove_dir", cancel).await?.tree().remove(path, true)
+    }
+
+    async fn remove_tree(&mut self, path: &[u8], cancel: &CancelToken) -> Result<(), Status> {
+        let session = self.enter("remove_tree", cancel).await?;
+        if !self.removes_trees() {
+            return Err(Status::unsupported("mem: recursive-delete is off"));
+        }
+        session.tree().remove_tree(path)
     }
 
     async fn rename(
