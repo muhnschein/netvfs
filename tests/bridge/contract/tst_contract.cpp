@@ -19,6 +19,8 @@ using namespace NetVfs::BridgeTest;
 namespace {
 
 const QString ContractDir = QStringLiteral(NETVFS_SOURCE_DIR "/tests/bridge/contract");
+const QString IntrospectionXml =
+    QStringLiteral(NETVFS_SOURCE_DIR "/rust/netvfs-bridge-proto/org.netvfs.Bridge1.xml");
 
 struct XmlMember {
     QByteArray in;
@@ -120,7 +122,7 @@ void tst_Contract::introspection()
     const TestClient::Message reply = c->waitReply(c->send("Introspect", TestClient::Args(),
                                                            "org.freedesktop.DBus.Introspectable"));
     QVERIFY2(reply.valid && !reply.isError, qPrintable(reply.name));
-    QCOMPARE(reply.args.value(0).toString().toUtf8(), readFile(ContractDir + QStringLiteral("/org.netvfs.Bridge1.xml")));
+    QCOMPARE(reply.args.value(0).toString().toUtf8(), readFile(IntrospectionXml));
     const TestClient::Message ping = c->waitReply(c->send("Ping", TestClient::Args(), "org.freedesktop.DBus.Peer"));
     QVERIFY(ping.valid && !ping.isError);
     const TestClient::Message other = c->waitReply(c->send("Introspect", TestClient::Args(),
@@ -133,7 +135,7 @@ void tst_Contract::introspection()
 
 void tst_Contract::signalsOfTheXml()
 {
-    const XmlInterface xml = parseInterface(readFile(ContractDir + QStringLiteral("/org.netvfs.Bridge1.xml")),
+    const XmlInterface xml = parseInterface(readFile(IntrospectionXml),
                                             QStringLiteral("org.netvfs.Bridge1"));
     const QStringList expectedSignals = { "CheckBatch", "ConsentChanged", "DrivesChanged", "JobFinished",
                                           "JobProgress", "ListBatch", "ListDone", "LocationsChanged",
@@ -233,7 +235,7 @@ void tst_Contract::goldenSequences()
     QJsonParseError error;
     const QJsonObject script = QJsonDocument::fromJson(readFile(file), &error).object();
     QCOMPARE(error.error, QJsonParseError::NoError);
-    const XmlInterface xml = parseInterface(readFile(ContractDir + QStringLiteral("/org.netvfs.Bridge1.xml")),
+    const XmlInterface xml = parseInterface(readFile(IntrospectionXml),
                                             QStringLiteral("org.netvfs.Bridge1"));
 
     BridgeProcess f(script.value(QStringLiteral("consent")).toString());

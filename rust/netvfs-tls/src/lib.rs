@@ -625,5 +625,7 @@ impl ClientSessionStore for Tickets {
     }
 }
 
+#[cfg(any(test, feature = "testing"))]
+pub mod testing;
 #[cfg(test)]
 mod tests;

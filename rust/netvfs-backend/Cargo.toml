@@ -33,5 +33,6 @@ name = "ffi"
 required-features = ["testing"]
 
 [dev-dependencies]
+netvfs-faults = { path = "../netvfs-faults" }
 serde_json = "1"
 data-encoding = "2"
