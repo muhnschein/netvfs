@@ -444,6 +444,25 @@ async fn lstat_describes_a_linked_folder_as_a_link() {
 }
 
 #[tokio::test]
+async fn each_of_three_names_of_one_folder_may_be_a_link() {
+    let links = &[("Musik", "Music"), ("Musique", "Music")];
+    let mut share = Share::new(Shows::Folder, &["", "Music"], &[], links);
+    assert_eq!(list(&mut share, &Links::default(), "").await.either(), ["Music", "Musik", "Musique"]);
+    for path in ["Music", "Musik", "Musique"] {
+        assert!(is_linked(&mut share, &Links::default(), path).await, "{path}");
+    }
+}
+
+#[tokio::test]
+async fn lstat_looks_only_into_what_the_server_shows_as_a_folder() {
+    let mut share = music(Shows::Link);
+    is_linked(&mut share, &Links::default(), r"Site\index.html").await;
+    assert_eq!(share.open.len(), 1);
+    is_linked(&mut share, &Links::default(), r"Site\media").await;
+    assert_eq!(share.open.len(), 3);
+}
+
+#[tokio::test]
 async fn lstat_in_an_unreadable_folder_describes_the_folder() {
     let mut share = music(Shows::Folder);
     share.unreadable = "Site";
