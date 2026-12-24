@@ -9,7 +9,7 @@
   {
     "name": "XH-2 listed folder type trusted (symlink not verified with lstat)",
     "file": "src/core/ops.cpp",
-    "search": "!r.ok() || real.type != EntryType::Directory) {",
+    "search": "!r.ok() || (real.type != EntryType::Directory && !mayBeLink(entry))) {",
     "replace": "!r.ok()) {",
     "test": "timeout 120 build/tests/unit/ops/tst_ops"
   },
