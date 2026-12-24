@@ -64,10 +64,10 @@ async fn signed_in(fake: &Fake, base: &str) -> Webdav {
     w
 }
 
-async fn signed_in_within(fake: &Fake, request_timeout: Duration) -> Webdav {
+async fn signed_in_within(fake: &Fake, base: &str, request_timeout: Duration) -> Webdav {
     let mut w = Webdav::with_anchors(anchors());
     let c = CancelToken::new();
-    let mut p = params(fake, &[]);
+    let mut p = params(fake, &[("base_path", base)]);
     p.request_timeout_ms = i32::try_from(request_timeout.as_millis()).unwrap();
     w.connect(&p, &c).await.unwrap();
     w.authenticate(&creds("alice", "secret"), None, &c).await.unwrap();
@@ -1120,7 +1120,7 @@ async fn a_tree_removal_answered_with_a_failed_member_is_not_a_success() {
 async fn a_large_folder_may_take_the_server_longer_than_the_request_timeout_to_remove() {
     let fake = server(Cert::Trusted).await;
     fake.put("/d", Node::Dir);
-    let mut w = signed_in_within(&fake, Duration::from_secs(1)).await;
+    let mut w = signed_in_within(&fake, "", Duration::from_secs(1)).await;
     fake.with(|s| s.slow = Some((Method::DELETE, Duration::from_millis(1500))));
     w.remove_tree(b"/d", &CancelToken::new()).await.unwrap();
     assert_eq!(fake.get("/d"), None);
@@ -1247,6 +1247,11 @@ async fn a_move_is_repeated_only_while_its_source_is_there_and_the_address_may_b
     fake.with(|s| s.done_all_the_same = true);
     w.rename(b"f", b"g", RenameMode::Replace, &c).await.unwrap_err();
     assert_eq!((destinations(&fake).len(), fake.get("/g")), (1, Some(file(b"x"))));
+
+    let (fake, mut w) = behind_a_proxy(502).await;
+    fake.with(|s| s.slow = Some((Method::from_bytes(b"COPY").unwrap(), Duration::from_secs(5))));
+    w.copy(b"f", b"g", false, RenameMode::NoReplace, &c).await.unwrap_err();
+    assert_eq!(destinations(&fake).len(), 1, "a proxy that gave up on a server still at work");
 
     let cloud = nextcloud().await;
     cloud.put(&format!("{CLOUD}/f"), file(b"x"));
@@ -2042,6 +2047,60 @@ async fn an_upload_over_a_file_that_fails_leaves_it_whole_on_nextcloud() {
     }
 }
 
+#[tokio::test]
+async fn an_upload_is_done_when_nextcloud_puts_it_together_after_its_proxy_gave_up() {
+    let fake = nextcloud().await;
+    let target = format!("{CLOUD}/f");
+    fake.put(&target, file(b"old"));
+    let mut w = signed_in(&fake, CLOUD).await;
+    let c = CancelToken::new();
+    fake.with(|s| s.assembles_after = Some(2));
+    w.upload(b"f", &REPLACE, &mut Data(b"newer".to_vec(), 0, true), &mut Moves::default(), &c).await.unwrap();
+    assert_eq!((fake.get(&target), staged(&fake)), (Some(file(b"newer")), 0));
+    let looked = ["PROPFIND", "PROPFIND", "PROPFIND", "PROPFIND"];
+    assert_eq!(fake.methods(), [&["PROPFIND", "MKCOL", "PUT", "MOVE"][..], &looked].concat());
+}
+
+#[tokio::test]
+async fn an_upload_its_proxy_gave_up_on_fails_without_the_whole_file_in_place() {
+    let (propfind, relocate) =
+        (Method::from_bytes(b"PROPFIND").unwrap(), Method::from_bytes(b"MOVE").unwrap());
+    let (gone, bad) = (StatusCode::NOT_FOUND, StatusCode::BAD_GATEWAY);
+    for (there, second, looks) in [(None, gone, 2), (Some("other one"), gone, 2), (Some("newer"), bad, 1)] {
+        let fake = nextcloud().await;
+        let mut w = signed_in(&fake, CLOUD).await;
+        if let Some(there) = there {
+            fake.put(&format!("{CLOUD}/f"), file(there.as_bytes()));
+        }
+        fake.with(|s| {
+            for (method, code) in
+                [(&propfind, gone), (&relocate, StatusCode::GATEWAY_TIMEOUT), (&propfind, second)]
+            {
+                s.canned.push((method.clone(), code, Vec::new(), Bytes::new()));
+            }
+        });
+        let new = WriteOptions { disposition: Disposition::CreateNew, ..REPLACE };
+        let mut data = Data(b"newer".to_vec(), 0, false);
+        let e = w.upload(b"f", &new, &mut data, &mut Moves::default(), &CancelToken::new()).await;
+        assert_eq!(e.unwrap_err().detail, "HTTP 504 Gateway Timeout", "{there:?}");
+        let after = fake.methods().split_off(4);
+        assert_eq!(after[..looks], ["PROPFIND", "PROPFIND"][..looks], "{there:?}: {after:?}");
+        assert!(!after.contains(&"DELETE".to_owned()), "{there:?}: {after:?}");
+    }
+}
+
+#[tokio::test]
+async fn an_upload_nextcloud_never_puts_together_fails_in_the_end_and_keeps_what_is_there() {
+    let fake = nextcloud().await;
+    fake.put(&format!("{CLOUD}/f"), file(b"old"));
+    let mut w = signed_in_within(&fake, CLOUD, Duration::from_secs(1)).await;
+    fake.with(|s| s.assembles_after = Some(usize::MAX));
+    let mut data = Data(b"newer".to_vec(), 0, true);
+    let e = w.upload(b"f", &REPLACE, &mut data, &mut Moves::default(), &CancelToken::new()).await;
+    assert_eq!(e.unwrap_err().detail, "HTTP 504 Gateway Timeout");
+    assert_eq!(staged(&fake), 2);
+}
+
 const PIECE: usize = 64 * 1024 * 1024;
 
 struct Long(usize, bool);
@@ -2109,7 +2168,7 @@ async fn a_large_file_goes_to_other_servers_in_one_request() {
 #[tokio::test]
 async fn a_server_may_take_longer_than_the_request_timeout_to_store_copy_or_move_a_large_file() {
     let fake = server(Cert::Trusted).await;
-    let mut w = signed_in_within(&fake, Duration::from_secs(1)).await;
+    let mut w = signed_in_within(&fake, "", Duration::from_secs(1)).await;
     let c = CancelToken::new();
     let slow = |method: &[u8]| {
         let method = Method::from_bytes(method).unwrap();

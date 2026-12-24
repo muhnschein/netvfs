@@ -552,13 +552,18 @@ pub async fn connect_tcp(addrs: &[SocketAddr], timeout: Duration) -> Result<TcpS
         .map_err(|_elapsed| Status::new(ErrorName::Timeout, "The server did not answer in time"))?
 }
 
-/// Has TCP probe a quiet `tcp` every `every` (whole seconds), so that routers on the way keep it known.
+/// Has TCP probe a quiet `tcp` every `every` (whole seconds), so that routers on the way keep it known. A peer
+/// that answers nothing for four times that long ends the connection.
 ///
 /// # Errors
 /// `NetworkUnreachable` when the socket refuses.
 pub fn keep_alive(tcp: &TcpStream, every: Duration) -> Result<(), Status> {
-    let probes = TcpKeepalive::new().with_time(every).with_interval(every);
-    SockRef::from(tcp).set_tcp_keepalive(&probes).map_err(|e| unreachable(&e.to_string()))
+    let probes = TcpKeepalive::new().with_time(every).with_interval(every).with_retries(3);
+    let socket = SockRef::from(tcp);
+    socket
+        .set_tcp_keepalive(&probes)
+        .and_then(|()| socket.set_tcp_user_timeout(Some(every.saturating_mul(4))))
+        .map_err(|e| unreachable(&e.to_string()))
 }
 
 /// `status` of a failed `connect`, with `ConnectionLost` as `NetworkUnreachable`: a connection that ended before a

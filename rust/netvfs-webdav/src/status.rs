@@ -43,12 +43,21 @@ pub fn moved(e: &Status) -> bool {
     e.name == ErrorName::ProtocolError && e.detail.starts_with("HTTP 301 ")
 }
 
-/// Whether `e` is a 400 or 502 answer: what nginx and Apache give for a `Destination` with another scheme than
-/// their own.
+const REFUSED_AT_ONCE: Duration = Duration::from_secs(5);
+
+/// Whether `e`, which came `after` that time, is what nginx (400) and Apache (502) give for a `Destination` with
+/// another scheme than their own. A late 502 is a proxy that gave up on a server still at work.
 #[must_use]
-pub fn refuses_destination(e: &Status) -> bool {
+pub fn refuses_destination(e: &Status, after: Duration) -> bool {
     e.name == ErrorName::ProtocolError
-        && (e.detail.starts_with("HTTP 400 ") || e.detail.starts_with("HTTP 502 "))
+        && (e.detail.starts_with("HTTP 400 ")
+            || (e.detail.starts_with("HTTP 502 ") && after < REFUSED_AT_ONCE))
+}
+
+/// Whether `e` comes from a proxy that did not wait for the server, which may still be at work.
+#[must_use]
+pub fn proxy_gave_up(e: &Status) -> bool {
+    ["HTTP 502 ", "HTTP 504 ", "HTTP 524 "].iter().any(|code| e.detail.starts_with(code))
 }
 
 const NO_SPACE: &str = "Not enough space on the server";
@@ -119,6 +128,32 @@ mod tests {
 
     fn name(code: u16, op: Op) -> ErrorName {
         error(StatusCode::from_u16(code).unwrap(), op, &HeaderMap::new(), &[], SystemTime::UNIX_EPOCH).name
+    }
+
+    fn answered(code: u16) -> Status {
+        let code = StatusCode::from_u16(code).unwrap();
+        error(code, Op::Other, &HeaderMap::new(), &[], SystemTime::UNIX_EPOCH)
+    }
+
+    #[test]
+    fn a_late_502_does_not_refuse_the_destination() {
+        let (soon, late) = (Duration::from_millis(4999), Duration::from_secs(5));
+        for (code, at_once, later) in
+            [(400, true, true), (502, true, false), (504, false, false), (500, false, false)]
+        {
+            let e = answered(code);
+            assert_eq!(
+                (refuses_destination(&e, soon), refuses_destination(&e, late)),
+                (at_once, later),
+                "{code}"
+            );
+        }
+    }
+
+    #[test]
+    fn a_proxy_gave_up_on_502_504_and_524() {
+        let gave_up: Vec<u16> = (400..600).filter(|code| proxy_gave_up(&answered(*code))).collect();
+        assert_eq!(gave_up, [502, 504, 524]);
     }
 
     #[test]

@@ -72,6 +72,8 @@ pub struct State {
     pub slow: Option<(Method, Duration)>,
     pub plain_destination: Option<StatusCode>,
     pub done_all_the_same: bool,
+    pub assembles_after: Option<usize>,
+    pub late: Option<(Vec<u8>, HeaderMap)>,
 }
 
 #[derive(Debug, Default, Clone, Copy, PartialEq, Eq)]
@@ -387,7 +389,10 @@ fn respond(s: &mut State, method: &Method, path: &[u8], headers: &HeaderMap, bod
             out
         }
         "SEARCH" => search(s, &k, body),
-        "PROPFIND" => propfind(s, &k, headers),
+        "PROPFIND" => {
+            assemble_late(s, &k);
+            propfind(s, &k, headers)
+        }
         "MKCOL" => mkcol(s, k),
         "DELETE" => delete(s, &k),
         "PUT" => put(s, k, headers, body),
@@ -502,12 +507,29 @@ fn assemble(s: &mut State, staging: &[u8], target: Vec<u8>, headers: &HeaderMap)
     answer(if existed { StatusCode::NO_CONTENT } else { StatusCode::CREATED }, "")
 }
 
+fn assemble_late(s: &mut State, k: &[u8]) {
+    let asked = s.late.as_ref().is_some_and(|(file, _)| file.strip_suffix(b"/.file") == Some(k));
+    match s.assembles_after.filter(|_| asked) {
+        Some(0) => {
+            s.assembles_after = None;
+            if let Some((file, headers)) = s.late.take() {
+                transfer(s, &file, true, &headers);
+            }
+        }
+        left => s.assembles_after = left.map(|n| n - 1).or(s.assembles_after),
+    }
+}
+
 fn transfer(s: &mut State, k: &[u8], remove: bool, headers: &HeaderMap) -> Answer {
     let Some(dest) = headers.get("destination").and_then(|d| href_path(d.as_bytes())) else {
         return answer(StatusCode::BAD_REQUEST, "");
     };
     let mut dk = key(&dest);
     if let Some(staging) = k.strip_suffix(b"/.file").filter(|_| remove) {
+        if s.assembles_after.is_some() {
+            s.late = Some((k.to_vec(), headers.clone()));
+            return answer(StatusCode::GATEWAY_TIMEOUT, "");
+        }
         return assemble(s, staging, dk, headers);
     }
     if s.onto_folder == OntoFolder::Inside

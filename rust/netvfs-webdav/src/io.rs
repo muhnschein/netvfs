@@ -218,7 +218,7 @@ struct Piece<'a> {
     left: u64,
 }
 
-impl Source for Piece<'_> {
+impl Piece<'_> {
     fn read(&mut self, buf: &mut [u8]) -> Result<usize, Status> {
         let most = usize::try_from(self.left).unwrap_or(usize::MAX).min(buf.len());
         let buf = buf.get_mut(..most).unwrap_or_default();
@@ -236,10 +236,6 @@ impl Source for Piece<'_> {
         };
         self.left = self.left.saturating_sub(n as u64);
         Ok(n)
-    }
-
-    fn size(&self) -> Option<u64> {
-        None
     }
 }
 
@@ -280,18 +276,16 @@ async fn put_pieces(
         let mut piece = Piece { source: &mut *source, head: std::mem::take(&mut head), left };
         let mut onward = Onward { progress: &mut *progress, before: sent, total: size };
         let req = Req::new(Method::PUT, [staging, format!("/{n:05}").as_bytes()].concat());
-        let put = put(dav, req, rest.map(|r| r.min(most)), &mut piece, &mut onward).await?;
+        let put = put(dav, req, rest.map(|r| r.min(most)), |buf| piece.read(buf), &mut onward).await?;
         sent = sent.saturating_add(put);
-        if last || put < most {
+        if last {
             break;
         }
-        if size.is_none() {
-            head = vec![0u8; CHUNK];
-            let n = source.read(&mut head)?;
-            head.truncate(n);
-            if n == 0 {
-                break;
-            }
+        head = vec![0u8; CHUNK];
+        let n = source.read(&mut head)?;
+        head.truncate(n);
+        if n == 0 {
+            break;
         }
     }
     Ok(sent)
@@ -339,7 +333,7 @@ pub async fn upload(
             if let Some((name, value)) = mtime {
                 req = req.header(name, value);
             }
-            put(dav, req, size, &mut source, progress).await.map(drop)
+            put(dav, req, size, |buf| source.read(buf), progress).await.map(drop)
         }
     };
     match done {
@@ -352,7 +346,7 @@ async fn put(
     dav: &Dav,
     req: Req,
     size: Option<u64>,
-    source: &mut dyn Source,
+    mut read: impl FnMut(&mut [u8]) -> Result<usize, Status>,
     progress: &mut dyn Progress,
 ) -> Result<u64, Status> {
     let (tx, rx) = mpsc::channel::<Bytes>(2);
@@ -364,7 +358,7 @@ async fn put(
         let tx = tx;
         loop {
             let mut buf = vec![0u8; CHUNK];
-            let n = source.read(&mut buf)?;
+            let n = read(&mut buf)?;
             if n == 0 {
                 return Ok::<(), Status>(());
             }

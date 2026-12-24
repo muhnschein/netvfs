@@ -7,7 +7,7 @@
 use crate::http::{ALPN, Body, BodyReader, Http, Req, STALE_AFTER, Target};
 use crate::io::{self, WebdavRead};
 use crate::paths::{Base, below, child_name, encode, last_name, same};
-use crate::status::{self, Op, error, moved, refuses_destination, unresolved};
+use crate::status::{self, Op, error, moved, proxy_gave_up, refuses_destination, unresolved};
 use crate::xml::{self, PROPFIND_ENTRY, PROPFIND_QUOTA, Props, Response};
 use bytes::Bytes;
 use http::header::{CONTENT_TYPE, HeaderName};
@@ -566,7 +566,7 @@ impl Dav {
         let overwrite = overwrite(mode == RenameMode::Replace);
         let depth = HeaderValue::from_static(if folder || method == b"MOVE" { "infinity" } else { "0" });
         let method = Method::from_bytes(method).map_err(|e| Status::internal(e.to_string()))?;
-        let patience = storing(source.size.filter(|_| !folder));
+        let patience = storing(source.size);
         let since = Instant::now();
         let mut again = true;
         loop {
@@ -596,17 +596,22 @@ impl Dav {
     }
 
     async fn relocate(&self, order: impl Fn() -> Req, from: &[u8], dst: &[u8]) -> Result<(), Status> {
+        let since = Instant::now();
         let sent = self.send_to(order(), dst).await;
         let Err(refusal) = sent else { return Ok(()) };
-        if self.owncloud || self.plain_destination.load(Ordering::Relaxed) || !refuses_destination(&refusal) {
+        if self.owncloud
+            || self.plain_destination.load(Ordering::Relaxed)
+            || !refuses_destination(&refusal, since.elapsed())
+        {
             return Err(refusal);
         }
         if self.stat(from).await.is_err() {
             return Err(refusal);
         }
         self.plain_destination.store(true, Ordering::Relaxed);
+        let since = Instant::now();
         let again = self.send_to(order(), dst).await;
-        if again.as_ref().is_err_and(refuses_destination) {
+        if again.as_ref().is_err_and(|e| refuses_destination(e, since.elapsed())) {
             self.plain_destination.store(false, Ordering::Relaxed);
             return Err(refusal);
         }
@@ -651,8 +656,28 @@ impl Dav {
         let moved = simple(&mut *self.http.lock().await, req, Op::Other).await;
         match moved {
             Ok(_) => Ok(()),
+            Err(e) if proxy_gave_up(&e) => self.assembled_later(staging, dst, bytes, e).await,
             Err(e) => Err(self.drop_staging(staging, e).await),
         }
+    }
+
+    async fn assembled_later(&self, staging: &[u8], dst: &[u8], bytes: u64, e: Status) -> Result<(), Status> {
+        let since = Instant::now();
+        let patience = self.patience.saturating_add(storing(Some(bytes)));
+        let mut wait = FIRST_PROCESSING_WAIT;
+        while since.elapsed() < patience {
+            tokio::time::sleep(wait).await;
+            wait = wait.saturating_mul(2).min(MAX_PROCESSING_WAIT);
+            match self.own_props([staging, b"/"].concat(), PROPFIND_ENTRY).await {
+                Ok(_) => {}
+                Err(gone) if gone.name == ErrorName::NotFound => {
+                    let there = self.own_props(dst.to_vec(), PROPFIND_ENTRY).await.ok().flatten();
+                    return if there.is_some_and(|p| p.length == Some(bytes)) { Ok(()) } else { Err(e) };
+                }
+                Err(_) => break,
+            }
+        }
+        Err(e)
     }
 
     pub(crate) async fn drop_staging(&self, staging: &[u8], e: Status) -> Status {

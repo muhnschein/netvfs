@@ -455,21 +455,9 @@ async fn an_uploads_patience_counts_only_once_its_whole_body_is_on_its_way() {
     }
 }
 
-#[tokio::test]
+#[tokio::test(start_paused = true)]
 async fn a_call_cut_before_its_answer_closes_the_connection_to_a_stalled_server() {
-    let listener = TcpListener::bind((Ipv4Addr::LOCALHOST, 0)).await.unwrap();
-    let addr = listener.local_addr().unwrap();
-    let (asked, mut heard) = mpsc::channel(1);
-    let server = tokio::spawn(async move {
-        let (tcp, _) = listener.accept().await.unwrap();
-        let mut tls = acceptor(Cert::Trusted).accept(tcp).await.unwrap();
-        let mut start = [0u8; 4];
-        tls.read_exact(&mut start).await.unwrap();
-        asked.send(()).await.unwrap();
-        tls
-    });
-    let mut http = http_to(addr, LONG, STALE_AFTER);
-    http.open().await.unwrap();
+    let mut http = upload_to(Upload::Unread, 0, LONG).await;
     let task = http.conn.as_ref().unwrap().task.clone();
     let (tx, rx) = mpsc::channel(1);
     let put = Req::new(Method::PUT, b"/up".to_vec()).body(Body::Stream(rx, None));
@@ -477,11 +465,10 @@ async fn a_call_cut_before_its_answer_closes_the_connection_to_a_stalled_server(
     tokio::select! {
         _ = http.send(put) => panic!("answered"),
         () = feed => panic!("the body was dropped"),
-        _ = heard.recv() => {}
+        () = tokio::time::sleep(Duration::from_secs(1)) => {}
     }
     assert!(http.conn.is_none());
     eventually("the connection's task ends", || task.is_finished()).await;
-    drop(server.await.unwrap());
 }
 
 static BLOCK: [u8; 64 * 1024] = [0; 64 * 1024];
