@@ -92,6 +92,13 @@ cli_round_trip() {
     expect_code 20 ftps mv "/CLI run/other.bin" "/CLI run/cli.bin"
     ftps mv --replace "/CLI run/other.bin" "/CLI run/cli.bin"
     expect_code 28 ftps rmdir "/CLI run/tree"
+    mkdir "$work/ftp/linked"
+    echo kept > "$work/ftp/linked/file"
+    chmod 777 "$work/ftp/linked"
+    ln -s linked "$work/ftp/CLI link"
+    ftps rm -r "/CLI link"
+    [ ! -L "$work/ftp/CLI link" ]
+    grep -q kept "$work/ftp/linked/file"
     ftps rm -r "/CLI run"
     expect_code 17 "$cli" --url "ftp://alice@127.0.0.1:$port/" ls /
     expect_code 17 "$cli" --url "ftps://alice:pw@127.0.0.1:$port/" ls /

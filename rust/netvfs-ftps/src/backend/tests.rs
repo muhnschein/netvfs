@@ -6,7 +6,7 @@
     reason = "tests"
 )]
 use super::*;
-use crate::fake::{CA, Cert, Fake, LEAF, MTIME_MS, Node, PASSWORD, SELF, USER};
+use crate::fake::{CA, Cert, Described, Fake, LEAF, MTIME_MS, Node, PASSWORD, SELF, USER};
 use netvfs_vfs::{EntryFlags, IdentityKind, Value};
 use rustls::RootCertStore;
 use rustls::pki_types::CertificateDer;
@@ -418,6 +418,103 @@ async fn remove_files_and_empty_folders_only() {
     f.remove_dir(b"/e", &c).await.unwrap();
     assert_eq!((fake.get("/f"), fake.get("/e")), (None, None));
     assert_eq!(fake.get("/d"), Some(Node::Dir));
+}
+
+fn link(target: &[u8]) -> Node {
+    Node::Link(target.to_vec())
+}
+
+#[tokio::test]
+async fn a_link_to_a_folder_is_removed_alone_where_the_server_describes_its_target() {
+    for (home, at) in [(&b"/"[..], &b"/"[..]), (b"/home/alice", b"/home/alice/"), (b"/home/alice", b"")] {
+        let fake = Fake::start(Cert::Trusted).await;
+        let inside = |name: &str| {
+            let base = if at.is_empty() { b"/home/alice/" } else { at };
+            format!("{}{name}", String::from_utf8_lossy(base))
+        };
+        fake.put("/home", Node::Dir);
+        fake.put("/home/alice", Node::Dir);
+        fake.put(&inside("music"), Node::Dir);
+        fake.put(&inside("music/song"), file(b"x"));
+        fake.put(&inside("a file"), file(b"y"));
+        fake.put(&inside("music-link"), link(inside("music").as_bytes()));
+        fake.with(|s| {
+            s.home = home.to_vec();
+            s.mlst_describes = Described::Targets;
+        });
+        let mut f = signed_in(&fake).await;
+        let c = CancelToken::new();
+        let named = |name: &[u8]| [at, name].concat();
+        let (link, folder) = (named(b"music-link"), named(b"music"));
+        assert_eq!(f.stat(&link, true, &c).await.unwrap().kind, EntryType::Directory);
+        let e = f.stat(&link, false, &c).await.unwrap();
+        assert_eq!((e.kind, e.name.as_slice()), (EntryType::Symlink, &b"music-link"[..]));
+        assert_eq!(f.stat(&folder, false, &c).await.unwrap().kind, EntryType::Directory);
+        assert_eq!(f.remove_file(&folder, &c).await.unwrap_err().name, ErrorName::IsADirectory);
+        f.remove_file(&link, &c).await.unwrap();
+        assert_eq!(fake.get(&inside("music-link")), None);
+        assert_eq!(fake.get(&inside("music/song")), Some(file(b"x")));
+    }
+}
+
+#[tokio::test]
+async fn only_a_folder_that_is_not_the_root_is_looked_up_in_its_parent() {
+    let fake = Fake::start(Cert::Trusted).await;
+    fake.put("/d", Node::Dir);
+    fake.put("/f", file(b"x"));
+    let mut f = signed_in(&fake).await;
+    let c = CancelToken::new();
+    for path in [&b"/f"[..], b"/", b""] {
+        f.stat(path, false, &c).await.unwrap();
+    }
+    f.stat(b"/d", true, &c).await.unwrap();
+    f.remove_file(b"/f", &c).await.unwrap();
+    assert_eq!(fake.verbs(), ["MLST", "MLST", "MLST", "MLST", "MLST", "DELE"]);
+    f.stat(b"/d", false, &c).await.unwrap();
+    assert_eq!(fake.verbs()[6..], ["MLST", "EPSV", "MLSD"]);
+}
+
+#[tokio::test]
+async fn a_folder_its_parent_does_not_list_stays_a_folder() {
+    let fake = Fake::start(Cert::Trusted).await;
+    fake.put("/d", Node::Dir);
+    let mut f = signed_in(&fake).await;
+    let c = CancelToken::new();
+    fake.with(|s| s.listing = Some(b"type=file;size=1; other\r\n".to_vec()));
+    assert_eq!(f.stat(b"/d", false, &c).await.unwrap().kind, EntryType::Directory);
+    fake.with(|s| s.refuse = Some(("MLSD", b"/".to_vec(), "550 No access")));
+    assert_eq!(f.stat(b"/d", false, &c).await.unwrap().kind, EntryType::Directory);
+    fake.with(|s| s.refuse = Some(("MLSD", b"/".to_vec(), "425 No data connection")));
+    assert_eq!(f.stat(b"/d", false, &c).await.unwrap_err().name, ErrorName::ConnectionLost);
+}
+
+#[tokio::test]
+async fn a_link_to_nothing_is_removed_where_the_server_does_not_describe_it() {
+    let fake = Fake::start(Cert::Trusted).await;
+    fake.put("/dangling", link(b"/gone"));
+    fake.with(|s| s.mlst_describes = Described::Targets);
+    let mut f = signed_in(&fake).await;
+    let c = CancelToken::new();
+    assert_eq!(f.stat(b"/dangling", false, &c).await.unwrap_err().name, ErrorName::NotFound);
+    f.remove_file(b"/dangling", &c).await.unwrap();
+    assert_eq!(fake.get("/dangling"), None);
+    let e = f.remove_file(b"/dangling", &c).await.unwrap_err();
+    assert_eq!((e.name, e.detail.as_str()), (ErrorName::NotFound, "550 No such file"));
+    fake.with(|s| s.refuse = Some(("DELE", b"/dangling".to_vec(), "421 Shutting down")));
+    assert_eq!(f.remove_file(b"/dangling", &c).await.unwrap_err().name, ErrorName::ConnectionLost);
+}
+
+#[tokio::test]
+async fn a_refused_removal_and_a_failed_lookup_are_reported_as_they_are() {
+    let fake = Fake::start(Cert::Trusted).await;
+    fake.put("/f", file(b"x"));
+    let mut f = signed_in(&fake).await;
+    let c = CancelToken::new();
+    fake.with(|s| s.refuse = Some(("DELE", b"/f".to_vec(), "550 Read only")));
+    assert_eq!(f.remove_file(b"/f", &c).await.unwrap_err().name, ErrorName::PermissionDenied);
+    fake.with(|s| s.refuse = Some(("MLST", b"/f".to_vec(), "500 Syntax error")));
+    assert_eq!(f.remove_file(b"/f", &c).await.unwrap_err().name, ErrorName::Unsupported);
+    assert_eq!(fake.get("/f"), Some(file(b"x")));
 }
 
 #[tokio::test]
@@ -1164,7 +1261,7 @@ async fn a_fresh_session_brings_tickets_when_uploads_used_them_up() {
     }
     assert_eq!(fake.get("/d/5"), Some(file(b"x")));
     assert_eq!(fake.with(|s| s.connections), 3);
-    f.stat(b"/d", false, &c).await.unwrap();
+    f.stat(b"/d", true, &c).await.unwrap();
     assert_eq!(fake.with(|s| s.connections), 3, "no data connection, no fresh session");
     let mut sink = Collect(Vec::new(), 0);
     f.list(b"/d", ListOptions::default(), &mut sink, &c).await.unwrap();

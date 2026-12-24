@@ -67,13 +67,22 @@ fn command(verb: &[u8], path: &[u8]) -> Result<Vec<u8>, Status> {
 
 fn parent(path: &[u8]) -> &[u8] {
     match path.iter().rposition(|b| *b == b'/') {
-        Some(0) | None => b"/",
+        None => b".",
+        Some(0) => b"/",
         Some(at) => path.get(..at).unwrap_or(b"/"),
     }
 }
 
+fn name_of(path: &[u8]) -> &[u8] {
+    path.rsplit(|b| *b == b'/').next().unwrap_or_default()
+}
+
 fn is_root(path: &[u8]) -> bool {
     path.iter().all(|b| *b == b'/')
+}
+
+const fn broken(e: &Status) -> bool {
+    matches!(e.name, ErrorName::ConnectionLost | ErrorName::Timeout)
 }
 
 fn not_found() -> Status {
@@ -107,7 +116,8 @@ impl Ftp {
         Ok(())
     }
 
-    /// The entry at `path` (`MLST`); a refusal is `NotFound`.
+    /// The entry at `path` (`MLST`; servers differ on whether a link is described or its target); a refusal is
+    /// `NotFound`.
     ///
     /// # Errors
     /// `NotFound`, connection errors.
@@ -126,8 +136,29 @@ impl Ftp {
             Line::Current(e) | Line::Child(e) => e,
             Line::Skip => Entry { kind: EntryType::Directory, ..Entry::default() },
         };
-        entry.name = path.rsplit(|b| *b == b'/').next().unwrap_or_default().to_vec();
+        entry.name = name_of(path).to_vec();
         Ok(entry)
+    }
+
+    /// The entry at `path`, never what a link there points to: a folder is looked up in its parent's listing, as
+    /// some servers describe the target of a link in `MLST` (`ProFTPD` without `ShowSymlinks`, `SFTPGo`).
+    ///
+    /// # Errors
+    /// As [`Self::stat`]; connection errors.
+    pub async fn lstat(&mut self, path: &[u8]) -> Result<Entry, Status> {
+        let entry = self.stat(path).await?;
+        if entry.kind != EntryType::Directory || is_root(path) {
+            return Ok(entry);
+        }
+        let name = name_of(path);
+        match self.entries(parent(path)).await {
+            Ok(listed) => {
+                let other = listed.into_iter().find(|e| e.name == name && e.kind != EntryType::Directory);
+                Ok(other.unwrap_or(entry))
+            }
+            Err(e) if broken(&e) => Err(e),
+            Err(_) => Ok(entry),
+        }
     }
 
     async fn find(&mut self, path: &[u8]) -> Result<Option<Entry>, Status> {
@@ -210,10 +241,19 @@ impl Ftp {
     }
 
     async fn remove_file(&mut self, path: &[u8]) -> Result<(), Status> {
-        if self.stat(path).await?.kind == EntryType::Directory {
-            return Err(Status::new(ErrorName::IsADirectory, "Is a folder"));
-        }
-        self.session.expect(&command(b"DELE", path)?, &[250, 200], "Removing the file").await.map(drop)
+        let unseen = match self.lstat(path).await {
+            Ok(e) if e.kind == EntryType::Directory => {
+                return Err(Status::new(ErrorName::IsADirectory, "Is a folder"));
+            }
+            Ok(_) => None,
+            Err(e) if e.name == ErrorName::NotFound => Some(e),
+            Err(e) => return Err(e),
+        };
+        self.session
+            .expect(&command(b"DELE", path)?, &[250, 200], "Removing the file")
+            .await
+            .map(drop)
+            .map_err(|e| unseen.filter(|_| !broken(&e)).unwrap_or(e))
     }
 
     async fn remove_dir(&mut self, path: &[u8]) -> Result<(), Status> {
@@ -572,9 +612,9 @@ impl Backend for Ftps {
         !ftp.session.closed()
     }
 
-    async fn stat(&mut self, path: &[u8], _follow: bool, cancel: &CancelToken) -> Result<Entry, Status> {
+    async fn stat(&mut self, path: &[u8], follow: bool, cancel: &CancelToken) -> Result<Entry, Status> {
         let ftp = self.ftp(cancel)?;
-        cancel.guard(ftp.stat(path)).await
+        cancel.guard(async { if follow { ftp.stat(path).await } else { ftp.lstat(path).await } }).await
     }
 
     async fn list(

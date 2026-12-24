@@ -32,10 +32,19 @@ pub const PASSWORD: &str = "secret";
 pub enum Node {
     Dir,
     File(Vec<u8>),
+    Link(Vec<u8>),
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Described {
+    Links,
+    Targets,
 }
 
 #[derive(Debug)]
 pub struct State {
+    pub home: Vec<u8>,
+    pub mlst_describes: Described,
     pub tree: BTreeMap<Vec<u8>, Node>,
     pub seen: Vec<Vec<u8>>,
     pub features: Vec<&'static str>,
@@ -64,6 +73,8 @@ impl Default for State {
         let mut tree = BTreeMap::new();
         tree.insert(b"/".to_vec(), Node::Dir);
         Self {
+            home: b"/".to_vec(),
+            mlst_describes: Described::Links,
             tree,
             seen: Vec::new(),
             features: vec!["MLST type*;size*;modify*;UNIX.mode*;", "EPSV", "UTF8", "REST STREAM"],
@@ -192,7 +203,45 @@ fn facts(node: &Node, cdir: bool) -> String {
     match node {
         Node::Dir => format!("type={};modify={MODIFY};UNIX.mode=0755;", if cdir { "cdir" } else { "dir" }),
         Node::File(d) => format!("type=file;size={};modify={MODIFY};UNIX.mode=0644;", d.len()),
+        Node::Link(t) => link_facts("OS.unix=symlink", t),
     }
+}
+
+fn link_facts(kind: &str, target: &[u8]) -> String {
+    format!("type={kind};size={};modify={MODIFY};UNIX.mode=0777;", target.len())
+}
+
+fn absolute(path: &[u8], folder: &[u8]) -> Vec<u8> {
+    match path {
+        b"." => folder.to_vec(),
+        p if p.starts_with(b"/") => p.to_vec(),
+        p if folder == b"/" => [b"/", p].concat(),
+        p => [folder, b"/", p].concat(),
+    }
+}
+
+fn real(tree: &BTreeMap<Vec<u8>, Node>, path: &[u8], follow_last: bool) -> Vec<u8> {
+    let parts: Vec<&[u8]> = path.split(|b| *b == b'/').filter(|p| !p.is_empty()).collect();
+    let mut at = b"/".to_vec();
+    for (i, part) in parts.iter().enumerate() {
+        at = absolute(part, &at);
+        if let Some(Node::Link(target)) = tree.get(&at)
+            && (follow_last || i + 1 < parts.len())
+        {
+            at.clone_from(target);
+        }
+    }
+    at
+}
+
+fn described(s: &State, path: &[u8]) -> Option<String> {
+    let node = s.tree.get(path)?;
+    let Node::Link(target) = node else { return Some(facts(node, false)) };
+    if s.mlst_describes == Described::Links {
+        return Some(facts(node, false));
+    }
+    let kind = if s.tree.get(target)? == &Node::Dir { "dir" } else { "file" };
+    Some(link_facts(kind, target))
 }
 
 fn children(tree: &BTreeMap<Vec<u8>, Node>, dir: &[u8]) -> Vec<(Vec<u8>, Node)> {
@@ -302,11 +351,18 @@ impl Conn {
         } else {
             raw.clone()
         });
-        let path = norm(&arg);
-        if let Some(reply) = self.refusal(&verb, &path) {
+        let asked = match verb.as_slice() {
+            b"MLSD" | b"RETR" | b"STOR" | b"MLST" | b"MKD" | b"DELE" | b"RMD" | b"RNFR" | b"RNTO" => {
+                absolute(&norm(&arg), &self.state.lock().unwrap().home)
+            }
+            _ => norm(&arg),
+        };
+        if let Some(reply) = self.refusal(&verb, &asked) {
             self.say(&reply).await;
             return true;
         }
+        let follow = matches!(verb.as_slice(), b"MLSD" | b"RETR" | b"STOR");
+        let path = real(&self.state.lock().unwrap().tree, &asked, follow);
         match verb.as_slice() {
             b"USER" | b"PASS" => self.sign_in(&verb, &arg).await,
             b"MLSD" | b"RETR" | b"STOR" => return self.transfer(&verb, &path).await,
@@ -435,11 +491,11 @@ impl Conn {
         let reply = {
             let mut s = self.state.lock().unwrap();
             match verb {
-                b"MLST" => s.tree.get(path).map_or_else(
+                b"MLST" => described(&s, path).map_or_else(
                     || "550 No such file".to_owned(),
-                    |n| {
+                    |facts| {
                         let name = String::from_utf8_lossy(path);
-                        format!("250-Listing {name}\r\n {} {name}\r\n250 End", facts(n, false))
+                        format!("250-Listing {name}\r\n {facts} {name}\r\n250 End")
                     },
                 ),
                 b"MKD" => change(
@@ -449,7 +505,7 @@ impl Conn {
                     "550 Cannot create",
                 ),
                 b"DELE" => change(
-                    matches!(s.tree.get(path), Some(Node::File(_))),
+                    matches!(s.tree.get(path), Some(Node::File(_) | Node::Link(_))),
                     || s.tree.remove(path),
                     "250 Deleted",
                     "550 Cannot delete",

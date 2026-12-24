@@ -81,6 +81,16 @@ cli_round_trip() {
     [ ! -e "$work/data/CLI run" ]
 }
 
+cli_link_removal() {
+    mkdir "$work/data/linked"
+    echo kept > "$work/data/linked/file"
+    chmod 777 "$work/data/linked"
+    ln -s linked "$work/data/CLI link"
+    NETVFS_SECRET="$password" "$cli" --url "ftps://alice@127.0.0.1:$ftp/" --host-key "$ftps_pin" rm -r "CLI link"
+    [ ! -L "$work/data/CLI link" ]
+    grep -q kept "$work/data/linked/file"
+}
+
 status=0
 head -c 3000000 /dev/urandom > "$work/cli.bin"
 for protocol in sftp ftps webdav; do
@@ -100,6 +110,17 @@ for protocol in sftp ftps webdav; do
         status=1
     fi
 done
+
+set +e
+(set -e; cli_link_removal)
+cli_status=$?
+set -e
+if [ $cli_status -eq 0 ]; then
+    echo "PASS   : netvfs-cli removes a link to a folder, not what is in the folder (ftps)"
+else
+    echo "FAIL!  : netvfs-cli removes a link to a folder, not what is in the folder (ftps)"
+    status=1
+fi
 
 cat > "$work/conformance.json" <<JSON
 { "targets": [
