@@ -5,6 +5,7 @@ use netvfs_vfs::{CancelToken, Entry, EntryFlags, EntryType, ErrorName, ListSink,
 
 use crate::conn::{Conn, Element, Response, Target};
 use crate::error::{Error, Result};
+use crate::links::{self, Links};
 use crate::msg::Command;
 use crate::msg::file::{
     self, Create, Created, DirEntry, FileId, RELATED_FILE_ID, Times, access, attributes, close_request,
@@ -42,6 +43,16 @@ impl Info {
             size: created.end_of_file,
             attributes: created.attributes,
             reparse_tag: None,
+        }
+    }
+
+    /// The same, as the link to a folder it is.
+    #[must_use]
+    pub const fn linked_folder(self) -> Self {
+        Self {
+            attributes: self.attributes | attributes::REPARSE_POINT,
+            reparse_tag: Some(reparse::MOUNT_POINT),
+            ..self
         }
     }
 
@@ -102,11 +113,14 @@ impl Info {
     }
 }
 
+fn listed(d: &DirEntry) -> Info {
+    Info { times: d.times, size: d.size, attributes: d.attributes, reparse_tag: Some(d.ea_size) }
+}
+
 /// The entry of a QUERY_DIRECTORY record.
 #[must_use]
 pub fn dir_entry(d: &DirEntry) -> Entry {
-    Info { times: d.times, size: d.size, attributes: d.attributes, reparse_tag: Some(d.ea_size) }
-        .entry(wtf8_from_utf16(&d.name))
+    listed(d).entry(wtf8_from_utf16(&d.name))
 }
 
 fn create(path: &[u16], access: u32, disposition: u32, options: u32, attributes: u32) -> Result<Element> {
@@ -114,11 +128,15 @@ fn create(path: &[u16], access: u32, disposition: u32, options: u32, attributes:
     Ok(Element::new(Command::Create, body))
 }
 
-fn related(command: Command, body: Vec<u8>) -> Element {
+pub(crate) fn open_existing(path: &[u16], access: u32, options: u32) -> Result<Element> {
+    create(path, access, disposition::OPEN, options, 0)
+}
+
+pub(crate) fn related(command: Command, body: Vec<u8>) -> Element {
     Element::new(command, body).related()
 }
 
-fn close_related() -> Element {
+pub(crate) fn close_related() -> Element {
     related(Command::Close, close_request(&RELATED_FILE_ID))
 }
 
@@ -126,7 +144,7 @@ fn chain_ok(responses: &[Response]) -> Result<()> {
     responses.iter().try_for_each(Response::ok)
 }
 
-fn created(responses: &[Response]) -> Result<Created> {
+pub(crate) fn created(responses: &[Response]) -> Result<Created> {
     let first = responses.first().ok_or_else(|| crate::error::protocol("empty compound response"))?;
     first.ok()?;
     Created::decode(&first.msg)
@@ -142,17 +160,52 @@ fn local(name: ErrorName, message: &str) -> Error {
 /// The server's refusal, the connection's failures.
 pub async fn stat(conn: &Conn, target: Target, path: &[u16], cancel: &CancelToken) -> Result<Info> {
     match stat_opened(conn, target, path, 0, cancel).await {
-        Err(Error::Status(NtStatus::IO_REPARSE_TAG_NOT_HANDLED)) => lstat(conn, target, path, cancel).await,
+        Err(Error::Status(NtStatus::IO_REPARSE_TAG_NOT_HANDLED)) => {
+            stat_opened(conn, target, path, options::OPEN_REPARSE_POINT, cancel).await
+        }
         other => other,
     }
 }
 
-/// The entry at `path` itself, a link rather than what it points to (FILE_OPEN_REPARSE_POINT), with its tag.
+/// The entry at `path` itself, a link rather than what it points to (FILE_OPEN_REPARSE_POINT), with its tag; with `links`, a linked folder the server shows as a folder too.
 ///
 /// # Errors
 /// The server's refusal, the connection's failures.
-pub async fn lstat(conn: &Conn, target: Target, path: &[u16], cancel: &CancelToken) -> Result<Info> {
-    stat_opened(conn, target, path, options::OPEN_REPARSE_POINT, cancel).await
+pub async fn lstat(
+    conn: &Conn,
+    target: Target,
+    links: Option<&Links>,
+    path: &[u16],
+    cancel: &CancelToken,
+) -> Result<Info> {
+    let info = stat_opened(conn, target, path, options::OPEN_REPARSE_POINT, cancel).await?;
+    match links {
+        Some(links)
+            if info.is_dir()
+                && !info.is_link()
+                && links::is_link(conn, target, links, path, cancel).await? =>
+        {
+            Ok(info.linked_folder())
+        }
+        _ => Ok(info),
+    }
+}
+
+/// Whether the server itself shows `path` as a link.
+///
+/// # Errors
+/// The connection's failures.
+pub(crate) async fn is_shown_as_link(
+    conn: &Conn,
+    target: Target,
+    path: &[u16],
+    cancel: &CancelToken,
+) -> Result<bool> {
+    match stat_opened(conn, target, path, options::OPEN_REPARSE_POINT, cancel).await {
+        Ok(info) => Ok(info.is_link()),
+        Err(Error::Status(_)) => Ok(false),
+        Err(e) => Err(e),
+    }
 }
 
 async fn stat_opened(
@@ -242,19 +295,29 @@ async fn delete(conn: &Conn, target: Target, path: &[u16], options: u32, cancel:
     chain_ok(&conn.compound(target, chain, cancel).await?)
 }
 
-/// A file or a link (a link to a folder too, never what a link points to); a folder is `IsADirectory`.
+/// A file or a link (a link to a folder too, never what a link points to); a folder is `IsADirectory`. Samba up to 4.19 removes a link to a folder only while that folder is empty: `DirectoryNotEmpty`.
 ///
 /// # Errors
 /// As described, the server's refusal, the connection's failures.
-pub async fn remove_file(conn: &Conn, target: Target, path: &[u16], cancel: &CancelToken) -> Result<()> {
+pub async fn remove_file(
+    conn: &Conn,
+    target: Target,
+    links: Option<&Links>,
+    path: &[u16],
+    cancel: &CancelToken,
+) -> Result<()> {
     match delete(conn, target, path, options::NON_DIRECTORY | options::OPEN_REPARSE_POINT, cancel).await {
-        Err(Error::Status(NtStatus::FILE_IS_A_DIRECTORY)) => {
-            if lstat(conn, target, path, cancel).await?.is_link() {
-                delete(conn, target, path, options::DIRECTORY | options::OPEN_REPARSE_POINT, cancel).await
-            } else {
-                Err(local(ErrorName::IsADirectory, "remove: a folder"))
-            }
-        }
+        Err(Error::Status(NtStatus::FILE_IS_A_DIRECTORY)) => {}
+        other => return other,
+    }
+    if !lstat(conn, target, links, path, cancel).await?.is_link() {
+        return Err(local(ErrorName::IsADirectory, "remove: a folder"));
+    }
+    match delete(conn, target, path, options::DIRECTORY | options::OPEN_REPARSE_POINT, cancel).await {
+        Err(Error::Status(NtStatus::DIRECTORY_NOT_EMPTY)) => Err(local(
+            ErrorName::DirectoryNotEmpty,
+            "remove: the server can't remove a link to a folder that is not empty",
+        )),
         other => other,
     }
 }
@@ -373,7 +436,7 @@ pub async fn space_info(
     })
 }
 
-/// The entries of the folder `path` in batches of `batch` (names that are no entry of it left out: [`is_entry_name`]); `false` from the sink stops with `Canceled`.
+/// The entries of the folder `path` in batches of `batch` (names that are no entry of it left out: [`is_entry_name`]); `false` from the sink stops with `Canceled`. With `links`, folders come last, once each is known to be one or a link to one.
 ///
 /// # Errors
 /// A file is `NotADirectory`; the server's refusal, the connection's
@@ -381,38 +444,63 @@ pub async fn space_info(
 pub async fn list(
     conn: &Conn,
     target: Target,
+    links: Option<&Links>,
     path: &[u16],
     batch: usize,
     sink: &mut dyn ListSink,
     cancel: &CancelToken,
 ) -> Result<()> {
-    let out_len = DIR_BUFFER;
-    let chain = vec![
-        create(
-            path,
-            access::READ_DATA | access::READ_ATTRIBUTES | access::SYNCHRONIZE,
-            disposition::OPEN,
-            options::DIRECTORY,
-            0,
-        )?
-        .owning(),
-        related(Command::QueryDirectory, file::query_directory_request(&RELATED_FILE_ID, true, out_len)?)
-            .payload(out_len),
-    ];
-    let responses = conn.compound(target, chain, cancel).await?;
-    let dir = match created(&responses) {
-        Ok(dir) => dir,
-        Err(Error::Status(NtStatus::NOT_A_DIRECTORY)) => {
-            return Err(local(ErrorName::NotADirectory, "list: not a folder"));
+    let mut out = Batches { sink, pending: Vec::new(), size: batch.max(1) };
+    let mut folder = 0;
+    let mut held = Vec::new();
+    let mut page = |entries: Vec<DirEntry>| {
+        if folder == 0 {
+            folder = links::own_id(&entries);
         }
-        Err(e) => return Err(e),
+        for d in entries.into_iter().filter(|d| is_entry_name(&d.name)) {
+            if links.is_some() && links::shown_as_folder(&d) {
+                held.push(d);
+            } else {
+                out.push(dir_entry(&d))?;
+            }
+        }
+        Ok(())
     };
-    let _open = Opened { conn, target, file_id: dir.file_id };
-    let first = responses.into_iter().nth(1).ok_or_else(|| crate::error::protocol("short chain"))?;
-    if first.status() == NtStatus::NO_SUCH_FILE {
-        return Ok(());
+    each_page(conn, target, path, &mut page, cancel).await.map_err(|e| match e {
+        Error::Status(NtStatus::NOT_A_DIRECTORY) => local(ErrorName::NotADirectory, "list: not a folder"),
+        e => e,
+    })?;
+    if let Some(links) = links.filter(|_| !held.is_empty()) {
+        let verdicts = links::among(conn, target, links, (path, folder), &held, cancel).await?;
+        for (d, link) in held.iter().zip(verdicts) {
+            let info = if link { listed(d).linked_folder() } else { listed(d) };
+            out.push(info.entry(wtf8_from_utf16(&d.name)))?;
+        }
     }
-    deliver(conn, target, &dir.file_id, first, batch.max(1), sink, cancel).await
+    out.finish()
+}
+
+struct Batches<'a> {
+    sink: &'a mut dyn ListSink,
+    pending: Vec<Entry>,
+    size: usize,
+}
+
+impl Batches<'_> {
+    fn push(&mut self, entry: Entry) -> Result<()> {
+        self.pending.push(entry);
+        if self.pending.len() == self.size { self.give() } else { Ok(()) }
+    }
+
+    fn give(&mut self) -> Result<()> {
+        let more = self.sink.entries(&self.pending);
+        self.pending.clear();
+        if more { Ok(()) } else { Err(local(ErrorName::Canceled, "The listing was stopped")) }
+    }
+
+    fn finish(mut self) -> Result<()> {
+        if self.pending.is_empty() { Ok(()) } else { self.give() }
+    }
 }
 
 struct Opened<'a> {
@@ -427,47 +515,48 @@ impl Drop for Opened<'_> {
     }
 }
 
-async fn deliver(
+pub(crate) async fn each_page(
     conn: &Conn,
     target: Target,
-    file_id: &FileId,
-    mut response: Response,
-    batch: usize,
-    sink: &mut dyn ListSink,
+    path: &[u16],
+    page: &mut dyn FnMut(Vec<DirEntry>) -> Result<()>,
     cancel: &CancelToken,
 ) -> Result<()> {
-    let mut pending: Vec<Entry> = Vec::new();
+    let chain = vec![
+        open_existing(
+            path,
+            access::READ_DATA | access::READ_ATTRIBUTES | access::SYNCHRONIZE,
+            options::DIRECTORY,
+        )?
+        .owning(),
+        related(Command::QueryDirectory, file::query_directory_request(&RELATED_FILE_ID, true, DIR_BUFFER)?)
+            .payload(DIR_BUFFER),
+    ];
+    let responses = conn.compound(target, chain, cancel).await?;
+    let dir = created(&responses)?;
+    let _open = Opened { conn, target, file_id: dir.file_id };
+    let mut response = responses.into_iter().nth(1).ok_or_else(|| crate::error::protocol("short chain"))?;
+    if response.status() == NtStatus::NO_SUCH_FILE {
+        return Ok(());
+    }
     let mut records: usize = 0;
     loop {
         if response.expect(&[NtStatus::NO_MORE_FILES])? == NtStatus::NO_MORE_FILES {
-            break;
+            return Ok(());
         }
         let entries = file::query_directory_response(&response.msg, DIR_BUFFER)?;
         records = records.saturating_add(entries.len());
         if records > MAX_ENTRIES {
             return Err(crate::error::protocol("the folder has too many entries"));
         }
-        for d in entries.iter().filter(|d| is_entry_name(&d.name)) {
-            pending.push(dir_entry(d));
-            if pending.len() == batch {
-                give(sink, &mut pending)?;
-            }
-        }
-        let next =
-            Element::new(Command::QueryDirectory, file::query_directory_request(file_id, false, DIR_BUFFER)?)
-                .payload(DIR_BUFFER);
+        page(entries)?;
+        let next = Element::new(
+            Command::QueryDirectory,
+            file::query_directory_request(&dir.file_id, false, DIR_BUFFER)?,
+        )
+        .payload(DIR_BUFFER);
         response = conn.call(target, next, cancel).await?;
     }
-    if !pending.is_empty() {
-        give(sink, &mut pending)?;
-    }
-    Ok(())
-}
-
-fn give(sink: &mut dyn ListSink, pending: &mut Vec<Entry>) -> Result<()> {
-    let more = sink.entries(pending);
-    pending.clear();
-    if more { Ok(()) } else { Err(local(ErrorName::Canceled, "The listing was stopped")) }
 }
 
 #[cfg(test)]

@@ -80,9 +80,9 @@ if [ "$reuse" = 0 ]; then
     strict=$(address strict)
     conf=$(address conf)
     docker run -d --name "$prefix-proxy" "$image" proxy \
-        "4450:pass:0:$encoff" "4451:flip:5:$encoff" "4452:flip:5:$strict" \
-        "4453:stall:5:$strict" "4454:stall:2:$strict" "4455:drop:5:$strict" "4456:drop:2:$strict" \
-        "4457:dialect:1:$strict" "4458:stall:5:$conf" "4459:flip:3:$strict" >/dev/null
+        "4450:pass:0:$encoff" "4451:flip:6:$encoff" "4452:flip:6:$strict" \
+        "4453:stall:6:$strict" "4454:stall:2:$strict" "4455:drop:6:$strict" "4456:drop:2:$strict" \
+        "4457:dialect:1:$strict" "4458:stall:6:$conf" "4459:flip:3:$strict" >/dev/null
     i=0
     until docker logs "$prefix-proxy" 2>&1 | grep -q "proxies ready"; do
         i=$((i + 1))
@@ -197,6 +197,14 @@ cli_round_trip() {
     cli --profile signed ls "CLI run" | grep -q "cli.bin$"
     expect_code 17 "$build/bin/netvfs-cli" --url "smb://backup:pw@$strict/backup" ls ""
     cli rm "CLI run/cli.bin"
+    for s in strict current; do
+        case $s in strict) want=28 ;; *) want=0 ;; esac
+        docker exec "$prefix-$s" sh -c 'cd /srv/smb/backup && mkdir -p links/music links/site \
+            && echo song > links/music/a.ogg && ln -s ../music links/site/media && chown -hR backup links'
+        expect_code "$want" env NETVFS_SECRET="$password" "$build/bin/netvfs-cli" --provider smb \
+            --host "$(address "$s")" --user backup --option share=backup rm -r links/site
+        docker exec "$prefix-$s" sh -c 'grep -qx song /srv/smb/backup/links/music/a.ogg && rm -r /srv/smb/backup/links'
+    done
     NETVFS_SECRET="$password" "$build/bin/netvfs-cli" --provider smb --host "$strict" --user backup shares \
         > "$work/cli.shares"
     grep -qx backup "$work/cli.shares"

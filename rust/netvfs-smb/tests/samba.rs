@@ -559,6 +559,37 @@ async fn fifos_and_sockets_are_special_files_that_refuse_to_open() {
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_linked_folder_is_a_link_on_old_and_new_servers() {
+    let Some(servers) = Servers::get() else { return };
+    for server in ["strict", "current"] {
+        let mut smb = servers.backend(server, 445, &share("readonly")).await.unwrap();
+        let cancel = CancelToken::new();
+        let mut names = Names::default();
+        smb.list(b"links/site", ListOptions::default(), &mut names, &cancel).await.unwrap();
+        let mut kinds: Vec<_> = names.0.iter().map(|e| (e.name.as_slice(), e.kind, e.target_kind)).collect();
+        kinds.sort_by_key(|(name, ..)| *name);
+        assert_eq!(
+            kinds,
+            [
+                (&b"media"[..], EntryType::Symlink, EntryType::Directory),
+                (&b"real"[..], EntryType::Directory, EntryType::Unknown)
+            ],
+            "{server}"
+        );
+        for (path, kind) in
+            [("links/site/media", EntryType::Symlink), ("links/site/real", EntryType::Directory)]
+        {
+            assert_eq!(
+                smb.stat(path.as_bytes(), false, &cancel).await.unwrap().kind,
+                kind,
+                "{server} {path}"
+            );
+        }
+        assert_eq!(get(&mut smb, "links/site/media/a.ogg").await.unwrap(), b"song\n");
+    }
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn a_full_share() {
     let Some(servers) = Servers::get() else { return };
     let mut smb = servers.backend("strict", 445, &share("small")).await.unwrap();

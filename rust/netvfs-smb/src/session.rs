@@ -12,6 +12,7 @@ use crate::auth::{Account, Authenticator, Step};
 use crate::conn::{Conn, Element, Response, Target};
 use crate::crypto::{Cipher, PreauthHash, TRANSFORM_HEADER_LEN, derive_session_keys};
 use crate::error::{Error, Result, policy, protocol};
+use crate::links::Links;
 use crate::msg::Command;
 use crate::msg::negotiate::{NegotiateResponse, security_mode};
 use crate::msg::session::{
@@ -44,7 +45,7 @@ pub struct Session {
 }
 
 /// A connected share.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug)]
 pub struct Tree {
     /// TreeId.
     pub id: u32,
@@ -52,6 +53,8 @@ pub struct Tree {
     pub encrypt: bool,
     /// ShareType.
     pub share_type: u8,
+    /// What is known of its links, on Samba.
+    pub links: Option<Links>,
 }
 
 impl Tree {
@@ -225,7 +228,7 @@ pub async fn tree_connect(conn: &Conn, host: &str, share: &str, cancel: &CancelT
     if encrypt && !conn.can_encrypt() {
         return Err(policy("the share requires encryption, which this session cannot do"));
     }
-    Ok(Tree { id: resp.header.tree_id, encrypt, share_type: tc.share_type })
+    Ok(Tree { id: resp.header.tree_id, encrypt, share_type: tc.share_type, links: None })
 }
 
 /// TREE_DISCONNECT.

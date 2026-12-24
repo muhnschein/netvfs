@@ -363,7 +363,7 @@ async fn tree_connect_and_disconnect() {
         peer
     });
     let tree = r.unwrap();
-    assert_eq!(tree, Tree { id: 7, encrypt: false, share_type: 1 });
+    assert_eq!((tree.id, tree.encrypt, tree.share_type), (7, false, 1));
     assert_eq!(tree.target(), Target { tree_id: 7, encrypt: false });
     let (r, mut peer) = tokio::join!(tree_disconnect(&s.conn, &tree, &c), async {
         let req = peer.recv_one().await;

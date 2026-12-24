@@ -11,6 +11,7 @@ pub mod error;
 mod fake;
 pub mod files;
 pub mod fs;
+pub mod links;
 pub mod msg;
 pub mod names;
 pub mod negotiate;

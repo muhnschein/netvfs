@@ -5,6 +5,7 @@ use netvfs_vfs::{Entry, ListSink};
 
 use super::*;
 use crate::fake::{self, FT, LinkKind, LinkedShare, Peer, Req, close_body, created_body, four, pair};
+use crate::links::tests::{Kinds, Shows, music, on};
 use crate::msg::file::FileId;
 use crate::negotiate::Negotiated;
 use crate::wire::Writer;
@@ -49,7 +50,14 @@ async fn signed(options: &[(&str, Value)], max_io: usize) -> (Smb, Peer) {
         server_guid: [0; 16],
     };
     let session = Session { conn, negotiated, flags: 0 };
-    (Smb::signed_in_with(params(options), session, Tree { id: 9, encrypt: false, share_type: 2 }), peer)
+    (
+        Smb::signed_in_with(
+            params(options),
+            session,
+            Tree { id: 9, encrypt: false, share_type: 2, links: None },
+        ),
+        peer,
+    )
 }
 
 fn share_mode() -> [(&'static str, Value); 1] {
@@ -69,6 +77,12 @@ fn le64(b: &[u8]) -> u64 {
 }
 
 async fn tree_connect(peer: &mut Peer, tree_id: u32) -> String {
+    let unc = tree_connected(peer, tree_id).await;
+    answer_chain_with(peer, NtStatus::INVALID_PARAMETER).await;
+    unc
+}
+
+async fn tree_connected(peer: &mut Peer, tree_id: u32) -> String {
     let req = peer.recv_one().await;
     assert_eq!(req.command(), Command::TreeConnect);
     let body = [16, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0xff, 0x01, 0x1f, 0x00];
@@ -954,6 +968,9 @@ async fn answer_tree(peer: &mut Peer, share_type: u8, tree_id: u32) -> String {
     let mut msg = fake::response(&req, NtStatus::SUCCESS, &body, 1);
     msg[36..40].copy_from_slice(&tree_id.to_le_bytes());
     peer.send(&[msg], false).await;
+    if share_type == 1 {
+        answer_chain_with(peer, NtStatus::INVALID_PARAMETER).await;
+    }
     unc(&req)
 }
 
@@ -1117,4 +1134,26 @@ async fn removing_a_real_folder_as_a_file_is_refused() {
     let e = on_linked_share(&mut peer, &mut share, smb.remove_file(b"/t", &c)).await.unwrap_err();
     assert_eq!(e, Status::new(ErrorName::IsADirectory, "remove: a folder"));
     assert_eq!(names(&share), (Some("l".to_owned()), Some("t".to_owned())));
+}
+
+#[tokio::test]
+async fn a_samba_share_shows_linked_folders_as_links() {
+    let (mut smb, mut peer) = signed(&[], 1 << 20).await;
+    let c = CancelToken::new();
+    let mut share = music(Shows::Folder);
+    let (r, ()) = tokio::join!(smb.stat(b"/data", true, &c), async {
+        tree_connected(&mut peer, 20).await;
+        for _ in ["object id", "stat"] {
+            let reqs = peer.recv().await;
+            peer.send(&share.answer(&reqs), false).await;
+        }
+    });
+    r.unwrap();
+    let mut kinds = Kinds::default();
+    on(&mut peer, &mut share, smb.list(b"/data/Site", ListOptions::default(), &mut kinds, &c)).await.unwrap();
+    assert_eq!(kinds.linked(), ["media"]);
+    let e = on(&mut peer, &mut share, smb.stat(b"/data/Site/media", false, &c)).await.unwrap();
+    assert_eq!((e.kind, e.target_kind), (EntryType::Symlink, EntryType::Directory));
+    let e = on(&mut peer, &mut share, smb.remove_file(b"/data/Site/media", &c)).await.unwrap_err();
+    assert_eq!(e.name, ErrorName::DirectoryNotEmpty);
 }

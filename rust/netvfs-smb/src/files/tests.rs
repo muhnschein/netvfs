@@ -22,7 +22,11 @@ async fn started() -> (Conn, Peer) {
 }
 
 fn open_of(conn: &Conn) -> Open {
-    Open { conn: conn.clone(), tree: Arc::new(Tree { id: 3, encrypt: false, share_type: 1 }), file_id: FID }
+    Open {
+        conn: conn.clone(),
+        tree: Arc::new(Tree { id: 3, encrypt: false, share_type: 1, links: None }),
+        file_id: FID,
+    }
 }
 
 fn byte(offset: u64) -> u8 {

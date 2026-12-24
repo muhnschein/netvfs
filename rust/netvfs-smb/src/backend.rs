@@ -22,6 +22,7 @@ use crate::conn::{Conn, Element};
 use crate::error::{Error, Phase, Result};
 use crate::files::{Open, SmbRead, SmbWrite, chunk};
 use crate::fs;
+use crate::links;
 use crate::msg::Command;
 use crate::msg::file::{Create, Created, access, attributes, disposition, filetime_of_ms, options};
 use crate::msg::tree::share_type;
@@ -68,7 +69,7 @@ async fn connect_disk(
     share: &str,
     cancel: &CancelToken,
 ) -> std::result::Result<Tree, Error> {
-    let tree = session::tree_connect(conn, host, share, cancel).await?;
+    let mut tree = session::tree_connect(conn, host, share, cancel).await?;
     if tree.share_type != share_type::DISK {
         drop(session::tree_disconnect(conn, &tree, cancel).await);
         return Err(Error::Local(Status::new(
@@ -76,6 +77,7 @@ async fn connect_disk(
             format!("Sign-in failed: {share} is a pipe or printer share, not a folder share"),
         )));
     }
+    tree.links = links::of_share(conn, tree.target(), cancel).await?;
     Ok(tree)
 }
 
@@ -588,7 +590,7 @@ impl Backend for Smb {
         let info = if follow {
             fs::stat(s.conn(), tree.target(), &place.path, cancel).await
         } else {
-            fs::lstat(s.conn(), tree.target(), &place.path, cancel).await
+            fs::lstat(s.conn(), tree.target(), tree.links.as_ref(), &place.path, cancel).await
         }
         .map_err(|e| established(e, "stat"))?;
         let name = if place.path.is_empty() && self.server_mode() { share.into_bytes() } else { place.name };
@@ -608,7 +610,7 @@ impl Backend for Smb {
         }
         let tree = self.tree(&place, cancel).await?;
         let s = self.signed_in()?;
-        fs::list(s.conn(), tree.target(), &place.path, options.batch_size, sink, cancel)
+        fs::list(s.conn(), tree.target(), tree.links.as_ref(), &place.path, options.batch_size, sink, cancel)
             .await
             .map_err(|e| established(e, "list"))
     }
@@ -654,7 +656,7 @@ impl Backend for Smb {
             return Err(Status::new(ErrorName::IsADirectory, "remove: a folder"));
         }
         let s = self.signed_in()?;
-        fs::remove_file(s.conn(), tree.target(), &place.path, cancel)
+        fs::remove_file(s.conn(), tree.target(), tree.links.as_ref(), &place.path, cancel)
             .await
             .map_err(|e| established(e, "remove"))
     }
