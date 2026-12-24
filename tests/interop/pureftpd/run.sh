@@ -66,6 +66,16 @@ cli_round_trip() {
     cmp -s "$work/cli.bin" "$work/cli.out"
     ftps rmdir "CLI run/copied/inner"
     ftps ls "" | grep -q " CLI run$"
+    ln -s "CLI run" "$work/ftp/CLI link"
+    ftps mkdir -p "CLI link/made/below"
+    [ -d "$work/ftp/CLI run/made/below" ]
+    ln -s "CLI run/renamed/moved.bin" "$work/ftp/CLI file link"
+    ftps get "CLI file link" "$work/cli.linked"
+    cmp -s "$work/cli.bin" "$work/cli.linked"
+    [ "$(ftps cat --offset 1000 --length 500 "CLI file link" | wc -c)" = 500 ]
+    ftps rm "CLI file link"
+    ftps rm -r "CLI link"
+    [ -d "$work/ftp/CLI run/made/below" ]
     ftps rm -r "CLI run"
     [ ! -e "$work/ftp/CLI run" ]
 }

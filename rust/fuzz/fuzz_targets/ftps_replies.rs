@@ -2,7 +2,7 @@
 #![no_main]
 
 use libfuzzer_sys::fuzz_target;
-use netvfs_ftps::ctrl::epsv_port;
+use netvfs_ftps::ctrl::{arg, epsv_port, quoted_folder};
 use netvfs_ftps::mlsx::{self, Line};
 use netvfs_ftps::reply::{self, MAX_LINE, MAX_REPLY};
 
@@ -18,6 +18,9 @@ fuzz_target!(|data: &[u8]| {
                 assert_ne!(port, 0);
                 let text = &r.lines[0];
                 assert!(text.windows(port.to_string().len()).any(|w| w == port.to_string().as_bytes()));
+            }
+            if let Some(folder) = quoted_folder(&r) {
+                assert!(folder.len() < r.lines[0].len() && arg(&folder) == Ok(&folder[..]));
             }
         }
     });

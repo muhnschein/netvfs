@@ -94,6 +94,8 @@ pub struct Session {
     pending: u32,
     torn: bool,
     unfinished: Option<Box<Unfinished>>,
+    login_folder: Option<Vec<u8>>,
+    elsewhere: bool,
 }
 
 impl Session {
@@ -132,6 +134,8 @@ impl Session {
             pending: 0,
             torn: false,
             unfinished: None,
+            login_folder: None,
+            elsewhere: false,
         })
     }
 
@@ -146,7 +150,43 @@ impl Session {
     /// # Errors
     /// `ConnectionLost` on a torn or failed connection; `Timeout`; reply errors.
     pub async fn cmd(&mut self, line: &[u8]) -> Result<Reply, Status> {
+        self.ready().await?;
+        self.exchange(line).await
+    }
+
+    async fn ready(&mut self) -> Result<(), Status> {
         self.settle().await;
+        if !self.elsewhere {
+            return Ok(());
+        }
+        let back = [b"CWD ", self.login_folder.as_deref().unwrap_or(b".")].concat();
+        if self.exchange(&back).await?.class() != 2 {
+            self.torn = true;
+            return Err(lost("the login folder cannot be entered again"));
+        }
+        self.elsewhere = false;
+        Ok(())
+    }
+
+    /// Whether `change` (`CWD <path>`) enters a folder; `false` where `PWD` does not name the login folder. The
+    /// next command first goes back to the login folder, also when this call was dropped.
+    ///
+    /// # Errors
+    /// As `cmd`.
+    pub async fn enters(&mut self, change: &[u8]) -> Result<bool, Status> {
+        if self.login_folder.is_none() {
+            self.login_folder = quoted_folder(&self.cmd(b"PWD").await?);
+            if self.login_folder.is_none() {
+                return Ok(false);
+            }
+        }
+        self.ready().await?;
+        self.elsewhere = true;
+        self.elsewhere = self.exchange(change).await?.class() == 2;
+        Ok(self.elsewhere)
+    }
+
+    async fn exchange(&mut self, line: &[u8]) -> Result<Reply, Status> {
         while self.pending > 0 {
             self.next().await?;
         }
@@ -391,6 +431,22 @@ const fn data_addr(mut control: SocketAddr, port: u16) -> SocketAddr {
     control
 }
 
+/// The folder a 257 reply names in quotes, a quote in it doubled (RFC 959 appendix II); `None` for anything else.
+#[must_use]
+pub fn quoted_folder(r: &Reply) -> Option<Vec<u8>> {
+    let mut rest = r.lines.first().filter(|_| r.code == 257)?.strip_prefix(b"\"")?;
+    let mut folder = Vec::new();
+    loop {
+        let at = rest.iter().position(|b| *b == b'"')?;
+        folder.extend_from_slice(rest.get(..at)?);
+        rest = rest.get(at.saturating_add(1)..)?;
+        let Some(more) = rest.strip_prefix(b"\"") else { break };
+        folder.push(b'"');
+        rest = more;
+    }
+    (!folder.is_empty() && arg(&folder).is_ok()).then_some(folder)
+}
+
 /// The port of a 229 reply: `(|||port|)`, any delimiter.
 ///
 /// # Errors
@@ -443,6 +499,19 @@ mod tests {
             assert_eq!(epsv_port(&r229(bad)).unwrap_err().name, ErrorName::ProtocolError, "{bad:?}");
         }
         epsv_port(&Reply { code: 229, lines: vec![] }).unwrap_err();
+    }
+
+    #[test]
+    fn the_folder_of_a_257_reply() {
+        let of = |code, text: &[u8]| quoted_folder(&Reply { code, lines: vec![text.to_vec()] });
+        assert_eq!(of(257, b"\"/home/alice\" is the current directory").unwrap(), b"/home/alice");
+        assert_eq!(of(257, b"\"/\"").unwrap(), b"/");
+        assert_eq!(of(257, b"\"/a \"\"b\"\"\" is \"it\"").unwrap(), b"/a \"b\"");
+        for bad in [&b"/home/alice"[..], b"", b"\"", b"\"/a", b"\"\"", b"\"/a\"\"", b"\"/a\0\""] {
+            assert_eq!(of(257, bad), None, "{bad:?}");
+        }
+        assert_eq!(of(250, b"\"/a\""), None);
+        assert_eq!(quoted_folder(&Reply { code: 257, lines: vec![] }), None);
     }
 
     fn poll_once<T>(work: Pin<&mut impl Future<Output = T>>) -> Poll<T> {

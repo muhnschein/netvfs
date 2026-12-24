@@ -10,9 +10,9 @@ use crate::mlsx::{self, Line, MAX_ENTRIES, MAX_LISTING};
 use crate::reply;
 use netvfs_tls::{Anchors, Client as Tls};
 use netvfs_vfs::{
-    Backend, CancelToken, Capabilities, Capability, Credentials, Disposition, Entry, EntryType, ErrorName,
-    ExactSource, ListOptions, ListSink, NoHandle, Params, Progress, Prompter, RenameMode, ServerIdentity,
-    Sink, Source, Status, WriteOptions, Zeroizing,
+    Backend, CancelToken, Capabilities, Capability, Credentials, Disposition, Entry, EntryFlags, EntryType,
+    ErrorName, ExactSource, ListOptions, ListSink, NoHandle, Params, Progress, Prompter, RenameMode,
+    ServerIdentity, Sink, Source, Status, WriteOptions, Zeroizing,
 };
 use std::time::Duration;
 
@@ -24,6 +24,9 @@ pub const DEFAULT_CONNECT_TIMEOUT: Duration = Duration::from_secs(15);
 pub const DEFAULT_REQUEST_TIMEOUT: Duration = Duration::from_mins(1);
 /// Upload and download block.
 pub const CHUNK: usize = 256 * 1024;
+const MAX_LINK_TARGETS: usize = 128;
+const LINK_MODE: u32 = 0o777;
+const MAX_LINK_TEXT: u64 = 4096;
 
 /// What `connect` takes from the parameters.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -77,12 +80,28 @@ fn name_of(path: &[u8]) -> &[u8] {
     path.rsplit(|b| *b == b'/').next().unwrap_or_default()
 }
 
+fn below(dir: &[u8], name: &[u8]) -> Vec<u8> {
+    match dir {
+        b"" => name.to_vec(),
+        _ if dir.ends_with(b"/") => [dir, name].concat(),
+        _ => [dir, b"/", name].concat(),
+    }
+}
+
 fn is_root(path: &[u8]) -> bool {
     path.iter().all(|b| *b == b'/')
 }
 
 const fn broken(e: &Status) -> bool {
     matches!(e.name, ErrorName::ConnectionLost | ErrorName::Timeout)
+}
+
+fn unless_missing(entry: Result<Entry, Status>) -> Result<Option<Entry>, Status> {
+    match entry {
+        Ok(e) => Ok(Some(e)),
+        Err(e) if e.name == ErrorName::NotFound => Ok(None),
+        Err(e) => Err(e),
+    }
 }
 
 fn not_found() -> Status {
@@ -161,12 +180,67 @@ impl Ftp {
         }
     }
 
-    async fn find(&mut self, path: &[u8]) -> Result<Option<Entry>, Status> {
-        match self.stat(path).await {
-            Ok(e) => Ok(Some(e)),
-            Err(e) if e.name == ErrorName::NotFound => Ok(None),
-            Err(e) => Err(e),
+    async fn size(&mut self, path: &[u8]) -> Result<Option<u64>, Status> {
+        let r = self.session.cmd(&command(b"SIZE", path)?).await?;
+        let digits = r.lines.first().filter(|_| r.code == 213).map(|l| l.trim_ascii());
+        Ok(digits.and_then(|d| std::str::from_utf8(d).ok()).and_then(|d| d.parse().ok()))
+    }
+
+    async fn target(&mut self, link: &[u8]) -> Result<Option<(EntryType, Option<u64>)>, Status> {
+        if let Some(size) = self.size(link).await? {
+            return Ok(Some((EntryType::File, Some(size))));
         }
+        let folder = self.session.enters(&command(b"CWD", link)?).await?;
+        Ok(folder.then_some((EntryType::Directory, None)))
+    }
+
+    /// What `path` leads to. A link is told by `SIZE` (file) or `CWD` (folder), else stays a link with
+    /// `TARGET_UNKNOWN`. A small file of mode 0777 gets its size from `SIZE`: `ProFTPD` without `ShowSymlinks`
+    /// describes a linked file with the length of the link's text.
+    ///
+    /// # Errors
+    /// As [`Self::stat`].
+    pub async fn follow(&mut self, path: &[u8]) -> Result<Entry, Status> {
+        let mut entry = self.stat(path).await?;
+        match entry.kind {
+            EntryType::Symlink => {
+                let target = self.target(path).await?;
+                if target.is_none() {
+                    entry.flags = entry.flags.union(EntryFlags::TARGET_UNKNOWN);
+                }
+                (entry.kind, entry.size) = target.unwrap_or((EntryType::Symlink, None));
+            }
+            EntryType::File if entry.mode == Some(LINK_MODE) && entry.size < Some(MAX_LINK_TEXT) => {
+                entry.size = self.size(path).await?.or(entry.size);
+            }
+            _ => {}
+        }
+        Ok(entry)
+    }
+
+    async fn name_targets(
+        &mut self,
+        dir: &[u8],
+        batch: &mut [Entry],
+        budget: &mut usize,
+    ) -> Result<(), Status> {
+        for link in batch.iter_mut().filter(|e| e.kind == EntryType::Symlink) {
+            let target = if *budget > 0 { self.target(&below(dir, &link.name)).await? } else { None };
+            *budget = budget.saturating_sub(1);
+            match target {
+                Some((kind, _)) => link.target_kind = kind,
+                None => link.flags = link.flags.union(EntryFlags::TARGET_UNKNOWN),
+            }
+        }
+        Ok(())
+    }
+
+    async fn find(&mut self, path: &[u8]) -> Result<Option<Entry>, Status> {
+        unless_missing(self.stat(path).await)
+    }
+
+    async fn leads_to(&mut self, path: &[u8]) -> Result<Option<Entry>, Status> {
+        unless_missing(self.follow(path).await)
     }
 
     async fn explain(&mut self, path: &[u8], e: Status) -> Status {
@@ -174,7 +248,7 @@ impl Ftp {
         {
             return e;
         }
-        match self.find(parent(path)).await {
+        match self.leads_to(parent(path)).await {
             Ok(None) => Status::new(ErrorName::NotFound, "The parent folder does not exist"),
             Ok(Some(p)) if p.kind != EntryType::Directory => {
                 Status::new(ErrorName::NotADirectory, "A file is in the path")
@@ -193,7 +267,7 @@ impl Ftp {
         let data = match self.session.data(&line, None, "Listing the folder").await {
             Ok(d) => d,
             Err(e) if matches!(e.name, ErrorName::PermissionDenied | ErrorName::ProtocolError) => {
-                return Err(match self.find(dir).await {
+                return Err(match self.leads_to(dir).await {
                     Ok(None) => not_found(),
                     Ok(Some(d)) if d.kind != EntryType::Directory => {
                         Status::new(ErrorName::NotADirectory, "Not a folder")
@@ -233,7 +307,7 @@ impl Ftp {
             return Ok(());
         }
         let e = reply::error(&r, "Creating the folder");
-        match self.find(path).await? {
+        match self.leads_to(path).await? {
             Some(d) if d.kind == EntryType::Directory && !exclusive => Ok(()),
             Some(_) => Err(Status::new(ErrorName::AlreadyExists, "The name is taken")),
             None => Err(self.explain(path, e).await),
@@ -369,7 +443,7 @@ impl Ftp {
         progress: &mut dyn Progress,
         cancel: &CancelToken,
     ) -> Result<(), Status> {
-        let entry = cancel.guard(self.stat(path)).await?;
+        let entry = cancel.guard(self.follow(path)).await?;
         if entry.kind == EntryType::Directory {
             return Err(Status::new(ErrorName::IsADirectory, "Is a folder"));
         }
@@ -614,7 +688,7 @@ impl Backend for Ftps {
 
     async fn stat(&mut self, path: &[u8], follow: bool, cancel: &CancelToken) -> Result<Entry, Status> {
         let ftp = self.ftp(cancel)?;
-        cancel.guard(async { if follow { ftp.stat(path).await } else { ftp.lstat(path).await } }).await
+        cancel.guard(async { if follow { ftp.follow(path).await } else { ftp.lstat(path).await } }).await
     }
 
     async fn list(
@@ -625,9 +699,13 @@ impl Backend for Ftps {
         cancel: &CancelToken,
     ) -> Result<(), Status> {
         let ftp = self.ftp(cancel)?;
-        let entries = cancel.guard(ftp.entries(dir)).await?;
-        for batch in entries.chunks(options.batch_size.max(1)) {
+        let mut entries = cancel.guard(ftp.entries(dir)).await?;
+        let mut budget = MAX_LINK_TARGETS;
+        for batch in entries.chunks_mut(options.batch_size.max(1)) {
             cancel.check()?;
+            if options.resolve_symlink_types {
+                cancel.guard(ftp.name_targets(dir, batch, &mut budget)).await?;
+            }
             if !sink.entries(batch) {
                 return Err(Status::canceled());
             }

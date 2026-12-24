@@ -7,6 +7,7 @@
     reason = "tests"
 )]
 
+use netvfs_vfs::CancelToken;
 use rustls::pki_types::{CertificateDer, PrivateKeyDer, PrivatePkcs8KeyDer};
 use rustls::{HandshakeKind, ServerConfig};
 use std::collections::BTreeMap;
@@ -14,6 +15,7 @@ use std::net::{Ipv4Addr, SocketAddr};
 use std::sync::{Arc, Mutex};
 use tokio::io::{AsyncBufReadExt, AsyncReadExt, AsyncWrite, AsyncWriteExt, BufReader};
 use tokio::net::{TcpListener, TcpStream};
+use tokio::sync::Notify;
 use tokio_rustls::TlsAcceptor;
 use tokio_rustls::server::TlsStream;
 
@@ -66,6 +68,7 @@ pub struct State {
     pub hang_up_after: Option<&'static str>,
     pub unasked_after: Option<(&'static str, &'static str)>,
     pub data_via: Option<Arc<netvfs_faults::Proxy>>,
+    pub cancel_on: Option<(&'static str, Vec<u8>, CancelToken, Arc<Notify>)>,
 }
 
 impl Default for State {
@@ -96,6 +99,7 @@ impl Default for State {
             hang_up_after: None,
             unasked_after: None,
             data_via: None,
+            cancel_on: None,
         }
     }
 }
@@ -270,6 +274,7 @@ async fn serve(tcp: TcpStream, acceptor: TlsAcceptor, uploads: TlsAcceptor, stat
         listener: None,
         rest: 0,
         rename_from: None,
+        folder: None,
     };
     let mut line = Vec::new();
     loop {
@@ -333,6 +338,7 @@ struct Conn {
     listener: Option<TcpListener>,
     rest: usize,
     rename_from: Option<Vec<u8>>,
+    folder: Option<Vec<u8>>,
 }
 
 impl Conn {
@@ -351,9 +357,19 @@ impl Conn {
         } else {
             raw.clone()
         });
+        let cancel = {
+            let mut s = self.state.lock().unwrap();
+            s.cancel_on.take_if(|(v, a, ..)| v.as_bytes() == verb && *a == arg)
+        };
+        if let Some((_, _, token, answer)) = cancel {
+            token.cancel();
+            answer.notified().await;
+        }
         let asked = match verb.as_slice() {
-            b"MLSD" | b"RETR" | b"STOR" | b"MLST" | b"MKD" | b"DELE" | b"RMD" | b"RNFR" | b"RNTO" => {
-                absolute(&norm(&arg), &self.state.lock().unwrap().home)
+            b"MLSD" | b"RETR" | b"STOR" | b"MLST" | b"MKD" | b"DELE" | b"RMD" | b"RNFR" | b"RNTO"
+            | b"SIZE" | b"CWD" => {
+                let s = self.state.lock().unwrap();
+                absolute(&norm(&arg), self.folder.as_ref().unwrap_or(&s.home))
             }
             _ => norm(&arg),
         };
@@ -361,7 +377,7 @@ impl Conn {
             self.say(&reply).await;
             return true;
         }
-        let follow = matches!(verb.as_slice(), b"MLSD" | b"RETR" | b"STOR");
+        let follow = matches!(verb.as_slice(), b"MLSD" | b"RETR" | b"STOR" | b"SIZE" | b"CWD");
         let path = real(&self.state.lock().unwrap().tree, &asked, follow);
         match verb.as_slice() {
             b"USER" | b"PASS" => self.sign_in(&verb, &arg).await,
@@ -372,6 +388,7 @@ impl Conn {
                 return false;
             }
             b"MFMT" => self.mfmt(&arg).await,
+            b"PWD" | b"CWD" | b"SIZE" => self.place(&verb, &path).await,
             _ => self.setting(&verb, &arg).await,
         }
         true
@@ -469,6 +486,25 @@ impl Conn {
             }
             _ => self.say("502 Not implemented").await,
         }
+    }
+
+    async fn place(&mut self, verb: &[u8], path: &[u8]) {
+        let reply = {
+            let s = self.state.lock().unwrap();
+            match (verb, s.tree.get(path)) {
+                (b"PWD", _) => {
+                    let folder = String::from_utf8_lossy(self.folder.as_ref().unwrap_or(&s.home));
+                    format!("257 \"{}\" is the current directory", folder.replace('"', "\"\""))
+                }
+                (b"CWD", Some(Node::Dir)) => {
+                    self.folder = Some(path.to_vec());
+                    "250 Entered".to_owned()
+                }
+                (b"SIZE", Some(Node::File(d))) => format!("213 {}", d.len()),
+                _ => "550 Not that".to_owned(),
+            }
+        };
+        self.say(&reply).await;
     }
 
     async fn mfmt(&mut self, arg: &[u8]) {
