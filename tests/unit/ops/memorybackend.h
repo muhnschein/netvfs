@@ -43,6 +43,7 @@ public:
     bool listSymlinksAsTargets = false;
     bool listSymlinksAsEither = false;
     QSet<QString> certainLinks;
+    QStringList mayBeLinks;
     bool discardData = false;
     qint64 chunkSize = 16 * 1024;
     int chunkDelayUs = 0;

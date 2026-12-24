@@ -252,6 +252,8 @@ Result MemoryBackend::lstat(const QString &path, Entry *out)
     if (!r.ok())
         return r;
     *out = entryFor(nameOf(key), *found);
+    if (mayBeLinks.contains(path))
+        out->flags |= EntryFlag::TargetUnknown;
     QString targetKey;
     if (found->type == EntryType::Symlink && resolve(key, true, &targetKey).ok()) {
         const auto target = m_nodes.find(targetKey);

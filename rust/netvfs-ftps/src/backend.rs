@@ -14,7 +14,8 @@ use netvfs_vfs::{
     ErrorName, ExactSource, ListOptions, ListSink, NoHandle, Params, Progress, Prompter, RenameMode,
     ServerIdentity, Sink, Source, Status, WriteOptions, Zeroizing,
 };
-use std::time::Duration;
+use std::collections::HashMap;
+use std::time::{Duration, Instant};
 
 /// Explicit FTPS shares the FTP port.
 pub const DEFAULT_PORT: u16 = 21;
@@ -26,6 +27,7 @@ pub const DEFAULT_REQUEST_TIMEOUT: Duration = Duration::from_mins(1);
 pub const CHUNK: usize = 256 * 1024;
 const MAX_LINK_TARGETS: usize = 128;
 const LINK_MODE: u32 = 0o777;
+const LISTED_FOR: Duration = Duration::from_mins(1);
 const MAX_LINK_TEXT: u64 = 4096;
 
 /// What `connect` takes from the parameters.
@@ -108,6 +110,37 @@ fn not_found() -> Status {
     Status::new(ErrorName::NotFound, "No such file or folder")
 }
 
+#[derive(Debug, PartialEq, Eq)]
+struct Facts {
+    unique: Option<Vec<u8>>,
+    mtime_ms: Option<i64>,
+}
+
+impl Facts {
+    fn of(line: &[u8], entry: &Entry) -> Self {
+        Self { unique: mlsx::unique(line).map(<[u8]>::to_vec), mtime_ms: entry.mtime_ms }
+    }
+}
+
+#[derive(Debug)]
+struct Listed {
+    dir: Vec<u8>,
+    at: Instant,
+    folders: HashMap<Vec<u8>, Facts>,
+}
+
+impl Listed {
+    fn holds(&self, path: &[u8]) -> bool {
+        path != self.dir && (is_root(&self.dir) || path.starts_with(&below(&self.dir, b"")))
+    }
+
+    fn shows(&self, path: &[u8], now: &Facts) -> bool {
+        self.dir == parent(path)
+            && !LISTED_FOR.saturating_sub(self.at.elapsed()).is_zero()
+            && self.folders.get(name_of(path)).is_some_and(|then| then == now)
+    }
+}
+
 /// A signed-in connection.
 #[derive(Debug)]
 pub struct Ftp {
@@ -115,6 +148,7 @@ pub struct Ftp {
     login: Login,
     mfmt: bool,
     issues_tickets: bool,
+    listed: Vec<Listed>,
 }
 
 #[derive(Debug)]
@@ -154,6 +188,10 @@ impl Ftp {
     /// # Errors
     /// `NotFound`, connection errors.
     pub async fn stat(&mut self, path: &[u8]) -> Result<Entry, Status> {
+        self.describe(path).await.map(|(entry, _)| entry)
+    }
+
+    async fn describe(&mut self, path: &[u8]) -> Result<(Entry, Facts), Status> {
         let r = self.session.cmd(&command(b"MLST", path)?).await?;
         match r.code {
             250 => {}
@@ -169,28 +207,35 @@ impl Ftp {
             Line::Skip => Entry { kind: EntryType::Directory, ..Entry::default() },
         };
         entry.name = name_of(path).to_vec();
-        Ok(entry)
+        let facts = Facts::of(line, &entry);
+        Ok((entry, facts))
     }
 
     /// The entry at `path`, never what a link there points to: a folder is looked up in its parent's listing, as
-    /// some servers describe the target of a link in `MLST` (`ProFTPD` without `ShowSymlinks`, `SFTPGo`).
+    /// some servers describe the target of a link in `MLST` (`ProFTPD` without `ShowSymlinks`, `SFTPGo`). A listing
+    /// less than a minute old will do while `MLST` gives the facts it gave. A folder the parent does not list may be
+    /// a link: `TARGET_UNKNOWN`.
     ///
     /// # Errors
     /// As [`Self::stat`]; connection errors.
     pub async fn lstat(&mut self, path: &[u8]) -> Result<Entry, Status> {
-        let entry = self.stat(path).await?;
-        if entry.kind != EntryType::Directory || is_root(path) {
+        let (mut entry, facts) = self.describe(path).await?;
+        if entry.kind != EntryType::Directory
+            || is_root(path)
+            || self.listed.iter().any(|l| l.shows(path, &facts))
+        {
             return Ok(entry);
         }
         let name = name_of(path);
-        match self.entries(parent(path)).await {
-            Ok(listed) => {
-                let other = listed.into_iter().find(|e| e.name == name && e.kind != EntryType::Directory);
-                Ok(other.unwrap_or(entry))
-            }
-            Err(e) if broken(&e) => Err(e),
-            Err(_) => Ok(entry),
-        }
+        let listed = match self.entries(parent(path)).await {
+            Ok(listed) => listed.into_iter().find(|e| e.name == name),
+            Err(e) if broken(&e) => return Err(e),
+            Err(_) => None,
+        };
+        Ok(listed.unwrap_or_else(|| {
+            entry.flags = entry.flags.union(EntryFlags::TARGET_UNKNOWN);
+            entry
+        }))
     }
 
     async fn size(&mut self, path: &[u8]) -> Result<Option<u64>, Status> {
@@ -295,15 +340,21 @@ impl Ftp {
             return Err(too_many_entries().with_detail(end.text()));
         }
         let mut out = Vec::new();
+        let mut folders = HashMap::new();
         for l in bytes.split(|b| *b == b'\n') {
             let l = l.strip_suffix(b"\r").unwrap_or(l);
             if let Line::Child(e) = mlsx::parse(l) {
                 if out.len() >= MAX_ENTRIES {
                     return Err(too_many_entries());
                 }
+                if e.kind == EntryType::Directory {
+                    folders.insert(e.name.clone(), Facts::of(l, &e));
+                }
                 out.push(e);
             }
         }
+        self.listed.retain(|l| l.holds(dir));
+        self.listed.push(Listed { dir: dir.to_vec(), at: Instant::now(), folders });
         Ok(out)
     }
 
@@ -681,7 +732,13 @@ impl Backend for Ftps {
             secret: Zeroizing::new(credentials.secret.to_vec()),
         };
         let issues_tickets = connected.session.tls().tickets() > 0;
-        self.state = State::Ready(Box::new(Ftp { session: connected.session, login, mfmt, issues_tickets }));
+        self.state = State::Ready(Box::new(Ftp {
+            session: connected.session,
+            login,
+            mfmt,
+            issues_tickets,
+            listed: Vec::new(),
+        }));
         Ok(())
     }
 

@@ -266,6 +266,17 @@ bool mayBeFolderOrLink(const Entry &listed, const Entry &real)
         && real.flags.testFlag(EntryFlag::TargetUnknown);
 }
 
+bool linkUnsettled(const Entry &entry)
+{
+    return entry.type == EntryType::Directory && entry.flags.testFlag(EntryFlag::TargetUnknown);
+}
+
+Result unsettledLink()
+{
+    return Result(Error::Unsupported,
+                  QStringLiteral("Not deleted: the server does not show whether this folder is a link to another one"));
+}
+
 class RemoveVisitor : public WalkVisitor
 {
 public:
@@ -284,6 +295,10 @@ public:
             if (r.error() == Error::NotFound)
                 return true;
             return r.ok() ? removeEntry(path, false) : fail(path, r);
+        }
+        if (linkUnsettled(real)) {
+            *descend = false;
+            return fail(path, unsettledLink());
         }
         m_marks.append(m_failures);
         return true;
@@ -426,6 +441,8 @@ Result removeTree(Backend *backend, const QString &path, TreeProgress *progress,
         if (r.error() != Error::Unsupported)
             return r;
     }
+    if (linkUnsettled(entry))
+        return unsettledLink();
     return removeContents(backend, normalized, progress, options, tally);
 }
 

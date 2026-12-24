@@ -271,6 +271,26 @@ private slots:
         QVERIFY(withPrefix(be.log, QStringLiteral("list a/link")).isEmpty());
     }
 
+    void removeTreeKeepsOutOfAFolderThatMayBeALink()
+    {
+        MemoryBackend be;
+        makeTree(&be);
+        be.mayBeLinks = QStringList({ QStringLiteral("a/b") });
+        QCOMPARE(removeTree(&be, QStringLiteral("a/b")).error(), Error::Unsupported);
+        QVERIFY(withPrefix(be.log, QStringLiteral("list")).isEmpty());
+        RemoveTreeOptions options;
+        options.continueOnError = true;
+        RecordingProgress progress;
+        const Result r = removeTree(&be, QStringLiteral("a"), &progress, options);
+        QCOMPARE(r.error(), Error::Unsupported);
+        QVERIFY2(r.message().contains(QStringLiteral("link")), qPrintable(r.message()));
+        QCOMPARE(progress.failedPaths, QStringList({ QStringLiteral("a/b") }));
+        QVERIFY(withPrefix(be.log, QStringLiteral("list a/b")).isEmpty());
+        QCOMPARE(be.paths(), QStringList({ QStringLiteral("a"), QStringLiteral("a/b"), QStringLiteral("a/b/f1"),
+                                           QStringLiteral("a/b/f2"), QStringLiteral("other"),
+                                           QStringLiteral("other/keep.txt") }));
+    }
+
     void removeTreeOnSymlinkRoot()
     {
         MemoryBackend be;
