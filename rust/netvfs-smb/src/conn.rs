@@ -673,7 +673,6 @@ impl Conn {
             match woke {
                 Wake::Ready => {}
                 Wake::Canceled => return Err(Error::Canceled),
-                Wake::Deadline if self.0.lock().silent_after(started) > Instant::now() => {}
                 Wake::Deadline => {
                     self.0.break_with(Error::Timeout);
                     return Err(Error::Timeout);
