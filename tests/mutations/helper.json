@@ -383,5 +383,12 @@
     "search": "\"service = 0 AND typeof(key) = 'blob'",
     "replace": "\"typeof(key) = 'blob'",
     "test": "cd rust && cargo test --locked -q -p netvfs-accounts --lib db::"
+  },
+  {
+    "name": "XB-14 AccountChanged not sent on Sailfish OS's session bus",
+    "file": "rust/netvfs-accounts/src/dbus.rs",
+    "search": "[\"dbus/user_bus_socket\", \"bus\"]",
+    "replace": "[\"bus\", \"bus\"]",
+    "test": "cd rust && cargo test --locked -q -p netvfs-accounts --lib dbus::"
   }
 ]
