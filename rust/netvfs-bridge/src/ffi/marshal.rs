@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: LGPL-2.1-or-later
 //! Plain Rust values on both sides of the C ABI: what Rust hands to C ([`Params`] through [`ParamsBuf`]) and what it reads out of C++'s blocks and callback arguments (entries, identities, URLs, capabilities, errors). Readers copy: nothing returned borrows C memory.
 
+use super::discovery::FoundServer;
 use super::raw::{
     NVB_IDENTITY_NONE, NVB_IDENTITY_SSH, NVB_IDENTITY_TLS, NVB_VALUE_BOOL, NVB_VALUE_BYTES, NVB_VALUE_INT,
     NVB_VALUE_STRING, NVB_VALUE_STRING_LIST, NvbAccessRequest, NvbBytes, NvbCapabilities, NvbEntry, NvbError,
@@ -272,20 +273,18 @@ pub unsafe fn capabilities(c: &NvbCapabilities) -> WireCapabilities {
     }
 }
 
-/// A discovered server in wire form.
+/// A discovered server.
 ///
 /// # Safety
 /// Everything `n` points to is valid (as for [`slice`]).
 #[must_use]
-pub unsafe fn nearby(n: &NvbNearby) -> WireNearby {
+pub unsafe fn nearby(n: &NvbNearby) -> FoundServer {
     // SAFETY: forwarded contract.
-    unsafe {
-        WireNearby {
-            name: text_of(n.name),
-            provider: text_of(n.provider),
-            host: text_of(n.host),
-            port: n.port,
-        }
+    let (name, provider, host, addresses) =
+        unsafe { (text_of(n.name), text_of(n.provider), text_of(n.host), text_of(n.addresses)) };
+    FoundServer {
+        server: WireNearby { name, provider, host, port: n.port },
+        addresses: addresses.split(' ').filter_map(|a| a.parse().ok()).collect(),
     }
 }
 
@@ -705,11 +704,20 @@ mod tests {
             name: NvbBytes::of(b"NAS"),
             provider: NvbBytes::of(b"smb"),
             host: NvbBytes::of(b"nas.local"),
+            addresses: NvbBytes::of(b"192.0.2.10 fe80::1%wlan0 2001:db8::1"),
             port: 445,
         };
         assert_eq!(
             unsafe { nearby(&n) },
-            WireNearby { name: "NAS".into(), provider: "smb".into(), host: "nas.local".into(), port: 445 }
+            FoundServer {
+                server: WireNearby {
+                    name: "NAS".into(),
+                    provider: "smb".into(),
+                    host: "nas.local".into(),
+                    port: 445
+                },
+                addresses: vec!["192.0.2.10".parse().unwrap(), "2001:db8::1".parse().unwrap()],
+            }
         );
         let p = NvbPrompt { text: NvbBytes::of(b"Code: "), echo: 0 };
         assert_eq!(unsafe { prompt(&p) }, Prompt { text: "Code: ".into(), echo: false });

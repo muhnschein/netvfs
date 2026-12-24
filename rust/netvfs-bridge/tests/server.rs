@@ -18,6 +18,7 @@ use netvfs_bridge::consent::{Choice, Consent, Level, NewAccounts};
 const FULL: Choice = Choice::Allow(Level::Full);
 use netvfs_bridge::core::MAINTENANCE_INTERVAL;
 use netvfs_bridge::core::nearby::{self, NearbySource as _};
+use netvfs_bridge::ffi::FoundServer;
 use netvfs_bridge::handoff::HandoffArg;
 use netvfs_bridge::server::ListenAddress;
 use netvfs_bridge::testing::{
@@ -35,6 +36,7 @@ use netvfs_bridge_proto::{
 };
 use std::fs::{File, OpenOptions};
 use std::io::{Read as _, Seek as _, SeekFrom, Write as _};
+use std::net::Ipv4Addr;
 use std::os::fd::AsFd as _;
 use std::process::ExitCode;
 use std::rc::Rc;
@@ -103,6 +105,7 @@ const TESTS: &[(&str, Test)] = &[
     ("account_keyboard_interactive_is_not_relayed", account_keyboard_interactive_is_not_relayed),
     ("peer_check_refuses", peer_check_refuses),
     ("discovery", discovery),
+    ("a_nearby_server_of_an_account_is_left_out", a_nearby_server_of_an_account_is_left_out),
     ("handoff", handoff),
     ("storage_settings", storage_settings),
     ("drives", drives),
@@ -1218,6 +1221,11 @@ fn upload_and_download_regular(h: &Harness) {
         assert_eq!(error, "", "{message}");
         assert_eq!(count(&extra, "bytes"), 5);
         assert_eq!(std::fs::read(&target).unwrap(), b"...defgh");
+        let unwritable = OpenOptions::new().write(true).open("/proc/self/mem").unwrap();
+        let fd = Fd::from(unwritable.as_fd());
+        let job = c.proxy().download(ACCOUNT_LOC, b"/down.bin", fd, &no_opts()).await.unwrap();
+        let (error, message, _) = finished(&mut signals, job).await;
+        assert_eq!((error.as_str(), message.as_str()), ("Internal", "Cannot write the local file"));
         let wr = OpenOptions::new().write(true).open(&target).unwrap();
         let job = c.proxy().download(ACCOUNT_LOC, b"/none", Fd::from(wr.as_fd()), &no_opts()).await.unwrap();
         assert_eq!(finished(&mut signals, job).await.0, "NotFound");
@@ -1578,7 +1586,7 @@ fn discovery(h: &Harness) {
             host: "nas.local".to_owned(),
             port: 445,
         };
-        assert!(f.link().nearby(vec![server.clone()]));
+        assert!(f.link().nearby(vec![FoundServer { server: server.clone(), addresses: vec![] }]));
         let found = wait_signal(&mut signals, WAIT, |s| matches!(s, Signal::NearbyChanged(_))).await;
         assert!(matches!(found, Some(Signal::NearbyChanged(ref l)) if *l == [server.clone()]), "{found:?}");
         let other = f.hello_client().await;
@@ -1599,6 +1607,42 @@ fn discovery(h: &Harness) {
         let stopped = f.probe().wait_until(WAIT, |n| !n.discovering).await.unwrap();
         assert!(!stopped.discovering);
         assert_eq!(f.nearby.calls(), [true, false, true, false]);
+    });
+}
+
+fn a_nearby_server_of_an_account_is_left_out(h: &Harness) {
+    let f = Fixture::new(h, choices(NewAccounts::Set(FULL), &[(2, Choice::Deny)]));
+    let server = |name: &str, host: &str| netvfs_bridge_proto::WireNearby {
+        name: name.to_owned(),
+        provider: "fake".to_owned(),
+        host: host.to_owned(),
+        port: 1,
+    };
+    let (nas, other) = (server("nas", "fake.example"), server("other", "other.local"));
+    let found = vec![
+        FoundServer { server: nas.clone(), addresses: vec![Ipv4Addr::LOCALHOST.into()] },
+        FoundServer { server: other.clone(), addresses: vec![] },
+    ];
+    let account = |id: i32, host: &str| {
+        let mut account = FakeAccounts::fake_account(id);
+        host.clone_into(&mut account.params.host);
+        account
+    };
+    f.accounts.state().accounts.push(account(2, "other.local"));
+    f.accounts_changed();
+    block_on(async {
+        let c = f.hello_client().await;
+        let mut signals = c.signals();
+        c.proxy().discover(true).await.unwrap();
+        assert!(f.link().nearby(found));
+        let lists = |wanted: Vec<netvfs_bridge_proto::WireNearby>| move |s: &Signal| matches!(s, Signal::NearbyChanged(l) if *l == wanted);
+        assert!(wait_signal(&mut signals, WAIT, lists(vec![other.clone()])).await.is_some());
+        f.accounts.state().accounts.clear();
+        f.accounts_changed();
+        assert!(wait_signal(&mut signals, WAIT, lists(vec![nas, other.clone()])).await.is_some());
+        f.accounts.state().accounts.push(account(3, "localhost"));
+        f.accounts_changed();
+        assert!(wait_signal(&mut signals, WAIT, lists(vec![other])).await.is_some());
     });
 }
 

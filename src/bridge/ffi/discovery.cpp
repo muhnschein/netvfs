@@ -18,15 +18,19 @@ void report(const nvb_discovery *d)
 {
     if (!d->hooks.changed)
         return;
-    const QVector<DiscoveredService> services = d->discovery->services();
+    const QVector<ServiceEndpoint> services = mergeByEndpoint(d->discovery->services());
     HoldArena arena;
     std::vector<nvb_nearby> items(static_cast<size_t>(services.size()));
     for (int i = 0; i < services.size(); ++i) {
-        const DiscoveredService &s = services.at(i);
+        const DiscoveredService &s = services.at(i).service;
+        QStringList addresses;
+        for (const QHostAddress &address : s.addresses)
+            addresses << address.toString();
         nvb_nearby &item = items[static_cast<size_t>(i)];
         item.name = arena.bytes(s.instanceName.toUtf8());
         item.provider = arena.bytes(s.provider.toUtf8());
         item.host = arena.bytes(s.host.toUtf8());
+        item.addresses = arena.bytes(addresses.join(QLatin1Char(' ')).toUtf8());
         item.port = static_cast<uint16_t>(s.port);
     }
     d->hooks.changed(d->hooks.ctx, items.data(), items.size());

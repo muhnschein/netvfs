@@ -6,7 +6,17 @@ use super::raw::{NvbDiscovery, NvbDiscoveryHooks};
 use crate::Status;
 use netvfs_bridge_proto::WireNearby;
 use std::fmt;
+use std::net::IpAddr;
 use std::ptr::NonNull;
+
+/// A server the discovery found.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct FoundServer {
+    /// What a consumer is told.
+    pub server: WireNearby,
+    /// The addresses it announced.
+    pub addresses: Vec<IpAddr>,
+}
 
 /// Nearby-server discovery. Made on the Qt thread via [`Ffi::post`]; `!Send`. The hook gets the full list after each change; not called once dropped.
 pub struct Discovery {
@@ -26,7 +36,7 @@ impl Discovery {
     ///
     /// # Errors
     /// `Internal` off the Qt thread or when C++ fails.
-    pub fn new(ffi: Ffi, changed: impl FnMut(Vec<WireNearby>) + 'static) -> Result<Self, Status> {
+    pub fn new(ffi: Ffi, changed: impl FnMut(Vec<FoundServer>) + 'static) -> Result<Self, Status> {
         if !ffi.on_qt_thread() {
             return Err(Status::internal("discovery runs on the Qt thread only"));
         }

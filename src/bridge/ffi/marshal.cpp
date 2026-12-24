@@ -158,12 +158,13 @@ static_assert(sizeof(void *) != 8
                   && offsetof(nvb_upload_opts, has_mtime) == 24
                   && offsetof(nvb_upload_opts, mtime_ms) == 32));
 static_assert(sizeof(void *) != 8
-              || (sizeof(nvb_nearby) == 56
+              || (sizeof(nvb_nearby) == 72
                   && alignof(nvb_nearby) == 8
                   && offsetof(nvb_nearby, name) == 0
                   && offsetof(nvb_nearby, provider) == 16
                   && offsetof(nvb_nearby, host) == 32
-                  && offsetof(nvb_nearby, port) == 48));
+                  && offsetof(nvb_nearby, addresses) == 48
+                  && offsetof(nvb_nearby, port) == 64));
 static_assert(sizeof(void *) != 8
               || (sizeof(nvb_discovery_hooks) == 16
                   && alignof(nvb_discovery_hooks) == 8

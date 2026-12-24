@@ -225,7 +225,7 @@
   },
   {
     "name": "discover does not merge _ssh and _sftp-ssh",
-    "file": "src/cli/cliformat.cpp",
+    "file": "src/core/discovery.cpp",
     "search": "const QString key = service.endpointKey();",
     "replace": "const QString key = service.key();",
     "test": "build/tests/unit/cli/tst_cli"

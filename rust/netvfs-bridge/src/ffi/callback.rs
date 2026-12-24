@@ -8,7 +8,7 @@ use super::raw::{
     NvbNearby, NvbPrompt, NvbReply,
 };
 use crate::Status;
-use netvfs_bridge_proto::{WireEntry, WireNearby};
+use netvfs_bridge_proto::WireEntry;
 use std::any::Any;
 use std::cell::Cell;
 use std::ffi::{c_int, c_void};
@@ -326,7 +326,8 @@ pub(super) unsafe extern "C" fn prompt_hook(
     }
 }
 
-pub(super) type NearbyHook = Box<dyn FnMut(Vec<WireNearby>)>;
+use super::discovery::FoundServer;
+pub(super) type NearbyHook = Box<dyn FnMut(Vec<FoundServer>)>;
 
 pub(super) unsafe extern "C" fn discovery_changed(ctx: *mut c_void, items: *const NvbNearby, n: usize) {
     // SAFETY: `ctx` is the `Ctx<NearbyHook>` a live `Discovery` owns; its hook runs on the Qt thread only, where the `Discovery` lives; `items` are borrowed for this callback.

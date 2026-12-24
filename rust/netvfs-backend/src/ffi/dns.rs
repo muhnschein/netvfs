@@ -6,7 +6,7 @@ use super::raw::{
     NVR_DNS_ADDITIONAL, NVR_DNS_ANSWER, NVR_DNS_AUTHORITY, NVR_DNS_QUESTION, NvbBytes, NvbError,
     NvrDnsMessage, NvrDnsRecord, NvrDnsSinkFn,
 };
-use crate::dns::{self, Data, Record, Section};
+use netvfs_vfs::dns::{self, Data, Record, Section};
 use netvfs_vfs::{ErrorName, Status};
 use std::ffi::c_void;
 
