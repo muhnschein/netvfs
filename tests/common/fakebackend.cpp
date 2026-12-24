@@ -3,6 +3,7 @@
 #include "fakebackend.h"
 #include "names.h"
 #include "paths.h"
+#include "sshkeys.h"
 
 #include <QtCore/QCryptographicHash>
 #include <QtCore/QIODevice>
@@ -451,6 +452,13 @@ Result FakeBackend::connect(const ConnectionParams &params, ServerIdentity *seen
     return r;
 }
 
+bool FakeServer::takesKey(const QByteArray &secret) const
+{
+    return isKeySecret(secret)
+        && (nodes.value(QStringLiteral(".ssh/authorized_keys")).data.contains(acceptedKeyText)
+            || nodes.value(QStringLiteral("home/.ssh/authorized_keys")).data.contains(acceptedKeyText));
+}
+
 Result FakeBackend::authenticate(const Credentials &credentials, AuthPrompter *prompter)
 {
     QByteArray otp;
@@ -461,7 +469,8 @@ Result FakeBackend::authenticate(const Credentials &credentials, AuthPrompter *p
             return r;
         if (!m_connected)
             return Result(Error::Internal, QStringLiteral("not connected"));
-        if (credentials.userName != m_server->userName || credentials.secret != m_server->secret)
+        if (credentials.userName != m_server->userName
+            || (credentials.secret != m_server->secret && !m_server->takesKey(credentials.secret)))
             return Result(Error::AuthFailed, QStringLiteral("wrong user name or secret"));
         otp = m_server->otp;
     }

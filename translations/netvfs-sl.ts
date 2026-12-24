@@ -795,5 +795,21 @@
         <source>Tap to choose what it can access</source>
         <translation>Pritisnite za izbiro, do česa lahko dostopa</translation>
     </message>
+    <message id="settings-accounts-netvfs-la-error_key_public">
+        <source>This is a public key. Choose the private key file.</source>
+        <translation>To je javni ključ. Izberite datoteko zasebnega ključa.</translation>
+    </message>
+    <message id="settings-accounts-netvfs-la-error_key_putty">
+        <source>PuTTY keys are not supported. Export the key in OpenSSH format.</source>
+        <translation>Ključi PuTTY niso podprti. Izvozite ključ v obliki OpenSSH.</translation>
+    </message>
+    <message id="settings-accounts-netvfs-la-error_install_not_accepted">
+        <source>The key was saved, but the server does not accept it. Check the SSH settings on the server.</source>
+        <translation>Ključ je shranjen, vendar ga strežnik ne sprejme. Preverite nastavitve SSH na strežniku.</translation>
+    </message>
+    <message id="settings-accounts-netvfs-la-error_install_save">
+        <source>Could not save the key on the server. Add it there yourself.</source>
+        <translation>Ključa ni bilo mogoče shraniti na strežnik. Tam ga dodajte sami.</translation>
+    </message>
 </context>
 </TS>

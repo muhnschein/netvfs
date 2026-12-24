@@ -795,5 +795,21 @@
         <source>Tap to choose what it can access</source>
         <translation>Tik om te kiezen waartoe de app toegang heeft</translation>
     </message>
+    <message id="settings-accounts-netvfs-la-error_key_public">
+        <source>This is a public key. Choose the private key file.</source>
+        <translation>Dit is een publieke sleutel. Kies het bestand met de privésleutel.</translation>
+    </message>
+    <message id="settings-accounts-netvfs-la-error_key_putty">
+        <source>PuTTY keys are not supported. Export the key in OpenSSH format.</source>
+        <translation>PuTTY-sleutels worden niet ondersteund. Exporteer de sleutel in OpenSSH-formaat.</translation>
+    </message>
+    <message id="settings-accounts-netvfs-la-error_install_not_accepted">
+        <source>The key was saved, but the server does not accept it. Check the SSH settings on the server.</source>
+        <translation>De sleutel is opgeslagen, maar de server accepteert deze niet. Controleer de SSH-instellingen op de server.</translation>
+    </message>
+    <message id="settings-accounts-netvfs-la-error_install_save">
+        <source>Could not save the key on the server. Add it there yourself.</source>
+        <translation>Kan de sleutel niet opslaan op de server. Voeg deze daar zelf toe.</translation>
+    </message>
 </context>
 </TS>

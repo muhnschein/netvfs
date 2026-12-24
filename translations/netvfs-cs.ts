@@ -795,5 +795,21 @@
         <source>Tap to choose what it can access</source>
         <translation>Klepněte a vyberte, k čemu má mít přístup</translation>
     </message>
+    <message id="settings-accounts-netvfs-la-error_key_public">
+        <source>This is a public key. Choose the private key file.</source>
+        <translation>Toto je veřejný klíč. Vyberte soubor soukromého klíče.</translation>
+    </message>
+    <message id="settings-accounts-netvfs-la-error_key_putty">
+        <source>PuTTY keys are not supported. Export the key in OpenSSH format.</source>
+        <translation>Klíče PuTTY nejsou podporovány. Exportujte klíč ve formátu OpenSSH.</translation>
+    </message>
+    <message id="settings-accounts-netvfs-la-error_install_not_accepted">
+        <source>The key was saved, but the server does not accept it. Check the SSH settings on the server.</source>
+        <translation>Klíč byl uložen, ale server jej nepřijímá. Zkontrolujte nastavení SSH na serveru.</translation>
+    </message>
+    <message id="settings-accounts-netvfs-la-error_install_save">
+        <source>Could not save the key on the server. Add it there yourself.</source>
+        <translation>Klíč se nepodařilo uložit na server. Přidejte jej tam ručně.</translation>
+    </message>
 </context>
 </TS>

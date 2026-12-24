@@ -795,5 +795,21 @@
         <source>Tap to choose what it can access</source>
         <translation>Bakstelėkite, norėdami pasirinkti, ką programėlė gali pasiekti</translation>
     </message>
+    <message id="settings-accounts-netvfs-la-error_key_public">
+        <source>This is a public key. Choose the private key file.</source>
+        <translation>Tai viešasis raktas. Pasirinkite asmeninio rakto failą.</translation>
+    </message>
+    <message id="settings-accounts-netvfs-la-error_key_putty">
+        <source>PuTTY keys are not supported. Export the key in OpenSSH format.</source>
+        <translation>PuTTY raktai nepalaikomi. Eksportuokite raktą OpenSSH formatu.</translation>
+    </message>
+    <message id="settings-accounts-netvfs-la-error_install_not_accepted">
+        <source>The key was saved, but the server does not accept it. Check the SSH settings on the server.</source>
+        <translation>Raktas įrašytas, bet serveris jo nepriima. Patikrinkite SSH nustatymus serveryje.</translation>
+    </message>
+    <message id="settings-accounts-netvfs-la-error_install_save">
+        <source>Could not save the key on the server. Add it there yourself.</source>
+        <translation>Nepavyko įrašyti rakto serveryje. Pridėkite jį ten patys.</translation>
+    </message>
 </context>
 </TS>

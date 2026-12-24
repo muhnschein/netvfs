@@ -89,7 +89,11 @@ fn ed25519_and_ecdsa_keys_come_out_as_the_libssh_tools_made_them() {
                 accepted += 1;
             }
             (None, Err((name, message))) => {
-                let message = if g.file.starts_with("dsa-") { DSA.to_owned() } else { message };
+                let message = match g.file.as_str() {
+                    "putty.ppk" => PUTTY.to_owned(),
+                    file if file.starts_with("dsa-") => DSA.to_owned(),
+                    _ => message,
+                };
                 let (got_name, got_message) = refusal(got);
                 assert_eq!((format!("{got_name:?}"), got_message), (name, message), "{what}");
                 refused += 1;
@@ -198,6 +202,7 @@ fn encrypted_keys_need_the_right_passphrase() {
     import(&fixture("ecdsa256-pkcs8"), WRONG).unwrap();
 }
 
+const PUTTY: &str = "PuTTY keys are not supported; export the key in OpenSSH format";
 const TOO_COSTLY: &str =
     "Opening this key would take too long; protect it with fewer rounds, or generate a new key";
 
@@ -257,7 +262,7 @@ fn only_refusals_of_keys_too_costly_to_open_carry_the_too_costly_detail() {
     for file in ["ed25519-openssh-rounds1025", "ecdsa256-pkcs8-iter1000001", "ecdsa256-pkcs8-scrypt-p5"] {
         assert_eq!(import(&fixture(file), b"").unwrap_err().detail, "too costly", "{file}");
     }
-    for file in ["rsa-openssh", "ecdsa256-pkcs8-des3", "ecdsa256-pem-legacyenc", "putty.ppk"] {
+    for file in ["rsa-openssh", "ecdsa256-pkcs8-des3", "ecdsa256-pem-legacyenc"] {
         assert_eq!(import(&fixture(file), b"").unwrap_err().detail, "", "{file}");
     }
 }
@@ -438,7 +443,7 @@ fn refused_keys_name_the_fix() {
         ),
         ("ecdsa256-pem-legacyenc", b"", unsupported(LEGACY)),
         ("ecdsa256-pem-legacyenc", PASSPHRASE, unsupported(LEGACY)),
-        ("putty.ppk", b"", unsupported(NOT_A_KEY)),
+        ("putty.ppk", b"", unsupported(PUTTY)),
         (
             "ed25519-cert-cert.pub",
             b"",
@@ -449,6 +454,27 @@ fn refused_keys_name_the_fix() {
     ] {
         assert_eq!(refusal(import(&fixture(file), passphrase)), expected, "{file}");
     }
+}
+
+#[test]
+fn wrong_files_are_told_apart_by_their_detail() {
+    let detail = |file: &[u8]| {
+        let e = import(file, b"").unwrap_err();
+        (e.name, e.detail)
+    };
+    let named = |detail: &str| (ErrorName::Unsupported, detail.to_owned());
+    let public_forms: [&[u8]; 4] = [
+        &fixture("ed25519-openssh.pub"),
+        &fixture("ed25519-cert-cert.pub"),
+        b"-----BEGIN PUBLIC KEY-----\nMCowBQYDK2VwAyEA\n-----END PUBLIC KEY-----\n",
+        b"---- BEGIN SSH2 PUBLIC KEY ----\nComment: \"me\"\nAAAAC3NzaC1lZDI1NTE5\n---- END SSH2 PUBLIC KEY ----\n",
+    ];
+    for file in public_forms {
+        assert_eq!(detail(file), named(PUBLIC_KEY_DETAIL), "{}", String::from_utf8_lossy(file));
+    }
+    assert_eq!(detail(&fixture("putty.ppk")), named(PUTTY_KEY_DETAIL));
+    assert_eq!(detail(b"hello"), named(NOT_A_KEY_DETAIL));
+    assert_eq!(detail(&fixture("rsa-openssh")), named(""));
 }
 
 #[test]

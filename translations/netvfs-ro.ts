@@ -795,5 +795,21 @@
         <source>Tap to choose what it can access</source>
         <translation>Apasă pentru a alege ce poate accesa</translation>
     </message>
+    <message id="settings-accounts-netvfs-la-error_key_public">
+        <source>This is a public key. Choose the private key file.</source>
+        <translation>Aceasta este o cheie publică. Alege fișierul cheii private.</translation>
+    </message>
+    <message id="settings-accounts-netvfs-la-error_key_putty">
+        <source>PuTTY keys are not supported. Export the key in OpenSSH format.</source>
+        <translation>Cheile PuTTY nu sunt acceptate. Exportă cheia în format OpenSSH.</translation>
+    </message>
+    <message id="settings-accounts-netvfs-la-error_install_not_accepted">
+        <source>The key was saved, but the server does not accept it. Check the SSH settings on the server.</source>
+        <translation>Cheia a fost salvată, dar serverul nu o acceptă. Verifică setările SSH de pe server.</translation>
+    </message>
+    <message id="settings-accounts-netvfs-la-error_install_save">
+        <source>Could not save the key on the server. Add it there yourself.</source>
+        <translation>Cheia nu a putut fi salvată pe server. Adaug-o acolo manual.</translation>
+    </message>
 </context>
 </TS>

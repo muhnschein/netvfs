@@ -795,5 +795,21 @@
         <source>Tap to choose what it can access</source>
         <translation>Tryk for at vælge, hvad appen har adgang til</translation>
     </message>
+    <message id="settings-accounts-netvfs-la-error_key_public">
+        <source>This is a public key. Choose the private key file.</source>
+        <translation>Dette er en offentlig nøgle. Vælg filen med den private nøgle.</translation>
+    </message>
+    <message id="settings-accounts-netvfs-la-error_key_putty">
+        <source>PuTTY keys are not supported. Export the key in OpenSSH format.</source>
+        <translation>PuTTY-nøgler understøttes ikke. Eksportér nøglen i OpenSSH-format.</translation>
+    </message>
+    <message id="settings-accounts-netvfs-la-error_install_not_accepted">
+        <source>The key was saved, but the server does not accept it. Check the SSH settings on the server.</source>
+        <translation>Nøglen blev gemt, men serveren accepterer den ikke. Kontrollér SSH-indstillingerne på serveren.</translation>
+    </message>
+    <message id="settings-accounts-netvfs-la-error_install_save">
+        <source>Could not save the key on the server. Add it there yourself.</source>
+        <translation>Nøglen kunne ikke gemmes på serveren. Tilføj den der selv.</translation>
+    </message>
 </context>
 </TS>

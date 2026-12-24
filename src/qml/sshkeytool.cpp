@@ -20,6 +20,11 @@ namespace NetVfsUi {
 namespace {
 constexpr qint64 MaxKeyFileSize = 64 * 1024;
 
+struct InstallOutcome {
+    Result result;
+    bool signedIn = false;
+};
+
 struct KeyOutcome {
     Result result;
     SshKeyMaterial material;
@@ -30,6 +35,66 @@ QString localPath(const QString &path)
     if (path.startsWith(QLatin1String("file:")))
         return QUrl(path).toLocalFile();
     return path;
+}
+
+QString keyFileText(const QString &detail)
+{
+    if (detail == QLatin1String(KeyTooCostlyDetail))
+        return keyTooCostlyText();
+    if (detail == QLatin1String(KeyPublicDetail)) {
+        //% "This is a public key. Choose the private key file."
+        return qtTrId("settings-accounts-netvfs-la-error_key_public");
+    }
+    if (detail == QLatin1String(KeyPuttyDetail)) {
+        //% "PuTTY keys are not supported. Export the key in OpenSSH format."
+        return qtTrId("settings-accounts-netvfs-la-error_key_putty");
+    }
+    if (detail == QLatin1String(KeyNoneDetail))
+        return userErrorText(Error::Internal, Activity::KeyFile);
+    return QString();
+}
+
+Result signInWithKey(ConnectionParams params, const Credentials &key, CancelToken *token)
+{
+    params.options.insert(QStringLiteral("auth_mode"), QStringLiteral("publickey"));
+    Result r;
+    const std::unique_ptr<Backend> backend(BackendLoader::create(params.provider, &r));
+    if (!backend)
+        return r;
+    token->attach(backend.get());
+    r = establish(backend.get(), params, key);
+    if (r.ok())
+        backend->disconnect();
+    token->detach();
+    return r;
+}
+
+bool isTransient(Error error)
+{
+    switch (error) {
+    case Error::Canceled:
+    case Error::NetworkUnreachable:
+    case Error::Timeout:
+    case Error::ConnectionLost:
+    case Error::NoSpace:
+    case Error::ReadOnlyFilesystem:
+        return true;
+    default:
+        return false;
+    }
+}
+
+QString installText(const Result &result, bool signedIn)
+{
+    if (result.detail() == QLatin1String(KeyNotAcceptedDetail)) {
+        //% "The key was saved, but the server does not accept it. Check the SSH settings on the server."
+        return qtTrId("settings-accounts-netvfs-la-error_install_not_accepted");
+    }
+    if (signedIn && !isTransient(result.error())) {
+        //% "Could not save the key on the server. Add it there yourself."
+        return qtTrId("settings-accounts-netvfs-la-error_install_save");
+    }
+    return userErrorText(result.error(), Activity::InstallKey);
 }
 }
 
@@ -123,8 +188,9 @@ void SshKeyTool::finishKeyJob(const Result &result, const SshKeyMaterial &materi
         emit stateChanged();
         return;
     }
-    if (result.detail() == QLatin1String(KeyTooCostlyDetail)) {
-        setFailed(keyTooCostlyText(), QString());
+    const QString text = keyFileText(result.detail());
+    if (!text.isEmpty()) {
+        setFailed(text, QString());
         return;
     }
     setFailed(userErrorText(result.error(), job == KeyJob::Generate ? Activity::Connect : Activity::KeyFile),
@@ -154,7 +220,7 @@ void SshKeyTool::installWithPassword(const QVariantMap &paramsMap, const QString
 {
     m_installJobs.cancel();
     if (m_state != State::Ready) {
-        finishInstall(Result(Error::Internal, QStringLiteral("No key to install")));
+        finishInstall(Result(Error::Internal, QStringLiteral("No key to install")), false);
         return;
     }
     ConnectionParams params = paramsFromVariant(paramsMap);
@@ -173,23 +239,29 @@ void SshKeyTool::installWithPassword(const QVariantMap &paramsMap, const QString
     const auto credentials = std::make_shared<Credentials>(params.username, bytes);
     secureWipe(bytes);
     const QString publicLine = m_key.publicLine;
-    auto outcome = std::make_shared<Result>();
+    const auto key = std::make_shared<Credentials>(params.username, encodeKeySecret(m_key.privateKey));
+    auto outcome = std::make_shared<InstallOutcome>();
     setInstallState(InstallState::Installing);
-    m_installJobs.start([backend, params, credentials, publicLine, outcome](CancelToken *token) {
+    m_installJobs.start([backend, params, credentials, key, publicLine, outcome](CancelToken *token) {
         std::unique_ptr<Backend> owned(backend);
         token->attach(backend);
-        Result r = establish(backend, params, *credentials);
+        outcome->result = establish(backend, params, *credentials);
         credentials->wipe();
-        if (r.ok()) {
-            r = installAuthorizedKey(backend, publicLine);
+        outcome->signedIn = outcome->result.ok();
+        if (outcome->signedIn) {
+            outcome->result = installAuthorizedKey(backend, publicLine, [backend, params, key, token]() {
+                const Result r = signInWithKey(params, *key, token);
+                token->attach(backend);
+                return r;
+            });
             backend->disconnect();
         }
+        key->wipe();
         token->detach();
-        *outcome = r;
-    }, [this, outcome]() { finishInstall(*outcome); });
+    }, [this, outcome]() { finishInstall(outcome->result, outcome->signedIn); });
 }
 
-void SshKeyTool::finishInstall(const Result &result)
+void SshKeyTool::finishInstall(const Result &result, bool signedIn)
 {
     if (result.ok()) {
         m_installErrorText.clear();
@@ -197,7 +269,7 @@ void SshKeyTool::finishInstall(const Result &result)
         setInstallState(InstallState::Installed);
         return;
     }
-    m_installErrorText = userErrorText(result.error(), Activity::InstallKey);
+    m_installErrorText = installText(result, signedIn);
     m_installErrorDetail = result.message();
     setInstallState(InstallState::InstallFailed);
 }

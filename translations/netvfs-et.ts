@@ -795,5 +795,21 @@
         <source>Tap to choose what it can access</source>
         <translation>Toksa, et valida, millele see juurde pääseb</translation>
     </message>
+    <message id="settings-accounts-netvfs-la-error_key_public">
+        <source>This is a public key. Choose the private key file.</source>
+        <translation>See on avalik võti. Vali privaatvõtme fail.</translation>
+    </message>
+    <message id="settings-accounts-netvfs-la-error_key_putty">
+        <source>PuTTY keys are not supported. Export the key in OpenSSH format.</source>
+        <translation>PuTTY võtmeid ei toetata. Ekspordi võti OpenSSH vormingus.</translation>
+    </message>
+    <message id="settings-accounts-netvfs-la-error_install_not_accepted">
+        <source>The key was saved, but the server does not accept it. Check the SSH settings on the server.</source>
+        <translation>Võti salvestati, kuid server ei aktsepteeri seda. Kontrolli serveri SSH seadeid.</translation>
+    </message>
+    <message id="settings-accounts-netvfs-la-error_install_save">
+        <source>Could not save the key on the server. Add it there yourself.</source>
+        <translation>Võtit ei saanud serverisse salvestada. Lisa see sinna ise.</translation>
+    </message>
 </context>
 </TS>

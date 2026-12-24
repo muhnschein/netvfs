@@ -795,5 +795,21 @@
         <source>Tap to choose what it can access</source>
         <translation>輕按選擇它可訪問的內容</translation>
     </message>
+    <message id="settings-accounts-netvfs-la-error_key_public">
+        <source>This is a public key. Choose the private key file.</source>
+        <translation>這是公鑰。請選擇私鑰檔案。</translation>
+    </message>
+    <message id="settings-accounts-netvfs-la-error_key_putty">
+        <source>PuTTY keys are not supported. Export the key in OpenSSH format.</source>
+        <translation>不支援 PuTTY 密鑰。請以 OpenSSH 格式匯出密鑰。</translation>
+    </message>
+    <message id="settings-accounts-netvfs-la-error_install_not_accepted">
+        <source>The key was saved, but the server does not accept it. Check the SSH settings on the server.</source>
+        <translation>密鑰已儲存，但伺服器不接受。請檢查伺服器上的 SSH 設定。</translation>
+    </message>
+    <message id="settings-accounts-netvfs-la-error_install_save">
+        <source>Could not save the key on the server. Add it there yourself.</source>
+        <translation>無法將密鑰儲存至伺服器。請自行在伺服器上新增。</translation>
+    </message>
 </context>
 </TS>

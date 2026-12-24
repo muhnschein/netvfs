@@ -795,5 +795,21 @@
         <source>Tap to choose what it can access</source>
         <translation>Chạm để chọn những gì ứng dụng có thể truy cập</translation>
     </message>
+    <message id="settings-accounts-netvfs-la-error_key_public">
+        <source>This is a public key. Choose the private key file.</source>
+        <translation>Đây là khóa công khai. Hãy chọn tệp khóa cá nhân.</translation>
+    </message>
+    <message id="settings-accounts-netvfs-la-error_key_putty">
+        <source>PuTTY keys are not supported. Export the key in OpenSSH format.</source>
+        <translation>Khóa PuTTY không được hỗ trợ. Hãy xuất khóa ở định dạng OpenSSH.</translation>
+    </message>
+    <message id="settings-accounts-netvfs-la-error_install_not_accepted">
+        <source>The key was saved, but the server does not accept it. Check the SSH settings on the server.</source>
+        <translation>Đã lưu khóa nhưng máy chủ không chấp nhận khóa này. Hãy kiểm tra cài đặt SSH trên máy chủ.</translation>
+    </message>
+    <message id="settings-accounts-netvfs-la-error_install_save">
+        <source>Could not save the key on the server. Add it there yourself.</source>
+        <translation>Không thể lưu khóa trên máy chủ. Hãy tự thêm khóa tại đó.</translation>
+    </message>
 </context>
 </TS>

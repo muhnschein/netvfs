@@ -39,6 +39,7 @@ public:
     ServerIdentity identity;
     QString userName = QStringLiteral("user");
     QByteArray secret = "secret";
+    QByteArray acceptedKeyText = "ssh-ed25519 ";
     QByteArray otp;
     Capabilities capabilities;
     qint64 freeBytes = 1LL << 40;
@@ -67,6 +68,7 @@ public:
     Node node(const QString &path) const;
     QStringList children(const QString &dir) const;
 
+    bool takesKey(const QByteArray &secret) const;
     void setData(const QString &path, const QByteArray &data);
     static QString keyFor(const QString &path);
     Result resolve(const QString &path, bool followLast, QString *resolved) const;

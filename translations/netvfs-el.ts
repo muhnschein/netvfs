@@ -795,5 +795,21 @@
         <source>Tap to choose what it can access</source>
         <translation>Πατήστε για να επιλέξετε πού θα έχει πρόσβαση</translation>
     </message>
+    <message id="settings-accounts-netvfs-la-error_key_public">
+        <source>This is a public key. Choose the private key file.</source>
+        <translation>Αυτό είναι δημόσιο κλειδί. Επιλέξτε το αρχείο του ιδιωτικού κλειδιού.</translation>
+    </message>
+    <message id="settings-accounts-netvfs-la-error_key_putty">
+        <source>PuTTY keys are not supported. Export the key in OpenSSH format.</source>
+        <translation>Τα κλειδιά PuTTY δεν υποστηρίζονται. Εξαγάγετε το κλειδί σε μορφή OpenSSH.</translation>
+    </message>
+    <message id="settings-accounts-netvfs-la-error_install_not_accepted">
+        <source>The key was saved, but the server does not accept it. Check the SSH settings on the server.</source>
+        <translation>Το κλειδί αποθηκεύτηκε, αλλά ο διακομιστής δεν το αποδέχεται. Ελέγξτε τις ρυθμίσεις SSH στον διακομιστή.</translation>
+    </message>
+    <message id="settings-accounts-netvfs-la-error_install_save">
+        <source>Could not save the key on the server. Add it there yourself.</source>
+        <translation>Δεν ήταν δυνατή η αποθήκευση του κλειδιού στον διακομιστή. Προσθέστε το εκεί μόνοι σας.</translation>
+    </message>
 </context>
 </TS>

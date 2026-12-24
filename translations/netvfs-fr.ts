@@ -795,5 +795,21 @@
         <source>Tap to choose what it can access</source>
         <translation>Appuyez pour choisir ce à quoi l&apos;app peut accéder</translation>
     </message>
+    <message id="settings-accounts-netvfs-la-error_key_public">
+        <source>This is a public key. Choose the private key file.</source>
+        <translation>Ceci est une clé publique. Choisissez le fichier de la clé privée.</translation>
+    </message>
+    <message id="settings-accounts-netvfs-la-error_key_putty">
+        <source>PuTTY keys are not supported. Export the key in OpenSSH format.</source>
+        <translation>Les clés PuTTY ne sont pas prises en charge. Exportez la clé au format OpenSSH.</translation>
+    </message>
+    <message id="settings-accounts-netvfs-la-error_install_not_accepted">
+        <source>The key was saved, but the server does not accept it. Check the SSH settings on the server.</source>
+        <translation>La clé a été enregistrée, mais le serveur ne l&apos;accepte pas. Vérifiez les paramètres SSH du serveur.</translation>
+    </message>
+    <message id="settings-accounts-netvfs-la-error_install_save">
+        <source>Could not save the key on the server. Add it there yourself.</source>
+        <translation>Impossible d&apos;enregistrer la clé sur le serveur. Ajoutez-la vous-même sur le serveur.</translation>
+    </message>
 </context>
 </TS>
