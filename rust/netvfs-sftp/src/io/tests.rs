@@ -880,6 +880,31 @@ async fn read_handle_failures() {
     assert_eq!(h.close(&cancel()).await.unwrap_err().name, ErrorName::ConnectionLost);
 }
 
+#[tokio::test(start_paused = true)]
+async fn open_files_of_a_silent_server_close_without_another_wait() {
+    let (fake, remote) = setup().await;
+    fake.file("/home/u/f", b"data");
+    let client = remote.client();
+    let mut handles = Vec::new();
+    for _ in 0..3 {
+        handles.push(reader(&fake, &remote, b"/home/u/f", 4).await);
+    }
+    fake.rule(Rule::new(FXP_STAT, Action::Ignore).once());
+    fake.rule(Rule::new(FXP_CLOSE, Action::Status(FX_FAILURE, "answered")));
+    let timed_out = client.stat(b"/home/u/f", true, &cancel()).await.unwrap_err();
+    assert_eq!(timed_out.status("/home/u/f").name, ErrorName::Timeout);
+    let last = handles.pop().unwrap();
+    let since = tokio::time::Instant::now();
+    for h in handles {
+        assert_eq!(h.close(&cancel()).await.unwrap_err().name, ErrorName::Timeout);
+    }
+    assert_eq!(since.elapsed(), Duration::ZERO);
+    client.stat(b"/home/u/f", true, &cancel()).await.unwrap();
+    assert_eq!(fake.requests(FXP_CLOSE).len(), 2);
+    let (name, message) = err(last.close(&cancel()).await);
+    assert_ne!(name, ErrorName::Timeout, "{message}");
+}
+
 #[tokio::test]
 async fn seeks_and_cancels_while_replies_are_on_their_way_keep_the_connection() {
     let (fake, remote) = setup().await;

@@ -44,6 +44,7 @@ struct Table {
     next_id: u32,
     slots: HashMap<u32, Slot>,
     abandoned: usize,
+    silent: bool,
     ended: Option<Status>,
 }
 
@@ -129,6 +130,7 @@ impl Shared {
     fn dispatch(&self, body: &[u8]) -> Result<(), Status> {
         let (id, reply) = decode_reply(body).map_err(malformed)?;
         let mut table = self.table();
+        table.silent = false;
         match table.slots.remove(&id) {
             Some(Slot::Waiting(tx)) => {
                 drop(tx.send(reply));
@@ -188,7 +190,10 @@ impl Pending {
             biased;
             reply = rx => Some(reply),
             () = cancel.canceled() => None,
-            () = tokio::time::sleep(timeout) => return Err(Failure::Local(timed_out(timeout.as_millis()))),
+            () = tokio::time::sleep(timeout) => {
+                self.shared.table().silent = true;
+                return Err(Failure::Local(timed_out(timeout.as_millis())));
+            }
         };
         match outcome {
             Some(reply) => {
@@ -342,7 +347,13 @@ impl Client {
         let (out, queue) = mpsc::unbounded_channel();
         let shared = Arc::new(Shared {
             out,
-            table: Mutex::new(Table { next_id: 1, slots: HashMap::new(), abandoned: 0, ended: None }),
+            table: Mutex::new(Table {
+                next_id: 1,
+                slots: HashMap::new(),
+                abandoned: 0,
+                silent: false,
+                ended: None,
+            }),
             stop: CancelToken::new(),
             timeout,
         });
@@ -454,11 +465,16 @@ impl Client {
         }
     }
 
-    /// `CLOSE`.
+    /// `CLOSE`. While the server is silent (a request timed out and nothing came since) it does not wait for the
+    /// reply.
     ///
     /// # Errors
-    /// The server's status or a local failure.
+    /// The server's status or a local failure; `Timeout` at once while the server is silent.
     pub async fn close(&self, handle: &[u8], cancel: &CancelToken) -> Result<(), Failure> {
+        if self.shared.table().silent {
+            self.close_detached(handle);
+            return Err(Failure::Local(timed_out(self.shared.timeout.as_millis())));
+        }
         ok(self.call(Packet::request(FXP_CLOSE).string(handle), cancel).await?)
     }
 
