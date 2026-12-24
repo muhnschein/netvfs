@@ -295,7 +295,10 @@ async fn uploads_with_a_time_sftp_cannot_store_are_refused_before_anything_is_wr
     for ms in [-1000, (i64::from(u32::MAX) + 1) * 1000] {
         let options = WriteOptions { mtime_ms: Some(ms), ..WriteOptions::default() };
         assert_eq!(err(upload(&remote, b"/home/u/f", &options, &mut Bytes::new(b"x")).await), times);
-        assert_eq!(err(open_for_write(remote.client(), b"/home/u/g", &options, &cancel()).await), times);
+        assert_eq!(
+            err(open_for_write(remote.client(), remote.extensions(), b"/home/u/g", &options, &cancel()).await),
+            times
+        );
     }
     assert_eq!(fake.kinds(), Vec::<String>::new());
     assert_eq!(fake.node("/home/u/f"), None);
@@ -329,7 +332,11 @@ async fn upload_failures() {
     fake.rule(Rule::new(FXP_WRITE, Action::Status(FX_FAILURE, "Failure")).once());
     assert_eq!(
         err(upload(&remote, b"/home/u/b", &create_new(), &mut Bytes::new(b"x")).await),
-        named(ErrorName::ProtocolError, "/home/u/b: Failure")
+        named(
+            ErrorName::ProtocolError,
+            "The server could not store /home/u/b. A storage quota may be used up, or the file is too large for the \
+             server's disk"
+        )
     );
     let mut source = Bytes { fail_at: Some(8), ..Bytes::new(&digits(20)) };
     assert_eq!(
@@ -880,6 +887,31 @@ async fn read_handle_failures() {
     assert_eq!(h.close(&cancel()).await.unwrap_err().name, ErrorName::ConnectionLost);
 }
 
+#[tokio::test(start_paused = true)]
+async fn open_files_of_a_silent_server_close_without_another_wait() {
+    let (fake, remote) = setup().await;
+    fake.file("/home/u/f", b"data");
+    let client = remote.client();
+    let mut handles = Vec::new();
+    for _ in 0..3 {
+        handles.push(reader(&fake, &remote, b"/home/u/f", 4).await);
+    }
+    fake.rule(Rule::new(FXP_STAT, Action::Ignore).once());
+    fake.rule(Rule::new(FXP_CLOSE, Action::Status(FX_FAILURE, "answered")));
+    let timed_out = client.stat(b"/home/u/f", true, &cancel()).await.unwrap_err();
+    assert_eq!(timed_out.status("/home/u/f").name, ErrorName::Timeout);
+    let last = handles.pop().unwrap();
+    let since = tokio::time::Instant::now();
+    for h in handles {
+        assert_eq!(h.close(&cancel()).await.unwrap_err().name, ErrorName::Timeout);
+    }
+    assert_eq!(since.elapsed(), Duration::ZERO);
+    client.stat(b"/home/u/f", true, &cancel()).await.unwrap();
+    assert_eq!(fake.requests(FXP_CLOSE).len(), 2);
+    let (name, message) = err(last.close(&cancel()).await);
+    assert_ne!(name, ErrorName::Timeout, "{message}");
+}
+
 #[tokio::test]
 async fn seeks_and_cancels_while_replies_are_on_their_way_keep_the_connection() {
     let (fake, remote) = setup().await;
@@ -937,7 +969,8 @@ async fn open_for_read_refuses_fifos_sockets_and_devices_without_opening_them() 
 }
 
 async fn writer(fake: &Fake, remote: &Remote, path: &[u8], options: &WriteOptions, chunk: u32) -> SftpWrite {
-    let handle = open_for_write(remote.client(), path, options, &cancel()).await.unwrap();
+    let handle =
+        open_for_write(remote.client(), remote.extensions(), path, options, &cancel()).await.unwrap();
     fake.take_log();
     SftpWrite::new(remote.client().clone(), *remote.extensions(), handle, path.to_vec(), options, chunk)
 }
@@ -960,6 +993,65 @@ async fn write_handle_commits() {
     assert_eq!(fake.kinds()[3..], ["fsync@openssh.com", "CLOSE", "STAT", "SETSTAT"]);
     assert_eq!(fake.requests(FXP_SETSTAT)[0].attrs.unwrap().times, Some((5000, 4000)));
     assert_eq!(fake.open_handles(), 0);
+}
+
+const PIECE: usize = 128 * 1024;
+const PIECES: usize = 512;
+
+fn sync_places(fake: &Fake) -> Vec<usize> {
+    let kinds = fake.kinds();
+    (0..kinds.len()).filter(|&i| kinds[i] == "fsync@openssh.com").collect()
+}
+
+#[tokio::test]
+async fn long_writes_are_synced_every_64_mib() {
+    let (fake, remote) = setup().await;
+    let chunk = u32::try_from(PIECE).unwrap();
+    let replacing = WriteOptions { disposition: Disposition::Truncate, ..WriteOptions::default() };
+    let resumed =
+        WriteOptions { disposition: Disposition::Resume, resume_offset: 3, ..WriteOptions::default() };
+    for (options, start) in [(replacing, 0), (resumed, 3)] {
+        fake.file("/home/u/f", &b"abc"[..start]);
+        let mut h = writer(&fake, &remote, b"/home/u/f", &options, chunk).await;
+        h.write(&vec![7; (2 * PIECES + 1) * PIECE], &cancel()).await.unwrap();
+        assert_eq!(h.pending.len(), WINDOW);
+        h.commit(&cancel()).await.unwrap();
+        assert_eq!(sync_places(&fake), [PIECES, 2 * PIECES + 1, 2 * PIECES + 3]);
+        assert_eq!(fake.data("/home/u/f").unwrap().len(), start + (2 * PIECES + 1) * PIECE);
+    }
+    fake.take_log();
+    let data = vec![7; (PIECES + 1) * PIECE];
+    let up = Upload { client: remote.client(), ext: remote.extensions(), chunk };
+    let mut progress = Recorder::default();
+    up.run(b"/home/u/f", &replacing, &mut Bytes::new(&data), &mut progress, &cancel()).await.unwrap();
+    assert_eq!(sync_places(&fake), [1 + PIECES, 1 + PIECES + 2]);
+    assert_eq!(progress.updates.last(), Some(&(data.len() as u64, Some(data.len() as u64))));
+    fake.take_log();
+    let ext = Extensions { fsync: false, ..*remote.extensions() };
+    let up = Upload { ext: &ext, ..up };
+    up.run(b"/home/u/f", &replacing, &mut Bytes::new(&data), &mut progress, &cancel()).await.unwrap();
+    assert_eq!(sync_places(&fake), Vec::<usize>::new());
+}
+
+#[tokio::test]
+async fn a_failed_sync_on_the_way_fails_the_transfer() {
+    let (fake, remote) = setup().await;
+    let chunk = u32::try_from(PIECE).unwrap();
+    let replacing = WriteOptions { disposition: Disposition::Truncate, ..WriteOptions::default() };
+    fake.state().statvfs[4] = 0;
+    let no_space = named(ErrorName::NoSpace, "The server has no space left for /home/u/f");
+    let sync_fails = || Rule::ext("fsync@openssh.com", Action::Status(FX_FAILURE, "Failure")).once();
+    let data = vec![7; PIECES * PIECE];
+    fake.rule(sync_fails());
+    let mut h = writer(&fake, &remote, b"/home/u/f", &replacing, chunk).await;
+    h.write(&data, &cancel()).await.unwrap();
+    assert_eq!(err(h.commit(&cancel()).await), no_space);
+    assert_eq!(sync_places(&fake), [PIECES]);
+    fake.rule(sync_fails());
+    let up = Upload { client: remote.client(), ext: remote.extensions(), chunk };
+    let mut progress = Recorder::default();
+    let failed = up.run(b"/home/u/f", &replacing, &mut Bytes::new(&data), &mut progress, &cancel()).await;
+    assert_eq!(err(failed), no_space);
 }
 
 #[tokio::test]

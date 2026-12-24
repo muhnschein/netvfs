@@ -26,6 +26,10 @@ mkdir /srv/smb/readonly/special
 mkfifo /srv/smb/readonly/special/fifo
 python3 -c 'import socket, sys; socket.socket(socket.AF_UNIX).bind(sys.argv[1])' /srv/smb/readonly/special/socket
 echo plain > /srv/smb/readonly/special/plain.txt
+rm -rf /srv/smb/readonly/links
+mkdir -p /srv/smb/readonly/links/music /srv/smb/readonly/links/site/real
+echo song > /srv/smb/readonly/links/music/a.ogg
+ln -s ../music /srv/smb/readonly/links/site/media
 ln -sfn 'msdfs:elsewhere.invalid\share' /srv/smb/dfs/away
 
 if [ "$variant" = default ]; then

@@ -795,5 +795,21 @@
         <source>Tap to choose what it can access</source>
         <translation>அது எதை அணுகலாம் என்பதை தேர்ந்தெடுக்க தட்டவும்</translation>
     </message>
+    <message id="settings-accounts-netvfs-la-error_key_public">
+        <source>This is a public key. Choose the private key file.</source>
+        <translation>இது ஒரு பப்ளிக் கீ. பிரைவேட் கீ கோப்பை தேர்ந்தெடுக்கவும்.</translation>
+    </message>
+    <message id="settings-accounts-netvfs-la-error_key_putty">
+        <source>PuTTY keys are not supported. Export the key in OpenSSH format.</source>
+        <translation>PuTTY கீகளுக்கு ஆதரவு இல்லை. கீயை OpenSSH வடிவத்தில் ஏற்றுமதி செய்யவும்.</translation>
+    </message>
+    <message id="settings-accounts-netvfs-la-error_install_not_accepted">
+        <source>The key was saved, but the server does not accept it. Check the SSH settings on the server.</source>
+        <translation>கீ சேமிக்கப்பட்டது, ஆனால் சர்வர் அதை ஏற்கவில்லை. சர்வரில் SSH அமைப்புகளை சரிபார்க்கவும்.</translation>
+    </message>
+    <message id="settings-accounts-netvfs-la-error_install_save">
+        <source>Could not save the key on the server. Add it there yourself.</source>
+        <translation>சர்வரில் கீயை சேமிக்க முடியவில்லை. அதை அங்கே நீங்களே சேர்க்கவும்.</translation>
+    </message>
 </context>
 </TS>

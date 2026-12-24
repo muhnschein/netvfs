@@ -214,6 +214,53 @@ async fn interim_responses_may_be_unsigned_and_extend_the_deadline() {
     assert_eq!(conn.credits(), 3 + 2 + 1);
 }
 
+const STEP: Duration = Duration::from_millis(200);
+const LIMIT: Duration = Duration::from_millis(300);
+
+#[tokio::test(start_paused = true)]
+async fn any_response_restarts_the_time_limit_of_every_request() {
+    let (client, mut peer) = pair().await;
+    let conn = Conn::start(client, LIMIT);
+    conn.0.lock().credits = 3;
+    let c = CancelToken::new();
+    let sent = Instant::now();
+    let calls = async {
+        tokio::join!(
+            conn.compound(Target::SESSION, vec![echo(), echo(), echo()], &c),
+            conn.call(Target::SESSION, echo(), &c)
+        )
+    };
+    let ((answered, last), silent) = tokio::join!(calls, async {
+        let reqs = peer.recv().await;
+        for (req, credits) in reqs.iter().zip([0, 0, 1]) {
+            tokio::time::sleep(STEP).await;
+            peer.send(&[fake::response(req, NtStatus::SUCCESS, &four(), credits)], false).await;
+        }
+        peer.recv_one().await;
+        Instant::now()
+    });
+    assert_eq!(answered.unwrap().len(), 3);
+    assert_eq!(last, Err(Error::Timeout));
+    assert!(silent.duration_since(sent) >= STEP.saturating_mul(3));
+    assert!(silent.elapsed() >= STEP);
+}
+
+#[tokio::test(start_paused = true)]
+async fn waiting_for_credits_ends_when_nothing_comes_for_the_time_limit() {
+    let (client, mut peer) = pair().await;
+    let conn = Conn::start(client, LIMIT);
+    conn.0.lock().credits = 1;
+    let c = CancelToken::new();
+    let (first, second, _req) = tokio::join!(
+        biased;
+        conn.send(Target::SESSION, vec![echo()], &c),
+        conn.call(Target::SESSION, echo(), &c),
+        peer.recv_one()
+    );
+    assert_eq!(first.unwrap().len(), 1);
+    assert_eq!(second, Err(Error::Timeout));
+}
+
 #[tokio::test]
 async fn too_many_interim_responses_end_the_connection() {
     let (conn, mut peer) = started().await;

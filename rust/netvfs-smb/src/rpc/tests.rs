@@ -5,7 +5,7 @@ use super::*;
 use crate::fake::{self, Peer, Req, created_body, pair};
 
 const FID: FileId = [0x33; 16];
-const IPC: Tree = Tree { id: 9, encrypt: false, share_type: 2 };
+const IPC: Tree = Tree { id: 9, encrypt: false, share_type: 2, links: None };
 
 fn string(w: &mut Writer, s: &str) {
     let mut units: Vec<u16> = s.encode_utf16().collect();

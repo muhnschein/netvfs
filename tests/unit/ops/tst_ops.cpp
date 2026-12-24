@@ -241,6 +241,24 @@ private slots:
         QVERIFY(withPrefix(be.log, QStringLiteral("list a/link")).isEmpty());
     }
 
+    void removeTreeOfFoldersThatMayBeLinksToEachOther()
+    {
+        MemoryBackend be;
+        makeTree(&be);
+        be.addSymlink(QStringLiteral("a/1"), QStringLiteral("b"));
+        be.listSymlinksAsEither = true;
+        be.intercept = [](const QString &op, const QString &) {
+            return op == QLatin1String("removeFile") ? Result(Error::DirectoryNotEmpty) : Result::success();
+        };
+        QCOMPARE(removeTree(&be, QStringLiteral("a/1")).error(), Error::DirectoryNotEmpty);
+        QVERIFY(withPrefix(be.log, QStringLiteral("list")).isEmpty());
+        be.intercept = nullptr;
+        be.log.clear();
+        QCOMPARE(removeTree(&be, QStringLiteral("a")).error(), Error::NotADirectory);
+        QCOMPARE(removals(be), QStringList({ QStringLiteral("removeFile a/1/f1"), QStringLiteral("removeFile a/1/f2"),
+                                             QStringLiteral("removeDir a/1") }));
+    }
+
     void removeTreeOnSymlinkRoot()
     {
         MemoryBackend be;

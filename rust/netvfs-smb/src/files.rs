@@ -8,7 +8,7 @@ use std::time::Duration;
 
 use netvfs_vfs::{CancelToken, ErrorName, ReadHandle, Status, WriteHandle};
 
-use crate::conn::{Conn, Element, Target, Ticket};
+use crate::conn::{Conn, Element, Response, Target, Ticket};
 use crate::error::{Error, Phase, Result};
 use crate::fs;
 use crate::msg::Command;
@@ -22,6 +22,8 @@ use crate::status::NtStatus;
 pub const MAX_IN_FLIGHT: usize = 4 * 1024 * 1024;
 /// The largest chunk.
 pub const MAX_CHUNK: usize = 1024 * 1024;
+/// Bytes written between two FLUSHes, so that a slow disk answers each in time.
+pub const SYNC_EVERY: u64 = 64 * 1024 * 1024;
 const CANCELED_CLOSE_WAIT: Duration = Duration::from_millis(500);
 
 /// The chunk for a server maximum; one credit's worth without multi-credit requests.
@@ -274,10 +276,9 @@ impl Drop for SmbRead {
 }
 
 #[derive(Debug)]
-struct InFlight {
-    offset: u64,
-    data: Vec<u8>,
-    ticket: Ticket,
+enum InFlight {
+    Write { offset: u64, data: Vec<u8>, ticket: Ticket },
+    Flush(Ticket),
 }
 
 /// [`WriteHandle`] of SMB.
@@ -289,6 +290,7 @@ pub struct SmbWrite {
     chunk: usize,
     position: u64,
     sent: u64,
+    synced: u64,
     buffer: Vec<u8>,
     in_flight: VecDeque<InFlight>,
     in_flight_bytes: usize,
@@ -306,6 +308,7 @@ impl SmbWrite {
             chunk,
             position,
             sent: position,
+            synced: position,
             buffer: Vec::new(),
             in_flight: VecDeque::new(),
             in_flight_bytes: 0,
@@ -353,19 +356,31 @@ impl SmbWrite {
             .payload(count);
         let ticket = open.conn.send(open.target(), vec![element], cancel).await?.pop();
         let ticket = ticket.ok_or_else(|| crate::error::protocol("no ticket"))?;
-        self.in_flight.push_back(InFlight { offset: self.sent, data, ticket });
+        self.in_flight.push_back(InFlight::Write { offset: self.sent, data, ticket });
         self.sent = self.sent.saturating_add(u64::try_from(count).unwrap_or(u64::MAX));
         self.in_flight_bytes = self.in_flight_bytes.saturating_add(count);
+        if self.sent.saturating_sub(self.synced) >= SYNC_EVERY {
+            let flush = Element::new(Command::Flush, flush_request(&open.file_id));
+            let ticket = open.conn.send(open.target(), vec![flush], cancel).await?.pop();
+            self.in_flight
+                .push_back(InFlight::Flush(ticket.ok_or_else(|| crate::error::protocol("no ticket"))?));
+            self.synced = self.sent;
+        }
         Ok(())
     }
 
     async fn retire_oldest(&mut self, cancel: &CancelToken) -> Result<()> {
-        let Some(w) = self.in_flight.pop_front() else { return Ok(()) };
-        self.in_flight_bytes = self.in_flight_bytes.saturating_sub(w.data.len());
-        let resp = w.ticket.wait(cancel).await?;
-        resp.ok()?;
-        let written = file::write_response(&resp.msg, w.data.len())?;
-        self.write_rest(&w.data, written, w.offset, cancel).await
+        match self.in_flight.pop_front() {
+            None => Ok(()),
+            Some(InFlight::Write { offset, data, ticket }) => {
+                self.in_flight_bytes = self.in_flight_bytes.saturating_sub(data.len());
+                let resp = ticket.wait(cancel).await?;
+                resp.ok()?;
+                let written = file::write_response(&resp.msg, data.len())?;
+                self.write_rest(&data, written, offset, cancel).await
+            }
+            Some(InFlight::Flush(ticket)) => flushed(&ticket.wait(cancel).await?),
+        }
     }
 
     async fn write_rest(
@@ -426,9 +441,13 @@ impl SmbWrite {
             .conn
             .call(open.target(), Element::new(Command::Flush, flush_request(&open.file_id)), cancel)
             .await?;
-        resp.ok()?;
-        check_flush_response(&resp.msg)
+        flushed(&resp)
     }
+}
+
+fn flushed(resp: &Response) -> Result<()> {
+    resp.ok()?;
+    check_flush_response(&resp.msg)
 }
 
 impl WriteHandle for SmbWrite {

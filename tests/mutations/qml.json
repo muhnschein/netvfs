@@ -359,15 +359,15 @@
   {
     "name": "too costly key headed as an unsupported key type",
     "file": "src/qml/sshkeytool.cpp",
-    "search": "    if (result.detail() == QLatin1String(KeyTooCostlyDetail)) {",
-    "replace": "    if (result.detail() == QLatin1String(\"\")) {",
+    "search": "    if (detail == QLatin1String(KeyTooCostlyDetail))\n        return keyTooCostlyText();\n",
+    "replace": "",
     "test": "build/tests/unit/qml/keytool/tst_qmlkeytool"
   },
   {
-    "name": "too costly key repeats its headline as the detail line",
+    "name": "key file refusal repeats its headline as the detail line",
     "file": "src/qml/sshkeytool.cpp",
-    "search": "        setFailed(keyTooCostlyText(), QString());",
-    "replace": "        setFailed(keyTooCostlyText(), result.message());",
+    "search": "        setFailed(text, QString());",
+    "replace": "        setFailed(text, result.message());",
     "test": "build/tests/unit/qml/keytool/tst_qmlkeytool"
   },
   {
@@ -586,6 +586,20 @@
     "search": "qCWarning(lcNetVfsUi) << \"Probe failed:\"",
     "replace": "qCDebug(lcNetVfsUi) << \"Probe failed:\"",
     "test": "dbus-run-session -- build/tests/unit/qml/probe/tst_qmlprobe"
+  },
+  {
+    "name": "refused key save told as a refused sign-in",
+    "file": "src/qml/sshkeytool.cpp",
+    "search": "    if (signedIn && !isTransient(result.error())) {",
+    "replace": "    if (!signedIn && !isTransient(result.error())) {",
+    "test": "build/tests/unit/qml/keytool/tst_qmlkeytool"
+  },
+  {
+    "name": "key check signs in with the password",
+    "file": "src/qml/sshkeytool.cpp",
+    "search": "    params.options.insert(QStringLiteral(\"auth_mode\"), QStringLiteral(\"publickey\"));\n",
+    "replace": "",
+    "test": "build/tests/unit/qml/keytool/tst_qmlkeytool"
   },
   {
     "name": "key tool failure detail not logged",

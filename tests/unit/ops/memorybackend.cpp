@@ -286,10 +286,10 @@ Result MemoryBackend::list(const QString &dir, ListSink *sink, const ListOptions
         if (it->second.type == EntryType::Symlink) {
             QString targetKey;
             const bool resolved = resolve(it->first, true, &targetKey).ok() && m_nodes.count(targetKey) > 0;
-            if (resolved && (options.resolveSymlinkTypes || listSymlinksAsTargets))
+            if (resolved && (options.resolveSymlinkTypes || listSymlinksAsEither))
                 entry.targetType = m_nodes.at(targetKey).type;
-            if (resolved && listSymlinksAsTargets)
-                entry.type = entry.targetType;
+            if (resolved && (listSymlinksAsTargets || listSymlinksAsEither))
+                entry.type = m_nodes.at(targetKey).type;
         }
         batch.append(entry);
         if (batch.size() >= options.batchSize) {

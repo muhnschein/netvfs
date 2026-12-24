@@ -795,5 +795,21 @@
         <source>Tap to choose what it can access</source>
         <translation>Valitse koskettamalla, mihin se pääsee</translation>
     </message>
+    <message id="settings-accounts-netvfs-la-error_key_public">
+        <source>This is a public key. Choose the private key file.</source>
+        <translation>Tämä on julkinen avain. Valitse yksityisen avaimen tiedosto.</translation>
+    </message>
+    <message id="settings-accounts-netvfs-la-error_key_putty">
+        <source>PuTTY keys are not supported. Export the key in OpenSSH format.</source>
+        <translation>PuTTY-avaimia ei tueta. Vie avain OpenSSH-muodossa.</translation>
+    </message>
+    <message id="settings-accounts-netvfs-la-error_install_not_accepted">
+        <source>The key was saved, but the server does not accept it. Check the SSH settings on the server.</source>
+        <translation>Avain tallennettiin, mutta palvelin ei hyväksy sitä. Tarkista palvelimen SSH-asetukset.</translation>
+    </message>
+    <message id="settings-accounts-netvfs-la-error_install_save">
+        <source>Could not save the key on the server. Add it there yourself.</source>
+        <translation>Avainta ei voitu tallentaa palvelimelle. Lisää se sinne itse.</translation>
+    </message>
 </context>
 </TS>

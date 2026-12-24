@@ -795,5 +795,21 @@
         <source>Tap to choose what it can access</source>
         <translation>അതിന് എന്തെല്ലാം ആക്സസ് ചെയ്യാമെന്ന് തിരഞ്ഞെടുക്കാൻ ടാപ്പ് ചെയ്യുക</translation>
     </message>
+    <message id="settings-accounts-netvfs-la-error_key_public">
+        <source>This is a public key. Choose the private key file.</source>
+        <translation>ഇത് ഒരു പബ്ലിക്ക് കീ ആണ്. സ്വകാര്യ കീ ഫയൽ തിരഞ്ഞെടുക്കുക.</translation>
+    </message>
+    <message id="settings-accounts-netvfs-la-error_key_putty">
+        <source>PuTTY keys are not supported. Export the key in OpenSSH format.</source>
+        <translation>PuTTY കീകൾ പിന്തുണയ്ക്കുന്നില്ല. കീ OpenSSH ഫോർമാറ്റിൽ എക്സ്പോർട്ട് ചെയ്യുക.</translation>
+    </message>
+    <message id="settings-accounts-netvfs-la-error_install_not_accepted">
+        <source>The key was saved, but the server does not accept it. Check the SSH settings on the server.</source>
+        <translation>കീ സേവ് ചെയ്തു, പക്ഷേ സെർവർ അത് സ്വീകരിക്കുന്നില്ല. സെർവറിലെ SSH സെറ്റിങ്സ് പരിശോധിക്കുക.</translation>
+    </message>
+    <message id="settings-accounts-netvfs-la-error_install_save">
+        <source>Could not save the key on the server. Add it there yourself.</source>
+        <translation>സെർവറിൽ കീ സേവ് ചെയ്യാൻ കഴിഞ്ഞില്ല. അത് അവിടെ സ്വയം ചേർക്കുക.</translation>
+    </message>
 </context>
 </TS>

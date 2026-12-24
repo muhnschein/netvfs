@@ -795,5 +795,21 @@
         <source>Tap to choose what it can access</source>
         <translation>అది వేటిని యాక్సెస్ చేయవచ్చో ఎంచుకోవడానికి ట్యాప్ చేయండి</translation>
     </message>
+    <message id="settings-accounts-netvfs-la-error_key_public">
+        <source>This is a public key. Choose the private key file.</source>
+        <translation>ఇది పబ్లిక్ కీ. వ్యక్తిగత కీ ఫైల్ ఎంచుకోండి.</translation>
+    </message>
+    <message id="settings-accounts-netvfs-la-error_key_putty">
+        <source>PuTTY keys are not supported. Export the key in OpenSSH format.</source>
+        <translation>PuTTY కీలకు సపోర్ట్ లేదు. కీని OpenSSH ఫార్మాట్‌లో ఎగుమతి చేయండి.</translation>
+    </message>
+    <message id="settings-accounts-netvfs-la-error_install_not_accepted">
+        <source>The key was saved, but the server does not accept it. Check the SSH settings on the server.</source>
+        <translation>కీ సేవ్ చేయబడింది, కానీ సర్వర్ దాన్ని అంగీకరించడం లేదు. సర్వర్‌లో SSH సెట్టింగ్‌లు తనిఖీ చేయండి.</translation>
+    </message>
+    <message id="settings-accounts-netvfs-la-error_install_save">
+        <source>Could not save the key on the server. Add it there yourself.</source>
+        <translation>సర్వర్‌లో కీని సేవ్ చేయడం సాధ్యపడలేదు. దాన్ని అక్కడ మీరే జోడించండి.</translation>
+    </message>
 </context>
 </TS>

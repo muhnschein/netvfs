@@ -260,6 +260,11 @@ Result walk(Backend *backend, const QString &root, WalkVisitor *visitor, const W
 
 namespace {
 
+bool mayBeLink(const Entry &entry)
+{
+    return entry.type == EntryType::Directory && entry.targetType == EntryType::Directory;
+}
+
 class RemoveVisitor : public WalkVisitor
 {
 public:
@@ -272,7 +277,8 @@ public:
         if (entry.type != EntryType::Directory)
             return removeEntry(path, false);
         Entry real;
-        if (const Result r = m_backend->lstat(path, &real); !r.ok() || real.type != EntryType::Directory) {
+        if (const Result r = m_backend->lstat(path, &real);
+            !r.ok() || (real.type != EntryType::Directory && !mayBeLink(entry))) {
             *descend = false;
             if (r.error() == Error::NotFound)
                 return true;

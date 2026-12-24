@@ -133,8 +133,18 @@ fn entries_of_attributes() {
         size: 1,
         attributes: 0,
         ea_size: 0,
+        file_id: 0,
     };
     assert_eq!(dir_entry(&d).name, [0xED, 0xA0, 0x80, b'x']);
+}
+
+#[test]
+fn a_folder_shown_as_a_link_twice_is_still_a_link() {
+    let folder = Info { times: Times::default(), size: 0, attributes: 0x10, reparse_tag: None };
+    assert!(folder.is_dir() && !folder.is_link());
+    let link = folder.linked_folder();
+    assert!(link.is_link());
+    assert_eq!(link.linked_folder().attributes, link.attributes);
 }
 
 #[test]
@@ -146,6 +156,7 @@ fn entries_of_reparse_tags() {
             size: 7,
             attributes,
             ea_size,
+            file_id: 0,
         });
         (e.kind, e.target_kind)
     };
@@ -399,7 +410,7 @@ async fn remove_file_and_folder() {
             (NtStatus::SUCCESS, close_body()),
         ]
     };
-    let (r, mut peer) = tokio::join!(remove_file(&conn, TREE, units!("f"), &c), async {
+    let (r, mut peer) = tokio::join!(remove_file(&conn, TREE, None, units!("f"), &c), async {
         let reqs = peer.recv().await;
         let cmds: Vec<Command> = reqs.iter().map(Req::command).collect();
         assert_eq!(cmds, [Command::Create, Command::SetInfo, Command::Close]);
@@ -417,7 +428,7 @@ async fn remove_file_and_folder() {
         (NtStatus::FILE_IS_A_DIRECTORY, vec![]),
         (NtStatus::FILE_IS_A_DIRECTORY, vec![]),
     ];
-    let (r, mut peer) = tokio::join!(remove_file(&conn, TREE, units!("d"), &c), async {
+    let (r, mut peer) = tokio::join!(remove_file(&conn, TREE, None, units!("d"), &c), async {
         let reqs = peer.recv().await;
         answer(&mut peer, &reqs, is_dir).await;
         let reqs = peer.recv().await;
@@ -658,7 +669,7 @@ async fn list_leaves_out_names_that_are_no_entry_of_the_folder() {
         "...",
         ".hidden",
     ];
-    let (r, _peer) = tokio::join!(list(&conn, TREE, units!("d"), 2, &mut sink, &c), async {
+    let (r, _peer) = tokio::join!(list(&conn, TREE, None, units!("d"), 2, &mut sink, &c), async {
         let reqs = peer.recv().await;
         answer(
             &mut peer,
@@ -685,7 +696,7 @@ async fn list_in_batches_and_close() {
     let (conn, mut peer) = started().await;
     let c = CancelToken::new();
     let mut sink = Batches { got: vec![], stop_after: usize::MAX };
-    let (r, mut peer) = tokio::join!(list(&conn, TREE, units!("d"), 2, &mut sink, &c), async {
+    let (r, mut peer) = tokio::join!(list(&conn, TREE, None, units!("d"), 2, &mut sink, &c), async {
         let reqs = peer.recv().await;
         let cmds: Vec<Command> = reqs.iter().map(Req::command).collect();
         assert_eq!(cmds, [Command::Create, Command::QueryDirectory]);
@@ -713,7 +724,7 @@ async fn list_in_batches_and_close() {
     r.unwrap();
     assert_eq!(sink.got, [vec![b"a".to_vec(), b"b".to_vec()], vec![b"c".to_vec(), b"d".to_vec()]]);
     let mut sink = Batches { got: vec![], stop_after: 1 };
-    let (r, mut peer) = tokio::join!(list(&conn, TREE, units!("d"), 1, &mut sink, &c), async {
+    let (r, mut peer) = tokio::join!(list(&conn, TREE, None, units!("d"), 1, &mut sink, &c), async {
         let reqs = peer.recv().await;
         answer(
             &mut peer,
@@ -727,7 +738,7 @@ async fn list_in_batches_and_close() {
     assert_eq!(r, Err(local(ErrorName::Canceled, "The listing was stopped")));
     assert_eq!(sink.got.len(), 1);
     let mut sink = Batches { got: vec![], stop_after: usize::MAX };
-    let (r, ()) = tokio::join!(list(&conn, TREE, units!("f"), 1, &mut sink, &c), async {
+    let (r, ()) = tokio::join!(list(&conn, TREE, None, units!("f"), 1, &mut sink, &c), async {
         let reqs = peer.recv().await;
         answer(
             &mut peer,
@@ -745,7 +756,7 @@ async fn an_empty_folder_lists_nothing() {
     let (conn, mut peer) = started().await;
     let c = CancelToken::new();
     let mut sink = Batches { got: vec![], stop_after: usize::MAX };
-    let (r, ()) = tokio::join!(list(&conn, TREE, &[], 5, &mut sink, &c), async {
+    let (r, ()) = tokio::join!(list(&conn, TREE, None, &[], 5, &mut sink, &c), async {
         let reqs = peer.recv().await;
         answer(
             &mut peer,
@@ -764,7 +775,7 @@ async fn an_empty_folder_without_dot_entries_lists_nothing() {
     let (conn, mut peer) = started().await;
     let c = CancelToken::new();
     let mut sink = Batches { got: vec![], stop_after: usize::MAX };
-    let (r, ()) = tokio::join!(list(&conn, TREE, &[], 5, &mut sink, &c), async {
+    let (r, ()) = tokio::join!(list(&conn, TREE, None, &[], 5, &mut sink, &c), async {
         let reqs = peer.recv().await;
         answer(
             &mut peer,
@@ -783,7 +794,7 @@ async fn no_such_file_after_the_first_answer_is_an_error() {
     let (conn, mut peer) = started().await;
     let c = CancelToken::new();
     let mut sink = Batches { got: vec![], stop_after: usize::MAX };
-    let (r, ()) = tokio::join!(list(&conn, TREE, &[], 5, &mut sink, &c), async {
+    let (r, ()) = tokio::join!(list(&conn, TREE, None, &[], 5, &mut sink, &c), async {
         let reqs = peer.recv().await;
         answer(
             &mut peer,
@@ -819,7 +830,7 @@ async fn a_listing_that_never_ends_stops_at_the_entry_cap() {
     let full_pages = MAX_ENTRIES / PAGE;
     let pages_past_cap = full_pages.saturating_add(2);
     let mut sink = Counted(0);
-    let (r, served) = tokio::join!(list(&conn, TREE, units!("d"), 512, &mut sink, &c), async {
+    let (r, served) = tokio::join!(list(&conn, TREE, None, units!("d"), 512, &mut sink, &c), async {
         let reqs = peer.recv().await;
         answer(
             &mut peer,

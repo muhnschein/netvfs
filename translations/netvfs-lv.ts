@@ -795,5 +795,21 @@
         <source>Tap to choose what it can access</source>
         <translation>Pieskarieties, lai izvēlētos, kam lietotne var piekļūt</translation>
     </message>
+    <message id="settings-accounts-netvfs-la-error_key_public">
+        <source>This is a public key. Choose the private key file.</source>
+        <translation>Šī ir publiskā atslēga. Atlasiet privātās atslēgas datni.</translation>
+    </message>
+    <message id="settings-accounts-netvfs-la-error_key_putty">
+        <source>PuTTY keys are not supported. Export the key in OpenSSH format.</source>
+        <translation>PuTTY atslēgas netiek atbalstītas. Eksportējiet atslēgu OpenSSH formātā.</translation>
+    </message>
+    <message id="settings-accounts-netvfs-la-error_install_not_accepted">
+        <source>The key was saved, but the server does not accept it. Check the SSH settings on the server.</source>
+        <translation>Atslēga ir saglabāta, bet serveris to nepieņem. Pārbaudiet SSH iestatījumus serverī.</translation>
+    </message>
+    <message id="settings-accounts-netvfs-la-error_install_save">
+        <source>Could not save the key on the server. Add it there yourself.</source>
+        <translation>Neizdevās saglabāt atslēgu serverī. Pievienojiet to tur paši.</translation>
+    </message>
 </context>
 </TS>

@@ -795,5 +795,21 @@
         <source>Tap to choose what it can access</source>
         <translation>यह क्या-क्या एक्सेस कर सकता है, यह चुनने के लिए टैप करें</translation>
     </message>
+    <message id="settings-accounts-netvfs-la-error_key_public">
+        <source>This is a public key. Choose the private key file.</source>
+        <translation>यह सार्वजनिक कुंजी है. व्यक्तिगत कुंजी की फाइल चुनें.</translation>
+    </message>
+    <message id="settings-accounts-netvfs-la-error_key_putty">
+        <source>PuTTY keys are not supported. Export the key in OpenSSH format.</source>
+        <translation>PuTTY कुंजियां सपोर्ट नहीं की जातीं. कुंजी को OpenSSH फॉर्मेट में एक्सपोर्ट करें.</translation>
+    </message>
+    <message id="settings-accounts-netvfs-la-error_install_not_accepted">
+        <source>The key was saved, but the server does not accept it. Check the SSH settings on the server.</source>
+        <translation>कुंजी सेव हो गई, लेकिन सर्वर इसे स्वीकार नहीं करता. सर्वर पर SSH सेटिंग्स जांचें.</translation>
+    </message>
+    <message id="settings-accounts-netvfs-la-error_install_save">
+        <source>Could not save the key on the server. Add it there yourself.</source>
+        <translation>सर्वर पर कुंजी सेव नहीं हो सकी. इसे वहां खुद जोड़ें.</translation>
+    </message>
 </context>
 </TS>

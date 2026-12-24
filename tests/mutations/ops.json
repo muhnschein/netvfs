@@ -425,5 +425,12 @@
     "search": "    if (!r.ok())\n        return r;\n    if (existing.isDir())",
     "replace": "    if (!r.ok())\n        return Result::success();\n    if (existing.isDir())",
     "test": "build/tests/unit/ops/tst_ops"
+  },
+  {
+    "name": "folder that may be a link beside its folder keeps the tree from being deleted",
+    "file": "src/core/ops.cpp",
+    "search": "(real.type != EntryType::Directory && !mayBeLink(entry))",
+    "replace": "real.type != EntryType::Directory",
+    "test": "build/tests/unit/ops/tst_ops removeTreeOfFoldersThatMayBeLinksToEachOther"
   }
 ]

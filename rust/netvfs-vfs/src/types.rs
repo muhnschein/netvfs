@@ -73,7 +73,7 @@ pub struct Entry {
     pub name: Vec<u8>,
     /// Its type.
     pub kind: EntryType,
-    /// For a symlink, its target's type when resolved.
+    /// For a symlink, its target's type when resolved. `Directory` on a folder: may be a link to a folder beside it.
     pub target_kind: EntryType,
     /// Flags.
     pub flags: EntryFlags,

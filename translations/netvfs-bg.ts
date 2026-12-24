@@ -795,5 +795,21 @@
         <source>Tap to choose what it can access</source>
         <translation>Докоснете, за да изберете до какво има достъп</translation>
     </message>
+    <message id="settings-accounts-netvfs-la-error_key_public">
+        <source>This is a public key. Choose the private key file.</source>
+        <translation>Това е публичен ключ. Изберете файла с частния ключ.</translation>
+    </message>
+    <message id="settings-accounts-netvfs-la-error_key_putty">
+        <source>PuTTY keys are not supported. Export the key in OpenSSH format.</source>
+        <translation>Ключовете на PuTTY не се поддържат. Експортирайте ключа във формат OpenSSH.</translation>
+    </message>
+    <message id="settings-accounts-netvfs-la-error_install_not_accepted">
+        <source>The key was saved, but the server does not accept it. Check the SSH settings on the server.</source>
+        <translation>Ключът беше запазен, но сървърът не го приема. Проверете настройките на SSH на сървъра.</translation>
+    </message>
+    <message id="settings-accounts-netvfs-la-error_install_save">
+        <source>Could not save the key on the server. Add it there yourself.</source>
+        <translation>Ключът не можа да бъде запазен на сървъра. Добавете го там сами.</translation>
+    </message>
 </context>
 </TS>
