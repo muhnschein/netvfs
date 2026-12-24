@@ -111,7 +111,11 @@ pub async fn read(r: &mut (impl AsyncBufRead + Unpin)) -> Result<Reply, Status> 
 /// The error a failed reply means, for an operation named `what`.
 #[must_use]
 pub fn error(reply: &Reply, what: &str) -> Status {
+    let text = reply.text();
+    let said = text.to_ascii_lowercase();
+    let full = ["no space left", "quota exceeded"].iter().any(|t| said.contains(t));
     let (name, message) = match reply.code {
+        _ if full => (ErrorName::NoSpace, format!("{what}: no space left on the server")),
         421 | 425 | 426 => (ErrorName::ConnectionLost, format!("{what}: the server closed the connection")),
         452 | 552 => (ErrorName::NoSpace, format!("{what}: no space left on the server")),
         530 => (ErrorName::AuthFailed, "The server did not accept the user name or password".to_owned()),
@@ -120,7 +124,7 @@ pub fn error(reply: &Reply, what: &str) -> Status {
         450 | 550 => (ErrorName::PermissionDenied, format!("{what}: the server refused")),
         _ => (ErrorName::ProtocolError, format!("{what}: unexpected reply from the server")),
     };
-    Status::new(name, message).with_detail(reply.text())
+    Status::new(name, message).with_detail(text)
 }
 
 #[cfg(test)]
@@ -213,6 +217,13 @@ mod tests {
             (200, ErrorName::ProtocolError),
         ] {
             assert_eq!(e(code), name, "{code}");
+        }
+        for text in ["/a/f: write: No space left on device", "Disk Quota Exceeded"] {
+            let e = error(&Reply { code: 550, lines: vec![text.into()] }, "Uploading");
+            assert_eq!(
+                (e.name, e.message.as_str()),
+                (ErrorName::NoSpace, "Uploading: no space left on the server")
+            );
         }
         let s = error(&Reply { code: 550, lines: vec![b"No access".to_vec()] }, "Removing");
         assert_eq!(

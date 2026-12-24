@@ -12,6 +12,7 @@ use rustls::pki_types::{CertificateDer, PrivateKeyDer, PrivatePkcs8KeyDer};
 use rustls::{HandshakeKind, ServerConfig};
 use std::collections::BTreeMap;
 use std::net::{Ipv4Addr, SocketAddr};
+use std::sync::mpsc::Sender;
 use std::sync::{Arc, Mutex};
 use tokio::io::{AsyncBufReadExt, AsyncReadExt, AsyncWrite, AsyncWriteExt, BufReader};
 use tokio::net::{TcpListener, TcpStream};
@@ -68,6 +69,7 @@ pub struct State {
     pub hang_up_after: Option<&'static str>,
     pub unasked_after: Option<(&'static str, &'static str)>,
     pub data_via: Option<Arc<netvfs_faults::Proxy>>,
+    pub breaks_upload: Option<(usize, &'static str, Sender<()>)>,
     pub cancel_on: Option<(&'static str, Vec<u8>, CancelToken, Arc<Notify>)>,
 }
 
@@ -99,6 +101,7 @@ impl Default for State {
             hang_up_after: None,
             unasked_after: None,
             data_via: None,
+            breaks_upload: None,
             cancel_on: None,
         }
     }
@@ -624,6 +627,16 @@ impl Conn {
         }
         if verb == b"STOR" {
             let mut got = Vec::new();
+            let breaks = self.state.lock().unwrap().breaks_upload.clone();
+            if let Some((after, reply, broken)) = breaks {
+                got.resize(after, 0);
+                data.read_exact(&mut got).await.unwrap();
+                data.get_ref().0.set_zero_linger().unwrap();
+                drop(data);
+                broken.send(()).unwrap();
+                self.say(reply).await;
+                return true;
+            }
             let whole = data.read_to_end(&mut got).await.is_ok() && data.shutdown().await.is_ok();
             self.state.lock().unwrap().tree.insert(path.to_vec(), Node::File(got));
             self.say(if whole { "226 Stored" } else { "426 Transfer aborted" }).await;

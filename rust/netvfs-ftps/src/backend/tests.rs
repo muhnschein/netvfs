@@ -11,6 +11,7 @@ use netvfs_vfs::{EntryFlags, IdentityKind, Value};
 use rustls::RootCertStore;
 use rustls::pki_types::CertificateDer;
 use std::sync::Arc;
+use std::sync::mpsc::Receiver;
 use tokio::sync::Notify;
 
 fn anchors() -> Anchors {
@@ -968,6 +969,47 @@ async fn uploads() {
     let e = f.upload(b"/cut", &opts(Disposition::Truncate), &mut Data(body, 0, 0), &mut stop, &c).await;
     assert_eq!(e.unwrap_err().name, ErrorName::Canceled);
     assert_eq!(f.stat(b"/new", false, &c).await.unwrap().size, Some(CHUNK as u64 + 5));
+}
+
+struct AfterBreak {
+    broken: Receiver<()>,
+    left: Vec<Result<usize, Status>>,
+}
+
+impl Source for AfterBreak {
+    fn read(&mut self, buf: &mut [u8]) -> Result<usize, Status> {
+        if self.left.len() < 2 {
+            self.broken.recv().map_err(|_gone| Status::canceled())?;
+        }
+        self.left.pop().unwrap_or(Ok(0)).map(|n| n.min(buf.len()))
+    }
+    fn size(&self) -> Option<u64> {
+        None
+    }
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 1)]
+async fn a_broken_upload_gives_the_reason_the_server_names() {
+    let fake = Fake::start(Cert::Trusted).await;
+    let c = CancelToken::new();
+    for (reply, want) in [
+        ("452 Transfer aborted. No space left on device", ErrorName::NoSpace),
+        ("451 Error during write to file", ErrorName::ProtocolError),
+        ("426 Transfer aborted", ErrorName::ConnectionLost),
+        ("226 Stored", ErrorName::ConnectionLost),
+    ] {
+        let unread = Status::permission_denied("The source cannot be read");
+        for (more, want) in [(Ok(0), want), (Ok(CHUNK), want), (Err(unread), ErrorName::PermissionDenied)] {
+            let (tell, broken) = std::sync::mpsc::channel();
+            fake.with(|s| s.breaks_upload = Some((CHUNK, reply, tell)));
+            let mut f = signed_in(&fake).await;
+            let mut source = AfterBreak { broken, left: vec![more, Ok(CHUNK)] };
+            let options = opts(Disposition::Truncate);
+            let e = f.upload(b"/f", &options, &mut source, &mut Moves::default(), &c).await.unwrap_err();
+            assert_eq!(e.name, want, "{reply}");
+            assert_eq!(f.stat(b"/", true, &c).await.unwrap().kind, EntryType::Directory);
+        }
+    }
 }
 
 fn dated(ms: i64) -> WriteOptions {

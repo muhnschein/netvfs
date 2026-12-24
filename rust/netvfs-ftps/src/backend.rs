@@ -410,13 +410,15 @@ impl Ftp {
         let session = &mut self.session;
         cancel
             .guard(async {
-                if let Some(e) = stopped {
-                    drop(session.close_left().await);
-                    drop(session.finish("Uploading").await);
-                    return Err(e);
-                }
-                session.close_left().await?;
-                session.finish("Uploading").await
+                let closed = session.close_left().await;
+                let Some(e) = stopped.or_else(|| closed.err()) else {
+                    return session.finish("Uploading").await;
+                };
+                let ended = session.finish("Uploading").await;
+                Err(ended
+                    .err()
+                    .filter(|said| e.name == ErrorName::ConnectionLost && !broken(said))
+                    .unwrap_or(e))
             })
             .await?;
         match options.mtime_ms.and_then(mlsx::time_value) {
