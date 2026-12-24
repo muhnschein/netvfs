@@ -398,6 +398,11 @@ impl Client {
         self.tickets.held()
     }
 
+    /// Drops the tickets held: those of a session that came to nothing resume no other.
+    pub fn forget_tickets(&self) {
+        self.tickets.tls13.lock().unwrap_or_else(PoisonError::into_inner).clear();
+    }
+
     /// The certificate of the last handshake.
     #[must_use]
     pub fn seen(&self) -> Option<Seen> {

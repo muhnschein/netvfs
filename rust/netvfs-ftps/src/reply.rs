@@ -118,6 +118,9 @@ pub fn error(reply: &Reply, what: &str) -> Status {
         _ if full => (ErrorName::NoSpace, format!("{what}: no space left on the server")),
         421 | 425 | 426 => (ErrorName::ConnectionLost, format!("{what}: the server closed the connection")),
         452 | 552 => (ErrorName::NoSpace, format!("{what}: no space left on the server")),
+        530 if said.contains("maximum number") => {
+            (ErrorName::TooManyConnections, "Too many connections to the server".to_owned())
+        }
         530 => (ErrorName::AuthFailed, "The server did not accept the user name or password".to_owned()),
         553 => (ErrorName::InvalidName, format!("{what}: the server refused the name")),
         500 | 502 | 504 => (ErrorName::Unsupported, format!("{what}: the server does not support this")),
@@ -225,6 +228,12 @@ mod tests {
                 (ErrorName::NoSpace, "Uploading: no space left on the server")
             );
         }
+        let many = b"Sorry, the maximum number of clients (1) for this user are already connected.".to_vec();
+        let e = error(&Reply { code: 530, lines: vec![many] }, "Signing in");
+        assert_eq!(
+            (e.name, e.message.as_str()),
+            (ErrorName::TooManyConnections, "Too many connections to the server")
+        );
         let s = error(&Reply { code: 550, lines: vec![b"No access".to_vec()] }, "Removing");
         assert_eq!(
             (s.message.as_str(), s.detail.as_str()),

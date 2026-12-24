@@ -129,10 +129,23 @@ impl Ftp {
         if !self.issues_tickets || self.session.tls().tickets() > 0 {
             return Ok(());
         }
-        let mut fresh = Session::open(self.session.tls().clone(), self.login.target.clone()).await?;
-        self.mfmt = sign_in(&mut fresh, &self.login.user, &self.login.secret).await?;
+        let fresh = match Box::pin(self.fresh_session()).await {
+            Err(e) if e.name == ErrorName::TooManyConnections => {
+                self.session.leave().await;
+                Box::pin(self.fresh_session()).await?
+            }
+            other => other?,
+        };
         std::mem::replace(&mut self.session, fresh).quit().await;
         Ok(())
+    }
+
+    async fn fresh_session(&mut self) -> Result<Session, Status> {
+        let mut fresh = Session::open(self.session.tls().clone(), self.login.target.clone()).await?;
+        self.mfmt = sign_in(&mut fresh, &self.login.user, &self.login.secret)
+            .await
+            .inspect_err(|_| self.session.tls().forget_tickets())?;
+        Ok(fresh)
     }
 
     /// The entry at `path` (`MLST`; servers differ on whether a link is described or its target); a refusal is
@@ -545,8 +558,8 @@ impl Ftps {
     async fn close(&mut self) {
         match std::mem::take(&mut self.state) {
             State::Idle => {}
-            State::Connected(c) => c.session.quit().await,
-            State::Ready(f) => f.session.quit().await,
+            State::Connected(mut c) => c.session.quit().await,
+            State::Ready(mut f) => f.session.quit().await,
         }
     }
 

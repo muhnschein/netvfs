@@ -415,8 +415,8 @@ impl Session {
         timed(self.target.request_timeout, "data", shut).await
     }
 
-    /// `QUIT`, best effort.
-    pub async fn quit(mut self) {
+    /// `QUIT`, best effort; the connection is torn then.
+    pub async fn quit(&mut self) {
         if !self.torn && self.unfinished.is_none() {
             let bye = async {
                 send(self.ctrl.get_mut(), b"QUIT").await?;
@@ -424,7 +424,16 @@ impl Session {
             };
             drop(tokio::time::timeout(Duration::from_secs(2), bye).await);
         }
+        self.torn = true;
         drop(tokio::time::timeout(Duration::from_secs(2), self.ctrl.get_mut().shutdown()).await);
+    }
+
+    /// `quit`, then waits for the server's close: until then it may count this connection.
+    pub async fn leave(&mut self) {
+        self.quit().await;
+        let mut sink = [0u8; 512];
+        let gone = async { while matches!(self.ctrl.read(&mut sink).await, Ok(n) if n > 0) {} };
+        drop(tokio::time::timeout(self.target.request_timeout, gone).await);
     }
 }
 

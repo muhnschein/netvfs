@@ -452,6 +452,8 @@ async fn tickets_are_counted_used_once_and_capped() {
     shake(&client, addr).await.unwrap();
     assert!(resumed.recv().await.unwrap());
     assert_eq!(client.tickets(), Tickets::MAX);
+    client.forget_tickets();
+    assert_eq!(client.tickets(), 0);
 }
 
 #[test]

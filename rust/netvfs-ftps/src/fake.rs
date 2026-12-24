@@ -9,14 +9,16 @@
 
 use netvfs_vfs::CancelToken;
 use rustls::pki_types::{CertificateDer, PrivateKeyDer, PrivatePkcs8KeyDer};
+use rustls::server::ServerSessionMemoryCache;
 use rustls::{HandshakeKind, ServerConfig};
 use std::collections::BTreeMap;
 use std::net::{Ipv4Addr, SocketAddr};
 use std::sync::mpsc::Sender;
 use std::sync::{Arc, Mutex};
+use std::time::Duration;
 use tokio::io::{AsyncBufReadExt, AsyncReadExt, AsyncWrite, AsyncWriteExt, BufReader};
 use tokio::net::{TcpListener, TcpStream};
-use tokio::sync::Notify;
+use tokio::sync::{Notify, watch};
 use tokio_rustls::TlsAcceptor;
 use tokio_rustls::server::TlsStream;
 
@@ -56,7 +58,7 @@ pub struct State {
     pub require_reuse: bool,
     pub tickets: bool,
     pub resumed: usize,
-    pub connections: usize,
+    pub connections: watch::Sender<usize>,
     pub forbidden: Option<Vec<u8>>,
     pub refuse: Option<(&'static str, Vec<u8>, &'static str)>,
     pub refuse_times: Option<usize>,
@@ -69,6 +71,8 @@ pub struct State {
     pub hang_up_after: Option<&'static str>,
     pub unasked_after: Option<(&'static str, &'static str)>,
     pub data_via: Option<Arc<netvfs_faults::Proxy>>,
+    pub most_signed_in: usize,
+    pub now_signed_in: usize,
     pub breaks_upload: Option<(usize, &'static str, Sender<()>)>,
     pub cancel_on: Option<(&'static str, Vec<u8>, CancelToken, Arc<Notify>)>,
 }
@@ -88,7 +92,7 @@ impl Default for State {
             require_reuse: true,
             tickets: true,
             resumed: 0,
-            connections: 0,
+            connections: watch::Sender::new(0),
             forbidden: None,
             refuse: None,
             refuse_times: None,
@@ -101,6 +105,8 @@ impl Default for State {
             hang_up_after: None,
             unasked_after: None,
             data_via: None,
+            most_signed_in: usize::MAX,
+            now_signed_in: 0,
             breaks_upload: None,
             cancel_on: None,
         }
@@ -143,20 +149,21 @@ impl Fake {
         let addr = listener.local_addr().unwrap();
         let state = Arc::new(Mutex::new(State::default()));
         let config = config(cert);
-        let mut quiet = (*config).clone();
-        quiet.send_tls13_tickets = 0;
-        let acceptor = TlsAcceptor::from(config);
-        let uploads = TlsAcceptor::from(Arc::new(quiet));
         let shared = Arc::clone(&state);
         tokio::spawn(async move {
             while let Ok((tcp, _)) = listener.accept().await {
                 let tickets = {
-                    let mut s = shared.lock().unwrap();
-                    s.connections += 1;
+                    let s = shared.lock().unwrap();
+                    s.connections.send_modify(|n| *n += 1);
                     s.tickets
                 };
-                let first = if tickets { acceptor.clone() } else { uploads.clone() };
-                tokio::spawn(serve(tcp, first, uploads.clone(), Arc::clone(&shared)));
+                let mut own = (*config).clone();
+                own.session_storage = ServerSessionMemoryCache::new(32);
+                let mut quiet = own.clone();
+                quiet.send_tls13_tickets = 0;
+                let uploads = TlsAcceptor::from(Arc::new(quiet));
+                let first = if tickets { TlsAcceptor::from(Arc::new(own)) } else { uploads.clone() };
+                tokio::spawn(serve(tcp, first, uploads, Arc::clone(&shared)));
             }
         });
         Self { state, addr }
@@ -283,6 +290,7 @@ async fn serve(tcp: TcpStream, acceptor: TlsAcceptor, uploads: TlsAcceptor, stat
     loop {
         line.clear();
         if conn.ctrl.read_until(b'\n', &mut line).await.unwrap_or(0) == 0 || !conn.command(&line).await {
+            conn.release().await;
             return;
         }
         let verb = line.split(u8::is_ascii_whitespace).next().unwrap_or_default().to_ascii_uppercase();
@@ -294,6 +302,7 @@ async fn serve(tcp: TcpStream, acceptor: TlsAcceptor, uploads: TlsAcceptor, stat
             )
         };
         if hang_up {
+            conn.release().await;
             return;
         }
         if let Some((_, text)) = unasked {
@@ -420,11 +429,37 @@ impl Conn {
         Some(reply)
     }
 
+    async fn release(&self) {
+        let (limited, mut newcomers) = {
+            let s = self.state.lock().unwrap();
+            (s.most_signed_in < usize::MAX, s.connections.subscribe())
+        };
+        let left_alone =
+            !limited || tokio::time::timeout(Duration::from_millis(100), newcomers.changed()).await.is_err();
+        if self.signed_in && left_alone {
+            self.state.lock().unwrap().now_signed_in -= 1;
+        }
+    }
+
+    async fn admit(&mut self, welcome: &str) {
+        self.signed_in = {
+            let mut s = self.state.lock().unwrap();
+            let free = s.now_signed_in < s.most_signed_in;
+            s.now_signed_in += usize::from(free);
+            free
+        };
+        self.say(if self.signed_in {
+            welcome
+        } else {
+            "530 Sorry, the maximum number of clients is reached"
+        })
+        .await;
+    }
+
     async fn sign_in(&mut self, verb: &[u8], arg: &[u8]) {
         match (verb, arg) {
             (b"USER", b"guest") => {
-                self.signed_in = true;
-                self.say("230 No password needed").await;
+                self.admit("230 No password needed").await;
             }
             (b"USER", b"acct") => self.say("332 Need account").await,
             (b"USER", _) => {
@@ -434,8 +469,7 @@ impl Conn {
             }
             _ if self.account => self.say("332 Need account").await,
             _ if self.user && arg == PASSWORD.as_bytes() => {
-                self.signed_in = true;
-                self.say("230 Welcome").await;
+                self.admit("230 Welcome").await;
             }
             _ => self.say("530 Login incorrect").await,
         }

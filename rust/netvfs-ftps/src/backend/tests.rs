@@ -712,7 +712,7 @@ async fn a_folder_check_canceled_midway_leaves_relative_paths_in_the_login_folde
     assert_eq!(f.stat(b"folder", true, &token).await.unwrap_err().name, ErrorName::Canceled);
     answer.notify_one();
     assert_eq!(f.stat(b"plain", true, &c).await.unwrap().size, Some(5));
-    assert_eq!(fake.with(|s| s.connections), 1);
+    assert_eq!(fake.with(|s| *s.connections.borrow()), 1);
 }
 
 #[tokio::test]
@@ -917,7 +917,7 @@ async fn canceled_transfers_leave_the_connection_usable() {
         assert_eq!(e.unwrap_err().name, ErrorName::Canceled);
     }
     f.keep_alive(&c).await.unwrap();
-    assert_eq!(fake.with(|s| s.connections), 1);
+    assert_eq!(fake.with(|s| *s.connections.borrow()), 1);
     assert_eq!(fake.verbs().iter().filter(|v| *v == "ABOR").count(), 3);
 }
 
@@ -934,7 +934,7 @@ async fn stray_replies_after_abort_are_skipped() {
     let mut out = Out::default();
     f.download(b"/f", 0, Some(2000), &mut out, &mut Moves::default(), &c).await.unwrap();
     assert_eq!(out.0.len(), 2000);
-    assert_eq!(fake.with(|s| s.connections), 1);
+    assert_eq!(fake.with(|s| *s.connections.borrow()), 1);
 }
 
 #[tokio::test]
@@ -1094,7 +1094,7 @@ async fn keep_alive_disconnect_and_cancel() {
     f.disconnect().await;
     assert_eq!(fake.verbs(), ["NOOP", "QUIT"]);
     assert_eq!(f.keep_alive(&c).await.unwrap_err().name, ErrorName::Internal);
-    assert_eq!(fake.with(|s| s.connections), 1);
+    assert_eq!(fake.with(|s| *s.connections.borrow()), 1);
 }
 
 async fn until_gone(f: &mut Ftps) {
@@ -1301,7 +1301,7 @@ async fn a_passive_port_refused_with_425_is_asked_for_again_on_the_same_connecti
         )
     );
     assert_eq!(fake.verbs(), ["EPSV", "EPSV", "EPSV"]);
-    assert_eq!(fake.with(|s| s.connections), 1);
+    assert_eq!(fake.with(|s| *s.connections.borrow()), 1);
 }
 
 #[tokio::test]
@@ -1449,7 +1449,7 @@ async fn a_call_canceled_before_its_reply_arrives_leaves_the_session_signed_in()
     assert_eq!(f.stat(b"/g", false, &c).await.unwrap().size, Some(2));
     assert_eq!(f.stat(b"/f", false, &c).await.unwrap().size, Some(1));
     assert_eq!(fake.verbs(), ["MLST", "MLST", "MLST"]);
-    assert_eq!(fake.with(|s| s.connections), 1);
+    assert_eq!(fake.with(|s| *s.connections.borrow()), 1);
 }
 
 #[tokio::test]
@@ -1496,7 +1496,7 @@ async fn a_server_that_hands_out_no_tickets_keeps_one_session_for_every_transfer
     let mut out = Out::default();
     f.download(b"/d/2", 0, None, &mut out, &mut Moves::default(), &c).await.unwrap();
     assert_eq!(out.0, b"x");
-    assert_eq!(fake.with(|s| (s.connections, s.resumed)), (1, 0));
+    assert_eq!(fake.with(|s| (*s.connections.borrow(), s.resumed)), (1, 0));
 }
 
 #[tokio::test]
@@ -1518,13 +1518,13 @@ async fn a_fresh_session_brings_tickets_when_uploads_used_them_up() {
         .unwrap();
     }
     assert_eq!(fake.get("/d/5"), Some(file(b"x")));
-    assert_eq!(fake.with(|s| s.connections), 3);
+    assert_eq!(fake.with(|s| *s.connections.borrow()), 3);
     f.stat(b"/d", true, &c).await.unwrap();
-    assert_eq!(fake.with(|s| s.connections), 3, "no data connection, no fresh session");
+    assert_eq!(fake.with(|s| *s.connections.borrow()), 3, "no data connection, no fresh session");
     let mut sink = Collect(Vec::new(), 0);
     f.list(b"/d", ListOptions::default(), &mut sink, &c).await.unwrap();
     assert_eq!(sink.0.len(), 6);
-    assert_eq!(fake.with(|s| s.connections), 4);
+    assert_eq!(fake.with(|s| *s.connections.borrow()), 4);
     let mut f = signed_in(&fake).await;
     for i in 0..2 {
         let path = format!("/d/{i}");
@@ -1536,6 +1536,45 @@ async fn a_fresh_session_brings_tickets_when_uploads_used_them_up() {
     let mut out = Out::default();
     f.download(b"/d/1", 1, None, &mut out, &mut Moves::default(), &c).await.unwrap();
     assert_eq!(out.0, b"z");
-    assert_eq!(fake.with(|s| s.connections), 6);
+    assert_eq!(fake.with(|s| *s.connections.borrow()), 6);
 }
+
+#[tokio::test]
+async fn a_fresh_session_replaces_the_old_one_where_the_server_allows_no_second() {
+    let fake = Fake::start(Cert::Trusted).await;
+    fake.with(|s| s.most_signed_in = 1);
+    let mut f = signed_in(&fake).await;
+    let c = CancelToken::new();
+    for i in 0..6 {
+        let (path, mut source) = (format!("/{i}"), Data(vec![b'x'], 0, 0));
+        f.upload(path.as_bytes(), &opts(Disposition::Truncate), &mut source, &mut Moves::default(), &c)
+            .await
+            .unwrap();
+    }
+    assert_eq!(fake.get("/5"), Some(file(b"x")));
+    assert_eq!(fake.with(|s| (*s.connections.borrow(), s.now_signed_in)), (5, 1));
+    let mut second = Ftps::with_anchors(anchors());
+    second.connect(&params(&fake, &[]), &c).await.unwrap();
+    let e = second.authenticate(&creds(USER, PASSWORD), None, &c).await.unwrap_err();
+    assert_eq!(e.name, ErrorName::TooManyConnections);
+    assert_eq!(f.stat(b"/5", true, &c).await.unwrap().size, Some(1));
+}
+
+#[tokio::test]
+async fn a_fresh_session_refused_for_another_reason_leaves_the_old_one_signed_in() {
+    let fake = Fake::start(Cert::Trusted).await;
+    let mut f = signed_in(&fake).await;
+    let c = CancelToken::new();
+    fake.with(|s| s.refuse = Some(("PASS", PASSWORD.into(), "530 Login incorrect")));
+    let mut upload = async |path: &[u8]| {
+        let mut source = Data(vec![b'x'], 0, 0);
+        f.upload(path, &opts(Disposition::Truncate), &mut source, &mut Moves::default(), &c).await
+    };
+    upload(b"/1").await.unwrap();
+    upload(b"/2").await.unwrap();
+    assert_eq!(upload(b"/3").await.unwrap_err().name, ErrorName::AuthFailed);
+    assert_eq!(f.stat(b"/2", true, &c).await.unwrap().size, Some(1));
+    assert_eq!(fake.with(|s| *s.connections.borrow()), 2);
+}
+
 mod faults;
