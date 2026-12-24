@@ -27,7 +27,7 @@ struct FilesAccess {
     bool secretOptional = false;
 };
 
-Result decodeList(const QByteArray &answer, QVector<AccountLocation> *accounts);
+Result decodeList(const QByteArray &answer, QVector<AccountLocation> *accounts, QList<int> *off = nullptr);
 Result decodeFiles(const QByteArray &answer, FilesAccess *access);
 Result decodeStatus(const QByteArray &answer);
 

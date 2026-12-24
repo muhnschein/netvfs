@@ -62,13 +62,22 @@ void verifyIdentityOnly(Backend *backend, const ConnectionParams &params, ProbeO
     outcome->result = outcome->identityCheck;
     backend->disconnect();
 }
-
-Activity verifyActivity(const ProbeOutcome &outcome, Service service)
-{
-    if (service == Service::Files)
-        return Activity::Browse;
-    return outcome.refusedByPolicy ? Activity::ServicePolicy : Activity::Connect;
 }
+
+QString verifyErrorText(const ProbeOutcome &outcome, Service service, const QString &provider)
+{
+    const Error error = outcome.result.error();
+    switch (outcome.step) {
+    case ProbeOutcome::Step::Policy:
+        return userErrorText(error, service == Service::Backup ? Activity::ServicePolicy : Activity::Connect);
+    case ProbeOutcome::Step::Folder:
+        return userErrorText(error, service == Service::Backup ? Activity::Connect : Activity::Browse);
+    case ProbeOutcome::Step::StartFolder:
+        return userErrorText(error, Activity::Browse);
+    case ProbeOutcome::Step::SignIn:
+        break;
+    }
+    return signInErrorText(error, provider);
 }
 
 Result identityCheckFor(const ServerIdentity &seen, const ConnectionParams &params)
@@ -88,12 +97,12 @@ ProbeOutcome runIdentify(Backend *backend, const ConnectionParams &params)
 }
 
 ProbeOutcome runVerify(Backend *backend, const ConnectionParams &params, const Credentials &credentials,
-                       const QString &folder, Service service)
+                       const QString &folder, Service service, const QString &startFolder)
 {
     ProbeOutcome outcome;
     outcome.result = checkServicePolicy(params, service);
     if (!outcome.result.ok()) {
-        outcome.refusedByPolicy = true;
+        outcome.step = ProbeOutcome::Step::Policy;
         return outcome;
     }
     if (params.option(QLatin1String(OptionKeys::AuthMode)) == QLatin1String(AuthInteractive)) {
@@ -103,8 +112,13 @@ ProbeOutcome runVerify(Backend *backend, const ConnectionParams &params, const C
     outcome.result = establish(backend, params, credentials, &outcome.identity);
     outcome.identityCheck = identityCheckFor(outcome.identity, params);
     if (outcome.result.ok()) {
+        outcome.step = ProbeOutcome::Step::Folder;
         outcome.result = service == Service::Backup ? verifyAccess(backend, folder, &outcome.freeBytes)
                                                     : verifyBrowseAccess(backend, folder, &outcome.freeBytes);
+        if (outcome.result.ok() && !startFolder.trimmed().isEmpty()) {
+            outcome.step = ProbeOutcome::Step::StartFolder;
+            outcome.result = verifyBrowseAccess(backend, startFolder.trimmed(), nullptr);
+        }
         backend->disconnect();
     }
     return outcome;
@@ -145,7 +159,7 @@ void NetVfsProbe::identify(const QVariantMap &paramsMap)
 }
 
 void NetVfsProbe::verify(const QVariantMap &paramsMap, const QVariantMap &credentialsMap,
-                         const QString &folder, const QString &serviceId)
+                         const QString &folder, const QString &serviceId, const QString &startFolder)
 {
     reset();
     Service service = Service::Backup;
@@ -155,10 +169,11 @@ void NetVfsProbe::verify(const QVariantMap &paramsMap, const QVariantMap &creden
     }
     const ConnectionParams params = paramsFromVariant(paramsMap);
     const Credentials credentials = credentialsFromVariant(credentialsMap, params.username);
-    startVerify(params, credentials, folder, service);
+    startVerify(params, credentials, folder, service, startFolder);
 }
 
-void NetVfsProbe::verifyAccount(int accountId, const QVariantMap &pinOptions, const QString &serviceId)
+void NetVfsProbe::verifyAccount(int accountId, const QVariantMap &pinOptions, const QString &serviceId,
+                                bool checkStartFolder)
 {
     reset();
     Service service = Service::Backup;
@@ -169,14 +184,13 @@ void NetVfsProbe::verifyAccount(int accountId, const QVariantMap &pinOptions, co
     setState(State::Verifying);
     AccountSession *session = m_sessionFactory(accountId, service, this);
     m_session = session;
-    connect(session, &AccountSession::ready, this, [this, session, pinOptions, service]() {
-        ConnectionParams params = session->params();
-        for (auto it = pinOptions.constBegin(); it != pinOptions.constEnd(); ++it)
-            params.options.insert(it.key(), it.value());
+    connect(session, &AccountSession::ready, this, [this, session, pinOptions, service, checkStartFolder]() {
+        const ConnectionParams params = withOptions(session->params(), pinOptions);
         const Credentials credentials = session->credentials();
         const QString folder = service == Service::Backup ? session->backupsPath() : session->filesRoot();
+        const QString startFolder = checkStartFolder ? session->filesRoot() : QString();
         closeSession();
-        startVerify(params, credentials, folder, service);
+        startVerify(params, credentials, folder, service, startFolder);
     });
     connect(session, &AccountSession::failed, this, [this, service](const NetVfs::Result &result) {
         closeSession();
@@ -218,7 +232,7 @@ Backend *NetVfsProbe::createBackend(const QString &provider)
 }
 
 void NetVfsProbe::startVerify(const ConnectionParams &params, const Credentials &credentials,
-                              const QString &folder, Service service)
+                              const QString &folder, Service service, const QString &startFolder)
 {
     Backend *backend = createBackend(params.provider);
     if (!backend)
@@ -227,12 +241,12 @@ void NetVfsProbe::startVerify(const ConnectionParams &params, const Credentials 
     setState(State::Verifying);
     auto outcome = std::make_shared<ProbeOutcome>();
     const ConnectionParams serviceParams = service == Service::Backup ? withBackupDirMode(params) : params;
-    m_jobs.start([backend, serviceParams, credentials, folder, service, outcome](CancelToken *token) {
+    m_jobs.start([backend, serviceParams, credentials, folder, service, startFolder, outcome](CancelToken *token) {
         std::unique_ptr<Backend> owned(backend);
         token->attach(backend);
-        *outcome = runVerify(backend, serviceParams, credentials, folder, service);
+        *outcome = runVerify(backend, serviceParams, credentials, folder, service, startFolder);
         token->detach();
-    }, [this, outcome, service]() { finishVerify(*outcome, service); });
+    }, [this, outcome, service, provider = params.provider]() { finishVerify(*outcome, service, provider); });
 }
 
 void NetVfsProbe::finishIdentify(const ProbeOutcome &outcome)
@@ -247,7 +261,7 @@ void NetVfsProbe::finishIdentify(const ProbeOutcome &outcome)
     emit identified();
 }
 
-void NetVfsProbe::finishVerify(const ProbeOutcome &outcome, Service service)
+void NetVfsProbe::finishVerify(const ProbeOutcome &outcome, Service service, const QString &provider)
 {
     if (const Error error = outcome.result.error();
             outcome.result.ok() || !outcome.identity.isEmpty() || error == Error::ServerIdentityChanged) {
@@ -255,8 +269,7 @@ void NetVfsProbe::finishVerify(const ProbeOutcome &outcome, Service service)
         m_identityStatus = identityStatusFor(outcome);
     }
     if (!outcome.result.ok()) {
-        fail(outcome.result.error(), userErrorText(outcome.result.error(), verifyActivity(outcome, service)),
-             outcome.result.message());
+        fail(outcome.result.error(), verifyErrorText(outcome, service, provider), outcome.result.message());
         return;
     }
     m_freeBytes = outcome.freeBytes;

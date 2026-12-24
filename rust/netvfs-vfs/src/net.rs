@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: LGPL-2.1-or-later
-//! TCP connect over all addresses of a server, as RFC 8305 starts them: the next address when the attempts before
+//! Name lookup, `.local` names over mDNS too, and TCP connect over all addresses of a server, as RFC 8305 starts them: the next address when the attempts before
 //! it failed or after [`ATTEMPT_DELAY`], first connection wins.
+
+mod mdns;
 
 use std::future::{Future, poll_fn};
 use std::io;
@@ -9,6 +11,38 @@ use std::pin::pin;
 use std::task::Poll;
 use std::time::Duration;
 use tokio::net::TcpStream;
+
+/// The addresses of `host` from the system's resolver; a `.local` name is also asked for over mDNS, which Sailfish OS's resolver does not do.
+///
+/// # Errors
+/// The system resolver's failure when nobody knows the name.
+pub async fn resolve(host: &str, port: u16) -> io::Result<Vec<SocketAddr>> {
+    let system = async { Ok(tokio::net::lookup_host((host, port)).await?.collect()) };
+    match mdns::question(host) {
+        Some(question) => first_to_know(system, Box::pin(mdns::resolve(&question, port))).await,
+        None => system.await,
+    }
+}
+
+async fn first_to_know(
+    system: impl Future<Output = io::Result<Vec<SocketAddr>>>,
+    network: impl Future<Output = io::Result<Vec<SocketAddr>>>,
+) -> io::Result<Vec<SocketAddr>> {
+    let (mut system, mut network) = (pin!(system), pin!(network));
+    tokio::select! {
+        known = &mut system => match known {
+            Ok(known) if !known.is_empty() => Ok(known),
+            unknown => match network.await {
+                Ok(known) if !known.is_empty() => Ok(known),
+                _ => unknown,
+            },
+        },
+        known = &mut network => match known {
+            Ok(known) if !known.is_empty() => Ok(known),
+            _ => system.await,
+        },
+    }
+}
 
 /// Wait before the next address while earlier attempts are on their way (RFC 8305 "Connection Attempt Delay").
 pub const ATTEMPT_DELAY: Duration = Duration::from_millis(250);

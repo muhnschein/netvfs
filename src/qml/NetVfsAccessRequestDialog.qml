@@ -49,7 +49,7 @@ Dialog {
                         //% "New accounts"
                         : qsTrId("settings-accounts-netvfs-la-access_new_accounts")
             }
-            //% "Choose what %1 can access. It cannot see your passwords or keys. You can change this later in Settings | Accounts | App access."
+            //% "Choose what %1 can access. It cannot see your passwords or keys. You can change this later in the account's settings, under App access."
             explanation: qsTrId("settings-accounts-netvfs-la-access_request").arg(access.displayName)
         }
 

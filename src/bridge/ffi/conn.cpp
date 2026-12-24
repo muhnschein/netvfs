@@ -104,6 +104,11 @@ int32_t connAlive(nvb_conn *conn) noexcept
     return guardedValue<int32_t>(0, [conn]() { return backendOf(conn)->isAlive() ? 1 : 0; });
 }
 
+nvb_error *connKeepAlive(nvb_conn *conn) noexcept
+{
+    return guarded([conn]() { return backendOf(conn)->keepAlive(); });
+}
+
 nvb_error *connCapabilities(nvb_conn *conn, nvb_capabilities **out) noexcept
 {
     clearOut(out);

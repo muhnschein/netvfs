@@ -27,6 +27,8 @@ const PKCS8_BEGIN: &str = "-----BEGIN PRIVATE KEY-----";
 const PKCS8_ENCRYPTED_BEGIN: &str = "-----BEGIN ENCRYPTED PRIVATE KEY-----";
 const SEC1_BEGIN: &str = "-----BEGIN EC PRIVATE KEY-----";
 const RSA_BEGIN: &str = "-----BEGIN RSA PRIVATE KEY-----";
+const PUBLIC_BEGIN: &str = "-----BEGIN PUBLIC KEY-----";
+const SSH2_PUBLIC_BEGIN: &str = "---- BEGIN SSH2 PUBLIC KEY ----";
 const DSA_BEGIN: &str = "-----BEGIN DSA PRIVATE KEY-----";
 const DSA_OID: &str = "1.2.840.10040.4.1";
 
@@ -42,6 +44,12 @@ pub const MAX_SCRYPT_MEMORY: u64 = 64 * 1024 * 1024;
 pub const MAX_SCRYPT_PARALLELISM: u16 = 4;
 /// Detail of the `Unsupported` refusal of a key over these caps.
 pub const TOO_COSTLY_DETAIL: &str = "too costly";
+/// Detail of the refusal of a public key or certificate file.
+pub const PUBLIC_KEY_DETAIL: &str = "public key";
+/// Detail of the refusal of a PuTTY key file.
+pub const PUTTY_KEY_DETAIL: &str = "putty key";
+/// Detail of the refusal of a file that is no key.
+pub const NOT_A_KEY_DETAIL: &str = "not a key";
 
 /// `SshKeyMaterial`: the private key unencrypted in OpenSSH format, its
 /// algorithm, the public line and the fingerprint.
@@ -68,6 +76,16 @@ impl std::fmt::Debug for KeyMaterial {
 
 fn not_a_key() -> Status {
     Status::unsupported("The file is not a private key in OpenSSH or PEM format")
+        .with_detail(NOT_A_KEY_DETAIL)
+}
+
+fn public_key_refused() -> Status {
+    Status::unsupported("This is a public key; choose the private key file").with_detail(PUBLIC_KEY_DETAIL)
+}
+
+fn putty_key_refused() -> Status {
+    Status::unsupported("PuTTY keys are not supported; export the key in OpenSSH format")
+        .with_detail(PUTTY_KEY_DETAIL)
 }
 
 fn unusable() -> Status {
@@ -98,6 +116,7 @@ fn security_key_refused() -> Status {
 
 fn certificate_refused() -> Status {
     Status::unsupported("SSH certificates are not supported; choose a private key file")
+        .with_detail(PUBLIC_KEY_DETAIL)
 }
 
 fn type_refused(key_type: &str) -> Status {
@@ -195,7 +214,10 @@ enum Armour {
 fn armour(text: &str) -> Result<Armour, Status> {
     let trimmed = text.trim_start();
     if trimmed.starts_with("PuTTY-User-Key-File-") {
-        return Err(not_a_key());
+        return Err(putty_key_refused());
+    }
+    if trimmed.starts_with(SSH2_PUBLIC_BEGIN) {
+        return Err(public_key_refused());
     }
     let Some(begin) = text.lines().map(str::trim).find(|l| l.starts_with("-----BEGIN ")) else {
         return Err(public_line_refusal(trimmed).unwrap_or_else(not_a_key));
@@ -208,6 +230,7 @@ fn armour(text: &str) -> Result<Armour, Status> {
         PKCS8_BEGIN => Ok(Armour::Pkcs8),
         PKCS8_ENCRYPTED_BEGIN => Ok(Armour::Pkcs8Encrypted),
         SEC1_BEGIN => Ok(Armour::Sec1),
+        PUBLIC_BEGIN => Err(public_key_refused()),
         _ => Err(not_a_key()),
     }
 }
@@ -221,7 +244,7 @@ fn public_line_refusal(text: &str) -> Option<Status> {
     if key_type.ends_with("-cert-v01@openssh.com") {
         return Some(certificate_refused());
     }
-    Some(Status::unsupported("This is a public key; choose the private key file"))
+    Some(public_key_refused())
 }
 
 /// The private key in `file`, decrypted with `passphrase` if encrypted.

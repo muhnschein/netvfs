@@ -2,6 +2,7 @@
 #include "clicontext.h"
 
 #include "cliformat.h"
+#include "clisignals.h"
 #include "discovery.h"
 #include "names.h"
 #include "ops.h"
@@ -11,12 +12,17 @@
 #include "url.h"
 
 #include <QtCore/QBuffer>
+#include <QtCore/QDir>
 #include <QtCore/QEventLoop>
+#include <QtCore/QFile>
+#include <QtCore/QFileInfo>
 #include <QtCore/QRegExp>
 #include <QtCore/QTimer>
 
 #include <algorithm>
 #include <array>
+
+#include <sys/stat.h>
 
 namespace NetVfs::Cli {
 
@@ -26,6 +32,7 @@ const int DefaultDiscoverSeconds = 3;
 const int MaxDiscoverSeconds = 3600;
 const int MillisPerSecond = 1000;
 const int OctalBase = 8;
+const mode_t PermissionBits = 0777;
 const char DefaultChecksum[] = "sha256";
 
 bool parseCount(const QString &text, qint64 *out)
@@ -186,16 +193,39 @@ Result cmdLstat(const Context &c)
     return printStat(c, false);
 }
 
+qint32 permissionsOf(const QString &localPath)
+{
+    struct stat info = {};
+    if (::stat(QFile::encodeName(localPath).constData(), &info) != 0 || !S_ISREG(info.st_mode))
+        return -1;
+    return static_cast<qint32>(info.st_mode & PermissionBits);
+}
+
 Result cmdPut(const Context &c)
 {
+    const QString &local = c.cmd.positional.at(0);
+    QString remote = c.cmd.positional.at(1);
+    SignalCancel ending({ c.backend });
+    if (Entry target; c.backend->stat(remote, &target).ok() && target.isDir())
+        remote = Paths::join(remote, QFileInfo(local).fileName());
     Transfer::TransferPolicy policy;
     policy.useTempName = !c.backend->capabilities().has(Capability::AtomicPut);
-    return Transfer::uploadFile(c.backend, c.cmd.positional.at(0), c.cmd.positional.at(1), nullptr, policy);
+    policy.createMode = permissionsOf(local);
+    policy.checkTarget = true;
+    CancelableFile file(local, &ending);
+    if (!file.open(QIODevice::ReadOnly))
+        return Result(Error::NotFound, QStringLiteral("Cannot open %1: %2").arg(local, file.errorString()));
+    return Transfer::upload(c.backend, &file, file.isSequential() ? -1 : file.size(), remote, nullptr, policy);
 }
 
 Result cmdGet(const Context &c)
 {
-    return Transfer::downloadFile(c.backend, c.cmd.positional.at(0), c.cmd.positional.at(1));
+    const QString &remote = c.cmd.positional.at(0);
+    QString local = c.cmd.positional.at(1);
+    if (QFileInfo(local).isDir())
+        local = QDir(local).filePath(Paths::fileName(remote));
+    const SignalCancel ending({ c.backend });
+    return Transfer::downloadFile(c.backend, remote, local);
 }
 
 Result cmdCat(const Context &c)
@@ -262,6 +292,13 @@ bool isWithin(const QString &folder, const QString &path)
     return path.startsWith(prefix);
 }
 
+bool sameSignIn(const Location &a, const Location &b)
+{
+    return a.params.provider == b.params.provider
+        && a.params.host.compare(b.params.host, Qt::CaseInsensitive) == 0 && a.params.port == b.params.port
+        && a.params.username == b.params.username;
+}
+
 bool samePlace(const Location &a, const Location &b)
 {
     QVariantMap first = a.params.options;
@@ -300,12 +337,23 @@ Result cmdCp(const Context &c)
         }
     }
     QScopedPointer<Backend> second;
-    if (const Result opened = c.connector.open(target, &second); !opened.ok())
+    if (const Result opened = c.connector.open(target, &second); !opened.ok()) {
+        if (crossLocation)
+            *c.pinOption = QStringLiteral("--to-host-key");
         return opened;
+    }
     Ops::CopyAcrossOptions options;
     options.recursive = recursive;
     options.mode = modeOf(c.cmd);
     options.samePlace = together;
+    options.checkTarget = true;
+    options.preserveMode = true;
+    options.entryFailed = [&c](const QString &path, const Result &failure) {
+        c.err << "error: " << sanitizeForTerminal(Names::display(path)) << ": "
+              << sanitizeForTerminal(failure.toString()) << '\n';
+        c.err.flush();
+    };
+    const SignalCancel ending({ second.data(), c.backend });
     const Result r = Ops::copyAcross(c.backend, source, second.data(), destination, options);
     second->disconnect();
     return r;
@@ -493,13 +541,27 @@ QString checkLn(const CommandLine &cmd, const Options &)
     return QString();
 }
 
-QString checkCp(const CommandLine &cmd, const Options &)
+bool sendsTheSecretElsewhere(const CommandLine &cmd, const Options &options)
+{
+    Location source = options.main;
+    Location target;
+    if (!resolveLocation(&source, options.url, QVariantMap()).ok()
+        || !resolveLocation(&target, cmd.value(QStringLiteral("to-url")), QVariantMap()).ok())
+        return false;
+    const QLatin1String local("local");
+    return source.params.provider != local && target.params.provider != local && !sameSignIn(source, target);
+}
+
+QString checkCp(const CommandLine &cmd, const Options &options)
 {
     if (!cmd.values.contains(QStringLiteral("to-url"))) {
         for (const char *key : { "to-secret-env", "to-host-key", "to-option" }) {
             if (cmd.values.contains(QLatin1String(key)))
                 return QStringLiteral("cp: --%1 needs --to-url").arg(QLatin1String(key));
         }
+    } else if (!cmd.values.contains(QStringLiteral("to-secret-env")) && sendsTheSecretElsewhere(cmd, options)) {
+        return QStringLiteral("cp: --to-url is another server or user: name the variable with its secret with "
+                              "--to-secret-env");
     }
     for (const QString &pair : cmd.values.value(QStringLiteral("to-option"))) {
         if (pair.indexOf(QLatin1Char('=')) <= 0)

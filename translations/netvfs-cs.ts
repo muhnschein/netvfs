@@ -104,8 +104,8 @@
         <translation>Nové účty</translation>
     </message>
     <message id="settings-accounts-netvfs-la-access_request">
-        <source>Choose what %1 can access. It cannot see your passwords or keys. You can change this later in Settings | Accounts | App access.</source>
-        <translation>Vyberte, k čemu má mít %1 přístup. Vaše hesla ani klíče neuvidí. Později to můžete změnit v Nastavení | Účty | Přístup aplikací.</translation>
+        <source>Choose what %1 can access. It cannot see your passwords or keys. You can change this later in the account&apos;s settings, under App access.</source>
+        <translation>Vyberte, k čemu má mít %1 přístup. Vaše hesla ani klíče neuvidí. Později to můžete změnit v nastavení účtu v části Přístup aplikací.</translation>
     </message>
     <message id="settings-accounts-netvfs-la-setup_busy">
         <source>Another account is being saved. Please try again in a moment.</source>
@@ -696,8 +696,8 @@
         <translation>Adresa serveru je vyžadována</translation>
     </message>
     <message id="settings-accounts-netvfs-la-host_url">
-        <source>Enter the address without sftp:// or smb://</source>
-        <translation>Zadejte adresu bez sftp:// nebo smb://</translation>
+        <source>Enter only the server address, without https:// or a path</source>
+        <translation>Zadejte pouze adresu serveru, bez https:// a bez cesty</translation>
     </message>
     <message id="settings-accounts-netvfs-la-host_user">
         <source>Enter the username in its own field</source>
@@ -744,16 +744,16 @@
         <translation>„%1“ není platný název složky. Názvy nesmí obsahovat \ : * ? &quot; &lt; &gt; | ani končit mezerou nebo tečkou.</translation>
     </message>
     <message id="settings-accounts-netvfs-la-attention_auth_failed">
-        <source>Could not sign in. Update sign-in credentials to continue backing up.</source>
-        <translation>Nelze se přihlásit. Pro pokračování zálohování aktualizujte přihlašovací údaje.</translation>
+        <source>Could not sign in. Update sign-in credentials to use this account again.</source>
+        <translation>Nelze se přihlásit. Pro další používání tohoto účtu aktualizujte přihlašovací údaje.</translation>
     </message>
     <message id="settings-accounts-netvfs-la-attention_identity_changed">
-        <source>The server key or certificate has changed. Backup is paused until you accept it.</source>
-        <translation>Klíč nebo certifikát serveru se změnil. Zálohování je pozastaveno, dokud ho nepřijmete.</translation>
+        <source>The server key or certificate has changed. Check it to use this account again.</source>
+        <translation>Klíč nebo certifikát serveru se změnil. Pro další používání tohoto účtu jej zkontrolujte.</translation>
     </message>
     <message id="settings-accounts-netvfs-la-attention_credentials_missing">
-        <source>Sign-in credentials are missing. Sign in again to continue backing up.</source>
-        <translation>Přihlašovací údaje chybí. Pro pokračování zálohování se znovu přihlaste.</translation>
+        <source>Sign-in credentials are missing. Sign in again to use this account.</source>
+        <translation>Přihlašovací údaje chybí. Pro používání tohoto účtu se znovu přihlaste.</translation>
     </message>
     <message id="settings-accounts-netvfs-la-certificate_hint">
         <source>To see the fingerprint, run this on the server certificate: %1</source>
@@ -794,6 +794,42 @@
     <message id="settings-accounts-netvfs-no-access_request_body">
         <source>Tap to choose what it can access</source>
         <translation>Klepněte a vyberte, k čemu má mít přístup</translation>
+    </message>
+    <message id="settings-accounts-netvfs-la-error_key_public">
+        <source>This is a public key. Choose the private key file.</source>
+        <translation>Toto je veřejný klíč. Vyberte soubor soukromého klíče.</translation>
+    </message>
+    <message id="settings-accounts-netvfs-la-error_key_putty">
+        <source>PuTTY keys are not supported. Export the key in OpenSSH format.</source>
+        <translation>Klíče PuTTY nejsou podporovány. Exportujte klíč ve formátu OpenSSH.</translation>
+    </message>
+    <message id="settings-accounts-netvfs-la-error_install_not_accepted">
+        <source>The key was saved, but the server does not accept it. Check the SSH settings on the server.</source>
+        <translation>Klíč byl uložen, ale server jej nepřijímá. Zkontrolujte nastavení SSH na serveru.</translation>
+    </message>
+    <message id="settings-accounts-netvfs-la-error_install_save">
+        <source>Could not save the key on the server. Add it there yourself.</source>
+        <translation>Klíč se nepodařilo uložit na server. Přidejte jej tam ručně.</translation>
+    </message>
+    <message id="settings-accounts-netvfs-la-error_share_not_found">
+        <source>Share not found</source>
+        <translation>Sdílená složka nebyla nalezena</translation>
+    </message>
+    <message id="settings-accounts-netvfs-la-error_share_permission">
+        <source>No permission to access the share</source>
+        <translation>Není povolen přístup ke sdílené složce</translation>
+    </message>
+    <message id="settings-accounts-netvfs-la-error_webdav_path">
+        <source>WebDAV folder not found. Check the WebDAV path.</source>
+        <translation>Složka WebDAV nebyla nalezena. Zkontrolujte cestu k WebDAV.</translation>
+    </message>
+    <message id="settings-accounts-netvfs-la-error_sftp_disabled">
+        <source>SFTP is not enabled on the server</source>
+        <translation>Na serveru není povoleno SFTP</translation>
+    </message>
+    <message id="settings-accounts-netvfs-la-host_port">
+        <source>Enter the port under Advanced</source>
+        <translation>Port zadejte v části Pokročilé</translation>
     </message>
 </context>
 </TS>

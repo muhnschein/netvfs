@@ -190,6 +190,10 @@ impl Backend for Connector {
     fn alive(&self, conn: &mut Conn) -> bool {
         conn.alive()
     }
+
+    fn keep_alive(&self, conn: &mut Conn) -> Result<(), Status> {
+        conn.keep_alive()
+    }
 }
 
 #[cfg(test)]

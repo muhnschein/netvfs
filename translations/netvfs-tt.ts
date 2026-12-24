@@ -104,8 +104,8 @@
         <translation>Яңа хисап язмалары</translation>
     </message>
     <message id="settings-accounts-netvfs-la-access_request">
-        <source>Choose what %1 can access. It cannot see your passwords or keys. You can change this later in Settings | Accounts | App access.</source>
-        <translation>%1 кушымтасы нәрсәләргә керә алуын сайлагыз. Ул серсүзләрегезне һәм ачкычларыгызны күрми. Моны соңрак Көйләүләр | Хисап язмалары | Кушымта рөхсәтләре эчендә үзгәртергә мөмкин.</translation>
+        <source>Choose what %1 can access. It cannot see your passwords or keys. You can change this later in the account&apos;s settings, under App access.</source>
+        <translation>%1 кушымтасы нәрсәләргә керә алуын сайлагыз. Ул серсүзләрегезне һәм ачкычларыгызны күрми. Моны соңрак хисап язмасы көйләүләрендә, Кушымта рөхсәтләре эчендә үзгәртергә мөмкин.</translation>
     </message>
     <message id="settings-accounts-netvfs-la-setup_busy">
         <source>Another account is being saved. Please try again in a moment.</source>
@@ -696,8 +696,8 @@
         <translation>Сервер адресы кирәк</translation>
     </message>
     <message id="settings-accounts-netvfs-la-host_url">
-        <source>Enter the address without sftp:// or smb://</source>
-        <translation>Адресны sftp:// яки smb:// язмыйча кертегез</translation>
+        <source>Enter only the server address, without https:// or a path</source>
+        <translation>Сервер адресын гына кертегез, https:// һәм юл язмыйча</translation>
     </message>
     <message id="settings-accounts-netvfs-la-host_user">
         <source>Enter the username in its own field</source>
@@ -744,16 +744,16 @@
         <translation>&apos;%1&apos; папка исеме була алмый. Исемнәрдә \ : * ? &quot; &lt; &gt; | булырга тиеш түгел, алар буш ара яки нокта белән бетә алмый.</translation>
     </message>
     <message id="settings-accounts-netvfs-la-attention_auth_failed">
-        <source>Could not sign in. Update sign-in credentials to continue backing up.</source>
-        <translation>Кереп булмады. Резерв күчермәләр ясауны дәвам итү өчен хисап мәгълүматларын яңартыгыз.</translation>
+        <source>Could not sign in. Update sign-in credentials to use this account again.</source>
+        <translation>Кереп булмады. Бу хисап язмасын яңадан куллану өчен хисап мәгълүматларын яңартыгыз.</translation>
     </message>
     <message id="settings-accounts-netvfs-la-attention_identity_changed">
-        <source>The server key or certificate has changed. Backup is paused until you accept it.</source>
-        <translation>Сервер ачкычы яки сертификаты үзгәргән. Сез аны кабул иткәнче, резерв күчермәләр ясау туктатылды.</translation>
+        <source>The server key or certificate has changed. Check it to use this account again.</source>
+        <translation>Сервер ачкычы яки сертификаты үзгәргән. Бу хисап язмасын яңадан куллану өчен аны тикшерегез.</translation>
     </message>
     <message id="settings-accounts-netvfs-la-attention_credentials_missing">
-        <source>Sign-in credentials are missing. Sign in again to continue backing up.</source>
-        <translation>Хисап мәгълүматлары юк. Резерв күчермәләр ясауны дәвам итү өчен яңадан керегез.</translation>
+        <source>Sign-in credentials are missing. Sign in again to use this account.</source>
+        <translation>Хисап мәгълүматлары юк. Бу хисап язмасын куллану өчен яңадан керегез.</translation>
     </message>
     <message id="settings-accounts-netvfs-la-certificate_hint">
         <source>To see the fingerprint, run this on the server certificate: %1</source>
@@ -794,6 +794,42 @@
     <message id="settings-accounts-netvfs-no-access_request_body">
         <source>Tap to choose what it can access</source>
         <translation>Ул нәрсәләргә керә алуын сайлау өчен кагылыгыз</translation>
+    </message>
+    <message id="settings-accounts-netvfs-la-error_key_public">
+        <source>This is a public key. Choose the private key file.</source>
+        <translation>Бу гомуми ачык ачкыч. Ябык ачкыч файлын сайлагыз.</translation>
+    </message>
+    <message id="settings-accounts-netvfs-la-error_key_putty">
+        <source>PuTTY keys are not supported. Export the key in OpenSSH format.</source>
+        <translation>PuTTY ачкычлары хупланмый. Ачкычны OpenSSH форматында экспортлагыз.</translation>
+    </message>
+    <message id="settings-accounts-netvfs-la-error_install_not_accepted">
+        <source>The key was saved, but the server does not accept it. Check the SSH settings on the server.</source>
+        <translation>Ачкыч сакланды, ләкин сервер аны кабул итми. Сервердагы SSH көйләүләрен тикшерегез.</translation>
+    </message>
+    <message id="settings-accounts-netvfs-la-error_install_save">
+        <source>Could not save the key on the server. Add it there yourself.</source>
+        <translation>Ачкычны серверда саклап булмады. Аны анда үзегез өстәгез.</translation>
+    </message>
+    <message id="settings-accounts-netvfs-la-error_share_not_found">
+        <source>Share not found</source>
+        <translation>Уртак папка табылмады</translation>
+    </message>
+    <message id="settings-accounts-netvfs-la-error_share_permission">
+        <source>No permission to access the share</source>
+        <translation>Уртак папка өчен керү хокуклары юк</translation>
+    </message>
+    <message id="settings-accounts-netvfs-la-error_webdav_path">
+        <source>WebDAV folder not found. Check the WebDAV path.</source>
+        <translation>WebDAV папкасы табылмады. WebDAV юлын тикшерегез.</translation>
+    </message>
+    <message id="settings-accounts-netvfs-la-error_sftp_disabled">
+        <source>SFTP is not enabled on the server</source>
+        <translation>Серверда SFTP кабызылмаган</translation>
+    </message>
+    <message id="settings-accounts-netvfs-la-host_port">
+        <source>Enter the port under Advanced</source>
+        <translation>Портны Өстәмә эчендә кертегез</translation>
     </message>
 </context>
 </TS>

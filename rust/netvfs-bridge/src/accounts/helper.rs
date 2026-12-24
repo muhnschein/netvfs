@@ -12,7 +12,7 @@
 //! Each run is on the blocking pool, gets 10 s, then is killed; only the first MiB of its answer is read. Its warnings go to the bridge's stderr.
 
 use super::qds::{decode_files, decode_list, decode_status};
-use super::{AccountDirectory, AccountLocation, Attention, FilesAccess};
+use super::{AccountDirectory, Attention, FilesAccess, Listing};
 use crate::status::Status;
 use netvfs_bridge_proto::ErrorName;
 use std::io::{self, Read};
@@ -76,7 +76,7 @@ impl HelperDirectory {
             .unwrap_or_else(|e| Err(Status::new(ErrorName::Internal, e.to_string())))
     }
 
-    async fn try_list(&self) -> Result<Vec<AccountLocation>, Status> {
+    async fn try_list(&self) -> Result<Listing, Status> {
         decode_list(&self.run(vec!["list".to_owned()]).await?)
     }
 
@@ -90,11 +90,11 @@ impl HelperDirectory {
 }
 
 impl AccountDirectory for HelperDirectory {
-    async fn list(&self) -> Vec<AccountLocation> {
-        self.try_list().await.unwrap_or_else(|status| {
-            crate::log::warning(format_args!("Cannot list the accounts, none is listed: {status}"));
-            Vec::new()
-        })
+    async fn list(&self) -> Option<Listing> {
+        let listing = self.try_list().await.inspect_err(|status| {
+            crate::log::warning(format_args!("Cannot list the accounts: {status}"));
+        });
+        listing.ok()
     }
 
     async fn files(&self, id: i32) -> Result<FilesAccess, Status> {
@@ -201,13 +201,14 @@ mod tests {
     async fn lists() {
         let dir = TempDir::new();
         let directory = HelperDirectory::new(script(&dir, &golden("list.bin")));
-        let accounts = directory.list().await;
+        let Listing { accounts, off } = directory.list().await.unwrap();
+        assert_eq!(off, [5, 8]);
         assert_eq!(accounts.iter().map(|a| a.account_id).collect::<Vec<_>>(), [3, 4, i32::MAX]);
         assert_eq!(accounts[0].params.host, "files.example");
         assert_eq!(args(&dir), "list\n");
         dir.write("answer", golden("not-found.bin"));
         assert_eq!(directory.try_list().await.unwrap_err().to_string(), "NotFound: No such account");
-        assert_eq!(directory.list().await.len(), 0);
+        assert_eq!(directory.list().await, None);
     }
 
     #[tokio::test]
@@ -216,12 +217,12 @@ mod tests {
         let status = missing.try_list().await.unwrap_err();
         assert_eq!(status.name, ErrorName::Unsupported);
         assert!(status.message.starts_with("Cannot start /nonexistent/netvfs-accounts: "), "{status}");
-        assert_eq!(missing.list().await.len(), 0);
+        assert_eq!(missing.list().await, None);
         let failing = HelperDirectory::new("/bin/false");
         assert_eq!(failing.try_list().await.unwrap_err().to_string(), "ProtocolError: /bin/false failed");
         capture::start();
-        assert_eq!(failing.list().await.len(), 0);
-        let warning = "Cannot list the accounts, none is listed: ProtocolError: /bin/false failed";
+        assert_eq!(failing.list().await, None);
+        let warning = "Cannot list the accounts: ProtocolError: /bin/false failed";
         assert_eq!(capture::take(), [(Level::Warning, warning.to_owned())]);
         let silent = HelperDirectory::new("/bin/true");
         assert_eq!(
@@ -276,7 +277,7 @@ mod tests {
             &format!("#!/bin/sh\nsleep 0.2\ncat '{}'\n", dir.write("a", golden("list-empty.bin")).display()),
         );
         let directory = HelperDirectory::new(&late).with_timeout(Duration::from_secs(5));
-        assert_eq!(directory.try_list().await, Ok(vec![]));
+        assert_eq!(directory.try_list().await, Ok(Listing::default()));
     }
 
     #[tokio::test]
@@ -362,6 +363,7 @@ mod tests {
     #[test]
     fn writer_round_trip() {
         let mut w = Writer::answer(None);
+        w.i32(0);
         w.i32(0);
         assert_eq!(w.into_bytes(), golden("list-empty.bin"));
     }

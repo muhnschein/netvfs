@@ -39,7 +39,7 @@ Result readHeader(QDataStream &stream)
 
 }
 
-Result decodeList(const QByteArray &answer, QVector<AccountLocation> *accounts)
+Result decodeList(const QByteArray &answer, QVector<AccountLocation> *accounts, QList<int> *off)
 {
     QDataStream stream(answer);
     if (const Result r = readHeader(stream); !r.ok())
@@ -62,8 +62,18 @@ Result decodeList(const QByteArray &answer, QVector<AccountLocation> *accounts)
         a.attention = Attention(attention);
         result.append(a);
     }
+    qint32 offCount = 0;
+    stream >> offCount;
+    QList<int> offIds;
+    for (qint32 i = 0; i < offCount && stream.status() == QDataStream::Ok; ++i) {
+        qint32 id = 0;
+        stream >> id;
+        offIds << id;
+    }
     if (stream.status() != QDataStream::Ok || !stream.atEnd())
         return malformed();
+    if (off)
+        *off = offIds;
     *accounts = result;
     return Result::success();
 }

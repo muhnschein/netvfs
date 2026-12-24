@@ -30,7 +30,7 @@ Q_DECLARE_FLAGS(EntryFlags, EntryFlag)
 struct NETVFS_EXPORT Entry {
     QString name;
     EntryType type = EntryType::Unknown;
-    EntryType targetType = EntryType::Unknown;
+    EntryType targetType = EntryType::Unknown;  // Directory on a Directory: may be a link to a folder beside it
     qint64 size = -1;  // -1 unknown
     QDateTime modified;
     QDateTime created;

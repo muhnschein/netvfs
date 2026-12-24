@@ -387,6 +387,8 @@ pub struct DirEntry {
     pub attributes: u32,
     /// EaSize: the reparse tag when `attributes` has REPARSE_POINT.
     pub ea_size: u32,
+    /// FileId, 0 where the server has none.
+    pub file_id: u64,
 }
 
 /// The entries of a QUERY_DIRECTORY response; `max_out` is the
@@ -411,6 +413,7 @@ pub fn query_directory_response(msg: &[u8], max_out: usize) -> Result<Vec<DirEnt
 /// unaligned NextEntryOffset or one that does not move past the entry, more
 /// than [`MAX_ENTRIES`] entries.
 pub fn parse_id_both_directory(buf: &[u8]) -> Result<Vec<DirEntry>> {
+    const FILE_ID: usize = 96;
     const FIXED: usize = 104;
     let mut out = Vec::new();
     let mut pos = 0usize;
@@ -431,9 +434,10 @@ pub fn parse_id_both_directory(buf: &[u8]) -> Result<Vec<DirEntry>> {
             return Err(protocol("directory entry name too long"));
         }
         let ea_size = r.u32()?;
-        r.seek(FIXED)?;
+        r.seek(FILE_ID)?;
+        let file_id = r.u64()?;
         let name = units_of(r.bytes(name_len)?).ok_or_else(|| protocol("odd name length"))?;
-        out.push(DirEntry { name, times, size, attributes, ea_size });
+        out.push(DirEntry { name, times, size, attributes, ea_size, file_id });
         if next == 0 {
             return Ok(out);
         }
@@ -482,6 +486,26 @@ pub fn attribute_tag_response(msg: &[u8]) -> Result<u32> {
     let mut b = Reader::new(slice_at(msg, offset, len)?);
     b.skip(4)?;
     b.u32()
+}
+
+/// FileFsObjectIdInformation.
+pub const FS_OBJECT_ID_INFORMATION: u8 = 8;
+/// Size of FileFsObjectIdInformation.
+pub const FS_OBJECT_ID_LEN: usize = 64;
+const SAMBA_MAGIC: u32 = 0x536D_4261;
+
+/// Whether a FileFsObjectIdInformation (MS-FSCC 2.5.6) QUERY_INFO response is Samba's: its ExtendedInfo starts with Samba's magic number.
+#[must_use]
+pub fn is_samba_object_id(msg: &[u8]) -> bool {
+    let magic = || -> Result<u32> {
+        let mut r = body_reader(msg, 9, "QUERY_INFO response")?;
+        let offset = usize::from(r.u16()?);
+        let len = from_u32(r.u32()?)?;
+        let mut b = Reader::new(slice_at(msg, offset, len)?);
+        b.skip(16)?;
+        b.u32()
+    };
+    magic().is_ok_and(|magic| magic == SAMBA_MAGIC)
 }
 
 /// FileFsFullSizeInformation.
@@ -665,6 +689,27 @@ mod tests {
         with_ctx.extend_from_slice(&[0; 4]);
         Created::decode(&with_ctx).unwrap();
         Created::decode(&resp(Command::Create, &body(0, 0)[..80])).unwrap_err();
+    }
+
+    #[test]
+    fn a_directory_entry_carries_its_file_id() {
+        let mut e = entry("a", 5, attributes::DIRECTORY, 0);
+        e[96..104].copy_from_slice(&0x0102_0304_0506_0708u64.to_le_bytes());
+        let parsed = parse_id_both_directory(&e).unwrap();
+        assert_eq!((parsed[0].file_id, &parsed[0].name), (0x0102_0304_0506_0708, &u("a")));
+    }
+
+    #[test]
+    fn only_samba_names_itself_in_the_object_id() {
+        let answer = |magic: u32, len: u32| {
+            let mut w = Writer::new();
+            w.u16(9).u16(72).u32(len).bytes(&[7; 16]).u32(magic).bytes(&[0; 44]);
+            resp(Command::QueryInfo, &w.into_vec())
+        };
+        assert!(is_samba_object_id(&answer(SAMBA_MAGIC, 64)));
+        assert!(!is_samba_object_id(&answer(SAMBA_MAGIC + 1, 64)));
+        assert!(!is_samba_object_id(&answer(SAMBA_MAGIC, 19)));
+        assert!(!is_samba_object_id(&answer(SAMBA_MAGIC, 65)));
     }
 
     #[test]

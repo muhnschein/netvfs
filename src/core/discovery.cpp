@@ -32,6 +32,25 @@ QString DiscoveredService::endpointKey() const
     return provider + QLatin1Char('|') + host.toLower() + QLatin1Char('|') + QString::number(port);
 }
 
+QVector<ServiceEndpoint> mergeByEndpoint(const QVector<DiscoveredService> &services)
+{
+    QMap<QString, ServiceEndpoint> byEndpoint;
+    for (const DiscoveredService &service : services) {
+        const QString key = service.endpointKey();
+        auto it = byEndpoint.find(key);
+        if (it == byEndpoint.end())
+            it = byEndpoint.insert(key, { service, QStringList() });
+        if (!it->serviceTypes.contains(service.serviceType))
+            it->serviceTypes << service.serviceType;
+    }
+    QVector<ServiceEndpoint> merged;
+    for (ServiceEndpoint endpoint : byEndpoint) {
+        endpoint.serviceTypes.sort();
+        merged.append(endpoint);
+    }
+    return merged;
+}
+
 bool providerForServiceType(const QString &serviceType, QString *provider)
 {
     const BrowseType *t = findBrowseType(serviceType);

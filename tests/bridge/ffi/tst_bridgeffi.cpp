@@ -4,6 +4,8 @@
 #include "waituntil.h"
 
 #include "marshal.h"
+#include "discoverytransport.h"
+#include "dnsmessage.h"
 
 #include "fakebackend.h"
 
@@ -326,6 +328,7 @@ private slots:
     void mapValuesNotCarried();
     void exceptionsBecomeInternal();
     void discoveryStartStopFree();
+    void aServerAnnouncedTwiceIsReportedOnceWithItsAddresses();
     void postAndQuit();
 };
 
@@ -422,7 +425,9 @@ void tst_BridgeFfi::connLifecycle()
     QCOMPARE(t->conn_alive(nullptr), 0);
     conn = connected();
     QCOMPARE(t->conn_alive(conn.get()), 1);
+    QVERIFY(!ErrorPtr(t->conn_keep_alive(conn.get())));
     f->restart();
+    QCOMPARE(nameOf(ErrorPtr(t->conn_keep_alive(conn.get()))), QStringLiteral("ConnectionLost"));
     QCOMPARE(t->conn_alive(conn.get()), 0);
 }
 
@@ -1325,12 +1330,36 @@ namespace {
 
 struct Nearby {
     int calls = 0;
+    QStringList servers;
 
-    static void changed(void *ctx, const nvb_nearby *, size_t)
+    static void changed(void *ctx, const nvb_nearby *items, size_t n)
     {
-        ++static_cast<Nearby *>(ctx)->calls;
+        auto *self = static_cast<Nearby *>(ctx);
+        ++self->calls;
+        self->servers.clear();
+        for (size_t i = 0; i < n; ++i) {
+            self->servers << QString::fromUtf8(toBytes(items[i].provider) + '|' + toBytes(items[i].host) + '|'
+                                               + QByteArray::number(items[i].port) + '|' + toBytes(items[i].addresses));
+        }
     }
 };
+
+void announce(NetVfs::Dns::Message *message, const QByteArray &type)
+{
+    using namespace NetVfs;
+    Dns::Record pointer;
+    pointer.name = type + ".local";
+    pointer.type = Dns::TypePtr;
+    pointer.ttl = 120;
+    pointer.target = "nvbtest." + pointer.name;
+    Dns::Record service;
+    service.name = pointer.target;
+    service.type = Dns::TypeSrv;
+    service.ttl = 120;
+    service.port = 22;
+    service.target = "nvbtest.local";
+    message->answers << pointer << service;
+}
 
 }
 
@@ -1350,6 +1379,46 @@ void tst_BridgeFfi::discoveryStartStopFree()
     t->discovery_free(d);
     const int calls = nearby.calls;
     QVERIFY(TestWait::stillAfter(100, [&nearby, calls]() { return nearby.calls == calls; }));
+}
+
+void tst_BridgeFfi::aServerAnnouncedTwiceIsReportedOnceWithItsAddresses()
+{
+    using namespace NetVfs;
+    Dns::Message message;
+    message.flags = Dns::FlagResponse;
+    announce(&message, "_ssh._tcp");
+    announce(&message, "_sftp-ssh._tcp");
+    for (const char *address : { "192.0.2.10", "192.0.2.11" }) {
+        Dns::Record record;
+        record.name = "nvbtest.local";
+        record.type = Dns::TypeA;
+        record.ttl = 120;
+        record.address = QHostAddress(QString::fromLatin1(address));
+        message.answers << record;
+    }
+    const QByteArray packet = Dns::encode(message);
+    QVERIFY(!packet.isEmpty());
+
+    MulticastTransport network;
+    bool heard = false;
+    connect(&network, &DiscoveryTransport::datagramReceived, this,
+            [&heard, &packet](const QByteArray &data, const QHostAddress &) { heard = heard || data == packet; });
+    if (network.open())
+        network.send(packet);
+    if (!TestWait::pumpUntil([&heard]() { return heard; }, 5000))
+        QSKIP("This computer has no network that carries multicast");
+
+    qputenv("NETVFS_RS_LIB", NETVFS_TEST_RS_LIB);
+    Nearby nearby;
+    const nvb_discovery_hooks hooks { &nearby, Nearby::changed };
+    nvb_discovery *d = t->discovery_new(&hooks);
+    QCOMPARE(t->discovery_set_running(d, 1), 1);
+    network.send(packet);
+    const auto ours = [&nearby]() { return nearby.servers.filter(QStringLiteral("nvbtest")); };
+    const bool found = TestWait::pumpUntil([&ours]() { return ours().join(QString()).contains(QStringLiteral("192")); });
+    t->discovery_free(d);
+    QVERIFY(found);
+    QCOMPARE(ours(), QStringList(QStringLiteral("sftp|nvbtest.local|22|192.0.2.10 192.0.2.11")));
 }
 
 namespace {

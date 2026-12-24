@@ -104,8 +104,8 @@
         <translation>Tài khoản mới</translation>
     </message>
     <message id="settings-accounts-netvfs-la-access_request">
-        <source>Choose what %1 can access. It cannot see your passwords or keys. You can change this later in Settings | Accounts | App access.</source>
-        <translation>Chọn những gì %1 có thể truy cập. Ứng dụng không thể thấy mật khẩu hoặc khóa của bạn. Bạn có thể thay đổi sau trong Cài đặt | Tài khoản | Quyền truy cập của ứng dụng.</translation>
+        <source>Choose what %1 can access. It cannot see your passwords or keys. You can change this later in the account&apos;s settings, under App access.</source>
+        <translation>Chọn những gì %1 có thể truy cập. Ứng dụng không thể thấy mật khẩu hoặc khóa của bạn. Bạn có thể thay đổi sau trong phần cài đặt của tài khoản, mục Quyền truy cập của ứng dụng.</translation>
     </message>
     <message id="settings-accounts-netvfs-la-setup_busy">
         <source>Another account is being saved. Please try again in a moment.</source>
@@ -696,8 +696,8 @@
         <translation>Cần nhập địa chỉ máy chủ</translation>
     </message>
     <message id="settings-accounts-netvfs-la-host_url">
-        <source>Enter the address without sftp:// or smb://</source>
-        <translation>Nhập địa chỉ không kèm sftp:// hoặc smb://</translation>
+        <source>Enter only the server address, without https:// or a path</source>
+        <translation>Chỉ nhập địa chỉ máy chủ, không kèm https:// hoặc đường dẫn</translation>
     </message>
     <message id="settings-accounts-netvfs-la-host_user">
         <source>Enter the username in its own field</source>
@@ -744,16 +744,16 @@
         <translation>&apos;%1&apos; không phải tên thư mục hợp lệ. Tên không được chứa \ : * ? &quot; &lt; &gt; | hoặc kết thúc bằng dấu cách hay dấu chấm.</translation>
     </message>
     <message id="settings-accounts-netvfs-la-attention_auth_failed">
-        <source>Could not sign in. Update sign-in credentials to continue backing up.</source>
-        <translation>Không thể đăng nhập. Hãy cập nhật thông tin đăng nhập để tiếp tục sao lưu.</translation>
+        <source>Could not sign in. Update sign-in credentials to use this account again.</source>
+        <translation>Không thể đăng nhập. Hãy cập nhật thông tin đăng nhập để dùng lại tài khoản này.</translation>
     </message>
     <message id="settings-accounts-netvfs-la-attention_identity_changed">
-        <source>The server key or certificate has changed. Backup is paused until you accept it.</source>
-        <translation>Khóa hoặc chứng chỉ máy chủ đã thay đổi. Sao lưu tạm dừng cho đến khi bạn chấp nhận.</translation>
+        <source>The server key or certificate has changed. Check it to use this account again.</source>
+        <translation>Khóa hoặc chứng chỉ máy chủ đã thay đổi. Hãy kiểm tra để dùng lại tài khoản này.</translation>
     </message>
     <message id="settings-accounts-netvfs-la-attention_credentials_missing">
-        <source>Sign-in credentials are missing. Sign in again to continue backing up.</source>
-        <translation>Thiếu thông tin đăng nhập. Hãy đăng nhập lại để tiếp tục sao lưu.</translation>
+        <source>Sign-in credentials are missing. Sign in again to use this account.</source>
+        <translation>Thiếu thông tin đăng nhập. Hãy đăng nhập lại để dùng tài khoản này.</translation>
     </message>
     <message id="settings-accounts-netvfs-la-certificate_hint">
         <source>To see the fingerprint, run this on the server certificate: %1</source>
@@ -794,6 +794,42 @@
     <message id="settings-accounts-netvfs-no-access_request_body">
         <source>Tap to choose what it can access</source>
         <translation>Chạm để chọn những gì ứng dụng có thể truy cập</translation>
+    </message>
+    <message id="settings-accounts-netvfs-la-error_key_public">
+        <source>This is a public key. Choose the private key file.</source>
+        <translation>Đây là khóa công khai. Hãy chọn tệp khóa cá nhân.</translation>
+    </message>
+    <message id="settings-accounts-netvfs-la-error_key_putty">
+        <source>PuTTY keys are not supported. Export the key in OpenSSH format.</source>
+        <translation>Khóa PuTTY không được hỗ trợ. Hãy xuất khóa ở định dạng OpenSSH.</translation>
+    </message>
+    <message id="settings-accounts-netvfs-la-error_install_not_accepted">
+        <source>The key was saved, but the server does not accept it. Check the SSH settings on the server.</source>
+        <translation>Đã lưu khóa nhưng máy chủ không chấp nhận khóa này. Hãy kiểm tra cài đặt SSH trên máy chủ.</translation>
+    </message>
+    <message id="settings-accounts-netvfs-la-error_install_save">
+        <source>Could not save the key on the server. Add it there yourself.</source>
+        <translation>Không thể lưu khóa trên máy chủ. Hãy tự thêm khóa tại đó.</translation>
+    </message>
+    <message id="settings-accounts-netvfs-la-error_share_not_found">
+        <source>Share not found</source>
+        <translation>Không tìm thấy thư mục chia sẻ</translation>
+    </message>
+    <message id="settings-accounts-netvfs-la-error_share_permission">
+        <source>No permission to access the share</source>
+        <translation>Không được phép truy cập thư mục chia sẻ</translation>
+    </message>
+    <message id="settings-accounts-netvfs-la-error_webdav_path">
+        <source>WebDAV folder not found. Check the WebDAV path.</source>
+        <translation>Không tìm thấy thư mục WebDAV. Hãy kiểm tra đường dẫn WebDAV.</translation>
+    </message>
+    <message id="settings-accounts-netvfs-la-error_sftp_disabled">
+        <source>SFTP is not enabled on the server</source>
+        <translation>SFTP chưa được bật trên máy chủ</translation>
+    </message>
+    <message id="settings-accounts-netvfs-la-host_port">
+        <source>Enter the port under Advanced</source>
+        <translation>Nhập cổng trong mục Nâng cao</translation>
     </message>
 </context>
 </TS>

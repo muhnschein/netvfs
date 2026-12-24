@@ -255,25 +255,13 @@ QStringList identityLines(const ServerIdentity &identity)
 
 QVector<ServiceView> mergeServices(const QVector<DiscoveredService> &services)
 {
-    QMap<QString, ServiceView> byEndpoint;
-    for (const DiscoveredService &service : services) {
-        const QString key = service.endpointKey();
-        auto it = byEndpoint.find(key);
-        if (it == byEndpoint.end()) {
-            ServiceView view;
-            view.service = service;
-            view.url = Url::format(toConnectionParams(service), QStringLiteral("/"));
-            it = byEndpoint.insert(key, view);
-        }
-        if (!it->serviceTypes.contains(service.serviceType))
-            it->serviceTypes << service.serviceType;
+    QVector<ServiceView> views;
+    const QVector<ServiceEndpoint> endpoints = mergeByEndpoint(services);
+    for (const ServiceEndpoint &endpoint : endpoints) {
+        views.append({ endpoint.service, endpoint.serviceTypes,
+                       Url::format(toConnectionParams(endpoint.service), QStringLiteral("/")) });
     }
-    QVector<ServiceView> merged;
-    for (ServiceView view : byEndpoint) {
-        view.serviceTypes.sort();
-        merged.append(view);
-    }
-    return merged;
+    return views;
 }
 
 QString serviceLine(const ServiceView &view)

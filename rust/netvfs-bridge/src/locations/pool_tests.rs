@@ -498,10 +498,15 @@ fn a_failed_attempt_shows_until_one_succeeds_or_a_disconnect() {
     assert!(set.maintain(Instant::now() + IDLE, IDLE));
     assert_eq!(set.get("a").unwrap().connection_count(), 0);
     assert_eq!(state(&set, "a"), ConnectionState::Failed(ErrorName::NetworkUnreachable));
+    set.get("a").unwrap().tracker.expire();
     mock.fail_establish(status(ErrorName::AuthFailed));
     set.submit("a", Lane::Interactive, task(), reporting(&tx, Ok(())));
     assert_eq!(recv(&rx), Seen::Failed(ErrorName::AuthFailed));
     assert_eq!(state(&set, "a"), ConnectionState::Failed(ErrorName::AuthFailed));
+    set.submit("a", Lane::Stream, task(), reporting(&tx, Ok(())));
+    assert_eq!(recv(&rx), Seen::Failed(ErrorName::AuthFailed));
+    assert_eq!(mock.count("create"), 2, "every connection of the location knows");
+    set.get("a").unwrap().tracker.expire();
     set.submit("a", Lane::Interactive, task(), reporting(&tx, Ok(())));
     assert_eq!(recv(&rx), Seen::Conn(3));
     assert_eq!(state(&set, "a"), ConnectionState::Connected);

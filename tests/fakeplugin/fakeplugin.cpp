@@ -60,7 +60,11 @@ class FakeBackendFactory : public QObject, public NetVfs::BackendFactory
     Q_INTERFACES(NetVfs::BackendFactory)
 
 public:
-    QString provider() const override { return QStringLiteral("fake"); }
+    QString provider() const override
+    {
+        const QByteArray name = qgetenv("NETVFS_FAKE_PROVIDER");
+        return name.isEmpty() ? QStringLiteral("fake") : QString::fromLatin1(name);
+    }
     NetVfs::Result create(NetVfs::Backend **out) override
     {
         static std::once_flag seeded;

@@ -8,7 +8,10 @@ use crate::client::{Client, Field, Pending, ok};
 use crate::errors::{Failure, invalid_range, not_a_regular_file};
 use crate::paths::display;
 use crate::proto::{Attrs, FX_EOF, FXF_CREAT, FXF_EXCL, FXF_READ, FXF_TRUNC, FXF_WRITE, Reply};
-use crate::remote::{Extensions, MODE_BITS, WINDOW, check_time, entry_from, set_times, write_failure};
+use crate::remote::{
+    Extensions, MODE_BITS, WINDOW, change_failure, check_time, entry_from, folder_of, set_times,
+    write_failure,
+};
 use netvfs_vfs::{
     CancelToken, Disposition, EntryType, ErrorName, ExactSource, Progress, ReadHandle, Sink, Source, Status,
     WriteHandle, WriteOptions,
@@ -49,6 +52,7 @@ fn len_u64(n: usize) -> u64 {
 /// (`CreateNew`), `ProtocolError` for a resume offset that is not the size; as the server reports it.
 pub async fn open_for_write(
     client: &Client,
+    ext: &Extensions,
     remote: &[u8],
     options: &WriteOptions,
     cancel: &CancelToken,
@@ -75,7 +79,7 @@ pub async fn open_for_write(
                 Ok(_) if options.disposition == Disposition::CreateNew => {
                     Status::new(ErrorName::AlreadyExists, format!("{} exists", display(remote)))
                 }
-                _ => status,
+                _ => change_failure(client, ext, remote, folder_of(remote), &f, cancel).await,
             });
         }
     };
@@ -140,6 +144,23 @@ fn read_fully(source: &mut dyn Source, buf: &mut [u8]) -> Result<usize, Status> 
     Ok(done)
 }
 
+/// Bytes written between two fsyncs, so that a slow disk answers each in time.
+pub const SYNC_EVERY: u64 = 64 * 1024 * 1024;
+
+fn sync_due(
+    client: &Client,
+    fsync: bool,
+    handle: &[u8],
+    synced: &mut u64,
+    written: u64,
+) -> Option<Result<Pending, Failure>> {
+    if !fsync || written.saturating_sub(*synced) < SYNC_EVERY {
+        return None;
+    }
+    *synced = written;
+    Some(client.send_extended("fsync@openssh.com", &[Field::Str(handle)]))
+}
+
 /// An upload: pipelined WRITEs, then fsync when offered, CLOSE and the modification time.
 #[derive(Debug)]
 pub struct Upload<'a> {
@@ -165,7 +186,7 @@ impl Upload<'_> {
         cancel: &CancelToken,
     ) -> Result<(), Status> {
         stopped(cancel, progress)?;
-        let handle = open_for_write(self.client, remote, options, cancel).await?;
+        let handle = open_for_write(self.client, self.ext, remote, options, cancel).await?;
         progress.upload_opened();
         let base = if options.disposition == Disposition::Resume { options.resume_offset } else { 0 };
         let total = source.size().and_then(|s| s.checked_add(base));
@@ -198,6 +219,7 @@ impl Upload<'_> {
         let mut buf = vec![0; usize::try_from(self.chunk).unwrap_or(usize::MAX)];
         let mut queue: VecDeque<(u64, Pending)> = VecDeque::new();
         let mut offset = base;
+        let mut synced = base;
         let mut done = base;
         let mut eof = false;
         loop {
@@ -213,12 +235,15 @@ impl Upload<'_> {
                     self.client.write(handle, offset, data).map_err(|f| f.status(&display(remote)))?;
                 queue.push_back((len_u64(n), pending));
                 offset = offset.saturating_add(len_u64(n));
+                if let Some(sync) = sync_due(self.client, self.ext.fsync, handle, &mut synced, offset) {
+                    queue.push_back((0, sync.map_err(|f| f.status(&display(remote)))?));
+                }
             }
             let Some((len, pending)) = queue.pop_front() else {
                 break;
             };
             if let Err(f) = pending.wait(cancel).await.and_then(ok) {
-                return Err(write_failure(self.client, self.ext, remote, &f, len, cancel).await);
+                return Err(write_failure(self.client, self.ext, remote, &f, len.max(1), cancel).await);
             }
             done = done.saturating_add(len);
             progress.update(done, total);
@@ -588,6 +613,7 @@ pub struct SftpWrite {
     handle: Vec<u8>,
     remote: Vec<u8>,
     position: u64,
+    synced: u64,
     chunk: u32,
     mtime_ms: Option<i64>,
     pending: VecDeque<(u64, Pending)>,
@@ -612,6 +638,7 @@ impl SftpWrite {
             handle,
             remote,
             position,
+            synced: position,
             chunk: chunk.max(1),
             mtime_ms: options.mtime_ms,
             pending: VecDeque::new(),
@@ -629,12 +656,18 @@ impl SftpWrite {
         Ok(())
     }
 
+    fn fail(&mut self, f: &Failure) -> Status {
+        let status = f.status(&display(&self.remote));
+        self.failure = Some(status.clone());
+        status
+    }
+
     async fn settle_oldest(&mut self, cancel: &CancelToken) -> Result<(), Status> {
         let Some((len, pending)) = self.pending.pop_front() else {
             return Ok(());
         };
         if let Err(f) = pending.wait(cancel).await.and_then(ok) {
-            let status = write_failure(&self.client, &self.ext, &self.remote, &f, len, cancel).await;
+            let status = write_failure(&self.client, &self.ext, &self.remote, &f, len.max(1), cancel).await;
             self.failure = Some(status.clone());
             return Err(status);
         }
@@ -666,18 +699,22 @@ impl WriteHandle for SftpWrite {
         let chunk = usize::try_from(self.chunk).unwrap_or(usize::MAX);
         for piece in data.chunks(chunk) {
             cancel.check()?;
-            if self.pending.len() >= WINDOW {
+            while self.pending.len() >= WINDOW {
                 self.settle_oldest(cancel).await?;
             }
             match self.client.write(&self.handle, self.position, piece) {
                 Ok(pending) => self.pending.push_back((len_u64(piece.len()), pending)),
-                Err(f) => {
-                    let status = f.status(&display(&self.remote));
-                    self.failure = Some(status.clone());
-                    return Err(status);
-                }
+                Err(f) => return Err(self.fail(&f)),
             }
             self.position = self.position.saturating_add(len_u64(piece.len()));
+            if let Some(sync) =
+                sync_due(&self.client, self.ext.fsync, &self.handle, &mut self.synced, self.position)
+            {
+                match sync {
+                    Ok(pending) => self.pending.push_back((0, pending)),
+                    Err(f) => return Err(self.fail(&f)),
+                }
+            }
         }
         Ok(())
     }

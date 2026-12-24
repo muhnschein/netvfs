@@ -237,6 +237,8 @@ enum Final {
     Unsigned,
     BadSignature,
     NoToken,
+    NoMic,
+    BadMic,
 }
 
 async fn ntlm_session(profile: Profile, cipher: u16, flags: u16, how: Final) -> (Result<Session>, Peer) {
@@ -262,7 +264,12 @@ async fn ntlm_session(profile: Profile, cipher: u16, flags: u16, how: Final) -> 
         assert_eq!(req.header.session_id, SESSION_ID);
         hash.update(&req.msg);
         let accepted = acceptor.step(&setup_token(&req));
-        let token = if how == Final::NoToken { Vec::new() } else { accepted };
+        let token = match how {
+            Final::NoToken => Vec::new(),
+            Final::NoMic => vec![0xa1, 7, 0x30, 5, 0xa0, 3, 0x0a, 1, 0],
+            Final::BadMic => accepted.split_last().map(|(last, rest)| [rest, &[last ^ 1]].concat()).unwrap(),
+            _ => accepted,
+        };
         let mut resp = fake::response(&req, NtStatus::SUCCESS, &setup_body(flags, &token), 8);
         let key = acceptor.session_key();
         let cipher = match cipher {
@@ -275,7 +282,7 @@ async fn ntlm_session(profile: Profile, cipher: u16, flags: u16, how: Final) -> 
         peer.keys = Some(ServerKeys { signing, seal, open });
         match how {
             Final::Unsigned => {}
-            Final::Signed | Final::NoToken => peer.sign(&mut resp),
+            Final::Signed | Final::NoToken | Final::NoMic | Final::BadMic => peer.sign(&mut resp),
             Final::BadSignature => {
                 peer.sign(&mut resp);
                 resp[63] ^= 0x80;
@@ -319,6 +326,14 @@ async fn ntlm_sign_in_signs_or_seals_as_the_profile_says() {
 }
 
 #[tokio::test]
+async fn a_signed_final_response_without_a_mech_list_mic_signs_in() {
+    for (profile, encrypted) in [(Profile::Signed, false), (Profile::Strict, true)] {
+        let (r, mut peer) = ntlm_session(profile, ciphers::AES128_GCM, 0, Final::NoMic).await;
+        echo_round_trip(&r.unwrap(), &mut peer, encrypted).await;
+    }
+}
+
+#[tokio::test]
 async fn ntlm_final_response_refusals() {
     let policy_error = |r: Result<Session>| match r {
         Err(Error::Policy(m)) => m,
@@ -326,16 +341,19 @@ async fn ntlm_final_response_refusals() {
     };
     for flags in [session_flags::IS_GUEST, session_flags::IS_NULL] {
         let (r, _peer) = ntlm_session(Profile::Signed, ciphers::AES128_GCM, flags, Final::Signed).await;
-        assert_eq!(policy_error(r), GUEST_MAPPED);
+        assert_eq!(r.unwrap_err(), Error::Local(Status::new(ErrorName::AuthFailed, GUEST_MAPPED)));
     }
     for (how, what) in [
         (Final::Unsigned, "the final SESSION_SETUP response is not signed"),
         (Final::BadSignature, "the final SESSION_SETUP response: message signature does not verify"),
-        (Final::NoToken, "the server's final SPNEGO token is missing (no mechListMIC)"),
+        (Final::NoToken, "the server's final SPNEGO token is missing"),
     ] {
         let (r, _peer) = ntlm_session(Profile::Strict, ciphers::AES128_GCM, 0, how).await;
         assert_eq!(policy_error(r), what, "{how:?}");
     }
+    let (r, _peer) = ntlm_session(Profile::Strict, ciphers::AES128_GCM, 0, Final::BadMic).await;
+    let m = policy_error(r);
+    assert!(m.starts_with("NTLM sign-in failed"), "{m}");
     let (r, _peer) = ntlm_session(Profile::Signed, 0, session_flags::ENCRYPT_DATA, Final::Signed).await;
     let m = policy_error(r);
     assert!(m.contains("marks the session for encryption") && m.contains("0x0004"), "{m}");
@@ -363,7 +381,7 @@ async fn tree_connect_and_disconnect() {
         peer
     });
     let tree = r.unwrap();
-    assert_eq!(tree, Tree { id: 7, encrypt: false, share_type: 1 });
+    assert_eq!((tree.id, tree.encrypt, tree.share_type), (7, false, 1));
     assert_eq!(tree.target(), Target { tree_id: 7, encrypt: false });
     let (r, mut peer) = tokio::join!(tree_disconnect(&s.conn, &tree, &c), async {
         let req = peer.recv_one().await;

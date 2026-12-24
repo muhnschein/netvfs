@@ -5,8 +5,10 @@
 #include "cliformat.h"
 #include "cliprompt.h"
 #include "clicontext.h"
+#include "clisignals.h"
 #include "identity.h"
 #include "secure.h"
+#include "sshkeys.h"
 #include "url.h"
 
 #include <QtCore/QFileDevice>
@@ -31,10 +33,12 @@ const char Usage[] =
     "--provider/--host/--port/--user. Relative paths resolve against the URL's path.\n"
     "The secret is read from the environment variable named by --secret-env (default\n"
     "NETVFS_SECRET), never from the command line; --prompt answers server questions\n"
-    "(keyboard-interactive) on the terminal. --option sets provider keys such as\n"
-    "auth_mode, share, domain, base_path; --host-key PIN pins the server's SSH key\n"
-    "or TLS public key (not needed for a certificate the system trusts); --profile\n"
-    "is the SMB security profile (strict, signed, guest).\n"
+    "(keyboard-interactive) on the terminal. For SFTP the secret can be the content of\n"
+    "an SSH private key file without a passphrase. --option sets provider keys such as\n"
+    "auth_mode (SFTP: password, publickey, interactive), share, domain, base_path;\n"
+    "--host-key PIN pins the server's SSH key or TLS public key (not needed for a\n"
+    "certificate the system trusts); --profile is the SMB security profile (strict,\n"
+    "signed, guest).\n"
     "\n"
     "commands:\n"
     "  identify                     connect without credentials, print the server identity\n"
@@ -44,15 +48,20 @@ const char Usage[] =
     "  stat [--json] PATH           the same full entry, following symlinks\n"
     "  lstat [--json] PATH          the entry itself\n"
     "  cat [--offset N] [--length N] PATH   write the file (or a range) to stdout\n"
-    "  put LOCAL REMOTE             upload via REMOTE.partial, then rename\n"
-    "  get REMOTE LOCAL             download via LOCAL.partial, then rename\n"
+    "  put LOCAL REMOTE             upload via REMOTE.partial, then rename; a REMOTE that is a\n"
+    "                               folder gets the file under its own name\n"
+    "  get REMOTE LOCAL             download via LOCAL.partial, then rename; the same for a\n"
+    "                               LOCAL that is a folder\n"
     "  mkdir [-p] [--exclusive] DIR create a folder (-p: with parents)\n"
     "  rm [-r] PATH                 remove a file or link (-r: a tree, links are not followed)\n"
     "  rmdir DIR                    remove an empty folder\n"
     "  mv [--replace] FROM TO       rename; an existing TO is an error unless --replace\n"
     "  cp [-r] [--replace] [--to-url URL [--to-secret-env VAR] [--to-host-key PIN]\n"
     "     [--to-option K=V]] FROM TO\n"
-    "                               copy on the server if it can, else across two connections\n"
+    "                               copy on the server if it can, else across two connections;\n"
+    "                               --to-url needs --to-secret-env, unless FROM is on this\n"
+    "                               phone or both are the same server and user; across\n"
+    "                               connections -r names what it cannot copy and goes on\n"
     "  chmod MODE PATH              set permission bits (octal)\n"
     "  touch [--mtime ISO8601] PATH set the modification time; creates an empty file\n"
     "  ln [-s] TARGET LINK          symbolic (-s) or hard link\n"
@@ -168,11 +177,12 @@ bool parse(const QStringList &arguments, Options *options, QString *error)
     return true;
 }
 
-int fail(QTextStream &err, const Result &result)
+int fail(QTextStream &err, const Result &result, const QString &pinOption = QStringLiteral("--host-key"))
 {
     err << "error: " << sanitizeForTerminal(result.toString()) << '\n';
     if (result.error() == Error::ServerIdentityUnknown) {
-        err << "hint: run `netvfs-cli ... identify`, check the fingerprint, then pass the pin with --host-key\n";
+        err << "hint: run `netvfs-cli ... identify`, check the fingerprint, then pass the pin with " << pinOption
+            << '\n';
     }
     err.flush();
     return ExitErrorBase + static_cast<int>(result.error());
@@ -236,13 +246,17 @@ private:
     bool m_failed = false;
 };
 
-int finish(QTextStream &out, QTextStream &err, const Result &result)
+int finish(QTextStream &out, QTextStream &err, const Result &result,
+           const QString &pinOption = QStringLiteral("--host-key"))
 {
     out.flush();
-    if (!result.ok())
-        return fail(err, result);
     auto *file = qobject_cast<QFileDevice *>(out.device());
-    if (out.status() == QTextStream::Ok && (!file || file->flush()))
+    const bool written = (!file || file->flush()) && out.status() == QTextStream::Ok;
+    if (file)
+        endIfReaderIsGone(file);
+    if (!result.ok())
+        return fail(err, result, pinOption);
+    if (written)
         return 0;
     const bool full = file && file->error() == QFileDevice::ResourceError;
     return fail(err, Result(full ? Error::NoSpace : Error::Internal, QStringLiteral("Cannot write to stdout")));
@@ -252,26 +266,47 @@ int runWithBackend(const Prepared &prepared, const Options *options, const Conne
                    QTextStream &err)
 {
     Result r;
+    QString pinOption = QStringLiteral("--host-key");
     QScopedPointer<Backend> backend(BackendLoader::create(options->main.params.provider, &r));
     if (!backend)
         return fail(err, r);
     if (prepared.spec->needs == Needs::Session)
         r = connector.establishOn(backend.data(), options->main);
     if (r.ok()) {
-        const Context context { backend.data(), *options, prepared.cmd, connector, out, err };
+        const Context context { backend.data(), *options, prepared.cmd, connector, out, err, &pinOption };
         r = prepared.spec->handler(context);
     }
     backend->disconnect();
-    return finish(out, err, r);
+    return finish(out, err, r, pinOption);
+}
+
+Result useKeyFile(QByteArray *secret, ConnectionParams *params)
+{
+    if (params->provider != QLatin1String("sftp") || !secret->startsWith("-----BEGIN"))
+        return Result::success();
+    SshKeyTools *tools = BackendLoader::sshKeyTools();
+    if (!tools)
+        return Result(Error::Unsupported, QStringLiteral("SSH keys need the SFTP backend"));
+    SshKeyMaterial key;
+    const Result imported = tools->importKey(*secret, QByteArray(), &key);
+    if (!imported.ok())
+        return imported;
+    secureWipe(*secret);
+    *secret = encodeKeySecret(key.privateKey);
+    if (!params->options.contains(QStringLiteral("auth_mode")))
+        params->options.insert(QStringLiteral("auth_mode"), QStringLiteral("publickey"));
+    return Result::success();
 }
 
 }
 Result Connector::establishOn(Backend *backend, const Location &location) const
 {
+    ConnectionParams params = location.params;
     QByteArray secret = qgetenv(location.secretEnv.toLocal8Bit().constData());
-    const Credentials credentials(location.params.username, secret);
+    const Result usable = useKeyFile(&secret, &params);
+    const Credentials credentials(params.username, secret);
     secureWipe(secret);
-    return establish(backend, location.params, credentials, nullptr, m_prompter);
+    return usable.ok() ? establish(backend, params, credentials, nullptr, m_prompter) : usable;
 }
 
 Result Connector::open(const Location &location, QScopedPointer<Backend> *backend) const
@@ -327,7 +362,7 @@ int run(const QStringList &arguments, QTextStream &out, QTextStream &err, QIODev
     if (prompt.failed())
         return fail(err, Result(Error::AuthFailed, QStringLiteral("--prompt needs a terminal")));
     const Connector connector(prompt.prompter());
-    const Context nothing { nullptr, options, prepared.cmd, connector, out, err };
+    const Context nothing { nullptr, options, prepared.cmd, connector, out, err, nullptr };
     if (prepared.spec->needs == Needs::Nothing) {
         const Result r = prepared.spec->handler(nothing);
         return finish(out, err, r);

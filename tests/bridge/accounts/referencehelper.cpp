@@ -9,6 +9,8 @@
 
 #include <QtCore/QDataStream>
 
+#include <algorithm>
+
 namespace NetVfs {
 namespace Test {
 
@@ -63,7 +65,7 @@ Result loadListed(const AccountStore &store, const QString &id, AccountConfig *c
     return store.load(accountId, Service::Files, config);
 }
 
-QByteArray serveList(const AccountStore &store)
+QByteArray serveList(Accounts::Manager *manager, const AccountStore &store)
 {
     QVector<AccountLocation> result;
     for (const int id : store.filesAccounts()) {
@@ -87,6 +89,15 @@ QByteArray serveList(const AccountStore &store)
         writeParams(answer.stream(), a.params);
         answer.stream() << a.filesRoot << qint32(a.attention);
     }
+    QList<int> off;
+    for (const Accounts::AccountId id : manager->accountList(QLatin1String(FilesServiceType))) {
+        if (std::none_of(result.cbegin(), result.cend(), [id](const AccountLocation &a) { return a.accountId == int(id); }))
+            off << int(id);
+    }
+    std::sort(off.begin(), off.end());
+    answer.stream() << qint32(off.size());
+    for (const int id : off)
+        answer.stream() << qint32(id);
     return answer.bytes();
 }
 
@@ -123,7 +134,7 @@ QByteArray referenceServe(Accounts::Manager *manager, const QStringList &argumen
     const AccountStore store(manager);
     const QString command = arguments.value(0);
     if (command == QLatin1String("list") && arguments.size() == 1)
-        return serveList(store);
+        return serveList(manager, store);
     if (command == QLatin1String("files") && arguments.size() == 2)
         return serveFiles(store, arguments.at(1));
     if (command == QLatin1String("attention") && (arguments.size() == 3 || arguments.size() == 4))

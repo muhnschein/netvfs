@@ -428,6 +428,8 @@ pub struct NvbNearby {
     pub provider: NvbBytes,
     /// Host.
     pub host: NvbBytes,
+    /// Announced addresses, separated by spaces.
+    pub addresses: NvbBytes,
     /// Port.
     pub port: u16,
 }
@@ -660,15 +662,16 @@ mod layout {
             ],
             [0, 4, 8, 16, 24, 32]
         );
-        assert_eq!((size_of::<NvbNearby>(), align_of::<NvbNearby>()), (56, 8));
+        assert_eq!((size_of::<NvbNearby>(), align_of::<NvbNearby>()), (72, 8));
         assert_eq!(
             [
                 offset_of!(NvbNearby, name),
                 offset_of!(NvbNearby, provider),
                 offset_of!(NvbNearby, host),
+                offset_of!(NvbNearby, addresses),
                 offset_of!(NvbNearby, port)
             ],
-            [0, 16, 32, 48]
+            [0, 16, 32, 48, 64]
         );
         assert_eq!((size_of::<NvbDiscoveryHooks>(), align_of::<NvbDiscoveryHooks>()), (16, 8));
         assert_eq!([offset_of!(NvbDiscoveryHooks, ctx), offset_of!(NvbDiscoveryHooks, changed)], [0, 8]);

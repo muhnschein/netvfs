@@ -393,7 +393,7 @@ impl Backend for Sftp {
         let remote = self.remote(cancel)?;
         let target = remote.resolve(path)?;
         let client = remote.client();
-        let handle = open_for_write(client, &target, options, cancel).await?;
+        let handle = open_for_write(client, remote.extensions(), &target, options, cancel).await?;
         Ok(SftpWrite::new(
             client.clone(),
             *remote.extensions(),

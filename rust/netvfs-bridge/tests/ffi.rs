@@ -369,8 +369,11 @@ fn conn_lifecycle(env: &Env) {
     assert!(!cancel.cancel());
     assert!(format!("{cancel:?}").contains("live: false"));
 
-    let conn = connected(env);
+    let mut conn = connected(env);
     assert!(format!("{conn:?}").starts_with("Conn"));
+    assert_eq!(conn.keep_alive(), Ok(()));
+    f.restart();
+    assert_eq!(name_of(&conn.keep_alive()), Some(ErrorName::ConnectionLost));
     drop(conn);
     assert_eq!((f.live_backends(), f.log_count("disconnect")), (0, 2));
 }

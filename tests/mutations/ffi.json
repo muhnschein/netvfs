@@ -196,6 +196,13 @@
     "test": "build/tests/bridge/ffi/tst_bridgeffi"
   },
   {
+    "name": "conn_keep_alive says yes without asking",
+    "file": "src/bridge/ffi/conn.cpp",
+    "search": "    return guarded([conn]() { return backendOf(conn)->keepAlive(); });",
+    "replace": "    return guarded([]() { return Result(); });",
+    "test": "build/tests/bridge/ffi/tst_bridgeffi"
+  },
+  {
     "name": "#330 bridge FFI drops the same-place flag",
     "file": "src/bridge/ffi/ops.cpp",
     "search": "    options.samePlace = opts->same_place != 0;\n",
@@ -235,6 +242,20 @@
     "file": "src/bridge/ffi/accessrequest.cpp",
     "search": "summary.arg(toUtf8String(appName)).toUtf8()",
     "replace": "summary.toUtf8()",
+    "test": "build/tests/bridge/ffi/tst_bridgeffi"
+  },
+  {
+    "name": "nearby servers lose their addresses",
+    "file": "src/bridge/ffi/discovery.cpp",
+    "search": "        item.addresses = arena.bytes(addresses.join(QLatin1Char(' ')).toUtf8());\n",
+    "replace": "",
+    "test": "build/tests/bridge/ffi/tst_bridgeffi"
+  },
+  {
+    "name": "a server with two SSH announcements is listed twice",
+    "file": "src/core/discovery.cpp",
+    "search": "const QString key = service.endpointKey();",
+    "replace": "const QString key = service.key();",
     "test": "build/tests/bridge/ffi/tst_bridgeffi"
   }
 ]

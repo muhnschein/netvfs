@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: LGPL-2.1-or-later
 #include "accountsession.h"
+#include "accountstore.h"
 #include "accountsfixture.h"
 #include "backendjobs.h"
 #include "fakebackend.h"
@@ -484,6 +485,22 @@ private slots:
         probe.verifyAccount(accountId, pinOptions(pinOf(OtherBlob)));
         QTRY_COMPARE(verified.count(), 1);
         QVERIFY(FakeServer::instance()->exists(QStringLiteral("Sailfish OS/Backups")));
+        FakeServer::instance()->identity = ServerIdentity();
+        probe.verifyAccount(accountId, pinOptions(QString()));
+        QTRY_COMPARE(verified.count(), 2);
+        QVERIFY(!FakeServer::instance()->lastParams.options.contains(QStringLiteral("host_key")));
+    }
+
+    void clearedAttentionIsGone()
+    {
+        const int accountId = createAccount(QString());
+        Accounts::Manager writer;
+        QVERIFY(AccountStore(&writer).setAttention(accountId, Service::Files, Attention::AuthFailed).ok());
+        const Helpers helpers;
+        const StoredAccounts accounts;
+        QCOMPARE(helpers.attentionState(accounts.configuration(accountId)), QStringLiteral("auth-failed"));
+        accounts.clearAttention(accountId);
+        QCOMPARE(helpers.attentionState(accounts.configuration(accountId)), QString());
     }
 
     void verifyAccountSecretMissing()
@@ -571,6 +588,73 @@ private slots:
         QVERIFY(!logHas(QStringLiteral("upload")));
     }
 
+    void verifyTextsNameTheFailedStep_data()
+    {
+        using Step = NetVfsUi::ProbeOutcome::Step;
+        QTest::addColumn<int>("step");
+        QTest::addColumn<bool>("backup");
+        QTest::addColumn<int>("error");
+        QTest::addColumn<QString>("text");
+        QTest::newRow("sign-in, backup") << int(Step::SignIn) << true << int(Error::NotFound) << "Share not found";
+        QTest::newRow("sign-in, files") << int(Step::SignIn) << false << int(Error::NotFound) << "Share not found";
+        QTest::newRow("backup folder") << int(Step::Folder) << true << int(Error::NotFound)
+                                       << "Share or backup folder not found";
+        QTest::newRow("files folder") << int(Step::Folder) << false << int(Error::NotFound) << "Start folder not found";
+        QTest::newRow("start folder") << int(Step::StartFolder) << true << int(Error::NotFound)
+                                      << "Start folder not found";
+        QTest::newRow("policy, backup") << int(Step::Policy) << true << int(Error::SecurityPolicy)
+                                        << "Backup requires an encrypted connection, a share and a saved password or key.";
+        QTest::newRow("policy, files") << int(Step::Policy) << false << int(Error::SecurityPolicy)
+                                       << "The server does not support a secure enough connection";
+    }
+
+    void verifyTextsNameTheFailedStep()
+    {
+        QFETCH(int, step);
+        QFETCH(bool, backup);
+        QFETCH(int, error);
+        QFETCH(QString, text);
+        NetVfsUi::ProbeOutcome outcome;
+        outcome.step = static_cast<NetVfsUi::ProbeOutcome::Step>(step);
+        outcome.result = Result(static_cast<Error>(error));
+        QCOMPARE(NetVfsUi::verifyErrorText(outcome, backup ? Service::Backup : Service::Files, QStringLiteral("smb")),
+                 text);
+    }
+
+    void signInFailureIsNotCalledAMissingStartFolder()
+    {
+        FakeServer::instance()->failOps.insert(QStringLiteral("authenticate"),
+                                               Result(Error::NotFound, QStringLiteral("no such share")));
+        NetVfsProbe probe;
+        QSignalSpy failed(&probe, &NetVfsProbe::failed);
+        probe.verify(params(), credentials(QStringLiteral("secret")), QString(), QStringLiteral("files"));
+        QTRY_COMPARE(failed.count(), 1);
+        QCOMPARE(probe.errorText(), QStringLiteral("Share or backup folder not found"));
+    }
+
+    void backupCheckAlsoLooksAtTheStartFolder()
+    {
+        FakeServer *server = FakeServer::instance();
+        server->addDir(QStringLiteral("photos"));
+        NetVfsProbe probe;
+        QSignalSpy verified(&probe, &NetVfsProbe::verified);
+        QSignalSpy failed(&probe, &NetVfsProbe::failed);
+        const auto verify = [&probe](const QString &startFolder) {
+            probe.verify(params(), credentials(QStringLiteral("secret")), QStringLiteral("b"), QStringLiteral("backup"),
+                         startFolder);
+        };
+        verify(QStringLiteral("nope"));
+        QTRY_COMPARE(failed.count(), 1);
+        QCOMPARE(probe.errorText(), QStringLiteral("Start folder not found"));
+        QCOMPARE(serverLog().count(QStringLiteral("connect")), 1);
+        verify(QStringLiteral(" photos "));
+        QTRY_COMPARE(verified.count(), 1);
+        QVERIFY(logHas(QStringLiteral("stat:photos")));
+        QCOMPARE(probe.freeBytes(), server->freeBytes);
+        verify(QStringLiteral(" "));
+        QTRY_COMPARE(verified.count(), 2);
+    }
+
     void verifyRefusedByPolicy()
     {
         QVariantMap guest = params();
@@ -647,6 +731,18 @@ private slots:
         QVERIFY(logHas(QStringLiteral("stat:shared")));
         QVERIFY(!logHas(QStringLiteral("upload")));
         QVERIFY(!server->exists(QStringLiteral("Sailfish OS/Backups")));
+
+        probe.verifyAccount(accountId, QVariantMap(), QStringLiteral("backup"), true);
+        QTRY_COMPARE(verified.count(), 2);
+        QCOMPARE(serverLog().count(QStringLiteral("stat:shared")), 2);
+        QVERIFY(fixture->setService(accountId, QStringLiteral("fake-files"), true,
+                                    { { QStringLiteral("files_root"), QStringLiteral("gone") } }));
+        QSignalSpy failed(&probe, &NetVfsProbe::failed);
+        probe.verifyAccount(accountId, QVariantMap(), QStringLiteral("backup"), true);
+        QTRY_COMPARE(failed.count(), 1);
+        QCOMPARE(probe.errorText(), QStringLiteral("Start folder not found"));
+        probe.verifyAccount(accountId, QVariantMap(), QStringLiteral("backup"));
+        QTRY_COMPARE(verified.count(), 3);
 
         probe.verifyAccount(accountId, QVariantMap(), QStringLiteral("nope"));
         QCOMPARE(probe.error(), NetVfsProbe::ErrorCode::Internal);

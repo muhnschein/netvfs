@@ -174,7 +174,7 @@ impl UDisks {
         let reply = conn
             .call_method(Some(SERVICE), path.as_str(), Some(FILESYSTEM), member, &(options,))
             .await
-            .map_err(status)?;
+            .map_err(|e| if mount { mount_status(e, &drive.fs_type) } else { status(e) })?;
         if !mount {
             return Ok(Vec::new());
         }
@@ -242,6 +242,17 @@ fn status(e: zbus::Error) -> Status {
         }
         other => Status::internal("Cannot ask UDisks2").with_detail(other.to_string()),
     }
+}
+
+fn mount_status(e: zbus::Error, fs_type: &str) -> Status {
+    let unreadable = matches!(&e, zbus::Error::MethodError(name, ..)
+        if matches!(name.strip_prefix(ERROR_PREFIX), Some("Failed" | "OptionNotPermitted")));
+    let failed = status(e);
+    if !unreadable {
+        return failed;
+    }
+    Status::unsupported("The phone cannot read this drive")
+        .with_detail(format!("{fs_type}: {}", failed.detail))
 }
 
 /// The error name of a UDisks2 or bus error.

@@ -1149,7 +1149,7 @@ private slots:
         ConnectionParams p = profiled(QStringLiteral("guest"), profile, share);
         p.username = QStringLiteral("nosuchuser");
         const Result r = signIn(backend.get(), p, Credentials(QStringLiteral("nosuchuser"), "whatever"));
-        QCOMPARE(r.error(), Error::SecurityPolicy);
+        QCOMPARE(r.error(), Error::AuthFailed);
         QVERIFY2(r.message().contains(QLatin1String("guest")), qPrintable(r.message()));
         const auto account = newBackend();
         QVERIFY(signIn(account.get(), profiled(QStringLiteral("guest"), profile), credentials()).ok());

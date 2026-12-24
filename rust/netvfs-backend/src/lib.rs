@@ -9,7 +9,6 @@
 //!
 //! Built with the `rs-release` profile (`panic = "unwind"`: a panic must reach the table function that reports it).
 
-pub mod dns;
 mod erased;
 pub mod ffi;
 #[cfg(feature = "testing")]

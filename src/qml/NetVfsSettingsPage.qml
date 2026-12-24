@@ -215,10 +215,14 @@ Page {
             _finishTest("failed", qsTrId("settings-accounts-netvfs-la-test_identity_unknown"), true)
             return
         }
-        probe.verifyAccount(agent.accountId, {}, _testService())
+        probe.verifyAccount(agent.accountId, {}, _testService(), filesSwitch.checked && _offersFiles)
     }
 
     function _verifiedForTest() {
+        if (_attention !== "") {
+            NetVfsAccounts.clearAttention(agent.accountId)
+            _readStored(NetVfsAccounts.configuration(agent.accountId))
+        }
         //% "Connection works"
         _finishTest("ok", qsTrId("settings-accounts-netvfs-la-test_ok"), false)
     }
