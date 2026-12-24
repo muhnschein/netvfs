@@ -7,13 +7,18 @@
     reason = "tests"
 )]
 
+use netvfs_vfs::CancelToken;
 use rustls::pki_types::{CertificateDer, PrivateKeyDer, PrivatePkcs8KeyDer};
+use rustls::server::ServerSessionMemoryCache;
 use rustls::{HandshakeKind, ServerConfig};
 use std::collections::BTreeMap;
 use std::net::{Ipv4Addr, SocketAddr};
+use std::sync::mpsc::Sender;
 use std::sync::{Arc, Mutex};
+use std::time::Duration;
 use tokio::io::{AsyncBufReadExt, AsyncReadExt, AsyncWrite, AsyncWriteExt, BufReader};
 use tokio::net::{TcpListener, TcpStream};
+use tokio::sync::{Notify, watch};
 use tokio_rustls::TlsAcceptor;
 use tokio_rustls::server::TlsStream;
 
@@ -32,10 +37,26 @@ pub const PASSWORD: &str = "secret";
 pub enum Node {
     Dir,
     File(Vec<u8>),
+    Link(Vec<u8>),
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Described {
+    Links,
+    Targets,
+}
+
+#[derive(Debug, Clone, Copy)]
+pub struct BrokenMove {
+    pub keeps_source: bool,
+    pub leaves_target: bool,
+    pub reply: &'static str,
 }
 
 #[derive(Debug)]
 pub struct State {
+    pub home: Vec<u8>,
+    pub mlst_describes: Described,
     pub tree: BTreeMap<Vec<u8>, Node>,
     pub seen: Vec<Vec<u8>>,
     pub features: Vec<&'static str>,
@@ -44,10 +65,11 @@ pub struct State {
     pub require_reuse: bool,
     pub tickets: bool,
     pub resumed: usize,
-    pub connections: usize,
+    pub connections: watch::Sender<usize>,
     pub forbidden: Option<Vec<u8>>,
     pub refuse: Option<(&'static str, Vec<u8>, &'static str)>,
     pub refuse_times: Option<usize>,
+    pub broken_move: Option<BrokenMove>,
     pub greeting_wait: bool,
     pub listing: Option<Vec<u8>>,
     pub retr_end: Option<&'static str>,
@@ -57,6 +79,10 @@ pub struct State {
     pub hang_up_after: Option<&'static str>,
     pub unasked_after: Option<(&'static str, &'static str)>,
     pub data_via: Option<Arc<netvfs_faults::Proxy>>,
+    pub most_signed_in: usize,
+    pub now_signed_in: usize,
+    pub breaks_upload: Option<(usize, &'static str, Sender<()>)>,
+    pub cancel_on: Option<(&'static str, Vec<u8>, CancelToken, Arc<Notify>)>,
 }
 
 impl Default for State {
@@ -64,6 +90,8 @@ impl Default for State {
         let mut tree = BTreeMap::new();
         tree.insert(b"/".to_vec(), Node::Dir);
         Self {
+            home: b"/".to_vec(),
+            mlst_describes: Described::Links,
             tree,
             seen: Vec::new(),
             features: vec!["MLST type*;size*;modify*;UNIX.mode*;", "EPSV", "UTF8", "REST STREAM"],
@@ -72,10 +100,11 @@ impl Default for State {
             require_reuse: true,
             tickets: true,
             resumed: 0,
-            connections: 0,
+            connections: watch::Sender::new(0),
             forbidden: None,
             refuse: None,
             refuse_times: None,
+            broken_move: None,
             greeting_wait: false,
             listing: None,
             retr_end: None,
@@ -85,6 +114,10 @@ impl Default for State {
             hang_up_after: None,
             unasked_after: None,
             data_via: None,
+            most_signed_in: usize::MAX,
+            now_signed_in: 0,
+            breaks_upload: None,
+            cancel_on: None,
         }
     }
 }
@@ -125,20 +158,21 @@ impl Fake {
         let addr = listener.local_addr().unwrap();
         let state = Arc::new(Mutex::new(State::default()));
         let config = config(cert);
-        let mut quiet = (*config).clone();
-        quiet.send_tls13_tickets = 0;
-        let acceptor = TlsAcceptor::from(config);
-        let uploads = TlsAcceptor::from(Arc::new(quiet));
         let shared = Arc::clone(&state);
         tokio::spawn(async move {
             while let Ok((tcp, _)) = listener.accept().await {
                 let tickets = {
-                    let mut s = shared.lock().unwrap();
-                    s.connections += 1;
+                    let s = shared.lock().unwrap();
+                    s.connections.send_modify(|n| *n += 1);
                     s.tickets
                 };
-                let first = if tickets { acceptor.clone() } else { uploads.clone() };
-                tokio::spawn(serve(tcp, first, uploads.clone(), Arc::clone(&shared)));
+                let mut own = (*config).clone();
+                own.session_storage = ServerSessionMemoryCache::new(32);
+                let mut quiet = own.clone();
+                quiet.send_tls13_tickets = 0;
+                let uploads = TlsAcceptor::from(Arc::new(quiet));
+                let first = if tickets { TlsAcceptor::from(Arc::new(own)) } else { uploads.clone() };
+                tokio::spawn(serve(tcp, first, uploads, Arc::clone(&shared)));
             }
         });
         Self { state, addr }
@@ -192,7 +226,45 @@ fn facts(node: &Node, cdir: bool) -> String {
     match node {
         Node::Dir => format!("type={};modify={MODIFY};UNIX.mode=0755;", if cdir { "cdir" } else { "dir" }),
         Node::File(d) => format!("type=file;size={};modify={MODIFY};UNIX.mode=0644;", d.len()),
+        Node::Link(t) => link_facts("OS.unix=symlink", t),
     }
+}
+
+fn link_facts(kind: &str, target: &[u8]) -> String {
+    format!("type={kind};size={};modify={MODIFY};UNIX.mode=0777;", target.len())
+}
+
+fn absolute(path: &[u8], folder: &[u8]) -> Vec<u8> {
+    match path {
+        b"." => folder.to_vec(),
+        p if p.starts_with(b"/") => p.to_vec(),
+        p if folder == b"/" => [b"/", p].concat(),
+        p => [folder, b"/", p].concat(),
+    }
+}
+
+fn real(tree: &BTreeMap<Vec<u8>, Node>, path: &[u8], follow_last: bool) -> Vec<u8> {
+    let parts: Vec<&[u8]> = path.split(|b| *b == b'/').filter(|p| !p.is_empty()).collect();
+    let mut at = b"/".to_vec();
+    for (i, part) in parts.iter().enumerate() {
+        at = absolute(part, &at);
+        if let Some(Node::Link(target)) = tree.get(&at)
+            && (follow_last || i + 1 < parts.len())
+        {
+            at.clone_from(target);
+        }
+    }
+    at
+}
+
+fn described(s: &State, path: &[u8]) -> Option<String> {
+    let node = s.tree.get(path)?;
+    let Node::Link(target) = node else { return Some(facts(node, false)) };
+    if s.mlst_describes == Described::Links {
+        return Some(facts(node, false));
+    }
+    let kind = if s.tree.get(target)? == &Node::Dir { "dir" } else { "file" };
+    Some(link_facts(kind, target))
 }
 
 fn children(tree: &BTreeMap<Vec<u8>, Node>, dir: &[u8]) -> Vec<(Vec<u8>, Node)> {
@@ -221,11 +293,13 @@ async fn serve(tcp: TcpStream, acceptor: TlsAcceptor, uploads: TlsAcceptor, stat
         listener: None,
         rest: 0,
         rename_from: None,
+        folder: None,
     };
     let mut line = Vec::new();
     loop {
         line.clear();
         if conn.ctrl.read_until(b'\n', &mut line).await.unwrap_or(0) == 0 || !conn.command(&line).await {
+            conn.release().await;
             return;
         }
         let verb = line.split(u8::is_ascii_whitespace).next().unwrap_or_default().to_ascii_uppercase();
@@ -237,6 +311,7 @@ async fn serve(tcp: TcpStream, acceptor: TlsAcceptor, uploads: TlsAcceptor, stat
             )
         };
         if hang_up {
+            conn.release().await;
             return;
         }
         if let Some((_, text)) = unasked {
@@ -284,6 +359,7 @@ struct Conn {
     listener: Option<TcpListener>,
     rest: usize,
     rename_from: Option<Vec<u8>>,
+    folder: Option<Vec<u8>>,
 }
 
 impl Conn {
@@ -302,11 +378,28 @@ impl Conn {
         } else {
             raw.clone()
         });
-        let path = norm(&arg);
-        if let Some(reply) = self.refusal(&verb, &path) {
+        let cancel = {
+            let mut s = self.state.lock().unwrap();
+            s.cancel_on.take_if(|(v, a, ..)| v.as_bytes() == verb && *a == arg)
+        };
+        if let Some((_, _, token, answer)) = cancel {
+            token.cancel();
+            answer.notified().await;
+        }
+        let asked = match verb.as_slice() {
+            b"MLSD" | b"RETR" | b"STOR" | b"MLST" | b"MKD" | b"DELE" | b"RMD" | b"RNFR" | b"RNTO"
+            | b"SIZE" | b"CWD" => {
+                let s = self.state.lock().unwrap();
+                absolute(&norm(&arg), self.folder.as_ref().unwrap_or(&s.home))
+            }
+            _ => norm(&arg),
+        };
+        if let Some(reply) = self.refusal(&verb, &asked) {
             self.say(&reply).await;
             return true;
         }
+        let follow = matches!(verb.as_slice(), b"MLSD" | b"RETR" | b"STOR" | b"SIZE" | b"CWD");
+        let path = real(&self.state.lock().unwrap().tree, &asked, follow);
         match verb.as_slice() {
             b"USER" | b"PASS" => self.sign_in(&verb, &arg).await,
             b"MLSD" | b"RETR" | b"STOR" => return self.transfer(&verb, &path).await,
@@ -316,6 +409,7 @@ impl Conn {
                 return false;
             }
             b"MFMT" => self.mfmt(&arg).await,
+            b"PWD" | b"CWD" | b"SIZE" => self.place(&verb, &path).await,
             _ => self.setting(&verb, &arg).await,
         }
         true
@@ -344,11 +438,37 @@ impl Conn {
         Some(reply)
     }
 
+    async fn release(&self) {
+        let (limited, mut newcomers) = {
+            let s = self.state.lock().unwrap();
+            (s.most_signed_in < usize::MAX, s.connections.subscribe())
+        };
+        let left_alone =
+            !limited || tokio::time::timeout(Duration::from_millis(100), newcomers.changed()).await.is_err();
+        if self.signed_in && left_alone {
+            self.state.lock().unwrap().now_signed_in -= 1;
+        }
+    }
+
+    async fn admit(&mut self, welcome: &str) {
+        self.signed_in = {
+            let mut s = self.state.lock().unwrap();
+            let free = s.now_signed_in < s.most_signed_in;
+            s.now_signed_in += usize::from(free);
+            free
+        };
+        self.say(if self.signed_in {
+            welcome
+        } else {
+            "530 Sorry, the maximum number of clients is reached"
+        })
+        .await;
+    }
+
     async fn sign_in(&mut self, verb: &[u8], arg: &[u8]) {
         match (verb, arg) {
             (b"USER", b"guest") => {
-                self.signed_in = true;
-                self.say("230 No password needed").await;
+                self.admit("230 No password needed").await;
             }
             (b"USER", b"acct") => self.say("332 Need account").await,
             (b"USER", _) => {
@@ -358,8 +478,7 @@ impl Conn {
             }
             _ if self.account => self.say("332 Need account").await,
             _ if self.user && arg == PASSWORD.as_bytes() => {
-                self.signed_in = true;
-                self.say("230 Welcome").await;
+                self.admit("230 Welcome").await;
             }
             _ => self.say("530 Login incorrect").await,
         }
@@ -415,6 +534,25 @@ impl Conn {
         }
     }
 
+    async fn place(&mut self, verb: &[u8], path: &[u8]) {
+        let reply = {
+            let s = self.state.lock().unwrap();
+            match (verb, s.tree.get(path)) {
+                (b"PWD", _) => {
+                    let folder = String::from_utf8_lossy(self.folder.as_ref().unwrap_or(&s.home));
+                    format!("257 \"{}\" is the current directory", folder.replace('"', "\"\""))
+                }
+                (b"CWD", Some(Node::Dir)) => {
+                    self.folder = Some(path.to_vec());
+                    "250 Entered".to_owned()
+                }
+                (b"SIZE", Some(Node::File(d))) => format!("213 {}", d.len()),
+                _ => "550 Not that".to_owned(),
+            }
+        };
+        self.say(&reply).await;
+    }
+
     async fn mfmt(&mut self, arg: &[u8]) {
         let reply = {
             let s = self.state.lock().unwrap();
@@ -435,11 +573,11 @@ impl Conn {
         let reply = {
             let mut s = self.state.lock().unwrap();
             match verb {
-                b"MLST" => s.tree.get(path).map_or_else(
+                b"MLST" => described(&s, path).map_or_else(
                     || "550 No such file".to_owned(),
-                    |n| {
+                    |facts| {
                         let name = String::from_utf8_lossy(path);
-                        format!("250-Listing {name}\r\n {} {name}\r\n250 End", facts(n, false))
+                        format!("250-Listing {name}\r\n {facts} {name}\r\n250 End")
                     },
                 ),
                 b"MKD" => change(
@@ -449,7 +587,7 @@ impl Conn {
                     "550 Cannot create",
                 ),
                 b"DELE" => change(
-                    matches!(s.tree.get(path), Some(Node::File(_))),
+                    matches!(s.tree.get(path), Some(Node::File(_) | Node::Link(_))),
                     || s.tree.remove(path),
                     "250 Deleted",
                     "550 Cannot delete",
@@ -467,7 +605,19 @@ impl Conn {
                 }
                 _ => match self.rename_from.take() {
                     None => "503 RNFR first".to_owned(),
-                    Some(from) => rename(&mut s.tree, &from, path),
+                    Some(from) => match s.broken_move {
+                        None => rename(&mut s.tree, &from, path),
+                        Some(broken) => {
+                            let node = s.tree.get(&from).cloned().unwrap();
+                            if !broken.keeps_source {
+                                s.tree.remove(&from);
+                            }
+                            if broken.leaves_target {
+                                s.tree.insert(path.to_vec(), node);
+                            }
+                            broken.reply.to_owned()
+                        }
+                    },
                 },
             }
         };
@@ -532,6 +682,16 @@ impl Conn {
         }
         if verb == b"STOR" {
             let mut got = Vec::new();
+            let breaks = self.state.lock().unwrap().breaks_upload.clone();
+            if let Some((after, reply, broken)) = breaks {
+                got.resize(after, 0);
+                data.read_exact(&mut got).await.unwrap();
+                data.get_ref().0.set_zero_linger().unwrap();
+                drop(data);
+                broken.send(()).unwrap();
+                self.say(reply).await;
+                return true;
+            }
             let whole = data.read_to_end(&mut got).await.is_ok() && data.shutdown().await.is_ok();
             self.state.lock().unwrap().tree.insert(path.to_vec(), Node::File(got));
             self.say(if whole { "226 Stored" } else { "426 Transfer aborted" }).await;

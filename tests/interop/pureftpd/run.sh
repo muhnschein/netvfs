@@ -30,7 +30,7 @@ chmod 644 "$certs"/*
 docker build -q -t "$image" "$here/server" >/dev/null
 docker run -d --init --name "$name" --network host --cap-add SYS_NICE --cap-add DAC_READ_SEARCH --cap-add AUDIT_WRITE \
     -e TEST_PASSWORD="$password" -e FTP_PORT=$port -e PASV_FIRST=$first -e PASV_LAST=$last \
-    -v "$certs:/etc/netvfs:ro" -v "$work/ftp:/srv/ftp" "$image" >/dev/null
+    -v "$certs:/etc/netvfs:ro" -v "$work/ftp:/srv/ftp" --tmpfs /srv/ftp/disk:mode=1777 "$image" >/dev/null
 i=0
 until printf 'QUIT\r\n' | timeout 2 openssl s_client -quiet -starttls ftp -connect "127.0.0.1:$port" 2>/dev/null | grep -q '^221'; do
     i=$((i + 1))
@@ -51,7 +51,7 @@ pin=$("$cli" --url "ftps://127.0.0.1:$port" identify | sed -n 2p)
 
 cli_round_trip() {
     ftps() {
-        NETVFS_SECRET="$password" "$cli" --url "ftps://alice@127.0.0.1:$port/" --host-key "$pin" "$@"
+        NETVFS_SECRET="$password" "$cli" --url "ftps://alice@127.0.0.1:$port" --host-key "$pin" "$@"
     }
     ftps mkdir "CLI run"
     ftps mkdir "CLI run"
@@ -62,9 +62,22 @@ cli_round_trip() {
     ftps mv "CLI run/tree" "CLI run/renamed"
     ftps cp -r "CLI run/renamed" "CLI run/copied"
     cmp -s "$work/cli.bin" "$work/ftp/CLI run/copied/moved.bin"
+    across=$(ftps mv "CLI run/renamed/moved.bin" disk/moved.bin 2>&1) && return 1
+    case "$across" in *Unsupported*) ;; *) echo "a move to another disk gave: $across" >&2; return 1 ;; esac
     ftps get "CLI run/renamed/moved.bin" "$work/cli.out"
     cmp -s "$work/cli.bin" "$work/cli.out"
     ftps rmdir "CLI run/copied/inner"
+    ftps ls "" | grep -q " CLI run$"
+    ln -s "CLI run" "$work/ftp/CLI link"
+    ftps mkdir -p "CLI link/made/below"
+    [ -d "$work/ftp/CLI run/made/below" ]
+    ln -s "CLI run/renamed/moved.bin" "$work/ftp/CLI file link"
+    ftps get "CLI file link" "$work/cli.linked"
+    cmp -s "$work/cli.bin" "$work/cli.linked"
+    [ "$(ftps cat --offset 1000 --length 500 "CLI file link" | wc -c)" = 500 ]
+    ftps rm "CLI file link"
+    ftps rm -r "CLI link"
+    [ -d "$work/ftp/CLI run/made/below" ]
     ftps rm -r "CLI run"
     [ ! -e "$work/ftp/CLI run" ]
 }
@@ -87,7 +100,7 @@ cat > "$work/conformance.json" <<JSON
   { "name": "pureftpd", "provider": "ftps", "host": "127.0.0.1", "port": $port, "user": "alice",
     "options": { "host_key": "$pin" },
     "secretEnv": "NETVFS_CONFORMANCE_SECRET",
-    "baseDir": "/conformance", "hostPath": "$work/ftp/conformance",
+    "baseDir": "/srv/ftp/conformance", "hostPath": "$work/ftp/conformance",
     "skip": {
       "listBatches": "Pure-FTPd ends a listing at 10,000 entries with '226 Output truncated', netvfs takes it as whole",
       "renameFiles": "Pure-FTPd answers 451 to RNTO when the target's folder is missing, netvfs reports ProtocolError",
