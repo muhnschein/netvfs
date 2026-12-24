@@ -787,5 +787,13 @@
         <source>Accept the risk to continue</source>
         <translation>Godta risikoen for å fortsette</translation>
     </message>
+    <message id="settings-accounts-netvfs-no-access_request">
+        <source>%1 wants to use your accounts</source>
+        <translation>%1 vil bruke kontoene dine</translation>
+    </message>
+    <message id="settings-accounts-netvfs-no-access_request_body">
+        <source>Tap to choose what it can access</source>
+        <translation>Trykk for å velge hva appen skal ha tilgang til</translation>
+    </message>
 </context>
 </TS>

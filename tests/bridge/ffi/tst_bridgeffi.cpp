@@ -8,6 +8,8 @@
 #include "fakebackend.h"
 
 #include <QtCore/QElapsedTimer>
+#include <QtCore/QFile>
+#include <QtCore/QLocale>
 #include <QtCore/QProcess>
 #include <QtCore/QTemporaryDir>
 #include <QtCore/QTimer>
@@ -122,6 +124,26 @@ QString nameOf(const nvb_error *error)
 QString nameOf(const ErrorPtr &error)
 {
     return nameOf(error.get());
+}
+
+struct AccessTexts {
+    QString heading;
+    QString summary;
+    QString body;
+};
+
+AccessTexts accessTexts(const QLocale &locale, nvb_bytes translations, const char *app)
+{
+    const QLocale before;
+    QLocale::setDefault(locale);
+    nvb_access_request *raw = nullptr;
+    const ErrorPtr error(t->access_request(translations, lit(app), &raw));
+    QLocale::setDefault(before);
+    const Owned<nvb_access_request> request(raw);
+    if (error || !request)
+        return {};
+    return { QString::fromUtf8(toBytes(request->heading)), QString::fromUtf8(toBytes(request->summary)),
+             QString::fromUtf8(toBytes(request->body)) };
 }
 
 struct Establish {
@@ -296,6 +318,10 @@ private slots:
     void cancelFromOtherThreadDuringList();
     void copyAcrossTwoConns();
     void urlParseFormat();
+    void accessRequestSpeaksTheSystemLanguage_data();
+    void accessRequestSpeaksTheSystemLanguage();
+    void accessRequestMissingFromLanguageShowsInEnglish();
+    void accessRequestKeepsTheAppName();
     void errorBlockContents();
     void mapValuesNotCarried();
     void exceptionsBecomeInternal();
@@ -1133,6 +1159,53 @@ void tst_BridgeFfi::urlParseFormat()
     unknown.provider = lit("fake");
     QCOMPARE(nameOf(ErrorPtr(t->url_format(&unknown, lit("/"), &formatted))), QStringLiteral("Unsupported"));
     QVERIFY(!formatted);
+}
+
+void tst_BridgeFfi::accessRequestSpeaksTheSystemLanguage_data()
+{
+    QTest::addColumn<QLocale>("locale");
+    QTest::addColumn<QString>("heading");
+    QTest::addColumn<QString>("summary");
+    QTest::addColumn<QString>("body");
+
+    QTest::newRow("German in Austria") << QLocale(QLocale::German, QLocale::Austria) << QStringLiteral("App-Zugriff")
+                                       << QStringLiteral("Lautta möchte deine Konten verwenden")
+                                       << QStringLiteral("Tippe, um auszuwählen, worauf die App zugreifen darf");
+    QTest::newRow("Swedish in Finland") << QLocale(QLocale::Swedish, QLocale::Finland) << QStringLiteral("Appåtkomst")
+                                        << QStringLiteral("Lautta vill använda dina konton")
+                                        << QStringLiteral("Tryck för att välja vad appen ska ha åtkomst till");
+    QTest::newRow("English") << QLocale(QLocale::English, QLocale::UnitedKingdom) << QStringLiteral("App access")
+                             << QStringLiteral("Lautta wants to use your accounts")
+                             << QStringLiteral("Tap to choose what it can access");
+    QTest::newRow("language without catalogue") << QLocale(QLocale::Japanese) << QStringLiteral("App access")
+                                                << QStringLiteral("Lautta wants to use your accounts")
+                                                << QStringLiteral("Tap to choose what it can access");
+}
+
+void tst_BridgeFfi::accessRequestSpeaksTheSystemLanguage()
+{
+    QFETCH(QLocale, locale);
+    const AccessTexts texts = accessTexts(locale, lit(NETVFS_TEST_TRANSLATIONS), "Lautta");
+    QTEST(texts.heading, "heading");
+    QTEST(texts.summary, "summary");
+    QTEST(texts.body, "body");
+}
+
+void tst_BridgeFfi::accessRequestMissingFromLanguageShowsInEnglish()
+{
+    QTemporaryDir dir;
+    QVERIFY(dir.isValid());
+    const QString built = QStringLiteral(NETVFS_TEST_TRANSLATIONS "/");
+    QVERIFY(QFile::copy(built + QStringLiteral("netvfs_eng_en.qm"), dir.filePath(QStringLiteral("netvfs_eng_en.qm"))));
+    const QByteArray path = dir.path().toLocal8Bit();
+    QCOMPARE(accessTexts(QLocale(QLocale::German), bytes(path), "Lautta").summary,
+             QStringLiteral("Lautta wants to use your accounts"));
+}
+
+void tst_BridgeFfi::accessRequestKeepsTheAppName()
+{
+    const AccessTexts texts = accessTexts(QLocale(QLocale::English), lit(NETVFS_TEST_TRANSLATIONS), "Käsi %1 & %2");
+    QCOMPARE(texts.summary, QStringLiteral("Käsi %1 & %2 wants to use your accounts"));
 }
 
 void tst_BridgeFfi::errorBlockContents()

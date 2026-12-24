@@ -8,7 +8,9 @@
 )]
 
 use futures_lite::StreamExt;
+use netvfs_bridge::Status;
 use netvfs_bridge::consent::{Choice, Consent, ConsentStore, Level, NewAccounts};
+use netvfs_bridge::ffi::AccessRequest;
 use netvfs_bridge::prompt::{ConsentPrompt, NotificationPrompt, PromptEvent};
 use netvfs_bridge::testing::{BridgeRun, WAIT, wait_for, wait_signal};
 use netvfs_bridge::testutil::{TempDir, TestBus, TestChild};
@@ -121,12 +123,23 @@ struct Setup {
     _dir: TempDir,
 }
 
+fn texts(app: &str) -> Result<AccessRequest, Status> {
+    if app == "unreadable" {
+        return Err(Status::internal("no texts"));
+    }
+    Ok(AccessRequest {
+        heading: "Pääsy".to_owned(),
+        summary: format!("{app} haluaa"),
+        body: "Kosketa".to_owned(),
+    })
+}
+
 fn start_keeping(
     bus: Option<Connection>,
     shown: PathBuf,
 ) -> (NotificationPrompt, mpsc::UnboundedReceiver<PromptEvent>) {
     let (sender, events) = mpsc::unbounded_channel();
-    let prompt = NotificationPrompt::start(bus, shown, move |event| {
+    let prompt = NotificationPrompt::start(bus, shown, texts, move |event| {
         sender.send(event).ok();
     });
     (prompt, events)
@@ -178,14 +191,7 @@ async fn a_tap_opens() {
     let (app, replaces, icon, summary, body, actions, hints, timeout) = s.fake.notify().await;
     assert_eq!(
         (app.as_str(), replaces, icon.as_str(), summary.as_str(), body.as_str(), timeout),
-        (
-            "Network locations",
-            0,
-            "",
-            "Lautta wants to use your network locations",
-            "Tap to choose what it may do on each account",
-            0
-        )
+        ("Pääsy", 0, "", "Lautta haluaa", "Kosketa", 0)
     );
     assert_eq!(actions, ["default", ""]);
     assert_eq!(hints.len(), 2);
@@ -338,7 +344,7 @@ async fn show_replaces() {
     s.fake.notify().await;
     s.prompt.show("B");
     let args = s.fake.notify().await;
-    assert_eq!((args.1, args.3.as_str()), (7, "B wants to use your network locations"));
+    assert_eq!((args.1, args.3.as_str()), (7, "B haluaa"));
     s.fake.action(7, "default").await;
     assert_eq!(next_event(&mut s.events).await, PromptEvent::Opened);
 }
@@ -387,6 +393,16 @@ async fn failures_dismiss() {
 }
 
 #[tokio::test]
+async fn a_question_without_texts_is_dismissed_unposted() {
+    let Some(mut s) = setup().await else { return };
+    s.prompt.show("unreadable");
+    assert_eq!(next_event(&mut s.events).await, PromptEvent::Dismissed);
+    assert!(!s.prompt.is_shown());
+    s.prompt.show("A");
+    assert_eq!(s.fake.notify().await.3, "A haluaa");
+}
+
+#[tokio::test]
 async fn no_service() {
     let Some(bus) = TestBus::start() else { return };
     let dir = TempDir::new();
@@ -421,14 +437,24 @@ async fn no_bus() {
 
 const BRIDGE: &str = env!("CARGO_BIN_EXE_netvfs-bridge");
 
-async fn bridge_on_bus() -> Option<(TestBus, Fake, BridgeRun, TestChild, netvfs_bridge_proto::Connection)> {
-    if ["NETVFS_BRIDGE_FFI", "NETVFS_BACKEND_PATH"].iter().any(|v| std::env::var_os(v).is_none()) {
+type OnBus = (TestBus, Fake, BridgeRun, TestChild, netvfs_bridge_proto::Connection);
+
+async fn bridge_on_bus() -> Option<OnBus> {
+    bridge_speaking("en_GB.UTF-8").await
+}
+
+async fn bridge_speaking(lang: &str) -> Option<OnBus> {
+    if ["NETVFS_BRIDGE_FFI", "NETVFS_BACKEND_PATH", "NETVFS_TRANSLATIONS"]
+        .iter()
+        .any(|v| std::env::var_os(v).is_none())
+    {
         return None;
     }
     let bus = TestBus::start()?;
     let fake = Fake::start(&bus).await;
     let mut run = BridgeRun::new(Path::new(BRIDGE), "notified");
     run.with_session_bus(bus.address());
+    run.command.env_remove("LANGUAGE").env_remove("LC_ALL").env_remove("LC_MESSAGES").env("LANG", lang);
     let child = run.spawn();
     let client = run.client().await;
     client.proxy().hello("notifications").await.unwrap();
@@ -456,10 +482,10 @@ async fn logged(run: &BridgeRun, text: &str) {
 async fn a_tapped_notification_opens_the_request() {
     let Some((_bus, mut fake, run, _child, client)) = bridge_on_bus().await else { return };
     client.proxy().request_consent().await.unwrap();
-    let (app, _, _, summary, _, actions, _, _) = fake.notify().await;
+    let (heading, _, _, summary, body, actions, _, _) = fake.notify().await;
     assert_eq!(
-        (app.as_str(), summary.as_str()),
-        ("Network locations", "Process test wants to use your network locations")
+        (heading.as_str(), summary.as_str(), body.as_str()),
+        ("App access", "Process test wants to use your accounts", "Tap to choose what it can access")
     );
     assert_eq!(actions, ["default", ""]);
     fake.action(7, "default").await;
@@ -468,6 +494,33 @@ async fn a_tapped_notification_opens_the_request() {
     assert_eq!(client.proxy().get_consent().await.unwrap(), "unknown");
     client.proxy().request_consent().await.unwrap();
     assert_eq!(fake.notify().await.1, 0, "asked again until decided");
+}
+
+#[tokio::test]
+async fn the_request_speaks_the_phones_language() {
+    for (lang, expected) in [
+        (
+            "fi_FI.UTF-8",
+            (
+                "Sovellusten käyttöoikeudet",
+                "Process test haluaa käyttää tilejäsi",
+                "Valitse koskettamalla, mihin se pääsee",
+            ),
+        ),
+        (
+            "pt_BR.UTF-8",
+            (
+                "Acesso de aplicativos",
+                "Process test solicita acesso às suas contas",
+                "Toque para escolher o que o aplicativo pode acessar",
+            ),
+        ),
+    ] {
+        let Some((_bus, mut fake, _run, _child, client)) = bridge_speaking(lang).await else { return };
+        client.proxy().request_consent().await.unwrap();
+        let (heading, _, _, summary, body, ..) = fake.notify().await;
+        assert_eq!((heading.as_str(), summary.as_str(), body.as_str()), expected, "{lang}");
+    }
 }
 
 #[tokio::test]

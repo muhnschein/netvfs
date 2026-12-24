@@ -58,7 +58,7 @@ configure: host-buteo
 check: check-comments check-waits check-changelog check-rust check-unit check-rust-ffi check-interop
 
 translations:
-	$(LUPDATE) -silent -locations none -no-obsolete src/qml accounts/ui -ts translations/netvfs-*.ts
+	$(LUPDATE) -silent -locations none -no-obsolete src/qml accounts/ui src/bridge/ffi -ts translations/netvfs-*.ts
 
 check-comments:
 	python3 tools/no_comments_test.py
@@ -84,7 +84,8 @@ check-rust:
 FFI_TEST_ENV = NETVFS_BRIDGE_FFI=$(BUILD_DIR)/lib/netvfs/libnetvfs-bridge-ffi.so \
     NETVFS_BRIDGE_FFI_FAKE=$(BUILD_DIR)/lib/libnetvfs-bridge-ffi-fake.so \
     NETVFS_BACKEND_PATH=$(BUILD_DIR)/lib/netvfs/test-backends \
-    NETVFS_RS_LIB=$(BUILD_DIR)/rust-target/rs-test/libnetvfs_rs.so
+    NETVFS_RS_LIB=$(BUILD_DIR)/rust-target/rs-test/libnetvfs_rs.so \
+    NETVFS_TRANSLATIONS=$(BUILD_DIR)/translations
 ifeq ($(SANITIZE),1)
 RUST_HOST := $(shell rustc -vV | sed -n 's/^host: //p' | tr a-z- A-Z_)
 FFI_TEST_ENV += CARGO_TARGET_$(RUST_HOST)_RUNNER="env \

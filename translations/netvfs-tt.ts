@@ -787,5 +787,13 @@
         <source>Accept the risk to continue</source>
         <translation>Дәвам итү өчен куркынычны кабул итегез</translation>
     </message>
+    <message id="settings-accounts-netvfs-no-access_request">
+        <source>%1 wants to use your accounts</source>
+        <translation>%1 хисап язмаларыгызны кулланмакчы була</translation>
+    </message>
+    <message id="settings-accounts-netvfs-no-access_request_body">
+        <source>Tap to choose what it can access</source>
+        <translation>Ул нәрсәләргә керә алуын сайлау өчен кагылыгыз</translation>
+    </message>
 </context>
 </TS>

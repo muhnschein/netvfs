@@ -220,6 +220,12 @@ typedef struct nvb_discovery_hooks {
     void (*changed)(void *ctx, const nvb_nearby *items, size_t n);
 } nvb_discovery_hooks;
 
+typedef struct nvb_access_request {
+    nvb_bytes heading;
+    nvb_bytes summary;
+    nvb_bytes body;
+} nvb_access_request;
+
 typedef struct nvb_ffi {
     int32_t (*init)(nvb_bytes app_name);
     int32_t (*run)(void);
@@ -287,6 +293,8 @@ typedef struct nvb_ffi {
     nvb_error *(*conn_search)(nvb_conn *conn, nvb_bytes root, nvb_bytes text, uint32_t limit,
                               nvb_list_sink_fn sink, void *ctx);
     int32_t (*conn_alive)(nvb_conn *conn);
+    nvb_error *(*access_request)(nvb_bytes translations, nvb_bytes app_name,
+                                 nvb_access_request **out);
 } nvb_ffi;
 
 typedef const nvb_ffi *(*nvb_ffi_get_fn)(void);

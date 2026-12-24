@@ -6,9 +6,11 @@ NETVFS_EE_QM = $$OUT_PWD/netvfs_eng_en.qm
 NETVFS_LRELEASE = $$shell_quote($$[QT_INSTALL_BINS]/lrelease) -silent -idbased
 
 netvfs_ts.commands = $$shell_quote($$[QT_INSTALL_BINS]/lupdate) -silent \
-    $$shell_quote($$PWD/../src/qml) $$shell_quote($$PWD/../accounts/ui) -ts $$shell_quote($$NETVFS_TS_FILE)
+    $$shell_quote($$PWD/../src/qml) $$shell_quote($$PWD/../accounts/ui) \
+    $$shell_quote($$PWD/../src/bridge/ffi) -ts $$shell_quote($$NETVFS_TS_FILE)
 netvfs_ts.target = $$NETVFS_TS_FILE
-netvfs_ts.depends = $$files($$PWD/../src/qml/*.qml) $$files($$PWD/../src/qml/*.cpp) $$files($$PWD/../accounts/ui/*.qml)
+netvfs_ts.depends = $$files($$PWD/../src/qml/*.qml) $$files($$PWD/../src/qml/*.cpp) $$files($$PWD/../accounts/ui/*.qml) \
+    $$files($$PWD/../src/bridge/ffi/*.cpp)
 
 netvfs_qm.commands = $$NETVFS_LRELEASE $$shell_quote($$NETVFS_TS_FILE) -qm $$shell_quote($$NETVFS_EE_QM)
 netvfs_qm.target = $$NETVFS_EE_QM

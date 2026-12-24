@@ -33,11 +33,13 @@ pub use conn::{
 pub use discovery::Discovery;
 pub use loader::LoadError;
 pub use marshal::{
-    Identity, IdentityKind, Params, ParamsBuf, ParsedUrl, Prompt, PromptRequest, Value, ValueMap,
+    AccessRequest, Identity, IdentityKind, Params, ParamsBuf, ParsedUrl, Prompt, PromptRequest, Value,
+    ValueMap,
 };
 
 use crate::Status;
-use raw::{NvbBlob, NvbBytes, NvbError, NvbFfi, NvbUrl};
+use raw::{NvbAccessRequest, NvbBlob, NvbBytes, NvbError, NvbFfi, NvbUrl};
+use std::os::unix::ffi::OsStrExt;
 use std::path::{Path, PathBuf};
 use std::sync::OnceLock;
 use std::thread::ThreadId;
@@ -226,6 +228,25 @@ impl Ffi {
         let error = unsafe { (self.t.url_format)(buf.raw(), NvbBytes::of(path), &raw mut out) };
         self.check(error)?;
         self.take_blob(out).map(|b| String::from_utf8_lossy(&b).into_owned())
+    }
+
+    /// The texts telling that `app` asks for access, in the system's language, from the catalogues in `translations`; English without one.
+    ///
+    /// # Errors
+    /// `Internal` when C++ fails.
+    pub fn access_request(&self, translations: &Path, app: &str) -> Result<AccessRequest, Status> {
+        let mut out: *mut NvbAccessRequest = std::ptr::null_mut();
+        // SAFETY: any thread; both borrowed; `out` is ours.
+        let error = unsafe {
+            (self.t.access_request)(
+                NvbBytes::of(translations.as_os_str().as_bytes()),
+                NvbBytes::of(app.as_bytes()),
+                &raw mut out,
+            )
+        };
+        self.check(error)?;
+        // SAFETY: the texts live in the block.
+        self.take(out, |r| unsafe { marshal::access_request(r) })
     }
 
     /// A connection for `provider`, owned by this thread.

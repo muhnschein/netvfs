@@ -787,5 +787,13 @@
         <source>Accept the risk to continue</source>
         <translation>A folytatáshoz fogadd el a kockázatot</translation>
     </message>
+    <message id="settings-accounts-netvfs-no-access_request">
+        <source>%1 wants to use your accounts</source>
+        <translation>%1 használni kívánja a fiókjaidat</translation>
+    </message>
+    <message id="settings-accounts-netvfs-no-access_request_body">
+        <source>Tap to choose what it can access</source>
+        <translation>Koppints ide, és válaszd ki, mihez férhet hozzá</translation>
+    </message>
 </context>
 </TS>

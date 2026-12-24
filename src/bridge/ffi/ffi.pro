@@ -17,6 +17,7 @@ HEADERS = \
     netvfs_bridge_ffi.h
 
 SOURCES = \
+    accessrequest.cpp \
     conn.cpp \
     discovery.cpp \
     establish.cpp \

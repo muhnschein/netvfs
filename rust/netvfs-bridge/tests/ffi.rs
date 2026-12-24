@@ -22,7 +22,7 @@ use netvfs_bridge::ffi::{
 };
 use netvfs_bridge_proto::{ErrorName, WireEntry, entry_flags, entry_kind};
 use std::panic::{AssertUnwindSafe, catch_unwind};
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::sync::{Arc, Condvar, Mutex, mpsc};
@@ -57,6 +57,7 @@ const TESTS: &[(&str, Test)] = &[
     ("copy_across_two_conns", copy_across_two_conns),
     ("url_parse_format", url_parse_format),
     ("error_mapping", error_mapping),
+    ("access_request_without_catalogues", access_request_without_catalogues),
     ("post_and_quit", post_and_quit),
     ("callback_panics_do_not_unwind", callback_panics_do_not_unwind),
     ("calls_from_callbacks_refused", calls_from_callbacks_refused),
@@ -1122,6 +1123,13 @@ fn heap_growth(mut f: impl FnMut()) -> Option<usize> {
     Some(heap_in_use()?.saturating_sub(before))
 }
 
+fn access_request_without_catalogues(env: &Env) {
+    let texts = env.ffi.access_request(Path::new("/nonexistent"), "Lautta").unwrap();
+    assert_eq!(texts.heading, "settings-accounts-netvfs-he-consent_page");
+    assert_eq!(texts.summary, "settings-accounts-netvfs-no-access_request");
+    assert_eq!(texts.body, "settings-accounts-netvfs-no-access_request_body");
+}
+
 fn results_are_freed(env: &Env) {
     let ffi = env.ffi;
     let grown = heap_growth(|| {
@@ -1131,6 +1139,7 @@ fn results_are_freed(env: &Env) {
             "sftp://alice@host.example:2222/home/a%FFb"
         );
         assert_eq!(name_of(&ffi.url_parse("sftp://alice:pw@host/")), Some(ErrorName::SecurityPolicy));
+        ffi.access_request(Path::new("/nonexistent"), "Lautta").unwrap();
     })
     .unwrap_or(0);
     assert!(grown < LEAK_LIMIT, "{grown} bytes more in use after {ROUNDS} rounds");

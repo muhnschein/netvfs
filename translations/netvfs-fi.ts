@@ -787,5 +787,13 @@
         <source>Accept the risk to continue</source>
         <translation>Jatka hyväksymällä riski</translation>
     </message>
+    <message id="settings-accounts-netvfs-no-access_request">
+        <source>%1 wants to use your accounts</source>
+        <translation>%1 haluaa käyttää tilejäsi</translation>
+    </message>
+    <message id="settings-accounts-netvfs-no-access_request_body">
+        <source>Tap to choose what it can access</source>
+        <translation>Valitse koskettamalla, mihin se pääsee</translation>
+    </message>
 </context>
 </TS>

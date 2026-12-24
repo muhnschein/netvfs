@@ -787,5 +787,13 @@
         <source>Accept the risk to continue</source>
         <translation>Chấp nhận rủi ro để tiếp tục</translation>
     </message>
+    <message id="settings-accounts-netvfs-no-access_request">
+        <source>%1 wants to use your accounts</source>
+        <translation>%1 muốn sử dụng tài khoản của bạn</translation>
+    </message>
+    <message id="settings-accounts-netvfs-no-access_request_body">
+        <source>Tap to choose what it can access</source>
+        <translation>Chạm để chọn những gì ứng dụng có thể truy cập</translation>
+    </message>
 </context>
 </TS>

@@ -170,7 +170,13 @@ static_assert(sizeof(void *) != 8
                   && offsetof(nvb_discovery_hooks, ctx) == 0
                   && offsetof(nvb_discovery_hooks, changed) == 8));
 static_assert(sizeof(void *) != 8
-              || (sizeof(nvb_ffi) == 344
+              || (sizeof(nvb_access_request) == 48
+                  && alignof(nvb_access_request) == 8
+                  && offsetof(nvb_access_request, heading) == 0
+                  && offsetof(nvb_access_request, summary) == 16
+                  && offsetof(nvb_access_request, body) == 32));
+static_assert(sizeof(void *) != 8
+              || (sizeof(nvb_ffi) == 352
                   && alignof(nvb_ffi) == 8
                   && offsetof(nvb_ffi, init) == 0
                   && offsetof(nvb_ffi, run) == 8
@@ -214,7 +220,8 @@ static_assert(sizeof(void *) != 8
                   && offsetof(nvb_ffi, discovery_set_running) == 312
                   && offsetof(nvb_ffi, discovery_free) == 320
                   && offsetof(nvb_ffi, conn_search) == 328
-                  && offsetof(nvb_ffi, conn_alive) == 336));
+                  && offsetof(nvb_ffi, conn_alive) == 336
+                  && offsetof(nvb_ffi, access_request) == 344));
 
 QByteArray toByteArray(nvb_bytes bytes)
 {

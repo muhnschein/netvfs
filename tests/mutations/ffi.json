@@ -208,5 +208,26 @@
     "search": "    options.mode = opts->replace ? RenameMode::Replace : RenameMode::NoReplace;\n",
     "replace": "",
     "test": "build/tests/bridge/ffi/tst_bridgeffi"
+  },
+  {
+    "name": "access request ignores the system language",
+    "file": "src/bridge/ffi/accessrequest.cpp",
+    "search": "        m_local.load(QLocale(), QStringLiteral(\"netvfs\"), QStringLiteral(\"-\"), directory);\n",
+    "replace": "",
+    "test": "build/tests/bridge/ffi/tst_bridgeffi"
+  },
+  {
+    "name": "access request without English fallback",
+    "file": "src/bridge/ffi/accessrequest.cpp",
+    "search": "        m_english.load(QStringLiteral(\"netvfs_eng_en\"), directory);\n",
+    "replace": "",
+    "test": "build/tests/bridge/ffi/tst_bridgeffi"
+  },
+  {
+    "name": "access request drops the app name",
+    "file": "src/bridge/ffi/accessrequest.cpp",
+    "search": "summary.arg(toUtf8String(appName)).toUtf8()",
+    "replace": "summary.toUtf8()",
+    "test": "build/tests/bridge/ffi/tst_bridgeffi"
   }
 ]
