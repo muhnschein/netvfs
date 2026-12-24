@@ -24,7 +24,7 @@ use netvfs_bridge::locations::connector::{AccountAccess, Connector};
 use netvfs_bridge::locations::copyjobs::{CopyId, CopyJobs};
 use netvfs_bridge::locations::pool::{CONNECTION_IDLE, PoolSet};
 use netvfs_bridge::locations::spec::{Attention, LocationSpec};
-use netvfs_bridge::locations::worker::{Handles, Turn, WorkerId};
+use netvfs_bridge::locations::worker::{Backend as _, Handles, Turn, WorkerId};
 use netvfs_bridge::locations::{TaskContext, WorkerEvent, WorkerEvents};
 use netvfs_bridge::server::FlowBudget;
 use netvfs_bridge::server::SessionId;
@@ -57,6 +57,10 @@ const TESTS: &[(&str, Test)] = &[
     ("account_sign_in_prompts_are_never_relayed", account_sign_in_prompts_are_never_relayed),
     ("connections_are_reused_and_dropped", connections_are_reused_and_dropped),
     ("the_first_call_after_a_server_restart_works", the_first_call_after_a_server_restart_works),
+    (
+        "a_connection_the_server_dropped_gives_no_sign_of_life",
+        a_connection_the_server_dropped_gives_no_sign_of_life,
+    ),
     ("cancel_kicks_a_running_listing", cancel_kicks_a_running_listing),
     ("list_streams_batches", list_streams_batches),
     ("walk_and_remove_tree", walk_and_remove_tree),
@@ -508,6 +512,26 @@ fn the_first_call_after_a_server_restart_works(env: &Env) {
     f.restart();
     assert_eq!(stat(&mut rig).unwrap().size, 3);
     assert_eq!((f.log_count("connect"), f.live_backends()), (2, 1));
+}
+
+fn a_connection_the_server_dropped_gives_no_sign_of_life(env: &Env) {
+    let f = env.fake;
+    let mut rig = rig(env);
+    let loc = signed_in(&mut rig, f);
+    let connector = Connector::new(env.ffi, rig.core.events());
+    let answers = on_worker(
+        &mut rig,
+        &loc,
+        TaskContext::detached(),
+        Box::new(move |conn, _, _| {
+            let before = connector.keep_alive(conn);
+            f.restart();
+            ((before, connector.keep_alive(conn)), Ok(()))
+        }),
+    );
+    let (before, after) = get(&mut rig, &answers).unwrap();
+    assert_eq!(before, Ok(()));
+    assert_eq!(name_of(&after), Some(ErrorName::ConnectionLost));
 }
 
 fn cancel_kicks_a_running_listing(env: &Env) {
