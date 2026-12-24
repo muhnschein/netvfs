@@ -588,6 +588,13 @@ fn one_refused_sign_in_answers_every_waiting_item_and_the_next_ones() {
 }
 
 #[test]
+fn a_connection_is_asked_once_it_was_unused_for_the_whole_time() {
+    let probing = Probing { after: Duration::from_secs(5), limit: Duration::from_secs(1) };
+    let asked = [4999, 5000, 5001].map(|ms| probing.due(Duration::from_millis(ms)));
+    assert_eq!(asked, [false, true, true]);
+}
+
+#[test]
 fn an_unused_connection_that_answers_is_kept() {
     let mock = Mock::new();
     let w = probing(&mock, Duration::from_mins(1));

@@ -85,6 +85,12 @@ pub struct Probing {
     pub limit: Duration,
 }
 
+impl Probing {
+    fn due(self, unused: Duration) -> bool {
+        unused >= self.after
+    }
+}
+
 impl Default for Probing {
     fn default() -> Self {
         Self { after: PROBE_AFTER, limit: PROBE_LIMIT }
@@ -552,7 +558,7 @@ impl<B: Backend> Local<B> {
         let Some(conn) = self.conn.as_mut() else { return false };
         let unused = shared.lock().last_activity.elapsed();
         shared.backend.alive(conn)
-            && (unused < shared.probing.after || answers(&*shared.backend, conn, shared.probing.limit))
+            && (!shared.probing.due(unused) || answers(&*shared.backend, conn, shared.probing.limit))
     }
 
     fn existing(&mut self, shared: &Shared<B>) -> Result<bool, Status> {
