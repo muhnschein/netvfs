@@ -426,6 +426,58 @@ async fn sign_in_checks_the_folder() {
 }
 
 #[tokio::test]
+async fn folders_open_on_a_server_that_wants_a_slash_after_their_names() {
+    let fake = server(Cert::Trusted).await;
+    fake.put("/dav", Node::Dir);
+    fake.put("/dav/d", Node::Dir);
+    fake.put("/dav/d/f", file(b"abc"));
+    fake.with(|s| {
+        s.directory_slash = true;
+        s.quota = Some(("70", "30"));
+    });
+    let mut w = signed_in(&fake, "/dav").await;
+    let c = CancelToken::new();
+    assert_eq!(w.stat(b"d", false, &c).await.unwrap().kind, EntryType::Directory);
+    let asked: Vec<Vec<u8>> = fake.seen().into_iter().map(|s| s.path).collect();
+    assert_eq!(asked, [b"/dav/d".to_vec(), b"/dav/d/".to_vec()]);
+    let mut all = Collect::default();
+    w.list(b"d", ListOptions::default(), &mut all, &c).await.unwrap();
+    assert_eq!(names(&all.0), ["f"]);
+    assert_eq!(w.space_info(b"d", &c).await.unwrap().free, Some(70));
+    w.make_dir(b"d", false, &c).await.unwrap();
+    w.copy(b"d", b"e", true, RenameMode::NoReplace, &c).await.unwrap();
+    w.rename(b"e", b"g", RenameMode::NoReplace, &c).await.unwrap();
+    assert_eq!(
+        w.rename(b"d/f", b"g", RenameMode::Replace, &c).await.unwrap_err().name,
+        ErrorName::AlreadyExists
+    );
+    w.remove_file(b"g/f", &c).await.unwrap();
+    w.remove_dir(b"g", &c).await.unwrap();
+    assert_eq!((fake.get("/dav/d/f"), fake.get("/dav/g")), (Some(file(b"abc")), None));
+}
+
+#[tokio::test]
+async fn a_redirect_is_not_followed_and_only_answered_with_a_slash_once() {
+    let fake = server(Cert::Trusted).await;
+    let mut w = signed_in(&fake, "").await;
+    let propfind = Method::from_bytes(b"PROPFIND").unwrap();
+    let elsewhere = vec![("location", "https://elsewhere.example/d/")];
+    fake.with(|s| {
+        for code in [StatusCode::MOVED_PERMANENTLY, StatusCode::MOVED_PERMANENTLY, StatusCode::FOUND] {
+            s.canned.push((propfind.clone(), code, elsewhere.clone(), "".into()));
+        }
+    });
+    let c = CancelToken::new();
+    for (path, asked) in [(&b"d"[..], vec!["/d", "/d/"]), (b"f", vec!["/f"])] {
+        fake.clear_seen();
+        let e = w.stat(path, false, &c).await.unwrap_err();
+        assert_eq!(e.message, "The server redirects elsewhere; check the address");
+        let seen: Vec<String> = fake.seen().into_iter().map(|s| String::from_utf8(s.path).unwrap()).collect();
+        assert_eq!(seen, asked);
+    }
+}
+
+#[tokio::test]
 async fn authenticate_needs_a_fresh_connection() {
     let fake = server(Cert::Trusted).await;
     let mut w = signed_in(&fake, "/").await;

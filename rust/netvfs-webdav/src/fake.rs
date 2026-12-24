@@ -67,6 +67,7 @@ pub struct State {
     pub onto_folder: OntoFolder,
     pub processing: BTreeMap<Vec<u8>, usize>,
     pub ignore_if_none_match: bool,
+    pub directory_slash: bool,
 }
 
 #[derive(Debug, Default, Clone, Copy, PartialEq, Eq)]
@@ -357,6 +358,12 @@ fn respond(s: &mut State, method: &Method, path: &[u8], headers: &HeaderMap, bod
             ));
         }
         return answer(StatusCode::from_u16(425).unwrap(), "resource is processing");
+    }
+    if s.directory_slash && s.tree.get(path) == Some(&Node::Dir) {
+        let mut out = answer(StatusCode::MOVED_PERMANENTLY, "moved");
+        let there = encode(&[path, b"/"].concat());
+        out.headers_mut().insert(header::LOCATION, HeaderValue::from_str(&there).unwrap());
+        return out;
     }
     match method.as_str() {
         "OPTIONS" => {
