@@ -6,6 +6,9 @@ build=$1
 logs=$(mktemp -d)
 trap 'rm -rf "$logs"' EXIT
 jobs=${NETVFS_INTEROP_JOBS:-$(($(getconf _NPROCESSORS_ONLN) * 2))}
+case $jobs in
+    ''|*[!0-9]*|0*|?????*) echo "NETVFS_INTEROP_JOBS must be a number from 1 to 9999: $jobs" >&2; exit 2 ;;
+esac
 longest_first="nextcloud ocis sftp smb webdav ftps bridge"
 
 suites() {
