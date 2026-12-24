@@ -657,6 +657,30 @@ private slots:
         QCOMPARE(tried, QList<QByteArray>() << keyLine << keyLine + block);
         QCOMPARE(server->fileData(path), keyLine);
 
+        const QByteArray other = "ssh-rsa AAAAB3 other\n";
+        const auto othersChangeTheFile = [&]() {
+            server->addFile(path, server->fileData(path) + other);
+            return Result(Error::AuthFailed);
+        };
+        QVERIFY(!NetVfs::installAuthorizedKey(&backend, line, othersChangeTheFile).ok());
+        QCOMPARE(server->fileData(path), keyLine + other + other);
+
+        server->failOps.insert(QStringLiteral("rename"), Result(Error::PermissionDenied, QStringLiteral("no")));
+        answers = { Result(Error::AuthFailed) };
+        const Result unwritten = NetVfs::installAuthorizedKey(&backend, line, signIn);
+        QCOMPARE(unwritten.detail(), QString::fromLatin1(KeyNotAcceptedDetail));
+        QCOMPARE(unwritten.message(), QStringLiteral("no"));
+        QCOMPARE(server->fileData(path), keyLine + other + other);
+
+        const auto fileGoesUnreadable = [&]() {
+            if (server->fileData(path).contains(block))
+                server->failOps.insert(QStringLiteral("download"), Result(Error::PermissionDenied, QStringLiteral("no")));
+            return Result(Error::AuthFailed);
+        };
+        QCOMPARE(NetVfs::installAuthorizedKey(&backend, line, fileGoesUnreadable).message(), QStringLiteral("no"));
+        QCOMPARE(server->fileData(path), keyLine + other + other + block);
+
+        server->addFile(path, keyLine);
         answers = { Result(Error::AuthFailed), Result::success() };
         QVERIFY(NetVfs::installAuthorizedKey(&backend, line, signIn).ok());
         QCOMPARE(server->fileData(path), keyLine + block);

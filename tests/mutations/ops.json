@@ -9,7 +9,7 @@
   {
     "name": "XH-2 listed folder type trusted (symlink not verified with lstat)",
     "file": "src/core/ops.cpp",
-    "search": "!r.ok() || (real.type != EntryType::Directory && !mayBeLink(entry))) {",
+    "search": "!r.ok() || (real.type != EntryType::Directory && !mayBeFolderOrLink(entry, real))) {",
     "replace": "!r.ok()) {",
     "test": "timeout 120 build/tests/unit/ops/tst_ops"
   },
@@ -429,8 +429,15 @@
   {
     "name": "folder that may be a link beside its folder keeps the tree from being deleted",
     "file": "src/core/ops.cpp",
-    "search": "(real.type != EntryType::Directory && !mayBeLink(entry))",
+    "search": "(real.type != EntryType::Directory && !mayBeFolderOrLink(entry, real))",
     "replace": "real.type != EntryType::Directory",
     "test": "build/tests/unit/ops/tst_ops removeTreeOfFoldersThatMayBeLinksToEachOther"
+  },
+  {
+    "name": "folder that turned out to be a link is walked into",
+    "file": "src/core/ops.cpp",
+    "search": "        && real.flags.testFlag(EntryFlag::TargetUnknown);",
+    "replace": "        && real.type == EntryType::Symlink;",
+    "test": "build/tests/unit/ops/tst_ops removeTreeStopsAtAFolderThatTurnsOutToBeALink"
   }
 ]
