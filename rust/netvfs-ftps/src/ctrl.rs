@@ -26,6 +26,7 @@ pub struct Target {
 }
 
 const EPSV_TRIES: usize = 3;
+const PROBE_EVERY: Duration = Duration::from_mins(1);
 
 /// A protected data connection.
 pub type Data = TlsStream<TcpStream>;
@@ -108,6 +109,7 @@ impl Session {
         let (stream, peer) = timed(limit, "connecting", async {
             let addrs = netvfs_tls::resolve(&target.host, target.port).await?;
             let tcp = netvfs_tls::connect_tcp(&addrs, limit).await?;
+            netvfs_tls::keep_alive(&tcp, PROBE_EVERY)?;
             let peer = tcp.peer_addr().map_err(|e| lost(&e.to_string()))?;
             let mut plain = BufReader::new(tcp);
             greeting(&mut plain).await?;
@@ -552,6 +554,25 @@ mod tests {
             owed(&mut BufReader::new(input), &mut torn).await.unwrap_err();
             assert!(torn, "{input:?}");
         }
+    }
+
+    #[tokio::test]
+    async fn the_control_connection_is_probed_every_minute() {
+        use crate::fake::{Cert, Fake};
+        let fake = Fake::start(Cert::SelfSigned).await;
+        let limit = Duration::from_secs(20);
+        let target = Target {
+            host: "localhost".into(),
+            port: fake.addr.port(),
+            connect_timeout: limit,
+            request_timeout: limit,
+        };
+        let tls = Tls::new("localhost", &[], &netvfs_tls::Anchors::System).unwrap();
+        let session = Session::open(tls, target).await.unwrap();
+        let socket = socket2::SockRef::from(session.ctrl.get_ref().get_ref().0);
+        assert!(socket.keepalive().unwrap());
+        assert_eq!(socket.tcp_keepalive_time().unwrap(), Duration::from_mins(1));
+        assert_eq!(socket.tcp_keepalive_interval().unwrap(), Duration::from_mins(1));
     }
 
     #[test]

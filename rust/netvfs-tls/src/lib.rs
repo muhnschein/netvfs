@@ -20,6 +20,7 @@ use rustls::pki_types::{CertificateDer, ServerName, SubjectPublicKeyInfoDer, Uni
 use rustls::{
     CertificateError, ClientConfig, DigitallySignedStruct, NamedGroup, RootCertStore, SignatureScheme,
 };
+use socket2::{SockRef, TcpKeepalive};
 use std::collections::VecDeque;
 use std::fmt;
 use std::net::SocketAddr;
@@ -544,6 +545,15 @@ pub async fn connect_tcp(addrs: &[SocketAddr], timeout: Duration) -> Result<TcpS
     tokio::time::timeout(timeout, attempt)
         .await
         .map_err(|_elapsed| Status::new(ErrorName::Timeout, "The server did not answer in time"))?
+}
+
+/// Has TCP probe a quiet `tcp` every `every` (whole seconds), so that routers on the way keep it known.
+///
+/// # Errors
+/// `NetworkUnreachable` when the socket refuses.
+pub fn keep_alive(tcp: &TcpStream, every: Duration) -> Result<(), Status> {
+    let probes = TcpKeepalive::new().with_time(every).with_interval(every);
+    SockRef::from(tcp).set_tcp_keepalive(&probes).map_err(|e| unreachable(&e.to_string()))
 }
 
 /// `status` of a failed `connect`, with `ConnectionLost` as `NetworkUnreachable`: a connection that ended before a

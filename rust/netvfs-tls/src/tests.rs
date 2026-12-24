@@ -503,3 +503,15 @@ fn a_connection_lost_while_connecting_is_unreachable_and_other_failures_stay() {
         assert_eq!(connecting(s.clone()), s);
     }
 }
+
+#[tokio::test]
+async fn a_connection_is_probed_only_when_asked() {
+    let listener = TcpListener::bind((Ipv4Addr::LOCALHOST, 0)).await.unwrap();
+    let tcp = connect_tcp(&[listener.local_addr().unwrap()], LONG).await.unwrap();
+    assert!(!SockRef::from(&tcp).keepalive().unwrap());
+    keep_alive(&tcp, Duration::from_secs(45)).unwrap();
+    let socket = SockRef::from(&tcp);
+    assert!(socket.keepalive().unwrap());
+    assert_eq!(socket.tcp_keepalive_time().unwrap(), Duration::from_secs(45));
+    assert_eq!(socket.tcp_keepalive_interval().unwrap(), Duration::from_secs(45));
+}
