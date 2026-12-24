@@ -82,7 +82,7 @@ if [ "$reuse" = 0 ]; then
     docker run -d --name "$prefix-proxy" "$image" proxy \
         "4450:pass:0:$encoff" "4451:flip:6:$encoff" "4452:flip:6:$strict" \
         "4453:stall:6:$strict" "4454:stall:2:$strict" "4455:drop:6:$strict" "4456:drop:2:$strict" \
-        "4457:dialect:1:$strict" "4458:stall:6:$conf" "4459:flip:3:$strict" >/dev/null
+        "4457:dialect:1:$strict" "4458:stall:6:$conf" "4459:flip:3:$strict" "4460:stall:5:$conf" >/dev/null
     i=0
     until docker logs "$prefix-proxy" 2>&1 | grep -q "proxies ready"; do
         i=$((i + 1))
@@ -253,7 +253,7 @@ cat > "$work/conformance.json" <<JSON
     "options": { "shares": "backup", "security_profile": "strict" },
     "secretEnv": "NETVFS_CONFORMANCE_SECRET",
     "baseDir": "/backup/conformance-server", "hostPath": "$work/conf-data/conformance-server",
-    "stallProxy": { "host": "$proxy", "port": 4458 },
+    "stallProxy": { "host": "$proxy", "port": 4460 },
     "restart": "docker exec $prefix-conf pkill -f 'smbd: client'" },
   { "name": "smb-fruit", "provider": "smb", "host": "$fruit", "user": "backup",
     "options": { "share": "backup", "security_profile": "strict" },
