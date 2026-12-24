@@ -350,7 +350,11 @@ void tst_BridgeAccounts::attentionIsClearedThroughLibaccounts()
 
 void tst_BridgeAccounts::attentionOfOldHelpersIsForgotten()
 {
+    QVERIFY(sql(database(), QStringLiteral(
+        "INSERT INTO Settings (account, service, key, type, value) VALUES "
+        "(%1, 0, CAST('foreign/setting' AS BLOB), 's', '''kept''');").arg(listed)));
     const QVariantMap before = globalSettings(fixture->path(), listed);
+    QCOMPARE(before.value(QStringLiteral("foreign/setting")).toString(), QStringLiteral("kept"));
     QVERIFY(sql(database(), QStringLiteral(
         "INSERT INTO Settings (account, service, key, type, value) VALUES "
         "(%1, 0, CAST('netvfs/attention' AS BLOB), 's', '''auth-failed'''),"

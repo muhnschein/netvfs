@@ -111,7 +111,7 @@ Trust model: bridge acts on netvfs accounts for a consumer, at the level the use
 
 ### Accounts helper `netvfs-accounts`
 
-Accounts DB (`~/.local/share/system/privileged/Accounts/`) readable by group `privileged` only. Helper setgid `privileged` (`%attr(2755,root,privileged)`, group from `sailfish-setup`), one run per request: `list` (Files accounts, plus ids of accounts switched off), `files <id>`, `attention <id> <state> [pin]`. Never reads or returns a secret, never clears attention (except marks 2.0.2 and before stored under a BLOB key, which libaccounts can't clear: deleted at next run), never touches an account bridge wouldn't list, links no backend, no Qt/GLib/libaccounts.
+Accounts DB (`~/.local/share/system/privileged/Accounts/`) readable by group `privileged` only. Helper setgid `privileged` (`%attr(2755,root,privileged)`, group from `sailfish-setup`), one run per request: `list` (Files accounts, plus ids of accounts switched off), `files <id>`, `attention <id> <state> [pin]`. Never reads or returns a secret, never clears attention (except marks 2.0.2 and before stored under a BLOB key, which libaccounts can't clear: exactly those keys, global settings of netvfs accounts only, deleted at next run), never touches an account bridge wouldn't list, links no backend, no Qt/GLib/libaccounts.
 
 Any process can start it, so it trusts nothing of caller:
 
