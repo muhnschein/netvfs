@@ -391,6 +391,48 @@ async fn writes_go_in_chunks_without_waiting_and_commit_flushes_and_closes() {
 }
 
 #[tokio::test]
+async fn long_writes_are_flushed_every_64_mib_and_a_failed_flush_fails_them() {
+    for flush_ok in [true, false] {
+        let (conn, mut peer) = started().await;
+        let c = CancelToken::new();
+        let mut h = SmbWrite::new(open_of(&conn), vec![u16::from(b'f')], 500, None, MAX_CHUNK);
+        let writing = async {
+            for _ in 0..65 {
+                h.write(&vec![7; MAX_CHUNK], &c).await?;
+            }
+            h.commit(&c).await
+        };
+        let answering = async {
+            let mut commands = Vec::new();
+            loop {
+                let (req, _) = next(&mut peer).await;
+                commands.push(req.command());
+                let answer = match req.command() {
+                    Command::Write => {
+                        fake::response(&req, NtStatus::SUCCESS, &write_body(write_of(&req).1.len()), 16)
+                    }
+                    Command::Flush if flush_ok => fake::response(&req, NtStatus::SUCCESS, &four(), 1),
+                    Command::Flush => fake::error(&req, NtStatus::DISK_FULL, 1),
+                    _ => fake::response(&req, NtStatus::SUCCESS, &close_body(), 1),
+                };
+                peer.send(&[answer], false).await;
+                if req.command() == Command::Close {
+                    return commands;
+                }
+            }
+        };
+        let (r, commands) = tokio::join!(writing, answering);
+        assert_eq!(commands.iter().position(|&c| c == Command::Flush), Some(64));
+        if flush_ok {
+            assert_eq!(r, Ok(()));
+            assert_eq!(commands[64..], [Command::Flush, Command::Write, Command::Flush, Command::Close]);
+        } else {
+            assert_eq!(r.unwrap_err().name, ErrorName::NoSpace);
+        }
+    }
+}
+
+#[tokio::test]
 async fn a_short_write_sends_the_rest_and_a_resumed_write_starts_at_its_position() {
     let (conn, mut peer) = started().await;
     let c = CancelToken::new();

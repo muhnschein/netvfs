@@ -987,6 +987,64 @@ async fn write_handle_commits() {
     assert_eq!(fake.open_handles(), 0);
 }
 
+const PIECE: usize = 128 * 1024;
+const PIECES: usize = 512;
+
+fn sync_places(fake: &Fake) -> Vec<usize> {
+    let kinds = fake.kinds();
+    (0..kinds.len()).filter(|&i| kinds[i] == "fsync@openssh.com").collect()
+}
+
+#[tokio::test]
+async fn long_writes_are_synced_every_64_mib() {
+    let (fake, remote) = setup().await;
+    let chunk = u32::try_from(PIECE).unwrap();
+    let replacing = WriteOptions { disposition: Disposition::Truncate, ..WriteOptions::default() };
+    let resumed =
+        WriteOptions { disposition: Disposition::Resume, resume_offset: 3, ..WriteOptions::default() };
+    for (options, start) in [(replacing.clone(), 0), (resumed, 3)] {
+        fake.file("/home/u/f", &b"abc"[..start]);
+        let mut h = writer(&fake, &remote, b"/home/u/f", &options, chunk).await;
+        h.write(&vec![7; (2 * PIECES + 1) * PIECE], &cancel()).await.unwrap();
+        h.commit(&cancel()).await.unwrap();
+        assert_eq!(sync_places(&fake), [PIECES, 2 * PIECES + 1, 2 * PIECES + 3]);
+        assert_eq!(fake.data("/home/u/f").unwrap().len(), start + (2 * PIECES + 1) * PIECE);
+    }
+    fake.take_log();
+    let data = vec![7; (PIECES + 1) * PIECE];
+    let up = Upload { client: remote.client(), ext: remote.extensions(), chunk };
+    let mut progress = Recorder::default();
+    up.run(b"/home/u/f", &replacing, &mut Bytes::new(&data), &mut progress, &cancel()).await.unwrap();
+    assert_eq!(sync_places(&fake), [1 + PIECES, 1 + PIECES + 2]);
+    assert_eq!(progress.updates.last(), Some(&(data.len() as u64, Some(data.len() as u64))));
+    fake.take_log();
+    let ext = Extensions { fsync: false, ..*remote.extensions() };
+    let up = Upload { ext: &ext, ..up };
+    up.run(b"/home/u/f", &replacing, &mut Bytes::new(&data), &mut progress, &cancel()).await.unwrap();
+    assert_eq!(sync_places(&fake), Vec::<usize>::new());
+}
+
+#[tokio::test]
+async fn a_failed_sync_on_the_way_fails_the_transfer() {
+    let (fake, remote) = setup().await;
+    let chunk = u32::try_from(PIECE).unwrap();
+    let replacing = WriteOptions { disposition: Disposition::Truncate, ..WriteOptions::default() };
+    fake.state().statvfs[4] = 0;
+    let no_space = named(ErrorName::NoSpace, "The server has no space left for /home/u/f");
+    let sync_fails = || Rule::ext("fsync@openssh.com", Action::Status(FX_FAILURE, "Failure")).once();
+    let data = vec![7; PIECES * PIECE];
+    fake.rule(sync_fails());
+    let mut h = writer(&fake, &remote, b"/home/u/f", &replacing, chunk).await;
+    h.write(&data, &cancel()).await.unwrap();
+    assert_eq!(err(h.commit(&cancel()).await), no_space);
+    assert_eq!(sync_places(&fake), [PIECES]);
+    fake.rule(sync_fails());
+    let up = Upload { client: remote.client(), ext: remote.extensions(), chunk };
+    let mut progress = Recorder::default();
+    let failed = up.run(b"/home/u/f", &replacing, &mut Bytes::new(&data), &mut progress, &cancel()).await;
+    assert_eq!(err(failed), no_space);
+}
+
 #[tokio::test]
 async fn write_handle_resumes_at_the_offset() {
     let (fake, remote) = setup().await;

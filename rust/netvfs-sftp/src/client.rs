@@ -539,6 +539,14 @@ impl Client {
         fields: Fields<'_>,
         cancel: &CancelToken,
     ) -> Result<Reply, Failure> {
+        self.send_extended(name, fields)?.wait(cancel).await
+    }
+
+    /// `EXTENDED` as [`extended`](Self::extended), not waited for.
+    ///
+    /// # Errors
+    /// The client ended, or the request is too long.
+    pub fn send_extended(&self, name: &str, fields: Fields<'_>) -> Result<Pending, Failure> {
         let mut packet = Packet::request(FXP_EXTENDED).string(name.as_bytes());
         for field in fields {
             packet = match *field {
@@ -546,7 +554,7 @@ impl Client {
                 Field::U64(n) => packet.u64(n),
             };
         }
-        self.call(packet, cancel).await
+        self.send(packet)
     }
 }
 

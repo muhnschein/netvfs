@@ -174,7 +174,7 @@ struct Pending {
     tx: Option<oneshot::Sender<Result<Response>>>,
     async_id: Option<u64>,
     interims: u8,
-    deadline: Instant,
+    sent: Instant,
     owns_handle: bool,
 }
 
@@ -196,6 +196,7 @@ struct State {
     broken: Option<Error>,
     gone_trees: HashSet<u32>,
     timeout: Duration,
+    heard: Instant,
     reader: Option<AbortHandle>,
     writer: Option<JoinHandle<()>>,
 }
@@ -249,6 +250,15 @@ impl State {
         self.seal = None;
     }
 
+    fn silent_after(&self, start: Instant) -> Instant {
+        let since = start.max(self.heard);
+        since.checked_add(self.timeout).unwrap_or(since)
+    }
+
+    fn deadline(&self, mid: u64) -> Option<Instant> {
+        self.pending.get(&mid).map(|p| self.silent_after(p.sent))
+    }
+
     fn protect(&self, target: Target) -> Protect {
         match self.keys {
             None => Protect::None,
@@ -293,7 +303,7 @@ impl State {
         let mut entries = Vec::new();
         let mut mid = first_mid;
         let count = elements.len();
-        let deadline = after(self.timeout);
+        let sent_at = Instant::now();
         let last = count.saturating_sub(1);
         for (i, (element, cost)) in elements.iter().zip(costs).enumerate() {
             let mut header = Header::request(element.command, mid, self.session_id, tree_id);
@@ -339,8 +349,8 @@ impl State {
         let frame = transport::frame(&wire)?;
         self.next_mid = end;
         self.credits = left;
-        let sent = self.tx.as_ref().is_some_and(|tx| tx.send(frame).is_ok());
-        if !sent {
+        let queued = self.tx.as_ref().is_some_and(|tx| tx.send(frame).is_ok());
+        if !queued {
             let error = Error::Lost("the connection is closed".into());
             self.fail(error.clone());
             return Err(self.failure(&error));
@@ -355,7 +365,16 @@ impl State {
             };
             self.pending.insert(
                 mid,
-                Pending { command, protect, tree_id, tx, async_id: None, interims: 0, deadline, owns_handle },
+                Pending {
+                    command,
+                    protect,
+                    tree_id,
+                    tx,
+                    async_id: None,
+                    interims: 0,
+                    sent: sent_at,
+                    owns_handle,
+                },
             );
             out.push((mid, rx));
         }
@@ -410,17 +429,16 @@ impl State {
         element: &[u8],
     ) -> Result<Option<oneshot::Sender<Result<Response>>>> {
         self.usable()?;
+        self.heard = Instant::now();
         self.credits = self.credits.saturating_add(u32::from(header.credits)).min(CREDIT_CAP);
         let mid = header.message_id;
         if header.is_interim() {
-            let timeout = self.timeout;
             let entry = self.pending.get_mut(&mid).ok_or_else(|| protocol("request gone"))?;
             entry.interims = entry.interims.saturating_add(1);
             if entry.interims > MAX_INTERIM {
                 return Err(protocol("too many interim responses to one request"));
             }
             entry.async_id = header.async_id;
-            entry.deadline = after(timeout);
             return Ok(None);
         }
         let entry = self.pending.remove(&mid).ok_or_else(|| protocol("request gone"))?;
@@ -495,6 +513,7 @@ impl Conn {
                 broken: None,
                 gone_trees: HashSet::new(),
                 timeout,
+                heard: Instant::now(),
                 reader: None,
                 writer: None,
             }),
@@ -626,7 +645,7 @@ impl Conn {
             }
             need
         };
-        let deadline = after(self.timeout());
+        let started = Instant::now();
         let mut canceled = pin!(cancel.canceled());
         loop {
             let notified = self.0.credits.notified();
@@ -636,6 +655,7 @@ impl Conn {
             if let Some((sent, chain, protect)) = dispatched {
                 return Ok((self.tickets(sent, &owners, target.tree_id, protect), chain));
             }
+            let deadline = self.0.lock().silent_after(started);
             let mut sleep = pin!(tokio::time::sleep_until(deadline));
             let woke = poll_fn(|cx| {
                 if notified.as_mut().poll(cx).is_ready() {
@@ -653,6 +673,7 @@ impl Conn {
             match woke {
                 Wake::Ready => {}
                 Wake::Canceled => return Err(Error::Canceled),
+                Wake::Deadline if self.0.lock().silent_after(started) > Instant::now() => {}
                 Wake::Deadline => {
                     self.0.break_with(Error::Timeout);
                     return Err(Error::Timeout);
@@ -792,7 +813,7 @@ pub struct Ticket {
 impl Ticket {
     /// The final response; `Canceled` as soon as `cancel` trips (the
     /// request is then canceled on the server), `Timeout` when the server
-    /// does not answer within the request timeout (an interim response
+    /// says nothing for the request timeout (any response on the connection
     /// restarts it), which ends the connection.
     ///
     /// # Errors
@@ -801,7 +822,7 @@ impl Ticket {
         let shared = Arc::clone(&self.shared);
         let mut canceled = pin!(cancel.canceled());
         loop {
-            let deadline = shared.lock().pending.get(&self.mid).map(|p| p.deadline);
+            let deadline = shared.lock().deadline(self.mid);
             let mut sleep = pin!(async move {
                 match deadline {
                     Some(d) => tokio::time::sleep_until(d).await,
@@ -834,7 +855,7 @@ impl Ticket {
                     return Err(st.failure(&e));
                 }
                 Woke::Deadline => {
-                    let still = shared.lock().pending.get(&self.mid).map(|p| p.deadline);
+                    let still = shared.lock().deadline(self.mid);
                     if still.is_some_and(|d| d <= Instant::now()) {
                         shared.break_with(Error::Timeout);
                         return Err(Error::Timeout);
@@ -853,11 +874,6 @@ enum Woke {
     Closed,
     Canceled,
     Deadline,
-}
-
-fn after(d: Duration) -> Instant {
-    let now = Instant::now();
-    now.checked_add(d).unwrap_or(now)
 }
 
 impl Drop for Ticket {
