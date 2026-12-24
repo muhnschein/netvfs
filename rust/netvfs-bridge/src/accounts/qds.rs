@@ -6,7 +6,7 @@
 //!
 //! where the parameters are `QString` provider, host, `qint32` port, `QString` username, `QVariantMap` options, `qint32` connect and request timeout. Anything else, a short answer or leftover bytes is a `ProtocolError`.
 
-use super::{AccountLocation, Attention, ConnectionParams, FilesAccess, Value};
+use super::{AccountLocation, Attention, ConnectionParams, FilesAccess, Listing, Value};
 use crate::status::Status;
 use netvfs_bridge_proto::ErrorName;
 use std::collections::BTreeMap;
@@ -74,6 +74,10 @@ impl<'a> Reader<'a> {
 
     fn bool(&mut self) -> Option<bool> {
         Some(self.array::<1>()? != [0])
+    }
+
+    fn count(&mut self) -> Result<i32, Status> {
+        self.i32().filter(|n| (0..=MAX_ACCOUNTS).contains(n)).ok_or_else(malformed)
     }
 
     fn i32(&mut self) -> Option<i32> {
@@ -211,12 +215,15 @@ impl<'a> Reader<'a> {
 ///
 /// # Errors
 /// The helper's failure, or `ProtocolError` for a malformed answer.
-pub fn decode_list(answer: &[u8]) -> Result<Vec<AccountLocation>, Status> {
+pub fn decode_list(answer: &[u8]) -> Result<Listing, Status> {
     let mut reader = Reader::new(answer);
     reader.header()?;
-    let count = reader.i32().filter(|n| (0..=MAX_ACCOUNTS).contains(n)).ok_or_else(malformed)?;
-    let accounts = (0..count).map(|_| reader.account()).collect();
-    reader.finish(accounts)
+    let count = reader.count()?;
+    let accounts: Option<Vec<_>> = (0..count).map(|_| reader.account()).collect();
+    let accounts = accounts.ok_or_else(malformed)?;
+    let count = reader.count()?;
+    let off: Option<Vec<_>> = (0..count).map(|_| reader.i32()).collect();
+    reader.finish(off.map(|off| Listing { accounts, off }))
 }
 
 /// The answer to `files <id>`.
@@ -422,8 +429,9 @@ mod tests {
 
     #[test]
     fn decodes_helper_encoder_output() {
-        assert_eq!(decode_list(&golden("list.bin")).unwrap(), listed());
-        assert_eq!(decode_list(&golden("list-empty.bin")).unwrap(), []);
+        let listing = Listing { accounts: listed(), off: vec![5, 8] };
+        assert_eq!(decode_list(&golden("list.bin")).unwrap(), listing);
+        assert_eq!(decode_list(&golden("list-empty.bin")).unwrap(), Listing::default());
         let files = decode_files(&golden("files.bin")).unwrap();
         assert_eq!(files, FilesAccess { params: full_params(), credentials_id: 42, secret_optional: true });
         decode_status(&golden("ok.bin")).unwrap();
@@ -455,6 +463,9 @@ mod tests {
             }
             w.string((i != 1).then(|| String::from_utf8(a.files_root.clone()).unwrap()).as_deref());
             w.i32(a.attention as i32);
+        }
+        for n in [2, 5, 8] {
+            w.i32(n);
         }
         assert_eq!(w.into_bytes(), golden("list.bin"));
         let mut w = Writer::answer(None);
@@ -523,7 +534,8 @@ mod tests {
         let mut w = Writer::answer(None);
         w.i32(count);
         account(&mut w);
-        decode_list(&w.into_bytes()).map_err(|s| s.name)
+        w.i32(0);
+        decode_list(&w.into_bytes()).map(|l| l.accounts).map_err(|s| s.name)
     }
 
     fn account(w: &mut Writer, attention: i32, value: &[u8]) {

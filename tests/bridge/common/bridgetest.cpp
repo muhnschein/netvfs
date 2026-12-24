@@ -230,7 +230,7 @@ bool BridgeProcess::writeAccountsHelper() const
     return writeFile(folder + QStringLiteral("/list"), helperAnswer([](QDataStream &s) {
                s << qint32(1) << qint32(1) << QStringLiteral("fake") << QStringLiteral("Fake 1");
                writeAccountParams(s);
-               s << QStringLiteral("") << qint32(0);
+               s << QStringLiteral("") << qint32(0) << qint32(0);
            }))
         && writeFile(folder + QStringLiteral("/files-1"), helperAnswer([](QDataStream &s) {
                writeAccountParams(s);

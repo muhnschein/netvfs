@@ -166,10 +166,19 @@ impl ConnectionParams {
     }
 }
 
+/// The answer to `list`.
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct Listing {
+    /// The Files accounts.
+    pub accounts: Vec<AccountLocation>,
+    /// The ids of accounts that exist but are switched off, or have Files switched off.
+    pub off: Vec<i32>,
+}
+
 /// The accounts database, behind a trait so tests run without the helper.
 pub trait AccountDirectory {
-    /// The Files accounts; none when they cannot be listed (logged).
-    fn list(&self) -> impl Future<Output = Vec<AccountLocation>>;
+    /// The accounts; `None` when they cannot be listed (logged).
+    fn list(&self) -> impl Future<Output = Option<Listing>>;
     /// What a connection to listed account `id` needs, policy checked.
     fn files(&self, id: i32) -> impl Future<Output = Result<FilesAccess, Status>>;
     /// Records `attention` for `id` with the pin seen, as Buteo does after a failed run; failures are logged.

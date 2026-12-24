@@ -15,7 +15,7 @@ pub mod states;
 use crate::access::{After, Own};
 use crate::accounts::helper::HelperDirectory;
 use crate::accounts::watch::AccountChanges;
-use crate::accounts::{AccountDirectory, AccountLocation, Attention, FilesAccess};
+use crate::accounts::{AccountDirectory, AccountLocation, Attention, FilesAccess, Listing};
 use crate::config::{ConsumerInfo, Env};
 use crate::consent::{Consent, ConsentStore, ConsentWatcher, Grant, Level};
 use crate::drives::DriveSource;
@@ -99,7 +99,7 @@ pub type LocalFuture<'a, T> = Pin<Box<dyn Future<Output = T> + 'a>>;
 /// [`AccountDirectory`] as a trait object.
 pub trait Directory {
     /// [`AccountDirectory::list`].
-    fn list(&self) -> LocalFuture<'_, Vec<AccountLocation>>;
+    fn list(&self) -> LocalFuture<'_, Option<Listing>>;
     /// [`AccountDirectory::files`].
     fn files(&self, id: i32) -> LocalFuture<'_, Result<FilesAccess, Status>>;
     /// [`AccountDirectory::set_attention`].
@@ -107,7 +107,7 @@ pub trait Directory {
 }
 
 impl<A: AccountDirectory> Directory for A {
-    fn list(&self) -> LocalFuture<'_, Vec<AccountLocation>> {
+    fn list(&self) -> LocalFuture<'_, Option<Listing>> {
         Box::pin(AccountDirectory::list(self))
     }
 
@@ -276,7 +276,7 @@ pub(crate) enum Event {
     Own { effect: Effect, error: Option<ErrorName> },
     Prompt(PromptEvent),
     AccountsChanged,
-    AccountsListed { generation: u64, accounts: Vec<AccountLocation> },
+    AccountsListed { generation: u64, listing: Option<Listing> },
     Nearby(Vec<WireNearby>),
     ConnectionStates,
     ConnectionIdle,
@@ -441,6 +441,7 @@ pub(crate) struct Core {
     accounts: Rc<dyn Directory>,
     accounts_generation: u64,
     all_accounts: Vec<AccountLocation>,
+    accounts_off: Option<Vec<i32>>,
     own: OwnItems,
     drives: Rc<dyn DriveSource>,
     network: Rc<dyn NetworkSource>,
@@ -496,8 +497,9 @@ pub(crate) async fn run(config: Config, deps: Deps) -> ExitCode {
     let services = (deps.services)(CoreLink(tx.clone())).await;
     let consent_watched = watch_consent_file(&config, &tx);
     let mut core = Core::new(config, deps.ffi, tx, services, consent_watched);
-    let accounts = core.accounts.list().await;
-    core.set_accounts(&accounts);
+    if let Some(listing) = core.accounts.list().await {
+        core.set_accounts(listing);
+    }
     core.run(&mut rx).await;
     accepting.abort();
     core.prompt.close().await;
@@ -564,6 +566,7 @@ impl Core {
             accounts: services.accounts,
             accounts_generation: 0,
             all_accounts: Vec::new(),
+            accounts_off: None,
             own: OwnItems::load(&config.added_file, own::now_ms()),
             drives: services.drives,
             network: services.network,
@@ -635,9 +638,11 @@ impl Core {
             Event::Own { effect, error } => self.on_own(&effect, error),
             Event::Prompt(event) => self.on_prompt(event),
             Event::AccountsChanged => self.refresh_accounts(),
-            Event::AccountsListed { generation, accounts } => {
-                if generation == self.accounts_generation {
-                    self.set_accounts(&accounts);
+            Event::AccountsListed { generation, listing } => {
+                if generation == self.accounts_generation
+                    && let Some(listing) = listing
+                {
+                    self.set_accounts(listing);
                     if self.consent.is_decided() {
                         self.locations_changed();
                     }
@@ -889,13 +894,14 @@ impl Core {
         let generation = self.accounts_generation;
         let (accounts, tx) = (Rc::clone(&self.accounts), self.tx.clone());
         tokio::task::spawn_local(async move {
-            let accounts = accounts.list().await;
-            drop(tx.send(Event::AccountsListed { generation, accounts }));
+            let listing = accounts.list().await;
+            drop(tx.send(Event::AccountsListed { generation, listing }));
         });
     }
 
-    fn set_accounts(&mut self, accounts: &[AccountLocation]) {
-        accounts.clone_into(&mut self.all_accounts);
+    fn set_accounts(&mut self, listing: Listing) {
+        self.all_accounts = listing.accounts;
+        self.accounts_off = Some(listing.off);
         self.apply_access();
     }
 
@@ -942,6 +948,10 @@ impl Core {
         self.all_accounts
             .iter()
             .any(|a| account_location_id(a.account_id) == loc && self.level(a.account_id).is_none())
+            || self
+                .accounts_off
+                .as_ref()
+                .is_none_or(|off| off.iter().any(|id| account_location_id(*id) == loc))
     }
 
     fn on_own(&mut self, effect: &Effect, error: Option<ErrorName>) {

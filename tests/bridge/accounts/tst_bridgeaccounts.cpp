@@ -238,7 +238,9 @@ int tst_BridgeAccounts::listedAccount(const QString &provider, const QVariantMap
 void tst_BridgeAccounts::list()
 {
     QVector<AccountLocation> accounts;
-    QVERIFY(decodeList(serve(fixture.get(), { QStringLiteral("list") }), &accounts).ok());
+    QList<int> off;
+    QVERIFY(decodeList(serve(fixture.get(), { QStringLiteral("list") }), &accounts, &off).ok());
+    QCOMPARE(off, QList<int> { unlisted });
     QCOMPARE(accounts.size(), 1);
     const AccountLocation &a = accounts.at(0);
     QCOMPARE(a.accountId, listed);
@@ -251,8 +253,9 @@ void tst_BridgeAccounts::list()
     QCOMPARE(a.attention, Attention::None);
 
     QVERIFY(fixture->setService(listed, QString(), false));
-    QVERIFY(decodeList(serve(fixture.get(), { QStringLiteral("list") }), &accounts).ok());
+    QVERIFY(decodeList(serve(fixture.get(), { QStringLiteral("list") }), &accounts, &off).ok());
     QVERIFY(accounts.isEmpty());
+    QCOMPARE(off, (QList<int> { listed, unlisted }));
 }
 
 void tst_BridgeAccounts::files()

@@ -2,7 +2,7 @@
 //! Commands of netvfs-accounts, answered as the C++ bridge's `AccountsHelper::serve` did:
 //!
 //! ```text
-//! netvfs-accounts list                          the Files accounts
+//! netvfs-accounts list                          the Files accounts, and the ids of accounts switched off
 //! netvfs-accounts files <id>                    what a connection needs, policy checked
 //! netvfs-accounts attention <id> <state> [pin]  records auth-failed or server-identity-changed
 //! ```
@@ -142,8 +142,8 @@ fn load_listed(store: &Store, id: &str) -> Result<crate::store::AccountConfig, O
 }
 
 fn serve_list(store: &Store) -> Served {
-    let ids = match store.files_accounts() {
-        Ok(ids) => ids,
+    let (ids, known) = match store.files_accounts().and_then(|ids| Ok((ids, store.netvfs_accounts()?))) {
+        Ok(both) => both,
         Err(e) => return Served::failure(&unusable_outcome(&e)),
     };
     let accounts: Vec<_> = ids.into_iter().filter_map(|id| store.load(id).ok()).collect();
@@ -156,6 +156,12 @@ fn serve_list(store: &Store) -> Served {
         write_params(&mut s, &a.params);
         s.string(normalize(a.files_root.as_deref()).flatten().as_deref());
         s.i32(a.attention as i32);
+    }
+    let off: Vec<i32> =
+        known.into_iter().filter(|id| !accounts.iter().any(|a| a.account_id == *id)).collect();
+    s.i32(i32::try_from(off.len()).unwrap_or(i32::MAX));
+    for id in off {
+        s.i32(id);
     }
     Served::answer(s.into_bytes())
 }
@@ -250,6 +256,7 @@ mod tests {
         let list = serve_with(&Command::List, empty());
         let mut expected = Stream::answer(&Outcome::success());
         expected.i32(0);
+        expected.i32(0);
         assert_eq!(list, Served { answer: expected.into_bytes(), change: None });
         let not_found = Stream::answer(&Outcome::failure(Error::NotFound, "No such account")).into_bytes();
         assert_eq!(serve_with(&Command::Files("1".into()), empty()).answer, not_found);
@@ -277,7 +284,8 @@ mod tests {
             "INSERT INTO Services VALUES (1, 'smb-files', 'Files', 'smb', 'netvfs-files'),
                                          (2, 'ftp-files', 'Files', 'ftp', 'netvfs-files');
              INSERT INTO Accounts VALUES (1, 'alice@nas', 'smb', 1), (2, 'b', 'smb', 1),
-                                         (4294967296, 'z', 'smb', 1), (5, 'f', 'ftp', 1);
+                                         (4294967296, 'z', 'smb', 1), (5, 'f', 'ftp', 1),
+                                         (6, 'off', 'smb', 0), (7, 'no Files', 'smb', 1);
              INSERT INTO Settings VALUES (1, 0, 'netvfs/host', 's', '''nas'''),
                                          (1, 0, 'netvfs/port', 'i', '445'),
                                          (1, 0, 'netvfs/username', 's', '''alice'''),
@@ -349,6 +357,10 @@ mod tests {
         write_params_of(&mut expected, "old", 0, None, "bogus");
         expected.string(None);
         expected.i32(Attention::AuthFailed as i32);
+        expected.i32(3);
+        for off in [0, 6, 7] {
+            expected.i32(off);
+        }
         assert_eq!(serve_with(&Command::List, read_only(&path)), Served::answer(expected.into_bytes()));
         std::fs::remove_dir_all(path.parent().unwrap()).ok();
     }
