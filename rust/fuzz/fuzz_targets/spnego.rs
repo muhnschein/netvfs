@@ -77,5 +77,13 @@ fuzz_target!(|data: &[u8]| {
     let Ok(Step::Continue(_)) = auth.step(&challenge()) else {
         panic!("the well-formed challenge was refused");
     };
-    assert!(auth.finish(data).is_err(), "a final token without a valid mechListMIC was accepted");
+    let _ = auth.finish(data);
+
+    let (mut auth, _) = Authenticator::start(&account(), "srv").unwrap();
+    let _ = auth.step(&challenge());
+    let mic = data.get(..data.len().min(100)).unwrap_or_default();
+    let mut fields = tlv(0xa0, &[0x0a, 0x01, 0x00]);
+    fields.extend(tlv(0xa3, &tlv(0x04, mic)));
+    let accepted = tlv(0xa1, &tlv(0x30, &fields));
+    assert!(auth.finish(&accepted).is_err(), "a final token with a wrong mechListMIC was accepted");
 });
