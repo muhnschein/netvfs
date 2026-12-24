@@ -7,7 +7,7 @@
 use crate::http::{ALPN, Body, BodyReader, Http, Req, STALE_AFTER, Target};
 use crate::io::{self, WebdavRead};
 use crate::paths::{Base, below, child_name, encode, last_name, same};
-use crate::status::{self, Op, error, moved, unresolved};
+use crate::status::{self, Op, error, moved, refuses_destination, unresolved};
 use crate::xml::{self, PROPFIND_ENTRY, PROPFIND_QUOTA, Props, Response};
 use bytes::Bytes;
 use http::header::{CONTENT_TYPE, HeaderName};
@@ -19,6 +19,7 @@ use netvfs_vfs::{
     SpaceInfo, Status, WriteOptions, Zeroizing,
 };
 use std::sync::Arc;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::{Duration, Instant, SystemTime};
 use tokio::sync::Mutex;
 
@@ -38,8 +39,8 @@ const DESTINATION: HeaderName = HeaderName::from_static("destination");
 const OVERWRITE: HeaderName = HeaderName::from_static("overwrite");
 const OC_TOTAL_LENGTH: HeaderName = HeaderName::from_static("oc-total-length");
 const ASSEMBLED: &[u8] = b"/.file";
-const ASSEMBLED_PER_SECOND: u64 = 5_000_000;
-const MAX_ASSEMBLING: Duration = Duration::from_mins(30);
+const STORED_PER_SECOND: u64 = 5_000_000;
+const MAX_STORING: Duration = Duration::from_mins(30);
 const REMOVING_A_TREE: Duration = Duration::from_mins(10);
 const DASL: HeaderName = HeaderName::from_static("dasl");
 const BASIC_SEARCH: &str = "DAV:basicsearch";
@@ -139,6 +140,8 @@ pub struct Dav {
     pub search_root: Option<Vec<u8>>,
     /// Where uploads are assembled before they replace a file, on Nextcloud (`AtomicPut`).
     pub uploads: Option<Vec<u8>>,
+    /// Whether the server took a `Destination` only as `http://`: it speaks plain HTTP behind the proxy that ends TLS.
+    pub plain_destination: AtomicBool,
     /// How long a file the server is still processing is waited for: the request timeout.
     pub patience: Duration,
 }
@@ -240,8 +243,10 @@ fn overwrite(replace: bool) -> HeaderValue {
     HeaderValue::from_static(if replace { "T" } else { "F" })
 }
 
-fn assembling(bytes: u64) -> Duration {
-    Duration::from_secs(bytes / ASSEMBLED_PER_SECOND).min(MAX_ASSEMBLING)
+/// How much longer than the request timeout a server may take to store `bytes` (`None`: any amount).
+#[must_use]
+pub fn storing(bytes: Option<u64>) -> Duration {
+    bytes.map_or(MAX_STORING, |b| Duration::from_secs(b / STORED_PER_SECOND)).min(MAX_STORING)
 }
 
 async fn search_offered(http: &mut Http, dav_root: Vec<u8>) -> bool {
@@ -558,20 +563,21 @@ impl Dav {
                 Err(e) => return Err(e),
             }
         }
-        let destination = self.destination(&dst).await?;
         let overwrite = overwrite(mode == RenameMode::Replace);
         let depth = HeaderValue::from_static(if folder || method == b"MOVE" { "infinity" } else { "0" });
         let method = Method::from_bytes(method).map_err(|e| Status::internal(e.to_string()))?;
+        let patience = storing(source.size.filter(|_| !folder));
         let since = Instant::now();
         let mut again = true;
         loop {
-            let req = Req::new(method.clone(), src.clone())
-                .header(DESTINATION, destination.clone())
-                .header(OVERWRITE, overwrite.clone())
-                .header(DEPTH, depth.clone());
-            let sent = simple(&mut *self.http.lock().await, req, Op::Other).await;
-            let e = match sent {
-                Ok(_) => return Ok(()),
+            let order = || {
+                Req::new(method.clone(), src.clone())
+                    .header(OVERWRITE, overwrite.clone())
+                    .header(DEPTH, depth.clone())
+                    .patience(patience)
+            };
+            let e = match self.relocate(order, from, &dst).await {
+                Ok(()) => return Ok(()),
                 Err(e) if !folder => return Err(self.explain(to, e).await),
                 Err(e) => e,
             };
@@ -589,8 +595,33 @@ impl Dav {
         }
     }
 
+    async fn relocate(&self, order: impl Fn() -> Req, from: &[u8], dst: &[u8]) -> Result<(), Status> {
+        let sent = self.send_to(order(), dst).await;
+        let Err(refusal) = sent else { return Ok(()) };
+        if self.owncloud || self.plain_destination.load(Ordering::Relaxed) || !refuses_destination(&refusal) {
+            return Err(refusal);
+        }
+        if self.stat(from).await.is_err() {
+            return Err(refusal);
+        }
+        self.plain_destination.store(true, Ordering::Relaxed);
+        let again = self.send_to(order(), dst).await;
+        if again.as_ref().is_err_and(refuses_destination) {
+            self.plain_destination.store(false, Ordering::Relaxed);
+            return Err(refusal);
+        }
+        again
+    }
+
+    async fn send_to(&self, order: Req, dst: &[u8]) -> Result<(), Status> {
+        let req = order.header(DESTINATION, self.destination(dst).await?);
+        simple(&mut *self.http.lock().await, req, Op::Other).await.map(drop)
+    }
+
     async fn destination(&self, decoded: &[u8]) -> Result<HeaderValue, Status> {
-        HeaderValue::from_str(&format!("{}{}", self.http.lock().await.origin(), encode(decoded)))
+        let authority = self.http.lock().await.target().authority();
+        let scheme = if self.plain_destination.load(Ordering::Relaxed) { "http" } else { "https" };
+        HeaderValue::from_str(&format!("{scheme}://{authority}{}", encode(decoded)))
             .map_err(|_bad| Status::invalid_name("Unusable target path"))
     }
 
@@ -613,18 +644,22 @@ impl Dav {
             .header(DESTINATION, self.destination(dst).await?)
             .header(OVERWRITE, overwrite(replace))
             .header(OC_TOTAL_LENGTH, HeaderValue::from(bytes))
-            .patience(assembling(bytes));
+            .patience(storing(Some(bytes)));
         if let Some((name, value)) = mtime {
             req = req.header(name, value);
         }
         let moved = simple(&mut *self.http.lock().await, req, Op::Other).await;
-        if let Err(e) = moved {
-            if e.detail.starts_with("HTTP ") {
-                self.discard(staging).await.ok();
-            }
-            return Err(e);
+        match moved {
+            Ok(_) => Ok(()),
+            Err(e) => Err(self.drop_staging(staging, e).await),
         }
-        Ok(())
+    }
+
+    pub(crate) async fn drop_staging(&self, staging: &[u8], e: Status) -> Status {
+        if e.detail.starts_with("HTTP ") {
+            self.discard(staging).await.ok();
+        }
+        e
     }
 
     async fn processing_inside(&self, dir: &[u8]) -> Result<Vec<Vec<u8>>, Status> {
@@ -851,6 +886,7 @@ impl Backend for Webdav {
             owncloud: false,
             search_root: None,
             uploads: None,
+            plain_destination: AtomicBool::new(false),
             patience,
         };
         let probe = cancel.guard(dav.folder()).await;

@@ -53,7 +53,7 @@ if [ "$reuse" = 0 ]; then
     docker build -q -t "$image" "$here/server" >/dev/null
     docker run -d --name "$prefix-apache" -e TEST_PASSWORD="$password" -v "$certs:/etc/netvfs:ro" \
         -v "$work/dav:/srv/dav" --tmpfs /srv/small:size=1m,uid=1,gid=1 \
-        -p 127.0.0.1::443 -p 127.0.0.1::8443 -p 127.0.0.1::9443 "$image" >/dev/null
+        -p 127.0.0.1::443 -p 127.0.0.1::8443 -p 127.0.0.1::9443 -p 127.0.0.1::10443 "$image" >/dev/null
     i=0
     until curl -sf --cacert "$certs/ca.crt" -u "alice:$password" -X PROPFIND -H 'Depth: 0' \
         "https://localhost:$(port 8443)/dav/" >/dev/null 2>&1; do
@@ -133,6 +133,23 @@ cli_round_trip() {
     expect_code 17 "$cli" --url "davs://alice:pw@127.0.0.1:$self/dav" ls ""
 }
 
+behind_a_proxy() {
+    cli="$build/bin/netvfs-cli"
+    url="davs://alice@127.0.0.1:$(port 10443)/dav"
+    pin=$("$cli" --url "$url" identify | sed -n 2p)
+    dav() {
+        NETVFS_SECRET="$password" "$cli" --url "$url" --host-key "$pin" "$@"
+    }
+    dav mkdir "Proxied"
+    dav put "$work/cli.bin" "Proxied/a.bin"
+    dav cp "Proxied/a.bin" "Proxied/b.bin"
+    dav mv "Proxied/b.bin" "Proxied/c.bin"
+    dav cp -r "Proxied" "Proxied copy"
+    cmp "$work/cli.bin" "$work/dav/Proxied copy/c.bin"
+    dav rm -r "Proxied"
+    dav rm -r "Proxied copy"
+}
+
 status=0
 if (cd "$here/../../../rust" && cargo test --locked -q -p netvfs-webdav --test apache); then
     echo "PASS   : rust/netvfs-webdav/tests/apache.rs"
@@ -150,6 +167,17 @@ if [ $cli_status -eq 0 ]; then
     echo "PASS   : netvfs-cli round trip"
 else
     echo "FAIL!  : netvfs-cli round trip"
+    status=1
+fi
+
+set +e
+(set -e; behind_a_proxy)
+proxied=$?
+set -e
+if [ $proxied -eq 0 ]; then
+    echo "PASS   : plain HTTP behind a proxy that ends TLS"
+else
+    echo "FAIL!  : plain HTTP behind a proxy that ends TLS"
     status=1
 fi
 

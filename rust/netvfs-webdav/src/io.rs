@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: LGPL-2.1-or-later
 //! GET with ranges (downloads, read handles) and streamed PUT (uploads).
 
-use crate::backend::{Dav, MAX_ERROR_BODY};
+use crate::backend::{Dav, MAX_ERROR_BODY, storing};
 use crate::http::{Body, Http, Req};
 use crate::status::{Op, error};
 use bytes::Bytes;
@@ -262,7 +262,7 @@ async fn put(
     progress: &mut dyn Progress,
 ) -> Result<u64, Status> {
     let (tx, rx) = mpsc::channel::<Bytes>(2);
-    let req = req.body(Body::Stream(rx, size));
+    let req = req.body(Body::Stream(rx, size)).patience(storing(size));
     let mut http = dav.http.lock().await;
     progress.upload_opened();
     let mut sent = 0u64;

@@ -70,6 +70,8 @@ pub struct State {
     pub ignore_if_none_match: bool,
     pub directory_slash: bool,
     pub slow: Option<(Method, Duration)>,
+    pub plain_destination: Option<StatusCode>,
+    pub done_all_the_same: bool,
 }
 
 #[derive(Debug, Default, Clone, Copy, PartialEq, Eq)]
@@ -390,7 +392,15 @@ fn respond(s: &mut State, method: &Method, path: &[u8], headers: &HeaderMap, bod
         "DELETE" => delete(s, &k),
         "PUT" => put(s, k, headers, body),
         "GET" => get(s, &k, headers),
-        "MOVE" | "COPY" => transfer(s, &k, method.as_str() == "MOVE", headers),
+        "MOVE" | "COPY" => {
+            let foreign = headers.get("destination").is_some_and(|d| d.as_bytes().starts_with(b"https:"));
+            let refusal = s.plain_destination.filter(|_| foreign);
+            if let Some(code) = refusal.filter(|_| !s.done_all_the_same) {
+                return answer(code, "");
+            }
+            let done = transfer(s, &k, method.as_str() == "MOVE", headers);
+            refusal.map_or(done, |code| answer(code, ""))
+        }
         _ => answer(StatusCode::NOT_IMPLEMENTED, ""),
     }
 }

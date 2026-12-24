@@ -43,6 +43,14 @@ pub fn moved(e: &Status) -> bool {
     e.name == ErrorName::ProtocolError && e.detail.starts_with("HTTP 301 ")
 }
 
+/// Whether `e` is a 400 or 502 answer: what nginx and Apache give for a `Destination` with another scheme than
+/// their own.
+#[must_use]
+pub fn refuses_destination(e: &Status) -> bool {
+    e.name == ErrorName::ProtocolError
+        && (e.detail.starts_with("HTTP 400 ") || e.detail.starts_with("HTTP 502 "))
+}
+
 const NO_SPACE: &str = "Not enough space on the server";
 
 const PROCESSING: &str = "The server is still processing this file";

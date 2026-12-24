@@ -1187,6 +1187,75 @@ async fn rename_modes() {
     assert!(!fake.methods().contains(&"MOVE".to_owned()));
 }
 
+fn destinations(fake: &Fake) -> Vec<String> {
+    let of = |s: &crate::fake::Seen| Some(s.headers.get("destination")?.to_str().unwrap().to_owned());
+    fake.seen().iter().filter_map(of).collect()
+}
+
+async fn behind_a_proxy(code: u16) -> (Fake, Webdav) {
+    let fake = server(Cert::Trusted).await;
+    fake.put("/f", file(b"x"));
+    fake.put("/d", Node::Dir);
+    fake.with(|s| s.plain_destination = Some(StatusCode::from_u16(code).unwrap()));
+    let w = signed_in(&fake, "").await;
+    (fake, w)
+}
+
+#[tokio::test]
+async fn servers_that_speak_plain_http_behind_a_proxy_rename_and_copy() {
+    for code in [400, 502] {
+        let (fake, mut w) = behind_a_proxy(code).await;
+        let c = CancelToken::new();
+        w.rename(b"f", b"g", RenameMode::Replace, &c).await.unwrap();
+        assert_eq!((fake.get("/f"), fake.get("/g")), (None, Some(file(b"x"))), "{code}");
+        w.copy(b"g", b"h", false, RenameMode::NoReplace, &c).await.unwrap();
+        w.copy(b"d", b"e", true, RenameMode::NoReplace, &c).await.unwrap();
+        assert_eq!((fake.get("/h"), fake.get("/e")), (Some(file(b"x")), Some(Node::Dir)), "{code}");
+        let port = fake.addr.port();
+        let to = |scheme: &str, path: &str| format!("{scheme}://localhost:{port}{path}");
+        let want = [to("https", "/g"), to("http", "/g"), to("http", "/h"), to("http", "/e/")];
+        assert_eq!(destinations(&fake), want, "{code}: remembered");
+    }
+}
+
+#[tokio::test]
+async fn a_move_refused_with_both_addresses_reports_the_first_answer_and_forgets_the_second() {
+    let (fake, mut w) = behind_a_proxy(502).await;
+    let c = CancelToken::new();
+    let method = Method::from_bytes(b"MOVE").unwrap();
+    for code in [StatusCode::BAD_GATEWAY, StatusCode::BAD_REQUEST] {
+        fake.with(|s| s.canned.push((method.clone(), code, Vec::new(), Bytes::new())));
+    }
+    let e = w.rename(b"f", b"g", RenameMode::Replace, &c).await.unwrap_err();
+    assert_eq!(e.detail, "HTTP 502 Bad Gateway");
+    assert_eq!(destinations(&fake).len(), 2);
+    w.rename(b"f", b"g", RenameMode::Replace, &c).await.unwrap();
+    assert!(destinations(&fake)[2].starts_with("https://"));
+}
+
+#[tokio::test]
+async fn a_move_is_repeated_only_while_its_source_is_there_and_the_address_may_be_why() {
+    let method = Method::from_bytes(b"MOVE").unwrap();
+    let c = CancelToken::new();
+    for code in [StatusCode::INTERNAL_SERVER_ERROR, StatusCode::FORBIDDEN, StatusCode::CONFLICT] {
+        let (fake, mut w) = behind_a_proxy(400).await;
+        fake.with(|s| s.canned.push((method.clone(), code, Vec::new(), Bytes::new())));
+        w.rename(b"f", b"g", RenameMode::Replace, &c).await.unwrap_err();
+        assert_eq!(destinations(&fake).len(), 1, "{code}");
+    }
+    let (fake, mut w) = behind_a_proxy(502).await;
+    fake.with(|s| s.done_all_the_same = true);
+    w.rename(b"f", b"g", RenameMode::Replace, &c).await.unwrap_err();
+    assert_eq!((destinations(&fake).len(), fake.get("/g")), (1, Some(file(b"x"))));
+
+    let cloud = nextcloud().await;
+    cloud.put(&format!("{CLOUD}/f"), file(b"x"));
+    let mut w = signed_in(&cloud, CLOUD).await;
+    cloud.with(|s| s.plain_destination = Some(StatusCode::BAD_REQUEST));
+    w.rename(b"f", b"g", RenameMode::Replace, &c).await.unwrap_err();
+    assert_eq!(destinations(&cloud).len(), 1, "ownCloud and Nextcloud read only the path");
+}
+
 #[tokio::test]
 async fn copy_files_and_trees() {
     let fake = server(Cert::Trusted).await;
@@ -1972,6 +2041,43 @@ async fn an_upload_over_a_file_that_fails_leaves_it_whole_on_nextcloud() {
     }
 }
 
+struct Long(usize, bool);
+
+impl Source for Long {
+    fn read(&mut self, buf: &mut [u8]) -> Result<usize, Status> {
+        let n = buf.len().min(self.0);
+        self.0 -= n;
+        buf[..n].fill(7);
+        Ok(n)
+    }
+    fn size(&self) -> Option<u64> {
+        self.1.then_some(self.0 as u64)
+    }
+}
+
+#[tokio::test]
+async fn a_server_may_take_longer_than_the_request_timeout_to_store_copy_or_move_a_large_file() {
+    let fake = server(Cert::Trusted).await;
+    let mut w = signed_in_within(&fake, Duration::from_secs(1)).await;
+    let c = CancelToken::new();
+    let slow = |method: &[u8]| {
+        let method = Method::from_bytes(method).unwrap();
+        fake.with(|s| s.slow = Some((method, Duration::from_millis(1500))));
+    };
+    slow(b"PUT");
+    w.upload(b"f", &REPLACE, &mut Long(10_000_000, true), &mut Moves::default(), &c).await.unwrap();
+    slow(b"COPY");
+    w.copy(b"f", b"g", false, RenameMode::NoReplace, &c).await.unwrap();
+    slow(b"MOVE");
+    w.rename(b"g", b"h", RenameMode::NoReplace, &c).await.unwrap();
+    fake.put("/d", Node::Dir);
+    slow(b"COPY");
+    w.copy(b"d", b"e", true, RenameMode::NoReplace, &c).await.unwrap();
+    slow(b"PUT");
+    let small = w.upload(b"s", &REPLACE, &mut Long(10, true), &mut Moves::default(), &c).await;
+    assert_eq!(small.unwrap_err().name, ErrorName::Timeout);
+}
+
 #[tokio::test]
 async fn what_a_refused_assembly_left_in_nextclouds_uploads_folder_is_removed() {
     let fake = nextcloud().await;
@@ -2033,10 +2139,11 @@ async fn other_servers_do_not_claim_that_an_upload_is_atomic() {
 }
 
 #[test]
-fn the_time_allowed_for_an_assembly_grows_with_its_size_up_to_half_an_hour() {
+fn the_time_allowed_to_store_a_file_grows_with_its_size_up_to_half_an_hour() {
     for (bytes, seconds) in [(0, 0), (4_999_999, 0), (5_000_000, 1), (1_000_000_000, 200), (u64::MAX, 1800)] {
-        assert_eq!(assembling(bytes), Duration::from_secs(seconds), "{bytes}");
+        assert_eq!(storing(Some(bytes)), Duration::from_secs(seconds), "{bytes}");
     }
+    assert_eq!(storing(None), Duration::from_mins(30));
 }
 
 #[tokio::test]
