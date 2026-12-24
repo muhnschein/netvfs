@@ -18,11 +18,12 @@ class AccountSession;
 
 namespace NetVfsUi {
 struct ProbeOutcome {
+    enum class Step { Policy, SignIn, Folder, StartFolder };
     NetVfs::Result result;
     NetVfs::ServerIdentity identity;
     NetVfs::Result identityCheck;
     qint64 freeBytes = -1;
-    enum class Step { Policy, SignIn, Folder, StartFolder } step = Step::SignIn;
+    Step step = Step::SignIn;
 };
 
 NetVfs::Result identityCheckFor(const NetVfs::ServerIdentity &seen, const NetVfs::ConnectionParams &params);

@@ -188,8 +188,7 @@ void SshKeyTool::finishKeyJob(const Result &result, const SshKeyMaterial &materi
         emit stateChanged();
         return;
     }
-    const QString text = keyFileText(result.detail());
-    if (!text.isEmpty()) {
+    if (const QString text = keyFileText(result.detail()); !text.isEmpty()) {
         setFailed(text, QString());
         return;
     }

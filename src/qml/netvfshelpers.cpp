@@ -298,8 +298,8 @@ QString InputRules::hostProblem(const QString &host) const
     }
     if (const QString bare = stripBrackets(value); isIpv6Literal(bare) || isHostName(bare))
         return QString();
-    static const QRegularExpression withPort(QStringLiteral("^(\\[[^\\]]*\\]|[^:]+):[0-9]{1,5}$"));
-    if (withPort.match(value).hasMatch()) {
+    if (static const QRegularExpression withPort(QStringLiteral("^(\\[[^\\]]*\\]|[^:]+):[0-9]{1,5}$"));
+        withPort.match(value).hasMatch()) {
         //% "Enter the port under Advanced"
         return qtTrId("settings-accounts-netvfs-la-host_port");
     }

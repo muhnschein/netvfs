@@ -37,8 +37,8 @@ Result makeKeyFolder(Backend *backend, QString *path)
 {
     QString folder = QLatin1String(SshDir);
     Result r = backend->makePath(folder);
-    Entry home;
-    if (r.error() == Error::PermissionDenied && backend->stat(QLatin1String(HomeDir), &home).ok() && home.isDir()) {
+    if (Entry home; r.error() == Error::PermissionDenied
+                    && backend->stat(QLatin1String(HomeDir), &home).ok() && home.isDir()) {
         folder = Paths::join(QLatin1String(HomeDir), folder);
         r = backend->makePath(folder);
     }

@@ -30,7 +30,8 @@ std::atomic<bool> &signalSeen()
     return seen;
 }
 
-void setHandler(int signal, void (*handler)(int))
+template <typename Handler>
+void setHandler(int signal, Handler handler)
 {
     struct sigaction action = {};
     action.sa_handler = handler;
@@ -39,9 +40,18 @@ void setHandler(int signal, void (*handler)(int))
     ::sigaction(signal, &action, nullptr);
 }
 
+template <typename Call>
+void untilNotInterrupted(Call call)
+{
+    ssize_t count = 0;
+    do {
+        count = call();
+    } while (count < 0 && errno == EINTR);
+}
+
 void wake(unsigned char what)
 {
-    while (::write(wakeFd(), &what, 1) < 0 && errno == EINTR) { }
+    untilNotInterrupted([&what] { return ::write(wakeFd(), &what, 1); });
 }
 
 void noteSignal(int signal)
@@ -146,7 +156,7 @@ void SignalCancel::watch(int fd)
         ::sigaddset(&ending, signal);
     ::pthread_sigmask(SIG_BLOCK, &ending, nullptr);
     unsigned char seen = NoSignal;
-    while (::read(fd, &seen, 1) < 0 && errno == EINTR) { }
+    untilNotInterrupted([fd, &seen] { return ::read(fd, &seen, 1); });
     if (seen != NoSignal) {
         m_signal = seen;
         for (Backend *backend : m_backends)
@@ -170,8 +180,8 @@ void endIfReaderIsGone(const QFileDevice *output)
 {
     if (output->error() == QFileDevice::NoError)
         return;
-    pollfd state = { output->handle(), POLLOUT, 0 };
-    if (::poll(&state, 1, 0) < 1 || !(state.revents & POLLERR))
+    if (pollfd state = { output->handle(), POLLOUT, 0 };
+        ::poll(&state, 1, 0) < 1 || !(state.revents & POLLERR))
         return;
     setHandler(SIGPIPE, SIG_DFL);
     ::raise(SIGPIPE);

@@ -289,8 +289,7 @@ Result useKeyFile(QByteArray *secret, ConnectionParams *params)
     if (!tools)
         return Result(Error::Unsupported, QStringLiteral("SSH keys need the SFTP backend"));
     SshKeyMaterial key;
-    const Result imported = tools->importKey(*secret, QByteArray(), &key);
-    if (!imported.ok())
+    if (const Result imported = tools->importKey(*secret, QByteArray(), &key); !imported.ok())
         return imported;
     secureWipe(*secret);
     *secret = encodeKeySecret(key.privateKey);
