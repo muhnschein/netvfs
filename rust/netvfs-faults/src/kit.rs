@@ -124,10 +124,10 @@ impl Progress for Moves {
 
 /// Credentials with a password.
 #[must_use]
-pub fn credentials(user: &str, password: &str) -> Credentials {
+pub fn credentials(user: &str, secret: &str) -> Credentials {
     Credentials {
         user: user.to_owned(),
-        secret: Zeroizing::new(password.as_bytes().to_vec()),
+        secret: Zeroizing::new(secret.as_bytes().to_vec()),
         ..Credentials::default()
     }
 }
