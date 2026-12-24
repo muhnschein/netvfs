@@ -10,6 +10,7 @@ pub mod nearby;
 pub mod own;
 mod quiet;
 pub mod quota;
+pub mod relist;
 pub mod states;
 
 use crate::access::{After, Own};
@@ -43,6 +44,7 @@ use netvfs_bridge_proto::limits::POOL_PER_HOST;
 use netvfs_bridge_proto::{ErrorName, Lane};
 use own::OwnItems;
 use quota::Quota;
+use relist::Relist;
 use states::{StateReport, States};
 use std::cell::Cell;
 use std::collections::{BTreeMap, HashMap};
@@ -442,6 +444,7 @@ pub(crate) struct Core {
     prompt: Box<dyn ConsentPrompt>,
     accounts: Rc<dyn Directory>,
     accounts_generation: u64,
+    relist: Relist,
     all_accounts: Vec<AccountLocation>,
     accounts_off: Option<Vec<i32>>,
     own: OwnItems,
@@ -499,8 +502,9 @@ pub(crate) async fn run(config: Config, deps: Deps) -> ExitCode {
     let services = (deps.services)(CoreLink(tx.clone())).await;
     let consent_watched = watch_consent_file(&config, &tx);
     let mut core = Core::new(config, deps.ffi, tx, services, consent_watched);
-    if let Some(listing) = core.accounts.list().await {
-        core.set_accounts(listing);
+    match core.accounts.list().await {
+        Some(listing) => core.set_accounts(listing),
+        None => core.relist.failed(Instant::now()),
     }
     core.run(&mut rx).await;
     accepting.abort();
@@ -567,6 +571,7 @@ impl Core {
             prompt: services.prompt,
             accounts: services.accounts,
             accounts_generation: 0,
+            relist: Relist::default(),
             all_accounts: Vec::new(),
             accounts_off: None,
             own: OwnItems::load(&config.added_file, own::now_ms()),
@@ -597,7 +602,7 @@ impl Core {
             self.update_quiet();
             self.update_maintenance();
             let (idle, nearby, states) = (self.idle_deadline, self.nearby.due(), self.states.due());
-            let maintenance = self.maintenance_deadline;
+            let (maintenance, relist) = (self.maintenance_deadline, self.relist.due());
             let flow = tokio::select! {
                 event = rx.recv() => match event {
                     Some(event) => self.handle(event),
@@ -607,6 +612,11 @@ impl Core {
                 () = sleep_until(maintenance) => {
                     self.maintenance_deadline = None;
                     self.book.maintain(Instant::now().into_std(), self.config.connection_idle);
+                    Flow::Continue
+                }
+                () = sleep_until(relist) => {
+                    self.relist.begun();
+                    self.list_accounts();
                     Flow::Continue
                 }
                 () = sleep_until(nearby) => {
@@ -641,14 +651,8 @@ impl Core {
             Event::Prompt(event) => self.on_prompt(event),
             Event::AccountsChanged => self.refresh_accounts(),
             Event::AccountsListed { generation, listing } => {
-                if generation == self.accounts_generation
-                    && let Some(listing) = listing
-                {
-                    self.set_accounts(listing);
-                    if self.consent.is_decided() {
-                        self.locations_changed();
-                    }
-                    self.update_prompt();
+                if generation == self.accounts_generation {
+                    self.on_accounts_listed(listing);
                 }
             }
             Event::Nearby(services) => {
@@ -899,12 +903,29 @@ impl Core {
 
     fn refresh_accounts(&mut self) {
         self.accounts_generation = self.accounts_generation.wrapping_add(1);
+        self.relist = Relist::default();
+        self.list_accounts();
+    }
+
+    fn list_accounts(&self) {
         let generation = self.accounts_generation;
         let (accounts, tx) = (Rc::clone(&self.accounts), self.tx.clone());
         tokio::task::spawn_local(async move {
             let listing = accounts.list().await;
             drop(tx.send(Event::AccountsListed { generation, listing }));
         });
+    }
+
+    fn on_accounts_listed(&mut self, listing: Option<Listing>) {
+        let Some(listing) = listing else {
+            self.relist.failed(Instant::now());
+            return;
+        };
+        self.set_accounts(listing);
+        if self.consent.is_decided() {
+            self.locations_changed();
+        }
+        self.update_prompt();
     }
 
     fn set_accounts(&mut self, listing: Listing) {

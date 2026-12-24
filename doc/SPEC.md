@@ -111,14 +111,14 @@ Trust model: bridge acts on netvfs accounts for a consumer, at the level the use
 
 ### Accounts helper `netvfs-accounts`
 
-Accounts DB (`~/.local/share/system/privileged/Accounts/`) readable by group `privileged` only. Helper setgid `privileged` (`%attr(2755,root,privileged)`, group from `sailfish-setup`), one run per request: `list` (Files accounts, plus ids of accounts switched off), `files <id>`, `attention <id> <state> [pin]`. Never reads or returns a secret, never clears attention (except marks 2.0.2 and before stored under a BLOB key, which libaccounts can't clear: deleted at next run), never touches an account bridge wouldn't list, links no backend, no Qt/GLib/libaccounts.
+Accounts DB (`~/.local/share/system/privileged/Accounts/`) readable by group `privileged` only. Helper setgid `privileged` (`%attr(2755,root,privileged)`, group from `sailfish-setup`), one run per request: `list` (Files accounts, plus ids of accounts switched off), `files <id>`, `attention <id> <state> [pin]`. Never reads or returns a secret, never clears attention (except marks 2.0.2 and before stored under a BLOB key, which libaccounts can't clear: exactly those keys, global settings of netvfs accounts only, deleted at next run), never touches an account bridge wouldn't list, links no backend, no Qt/GLib/libaccounts.
 
 Any process can start it, so it trusts nothing of caller:
 
 - Env: keeps only `LANG`, `LANGUAGE`, `LC_*`, `TZ`, `XDG_RUNTIME_DIR`, `DBUS_SESSION_BUS_ADDRESS`; `HOME` from passwd of real uid; signal only on bus of `/run/user/<uid>`. Core limit 0.
 - Confinement, first thing, single-threaded: only fds 0–2, umask 077, default signals, Landlock best effort (ABI 1–7: read-only system dirs and `/run/user/<uid>`, read-write `/dev/null` and DB folder; no exec, TCP, device ioctls, foreign signals or abstract sockets), `no_new_privs`, seccomp EPERM for exec, ptrace, non-`AF_UNIX` sockets, namespaces, mounts, modules, BPF, io_uring, userfaultfd, perf, keyrings, set-id modes (`clone3`, `openat2`: ENOSYS so glibc falls back). Drops group (`setresgid`) before writing answer. Jolla Phone 2026 kernel 6.12: seccomp yes, Landlock no.
 - Bridge service has no `NoNewPrivileges=` (would void setgid). invoker's `privileges.d` can't be used: doesn't pass socket-activated fd.
-- Changes: libaccounts writers send `AccountChanged`; bridge relists 200 ms after last one, and right after own attention write (set-id helper may fail to signal). Helper failure: warning, last list kept.
+- Changes: libaccounts writers send `AccountChanged`; bridge relists 200 ms after last one, and right after own attention write (set-id helper may fail to signal). Helper failure: warning, last list kept, up to 4 more tries after 1, 4, 16, 64 s (else switched-off account stays usable); new change starts over; doesn't hold up idle exit.
 
 ## Security rules
 

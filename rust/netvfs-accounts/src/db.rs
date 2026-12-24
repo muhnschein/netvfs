@@ -13,6 +13,7 @@ use rusqlite::{Connection, OpenFlags, OptionalExtension, TransactionBehavior, pa
 
 use crate::gvariant;
 use crate::qvariant::{QString, Value, cut_to_int};
+use crate::store::{FILES_SERVICE_TYPE, keys};
 
 /// libaccounts-glib's database folder below the data folder on Sailfish OS.
 pub const SAILFISH_DATABASE_DIR: &str = "system/privileged/Accounts/libaccounts-glib";
@@ -24,6 +25,17 @@ pub const UPSTREAM_DATABASE_DIR: &str = "libaccounts-glib";
 pub const DATABASE_FILE: &str = "accounts.db";
 const REDIRECT_FILE: &str = "accounts.redirect";
 const BUSY_TIMEOUT_MS: u64 = 5000;
+const OLD_MARK: &str = "service = 0 AND typeof(key) = 'blob' AND EXISTS ( \
+     SELECT 1 FROM Accounts JOIN Services ON Services.provider = Accounts.provider \
+     WHERE Accounts.id = Settings.account AND Services.type = ?1 \
+     AND CAST(Settings.key AS TEXT) IN (?2, ?3, ?4, 'netvfs/' || Accounts.provider || '/' || ?5))";
+const OLD_MARK_KEYS: [&str; 5] = [
+    FILES_SERVICE_TYPE,
+    keys::ATTENTION,
+    keys::CREDENTIALS_NEED_UPDATE,
+    keys::CREDENTIALS_NEED_UPDATE_FROM,
+    keys::HOST_KEY_SEEN,
+];
 
 /// Where to look for the database.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -335,25 +347,25 @@ impl Database {
         Ok(())
     }
 
-    /// Whether settings with a BLOB key exist: marks of netvfs 2.0.2 and before, which libaccounts
-    /// reads but never replaces or deletes.
+    /// Whether attention marks of netvfs 2.0.2 and before exist: stored under a BLOB key, which
+    /// libaccounts reads but never replaces or deletes. The database is shared: only global settings
+    /// of accounts with Files count, and only the keys the mark is made of.
     ///
     /// # Errors
     /// SQLite fails.
-    pub fn has_blob_keys(&self) -> Result<bool, Unusable> {
+    pub fn has_old_marks(&self) -> Result<bool, Unusable> {
         let Some(c) = &self.connection else { return Ok(false) };
-        Ok(c.query_row("SELECT EXISTS (SELECT 1 FROM Settings WHERE typeof(key) = 'blob')", [], |row| {
-            row.get(0)
-        })?)
+        let query = format!("SELECT EXISTS (SELECT 1 FROM Settings WHERE {OLD_MARK})");
+        Ok(c.query_row(&query, OLD_MARK_KEYS, |row| row.get(0))?)
     }
 
-    /// Deletes the settings [`Database::has_blob_keys`] finds.
+    /// Deletes the marks [`Database::has_old_marks`] finds.
     ///
     /// # Errors
     /// SQLite fails.
-    pub fn delete_blob_keys(&mut self) -> Result<(), Unusable> {
+    pub fn delete_old_marks(&mut self) -> Result<(), Unusable> {
         if let Some(c) = &self.connection {
-            c.execute("DELETE FROM Settings WHERE typeof(key) = 'blob'", [])?;
+            c.execute(&format!("DELETE FROM Settings WHERE {OLD_MARK}"), OLD_MARK_KEYS)?;
         }
         Ok(())
     }
@@ -512,20 +524,37 @@ mod tests {
             Connection::open(&path).unwrap().query_row(sql, [], |row| row.get::<_, i64>(0)).unwrap()
         };
         assert_eq!(count("SELECT count(*) FROM Settings WHERE typeof(key) = 'text'"), 3);
-        assert!(!db.has_blob_keys().unwrap());
+        assert!(!db.has_old_marks().unwrap());
         Connection::open(&path)
             .unwrap()
             .execute_batch(
-                "INSERT INTO Settings VALUES (1, 0, CAST('netvfs/attention' AS BLOB), 's', '''x''')",
+                "INSERT INTO Settings VALUES (1, 1, CAST('netvfs/attention' AS BLOB), 's', '''x'''),
+                                             (1, 0, CAST('netvfs/other' AS BLOB), 's', '''x'''),
+                                             (1, 0, CAST('netvfs/sftp/host_key_seen' AS BLOB), 's', '''x'''),
+                                             (3, 0, CAST('CredentialsNeedUpdate' AS BLOB), 'b', 'true'),
+                                             (9, 0, CAST('netvfs/attention' AS BLOB), 's', '''x''')",
             )
             .unwrap();
-        assert!(db.has_blob_keys().unwrap());
-        Database::open(&path, false).unwrap().delete_blob_keys().unwrap_err();
-        db.delete_blob_keys().unwrap();
-        assert!(!db.has_blob_keys().unwrap());
-        assert_eq!(count("SELECT count(*) FROM Settings"), 3);
-        assert!(!Database::empty().has_blob_keys().unwrap());
-        Database::empty().delete_blob_keys().unwrap();
+        assert!(!db.has_old_marks().unwrap());
+        db.delete_old_marks().unwrap();
+        assert_eq!(count("SELECT count(*) FROM Settings"), 8);
+        Connection::open(&path)
+            .unwrap()
+            .execute_batch(
+                "INSERT INTO Settings VALUES (1, 0, CAST('netvfs/attention' AS BLOB), 's', '''x'''),
+                                             (1, 0, CAST('CredentialsNeedUpdate' AS BLOB), 'b', 'true'),
+                                             (1, 0, CAST('CredentialsNeedUpdateFrom' AS BLOB), 's', '''x'''),
+                                             (1, 0, CAST('netvfs/smb/host_key_seen' AS BLOB), 's', '''x''')",
+            )
+            .unwrap();
+        assert!(db.has_old_marks().unwrap());
+        Database::open(&path, false).unwrap().delete_old_marks().unwrap_err();
+        db.delete_old_marks().unwrap();
+        assert!(!db.has_old_marks().unwrap());
+        assert_eq!(count("SELECT count(*) FROM Settings WHERE typeof(key) = 'text'"), 3);
+        assert_eq!(count("SELECT count(*) FROM Settings"), 8);
+        assert!(!Database::empty().has_old_marks().unwrap());
+        Database::empty().delete_old_marks().unwrap();
 
         let blank = dir.join("blank.db");
         drop(Connection::open(&blank));
