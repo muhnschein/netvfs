@@ -593,13 +593,13 @@ async fn a_folder_that_changed_since_it_was_listed_is_looked_up_again() {
 }
 
 #[tokio::test]
-async fn a_listing_tells_folders_from_links_for_a_minute() {
+async fn a_listing_tells_folders_from_links_for_five_seconds() {
     let fake = Fake::start(Cert::Trusted).await;
     fake.put("/d", Node::Dir);
     let mut f = signed_in(&fake).await;
     let c = CancelToken::new();
     f.stat(b"/d", false, &c).await.unwrap();
-    for (age, listed) in [(30, 1), (61, 2)] {
+    for (age, listed) in [(2, 1), (5, 2)] {
         let State::Ready(ftp) = &mut f.state else { panic!("signed out") };
         ftp.listed[0].at = Instant::now().checked_sub(Duration::from_secs(age)).unwrap();
         f.stat(b"/d", false, &c).await.unwrap();

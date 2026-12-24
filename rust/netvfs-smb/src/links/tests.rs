@@ -25,6 +25,7 @@ pub(crate) struct Share {
     files: Vec<&'static str>,
     links: Vec<(&'static str, &'static str)>,
     unreadable: &'static str,
+    unlistable: Option<&'static str>,
     above_root: u64,
     open: Vec<(String, bool)>,
     listed: Vec<String>,
@@ -43,6 +44,7 @@ impl Share {
             files: files.to_vec(),
             links: links.to_vec(),
             unreadable: "none",
+            unlistable: None,
             above_root: 100,
             open: vec![],
             listed: vec![],
@@ -172,13 +174,16 @@ impl Share {
                         }
                     },
                     Command::QueryDirectory if b[3] == 0 => Err(NtStatus::NO_MORE_FILES),
-                    Command::QueryDirectory => opened.map(|at| {
+                    Command::QueryDirectory => opened.and_then(|at| {
                         let (path, _) = self.open[at].clone();
                         let room = usize::try_from(le32(&b[28..32])).unwrap();
                         if room > DOTS_BUFFER {
+                            if self.unlistable == Some(path.as_str()) {
+                                return Err(NtStatus::ACCESS_DENIED);
+                            }
                             self.listed.push(path.clone());
                         }
-                        self.records(&path, room)
+                        Ok(self.records(&path, room))
                     }),
                     Command::QueryInfo if b[2..4] == [2, 8] => opened.map(|_| object_id(SAMBA)),
                     Command::QueryInfo => opened
@@ -462,11 +467,24 @@ async fn lstat_looks_only_into_what_the_server_shows_as_a_folder() {
     assert_eq!(share.open.len(), 3);
 }
 
+async fn is_unsettled(share: &mut Share, path: &str) -> bool {
+    let (conn, mut peer) = started().await;
+    let (c, links, path) = (CancelToken::new(), Links::default(), units(path));
+    let info = on(&mut peer, share, fs::lstat(&conn, TREE, Some(&links), &path, &c)).await.unwrap();
+    let entry = info.entry(vec![]);
+    (entry.kind, entry.flags) == (EntryType::Directory, EntryFlags::TARGET_UNKNOWN)
+}
+
 #[tokio::test]
-async fn lstat_in_an_unreadable_folder_describes_the_folder() {
+async fn a_folder_in_one_that_cannot_be_listed_may_be_a_link() {
     let mut share = music(Shows::Folder);
+    assert!(!is_unsettled(&mut share, r"Site\real").await);
     share.unreadable = "Site";
-    assert!(!is_linked(&mut share, &Links::default(), r"Site\real").await);
+    assert!(is_unsettled(&mut share, r"Site\media").await);
+    assert!(is_unsettled(&mut share, r"Site\real").await);
+    let mut share = siblings(Shows::Folder);
+    share.unlistable = Some("");
+    assert!(is_unsettled(&mut share, "Musik").await);
 }
 
 #[tokio::test]
@@ -524,7 +542,7 @@ fn folder(name: &str, file_id: u64) -> DirEntry {
 }
 
 #[tokio::test(start_paused = true)]
-async fn what_a_folder_holds_is_remembered_for_a_minute() {
+async fn what_a_folder_holds_is_remembered_for_five_seconds() {
     let links = Links::default();
     let (a, b) = (units("a"), units("b"));
     let knows = |path: &str, id| links.is_distinct(&units(path), id);
@@ -532,7 +550,7 @@ async fn what_a_folder_holds_is_remembered_for_a_minute() {
     links.note(&a, &[folder("x", 1), folder("y", 2)]);
     assert!(knows(r"a\x", 1) && knows(r"a\y", 2));
     assert!(!knows(r"a\x", 2) && !knows(r"a\z", 1) && !knows(r"b\x", 1) && !knows("x", 1));
-    tokio::time::advance(Duration::from_millis(59_999)).await;
+    tokio::time::advance(Duration::from_millis(4_999)).await;
     assert!(knows(r"a\x", 1));
     tokio::time::advance(Duration::from_millis(1)).await;
     assert!(!knows(r"a\x", 1));

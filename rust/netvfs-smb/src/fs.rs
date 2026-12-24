@@ -32,8 +32,8 @@ pub struct Info {
     pub attributes: u32,
     /// The reparse tag, where the server said it (directory listings).
     pub reparse_tag: Option<u32>,
-    /// A linked folder that may be the folder itself.
-    pub either: bool,
+    /// Whether it is a folder or a link to one is not certain.
+    pub unsettled: bool,
 }
 
 impl Info {
@@ -45,7 +45,7 @@ impl Info {
             size: created.end_of_file,
             attributes: created.attributes,
             reparse_tag: None,
-            either: false,
+            unsettled: false,
         }
     }
 
@@ -86,7 +86,7 @@ impl Info {
                 flags = flags.union(flag);
             }
         }
-        if self.either {
+        if self.unsettled {
             flags = flags.union(EntryFlags::TARGET_UNKNOWN);
         }
         if std::str::from_utf8(&name).is_err() {
@@ -125,7 +125,7 @@ fn listed(d: &DirEntry) -> Info {
         size: d.size,
         attributes: d.attributes,
         reparse_tag: Some(d.ea_size),
-        either: false,
+        unsettled: false,
     }
 }
 
@@ -195,7 +195,8 @@ pub async fn lstat(
     Ok(match links::shown(conn, target, links, path, cancel).await? {
         Shown::Folder => info,
         Shown::Link => info.linked_folder(),
-        Shown::Either => Info { either: true, ..info.linked_folder() },
+        Shown::Either => Info { unsettled: true, ..info.linked_folder() },
+        Shown::Unsettled => Info { unsettled: true, ..info },
     })
 }
 
