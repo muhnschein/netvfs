@@ -348,5 +348,12 @@
     "search": "    std::reverse(frame->remaining.begin(), frame->remaining.end());\n",
     "replace": "",
     "test": "build/tests/unit/ops/tst_ops"
+  },
+  {
+    "name": "folder that may be a link beside its folder keeps the tree from being deleted",
+    "file": "src/core/ops.cpp",
+    "search": "(real.type != EntryType::Directory && !mayBeLink(entry))",
+    "replace": "real.type != EntryType::Directory",
+    "test": "build/tests/unit/ops/tst_ops removeTreeOfFoldersThatMayBeLinksToEachOther"
   }
 ]

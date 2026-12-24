@@ -40,6 +40,7 @@ public:
     QStringList log;
     std::function<NetVfs::Result(const QString &op, const QString &path)> intercept;
     bool listSymlinksAsTargets = false;
+    bool listSymlinksAsEither = false;
     bool discardData = false;
     qint64 chunkSize = 16 * 1024;
     int chunkDelayUs = 0;

@@ -1014,6 +1014,7 @@ async fn long_writes_are_synced_every_64_mib() {
         fake.file("/home/u/f", &b"abc"[..start]);
         let mut h = writer(&fake, &remote, b"/home/u/f", &options, chunk).await;
         h.write(&vec![7; (2 * PIECES + 1) * PIECE], &cancel()).await.unwrap();
+        assert_eq!(h.pending.len(), WINDOW);
         h.commit(&cancel()).await.unwrap();
         assert_eq!(sync_places(&fake), [PIECES, 2 * PIECES + 1, 2 * PIECES + 3]);
         assert_eq!(fake.data("/home/u/f").unwrap().len(), start + (2 * PIECES + 1) * PIECE);

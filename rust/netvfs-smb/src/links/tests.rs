@@ -25,6 +25,7 @@ pub(crate) struct Share {
     files: Vec<&'static str>,
     links: Vec<(&'static str, &'static str)>,
     unreadable: &'static str,
+    above_root: u64,
     open: Vec<(String, bool)>,
     listed: Vec<String>,
 }
@@ -42,6 +43,7 @@ impl Share {
             files: files.to_vec(),
             links: links.to_vec(),
             unreadable: "none",
+            above_root: 100,
             open: vec![],
             listed: vec![],
         }
@@ -82,7 +84,8 @@ impl Share {
 
     fn records(&self, path: &str, room: usize) -> Vec<u8> {
         let at = self.resolved(path);
-        let mut shown = vec![(".", self.id(&at), 0x10), ("..", self.id(above(&at)), 0x10)];
+        let above = if at.is_empty() { self.above_root } else { self.id(above(&at)) };
+        let mut shown = vec![(".", self.id(&at), 0x10), ("..", above, 0x10)];
         for p in self.inside(&at) {
             shown.push((last(p), self.id(p), if self.is_folder(p) { 0x10 } else { 0x20 }));
         }
@@ -268,11 +271,15 @@ impl ListSink for Kinds {
 
 impl Kinds {
     pub(crate) fn linked(&self) -> Vec<&str> {
-        self.0
-            .iter()
-            .filter(|(_, kind, _)| *kind == EntryType::Symlink)
-            .map(|(name, ..)| name.as_str())
-            .collect()
+        self.of(EntryType::Symlink, EntryType::Directory)
+    }
+
+    fn either(&self) -> Vec<&str> {
+        self.of(EntryType::Directory, EntryType::Directory)
+    }
+
+    fn of(&self, kind: EntryType, target: EntryType) -> Vec<&str> {
+        self.0.iter().filter(|(_, k, t)| (*k, *t) == (kind, target)).map(|(name, ..)| name.as_str()).collect()
     }
 }
 
@@ -342,9 +349,48 @@ async fn folders_reached_through_a_link_are_listed_as_folders() {
 #[tokio::test]
 async fn a_link_to_a_folder_beside_it_is_told_apart_only_where_the_server_shows_it() {
     let old = list(&mut siblings(Shows::Folder), &Links::default(), "").await;
-    assert_eq!(old.linked(), ["Music", "Musik"]);
+    assert_eq!(old.either(), ["Music", "Musik"]);
+    assert_eq!(old.linked(), [""; 0]);
     let new = list(&mut siblings(Shows::Link), &Links::default(), "").await;
     assert_eq!(new.linked(), ["Musik"]);
+    assert_eq!(new.either(), [""; 0]);
+}
+
+#[tokio::test]
+async fn two_links_to_one_folder_elsewhere_are_links() {
+    for shows in BOTH {
+        let links = &[(r"Site\a", "Music"), (r"Site\b", "Music")];
+        let mut share = Share::new(shows, &["", "Music", "Site"], &[r"Music\1.ogg"], links);
+        assert_eq!(list(&mut share, &Links::default(), "Site").await.linked(), ["a", "b"], "{shows:?}");
+        assert!(is_linked(&mut share, &Links::default(), r"Site\b").await, "{shows:?}");
+    }
+}
+
+#[tokio::test]
+async fn a_link_to_the_share_root_is_a_link() {
+    for shows in BOTH {
+        for above_root in [0, 100] {
+            let share = || {
+                let links = &[(r"Docs\Site\all", ""), ("here", "")];
+                let mut share = Share::new(
+                    shows,
+                    &["", "Docs", r"Docs\Site", r"Docs\Site\real"],
+                    &[r"Docs\a.txt"],
+                    links,
+                );
+                share.above_root = above_root;
+                share
+            };
+            assert_eq!(list(&mut share(), &Links::default(), r"Docs\Site").await.linked(), ["all"]);
+            assert_eq!(list(&mut share(), &Links::default(), "").await.linked(), ["here"]);
+            for link in ["here", r"Docs\Site\all"] {
+                assert!(is_linked(&mut share(), &Links::default(), link).await, "{shows:?} {link}");
+            }
+            for folder in ["", "Docs", r"Docs\Site\real"] {
+                assert!(!is_linked(&mut share(), &Links::default(), folder).await, "{shows:?} {folder}");
+            }
+        }
+    }
 }
 
 #[tokio::test]
@@ -370,7 +416,7 @@ async fn servers_without_file_ids_list_no_links() {
     let mut share = Share::new(Shows::Folder, &["", "a", "b"], &[], &[]);
     let links = Links::default();
     let looked = among(&conn, TREE, &links, (&[], 0), &folders, &c);
-    assert_eq!(on(&mut peer, &mut share, looked).await, Ok(vec![false, false]));
+    assert_eq!(on(&mut peer, &mut share, looked).await, Ok(vec![Shown::Folder; 2]));
 }
 
 #[tokio::test]
@@ -471,7 +517,7 @@ async fn folders_are_looked_into_side_by_side() {
         }
     });
     let seen = r.unwrap();
-    assert_eq!(seen, vec![Some(Dots { own: share.id("Music"), above: share.id("") }); LOOKS + 1]);
+    assert_eq!(seen, vec![Some(Dots { own: share.id("Music"), above: Some(share.id("")) }); LOOKS + 1]);
 }
 
 #[tokio::test]

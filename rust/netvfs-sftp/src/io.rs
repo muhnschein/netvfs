@@ -699,7 +699,7 @@ impl WriteHandle for SftpWrite {
         let chunk = usize::try_from(self.chunk).unwrap_or(usize::MAX);
         for piece in data.chunks(chunk) {
             cancel.check()?;
-            if self.pending.len() >= WINDOW {
+            while self.pending.len() >= WINDOW {
                 self.settle_oldest(cancel).await?;
             }
             match self.client.write(&self.handle, self.position, piece) {

@@ -71,20 +71,31 @@ pub async fn of_share(conn: &Conn, target: Target, cancel: &CancelToken) -> Resu
     Ok(samba.then(Links::default))
 }
 
+/// What a folder the server shows as a plain one is.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Shown {
+    /// The folder itself.
+    Folder,
+    /// A link to a folder.
+    Link,
+    /// One of several names of one folder; the server does not tell which of them is the folder.
+    Either,
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 struct Dots {
     own: u64,
-    above: u64,
+    above: Option<u64>,
 }
 
-fn id_of(entries: &[DirEntry], name: &[u16]) -> u64 {
-    entries.iter().find(|e| e.name == name).map_or(0, |e| e.file_id)
+fn id_of(entries: &[DirEntry], name: &[u16]) -> Option<u64> {
+    entries.iter().find(|e| e.name == name).map(|e| e.file_id)
 }
 
 /// The id of the folder that lists `entries`, 0 where the server names none.
 #[must_use]
 pub fn own_id(entries: &[DirEntry]) -> u64 {
-    id_of(entries, &[DOT])
+    id_of(entries, &[DOT]).unwrap_or_default()
 }
 
 /// Whether `entry` is shown as a plain folder, which a link may be behind.
@@ -157,10 +168,12 @@ fn dots(responses: &[Response]) -> Result<Option<Dots>> {
 }
 
 fn leads_elsewhere(seen: Option<Dots>, folder: u64) -> bool {
-    seen.is_some_and(|dots| dots.above != 0 && folder != 0 && dots.above != folder)
+    seen.is_some_and(|dots| {
+        folder != 0 && (dots.own == folder || dots.above.is_some_and(|above| above != folder))
+    })
 }
 
-/// Which of `folders`, entries of the folder `dir` with the id `folder`, are links. Of two names of one folder both are, unless the server tells which one is.
+/// What `folders` are, entries of the folder `dir` with the id `folder`. A link to the share root leads to a folder with the id 0 above it.
 ///
 /// # Errors
 /// The connection's failures.
@@ -171,10 +184,13 @@ pub async fn among(
     (dir, folder): (&[u16], u64),
     folders: &[DirEntry],
     cancel: &CancelToken,
-) -> Result<Vec<bool>> {
+) -> Result<Vec<Shown>> {
     let paths: Vec<_> = folders.iter().map(|e| child(dir, &e.name)).collect();
     let seen = look_into(conn, target, &paths, cancel).await?;
-    let mut verdicts: Vec<bool> = seen.into_iter().map(|s| leads_elsewhere(s, folder)).collect();
+    let mut verdicts: Vec<Shown> = seen
+        .into_iter()
+        .map(|s| if leads_elsewhere(s, folder) { Shown::Link } else { Shown::Folder })
+        .collect();
     let mut names: HashMap<u64, Vec<usize>> = HashMap::new();
     for (at, entry) in folders.iter().enumerate().filter(|(_, e)| e.file_id != 0) {
         names.entry(entry.file_id).or_default().push(at);
@@ -189,15 +205,19 @@ pub async fn among(
         }
         let any = told.contains(&true);
         for (at, link) in same.into_iter().zip(told) {
-            if let Some(verdict) = verdicts.get_mut(at) {
-                *verdict |= link || !any;
+            if let Some(verdict) = verdicts.get_mut(at).filter(|v| **v == Shown::Folder) {
+                *verdict = match (link, any) {
+                    (true, _) => Shown::Link,
+                    (false, true) => Shown::Folder,
+                    (false, false) => Shown::Either,
+                };
             }
         }
     }
     Ok(verdicts)
 }
 
-/// Whether the folder at `path` is a link, which the server shows as a plain folder.
+/// Whether the folder at `path`, which the server shows as a plain one, is a link or may be one.
 ///
 /// # Errors
 /// The connection's failures.
@@ -243,7 +263,10 @@ pub async fn is_link(
     if same.len() < 2 {
         return Ok(false);
     }
-    Ok(among(conn, target, links, (dir, above.own), &same, cancel).await?.into_iter().all(|link| link))
+    Ok(among(conn, target, links, (dir, above.own), &same, cancel)
+        .await?
+        .into_iter()
+        .all(|v| v != Shown::Folder))
 }
 
 #[cfg(test)]

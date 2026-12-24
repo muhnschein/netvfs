@@ -200,7 +200,8 @@ cli_round_trip() {
     for s in strict current; do
         case $s in strict) want=28 ;; *) want=0 ;; esac
         docker exec "$prefix-$s" sh -c 'cd /srv/smb/backup && mkdir -p links/music links/site \
-            && echo song > links/music/a.ogg && ln -s ../music links/site/media && chown -hR backup links'
+            && echo song > links/music/a.ogg && ln -s ../music links/site/media && ln -s ../music links/site/again \
+            && ln -s ../.. links/site/all && chown -hR backup links'
         expect_code "$want" env NETVFS_SECRET="$password" "$build/bin/netvfs-cli" --provider smb \
             --host "$(address "$s")" --user backup --option share=backup rm -r links/site
         docker exec "$prefix-$s" sh -c 'grep -qx song /srv/smb/backup/links/music/a.ogg && rm -r /srv/smb/backup/links'

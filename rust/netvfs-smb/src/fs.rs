@@ -5,7 +5,7 @@ use netvfs_vfs::{CancelToken, Entry, EntryFlags, EntryType, ErrorName, ListSink,
 
 use crate::conn::{Conn, Element, Response, Target};
 use crate::error::{Error, Result};
-use crate::links::{self, Links};
+use crate::links::{self, Links, Shown};
 use crate::msg::Command;
 use crate::msg::file::{
     self, Create, Created, DirEntry, FileId, RELATED_FILE_ID, Times, access, attributes, close_request,
@@ -167,7 +167,7 @@ pub async fn stat(conn: &Conn, target: Target, path: &[u16], cancel: &CancelToke
     }
 }
 
-/// The entry at `path` itself, a link rather than what it points to (FILE_OPEN_REPARSE_POINT), with its tag; with `links`, a linked folder the server shows as a folder too.
+/// The entry at `path` itself, a link rather than what it points to (FILE_OPEN_REPARSE_POINT), with its tag; with `links`, a folder that is or may be a linked one too.
 ///
 /// # Errors
 /// The server's refusal, the connection's failures.
@@ -432,7 +432,7 @@ pub async fn space_info(
     })
 }
 
-/// The entries of the folder `path` in batches of `batch` (names that are no entry of it left out: [`is_entry_name`]); `false` from the sink stops with `Canceled`. With `links`, folders come last, once each is known to be one or a link to one.
+/// The entries of the folder `path` in batches of `batch` (names that are no entry of it left out: [`is_entry_name`]); `false` from the sink stops with `Canceled`. With `links`, folders come last, once each is known to be one or a link to one; a folder that may be either has `target_kind` `Directory`.
 ///
 /// # Errors
 /// A file is `NotADirectory`; the server's refusal, the connection's
@@ -468,9 +468,13 @@ pub async fn list(
     })?;
     if let Some(links) = links.filter(|_| !held.is_empty()) {
         let verdicts = links::among(conn, target, links, (path, folder), &held, cancel).await?;
-        for (d, link) in held.iter().zip(verdicts) {
-            let info = if link { listed(d).linked_folder() } else { listed(d) };
-            out.push(info.entry(wtf8_from_utf16(&d.name)))?;
+        for (d, shown) in held.iter().zip(verdicts) {
+            let info = if shown == Shown::Link { listed(d).linked_folder() } else { listed(d) };
+            let mut entry = info.entry(wtf8_from_utf16(&d.name));
+            if shown == Shown::Either {
+                entry.target_kind = EntryType::Directory;
+            }
+            out.push(entry)?;
         }
     }
     out.finish()
