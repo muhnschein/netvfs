@@ -406,6 +406,21 @@ async fn an_upload_the_server_never_answers_times_out() {
     assert_eq!(http.send(put).await.unwrap_err().name, ErrorName::Timeout);
 }
 
+async fn answered_after(wait: Duration, patience: Duration) -> Result<StatusCode, ErrorName> {
+    let head = b"HTTP/1.1 201 Created\r\ncontent-length: 0\r\n\r\n";
+    let mut http = trickled(vec![b"", head], wait, Duration::from_mins(1)).await;
+    let req = Req::new(Method::from_bytes(b"MOVE").unwrap(), b"/f".to_vec()).patience(patience);
+    http.send(req).await.map(|a| a.status()).map_err(|e| e.name)
+}
+
+#[tokio::test(start_paused = true)]
+async fn a_request_with_patience_waits_that_much_longer_for_its_answer() {
+    let (late, patience) = (Duration::from_secs(90), Duration::from_secs(40));
+    assert_eq!(answered_after(late, patience).await, Ok(StatusCode::CREATED));
+    assert_eq!(answered_after(late, Duration::ZERO).await, Err(ErrorName::Timeout));
+    assert_eq!(answered_after(Duration::from_secs(110), patience).await, Err(ErrorName::Timeout));
+}
+
 static BLOCK: [u8; 64 * 1024] = [0; 64 * 1024];
 
 #[tokio::test(start_paused = true)]

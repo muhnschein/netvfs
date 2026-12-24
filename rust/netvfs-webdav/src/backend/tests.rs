@@ -1745,6 +1745,194 @@ async fn uploads() {
     assert_eq!(fake.get("/empty"), Some(file(b"")));
 }
 
+const UPLOADS: &str = "/cloud/remote.php/dav/uploads";
+
+async fn nextcloud() -> Fake {
+    let fake = cloud(Some("<DAV:basicsearch>")).await;
+    fake.put(UPLOADS, Node::Dir);
+    fake.put(&format!("{UPLOADS}/alice"), Node::Dir);
+    fake
+}
+
+fn staged(fake: &Fake) -> usize {
+    let below = format!("{UPLOADS}/alice/");
+    fake.state.lock().unwrap().tree.keys().filter(|p| p.starts_with(below.as_bytes())).count()
+}
+
+const REPLACE: WriteOptions = WriteOptions {
+    disposition: Disposition::Truncate,
+    create_mode: None,
+    resume_offset: 0,
+    expected_size: None,
+    mtime_ms: None,
+};
+
+#[tokio::test]
+async fn nextcloud_replaces_a_file_from_its_uploads_folder() {
+    let fake = nextcloud().await;
+    let target = format!("{CLOUD}/a file");
+    fake.put(&target, file(b"old"));
+    let mut w = signed_in(&fake, CLOUD).await;
+    assert!(w.capabilities().has(Capability::AtomicPut));
+    let options = WriteOptions { mtime_ms: Some(1_700_000_000_500), ..REPLACE };
+    let mut p = Moves::default();
+    w.upload(b"a file", &options, &mut Data(b"new one".to_vec(), 0, true), &mut p, &CancelToken::new())
+        .await
+        .unwrap();
+    assert_eq!(fake.get(&target), Some(file(b"new one")));
+    assert_eq!((p.last, p.opened), ((7, Some(7)), true));
+    let seen = fake.seen();
+    assert_eq!(fake.methods(), ["PROPFIND", "MKCOL", "PUT", "MOVE"]);
+    let staging = String::from_utf8(seen[1].path.clone()).unwrap();
+    assert!(staging.starts_with(&format!("{UPLOADS}/alice/netvfs-")), "{staging}");
+    assert_eq!(seen[2].path, format!("{staging}00001").as_bytes());
+    assert_eq!(seen[3].path, format!("{staging}.file").as_bytes());
+    let sent = |at: usize, name: &str| seen[at].headers.get(name).map(|v| v.to_str().unwrap().to_owned());
+    assert_eq!(sent(2, "content-length").as_deref(), Some("7"));
+    assert!(sent(3, "destination").unwrap().ends_with("/cloud/remote.php/dav/files/alice/a%20file"));
+    assert_eq!(sent(3, "overwrite").as_deref(), Some("T"));
+    assert_eq!(sent(3, "oc-total-length").as_deref(), Some("7"));
+    assert_eq!(sent(3, "x-oc-mtime").as_deref(), Some("1700000000"));
+    assert_eq!(staged(&fake), 0);
+}
+
+#[tokio::test]
+async fn every_upload_to_nextclouds_uploads_folder_has_its_own_name() {
+    let fake = nextcloud().await;
+    fake.put(&format!("{CLOUD}/f"), file(b"old"));
+    let mut w = signed_in(&fake, CLOUD).await;
+    for _ in 0..2 {
+        let mut data = Data(b"x".to_vec(), 0, true);
+        w.upload(b"f", &REPLACE, &mut data, &mut Moves::default(), &CancelToken::new()).await.unwrap();
+    }
+    let seen = fake.seen();
+    let made: Vec<_> = seen.iter().filter(|s| s.method.as_str() == "MKCOL").map(|s| &s.path).collect();
+    assert_eq!(made.len(), 2);
+    assert_ne!(made[0], made[1]);
+}
+
+#[tokio::test]
+async fn a_new_file_of_known_size_goes_straight_to_its_place_on_nextcloud() {
+    let fake = nextcloud().await;
+    let mut w = signed_in(&fake, CLOUD).await;
+    let c = CancelToken::new();
+    w.upload(b"f", &REPLACE, &mut Data(b"x".to_vec(), 0, true), &mut Moves::default(), &c).await.unwrap();
+    let new = WriteOptions { disposition: Disposition::CreateNew, ..REPLACE };
+    w.upload(b"g", &new, &mut Data(b"y".to_vec(), 0, true), &mut Moves::default(), &c).await.unwrap();
+    assert_eq!(fake.methods(), ["PROPFIND", "PUT", "PROPFIND", "PUT"]);
+    assert_eq!(fake.get(&format!("{CLOUD}/f")), Some(file(b"x")));
+    assert_eq!(fake.get(&format!("{CLOUD}/g")), Some(file(b"y")));
+}
+
+#[tokio::test]
+async fn a_new_file_of_unknown_size_is_assembled_on_nextcloud_and_never_replaces() {
+    let fake = nextcloud().await;
+    let mut w = signed_in(&fake, CLOUD).await;
+    let c = CancelToken::new();
+    let new = WriteOptions { disposition: Disposition::CreateNew, ..REPLACE };
+    w.upload(b"f", &new, &mut Data(b"abc".to_vec(), 0, false), &mut Moves::default(), &c).await.unwrap();
+    assert_eq!(fake.get(&format!("{CLOUD}/f")), Some(file(b"abc")));
+    let seen = fake.seen();
+    assert_eq!(fake.methods(), ["PROPFIND", "MKCOL", "PUT", "MOVE"]);
+    assert_eq!(seen[3].headers.get("overwrite").unwrap(), "F");
+    assert_eq!(seen[3].headers.get("oc-total-length").unwrap(), "3");
+}
+
+#[tokio::test]
+async fn an_upload_over_a_file_that_fails_leaves_it_whole_on_nextcloud() {
+    let fake = nextcloud().await;
+    let target = format!("{CLOUD}/f");
+    fake.put(&target, file(b"old"));
+    let mut w = signed_in(&fake, CLOUD).await;
+    let c = CancelToken::new();
+    let mut p = Moves { after: Some(1), ..Moves::default() };
+    let mut data = Data(vec![1; 2_000_000], 0, true);
+    let e = w.upload(b"f", &REPLACE, &mut data, &mut p, &c).await.unwrap_err();
+    assert_eq!(e.name, ErrorName::Canceled);
+    assert_eq!(fake.get(&target), Some(file(b"old")));
+    assert!(!fake.methods().contains(&"MOVE".to_owned()));
+
+    let (refusals, busy) = (["MKCOL", "PUT", "MOVE"], StatusCode::LOCKED);
+    for method in refusals {
+        fake.clear_seen();
+        let method = Method::from_bytes(method.as_bytes()).unwrap();
+        fake.with(|s| s.canned.push((method.clone(), busy, Vec::new(), Bytes::new())));
+        let mut data = Data(b"new".to_vec(), 0, true);
+        let e = w.upload(b"f", &REPLACE, &mut data, &mut Moves::default(), &c).await.unwrap_err();
+        assert_eq!(e.name, ErrorName::Locked, "{method}");
+        assert_eq!(fake.get(&target), Some(file(b"old")), "{method}");
+        let cleaned = fake.methods().contains(&"DELETE".to_owned());
+        assert_eq!(cleaned, method.as_str() == "MOVE", "{method}");
+    }
+}
+
+#[tokio::test]
+async fn what_a_refused_assembly_left_in_nextclouds_uploads_folder_is_removed() {
+    let fake = nextcloud().await;
+    fake.put(&format!("{CLOUD}/f"), file(b"old"));
+    let mut w = signed_in(&fake, CLOUD).await;
+    let method = Method::from_bytes(b"MOVE").unwrap();
+    fake.with(|s| s.canned.push((method, StatusCode::INSUFFICIENT_STORAGE, Vec::new(), Bytes::new())));
+    let mut data = Data(b"new".to_vec(), 0, true);
+    let e = w.upload(b"f", &REPLACE, &mut data, &mut Moves::default(), &CancelToken::new()).await;
+    assert_eq!(e.unwrap_err().name, ErrorName::NoSpace);
+    assert_eq!(staged(&fake), 0);
+}
+
+#[tokio::test]
+async fn an_assembly_whose_answer_is_lost_is_reported_as_lost() {
+    let fake = nextcloud().await;
+    fake.put(&format!("{CLOUD}/f"), file(b"old"));
+    let mut w = signed_in(&fake, CLOUD).await;
+    fake.with(|s| s.drop_answer_to = Some(Method::from_bytes(b"MOVE").unwrap()));
+    let mut data = Data(b"new".to_vec(), 0, true);
+    let e = w.upload(b"f", &REPLACE, &mut data, &mut Moves::default(), &CancelToken::new()).await;
+    assert_eq!(e.unwrap_err().name, ErrorName::ConnectionLost);
+    assert!(!fake.methods().contains(&"DELETE".to_owned()));
+}
+
+#[tokio::test]
+async fn an_upload_onto_a_folder_is_refused_before_it_starts_on_nextcloud() {
+    let fake = nextcloud().await;
+    fake.put(&format!("{CLOUD}/d"), Node::Dir);
+    let mut w = signed_in(&fake, CLOUD).await;
+    let mut data = Data(b"new".to_vec(), 0, true);
+    let e = w.upload(b"d", &REPLACE, &mut data, &mut Moves::default(), &CancelToken::new()).await;
+    assert_eq!(e.unwrap_err().name, ErrorName::IsADirectory);
+    assert_eq!(fake.methods(), ["PROPFIND"]);
+}
+
+#[tokio::test]
+async fn a_target_that_cannot_be_looked_up_is_not_uploaded_over_on_nextcloud() {
+    let fake = nextcloud().await;
+    let target = format!("{CLOUD}/f");
+    fake.put(&target, file(b"old"));
+    let mut w = signed_in(&fake, CLOUD).await;
+    fake.with(|s| s.forbidden = Some(target.clone().into_bytes()));
+    let mut data = Data(b"new".to_vec(), 0, true);
+    let e = w.upload(b"f", &REPLACE, &mut data, &mut Moves::default(), &CancelToken::new()).await;
+    assert_eq!(e.unwrap_err().name, ErrorName::PermissionDenied);
+    assert_eq!(fake.methods(), ["PROPFIND"]);
+}
+
+#[tokio::test]
+async fn other_servers_do_not_claim_that_an_upload_is_atomic() {
+    let fake = cloud(None).await;
+    fake.put(&format!("{CLOUD}/f"), file(b"old"));
+    let mut w = signed_in(&fake, CLOUD).await;
+    assert!(!w.capabilities().has(Capability::AtomicPut));
+    let mut data = Data(b"new".to_vec(), 0, true);
+    w.upload(b"f", &REPLACE, &mut data, &mut Moves::default(), &CancelToken::new()).await.unwrap();
+    assert_eq!(fake.methods(), ["PUT"]);
+}
+
+#[test]
+fn the_time_allowed_for_an_assembly_grows_with_its_size_up_to_half_an_hour() {
+    for (bytes, seconds) in [(0, 0), (4_999_999, 0), (5_000_000, 1), (1_000_000_000, 200), (u64::MAX, 1800)] {
+        assert_eq!(assembling(bytes), Duration::from_secs(seconds), "{bytes}");
+    }
+}
+
 #[tokio::test]
 async fn an_upload_to_owncloud_or_nextcloud_sends_its_modification_time() {
     let fake = cloud(None).await;
