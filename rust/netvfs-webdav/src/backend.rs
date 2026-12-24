@@ -665,7 +665,7 @@ impl Dav {
         let since = Instant::now();
         let patience = self.patience.saturating_add(storing(Some(bytes)));
         let mut wait = FIRST_PROCESSING_WAIT;
-        while since.elapsed() < patience {
+        while !patience.saturating_sub(since.elapsed()).is_zero() {
             tokio::time::sleep(wait).await;
             wait = wait.saturating_mul(2).min(MAX_PROCESSING_WAIT);
             match self.own_props([staging, b"/"].concat(), PROPFIND_ENTRY).await {
