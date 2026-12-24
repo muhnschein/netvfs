@@ -40,7 +40,9 @@ impl Core {
     }
 
     pub(super) fn on_request_consent(&mut self, reply: ReplyTo) {
-        self.request_consent();
+        if self.pending() {
+            self.prompt.show(&self.config.consumer.display_name);
+        }
         reply.ok(&Reply::Empty);
     }
 

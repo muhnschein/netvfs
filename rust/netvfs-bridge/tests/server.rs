@@ -209,8 +209,10 @@ fn consent_unknown_then_decided(h: &Harness) {
         assert_eq!(error_name(&stat), name(ErrorName::PermissionDenied));
         assert_eq!(error_name(&c.proxy().discover(true).await), name(ErrorName::PermissionDenied));
         c.proxy().hello("t").await.unwrap();
+        c.proxy().hello("t").await.unwrap();
+        assert_eq!(f.prompt.state().shown, 1, "an app start leaves the open request alone");
         c.proxy().request_consent().await.unwrap();
-        assert_eq!(f.prompt.state().shown, 1);
+        assert_eq!(f.prompt.state().shown, 2);
         assert_eq!(f.launcher.calls(), []);
         f.tap_prompt();
         assert!(wait_for(WAIT, || !f.launcher.calls().is_empty()).await);
@@ -220,7 +222,7 @@ fn consent_unknown_then_decided(h: &Harness) {
             ("showPage", &[HandoffArg::Str("system/access".to_owned())][..])
         );
         c.proxy().request_consent().await.unwrap();
-        assert_eq!(f.prompt.state().shown, 2, "asked again until decided");
+        assert_eq!(f.prompt.state().shown, 3, "asked again until decided");
         f.set_consent(&choices(NewAccounts::Ask, &[(1, Choice::Allow(Level::ReadAdd))]));
         let changed = wait_signal(&mut signals, WAIT, |s| matches!(s, Signal::ConsentChanged(_))).await;
         assert!(matches!(changed, Some(Signal::ConsentChanged(ref v)) if v == "decided"), "{changed:?}");
@@ -229,7 +231,7 @@ fn consent_unknown_then_decided(h: &Harness) {
         assert_eq!(f.prompt.state().withdrawn, 1);
         assert!(!f.prompt.state().visible);
         c.proxy().request_consent().await.unwrap();
-        assert_eq!(f.prompt.state().shown, 2, "nothing waits for the user");
+        assert_eq!(f.prompt.state().shown, 3, "nothing waits for the user");
     });
 }
 
