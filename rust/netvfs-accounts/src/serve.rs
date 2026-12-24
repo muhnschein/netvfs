@@ -87,13 +87,17 @@ impl Served {
     }
 }
 
-/// Opens the database the environment names.
+/// Opens the database the environment names, rid of marks stored under a BLOB key.
 ///
 /// # Errors
 /// When the database cannot be found or opened.
 pub fn open(env: &Environment, owner: &dyn PrivilegedOwner, writable: bool) -> Result<Database, Unusable> {
     let path = env.location().database(owner)?;
-    Database::open(&path, writable)
+    let db = Database::open(&path, writable)?;
+    if db.has_blob_keys()? {
+        Database::open(&path, true).and_then(|mut db| db.delete_blob_keys()).ok();
+    }
+    Ok(db)
 }
 
 /// Answers `arguments`. Always an answer, also for an error.

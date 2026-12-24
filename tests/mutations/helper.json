@@ -355,5 +355,19 @@
     "search": "        (6, LandlockAccess { fs: 0, net: 0, scoped: l::SCOPE_SIGNAL | l::SCOPE_ABSTRACT_UNIX_SOCKET }),",
     "replace": "        (6, LandlockAccess { fs: 0, net: 0, scoped: l::SCOPE_ABSTRACT_UNIX_SOCKET }),",
     "test": "cd rust && cargo test --locked --features probe -q"
+  },
+  {
+    "name": "#402 helper stores setting names as BLOB",
+    "file": "rust/netvfs-accounts/src/db.rs",
+    "search": "VALUES (?1, 0, CAST(?2 AS TEXT), ?3, ?4)",
+    "replace": "VALUES (?1, 0, ?2, ?3, ?4)",
+    "test": "dbus-run-session -- build/tests/bridge/accounts/tst_bridgeaccounts"
+  },
+  {
+    "name": "#402 marks of old helpers stay",
+    "file": "rust/netvfs-accounts/src/serve.rs",
+    "search": "    if db.has_blob_keys()? {",
+    "replace": "    if false && db.has_blob_keys()? {",
+    "test": "dbus-run-session -- build/tests/bridge/accounts/tst_bridgeaccounts"
   }
 ]

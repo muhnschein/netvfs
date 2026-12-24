@@ -32,6 +32,10 @@ char *toString(const NetVfs::Error &error)
 
 namespace {
 
+const QStringList AttentionKeys { QStringLiteral("netvfs/attention"), QStringLiteral("CredentialsNeedUpdate"),
+                                  QStringLiteral("CredentialsNeedUpdateFrom"),
+                                  QStringLiteral("netvfs/sftp/host_key_seen") };
+
 const QString Helper = QStringLiteral(NETVFS_TEST_LIBEXEC_DIR "/netvfs-accounts");
 
 using Environment = QMap<QString, QString>;
@@ -152,6 +156,8 @@ private Q_SLOTS:
     void files();
     void filesPolicy();
     void attention();
+    void attentionIsClearedThroughLibaccounts();
+    void attentionOfOldHelpersIsForgotten();
     void usage();
     void databaseUnusable();
     void malformedAnswers();
@@ -313,6 +319,46 @@ void tst_BridgeAccounts::attention()
                  .error(),
              Error::NotFound);
     QVERIFY(fixture->value(unlisted, QStringLiteral("netvfs/attention")).toString().isEmpty());
+}
+
+void tst_BridgeAccounts::attentionIsClearedThroughLibaccounts()
+{
+    const QStringList mark { QStringLiteral("attention"), QString::number(listed),
+                             QStringLiteral("server-identity-changed"), QStringLiteral("SHA256:pin") };
+    QVERIFY(decodeStatus(serve(fixture.get(), mark)).ok());
+    const QVariantMap marked = globalSettings(fixture->path(), listed);
+    for (const QString &key : AttentionKeys)
+        QVERIFY2(marked.contains(key), qPrintable(key));
+    {
+        Accounts::Manager manager;
+        QVERIFY(AccountStore(&manager).clearAttention(listed).ok());
+    }
+    const QVariantMap cleared = globalSettings(fixture->path(), listed);
+    QCOMPARE(cleared.value(QStringLiteral("CredentialsNeedUpdate")).toBool(), false);
+    for (const QString &key : AttentionKeys) {
+        if (key != QLatin1String("CredentialsNeedUpdate"))
+            QVERIFY2(!cleared.contains(key), qPrintable(key));
+    }
+    QVector<AccountLocation> accounts;
+    QVERIFY(decodeList(serve(fixture.get(), { QStringLiteral("list") }), &accounts).ok());
+    QCOMPARE(accounts.size(), 1);
+    QCOMPARE(accounts.at(0).attention, Attention::None);
+}
+
+void tst_BridgeAccounts::attentionOfOldHelpersIsForgotten()
+{
+    const QVariantMap before = globalSettings(fixture->path(), listed);
+    QVERIFY(sql(database(), QStringLiteral(
+        "INSERT INTO Settings (account, service, key, type, value) VALUES "
+        "(%1, 0, CAST('netvfs/attention' AS BLOB), 's', '''auth-failed'''),"
+        "(%1, 0, CAST('CredentialsNeedUpdate' AS BLOB), 'b', 'true'),"
+        "(%1, 0, CAST('CredentialsNeedUpdateFrom' AS BLOB), 's', '''sftp-files''');").arg(listed)));
+    QVERIFY(globalSettings(fixture->path(), listed).contains(QStringLiteral("netvfs/attention")));
+    QVector<AccountLocation> accounts;
+    QVERIFY(decodeList(serve(fixture.get(), { QStringLiteral("list") }), &accounts).ok());
+    QCOMPARE(accounts.size(), 1);
+    QCOMPARE(accounts.at(0).attention, Attention::None);
+    QCOMPARE(globalSettings(fixture->path(), listed), before);
 }
 
 void tst_BridgeAccounts::usage()
