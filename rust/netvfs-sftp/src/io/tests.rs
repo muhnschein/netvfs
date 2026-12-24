@@ -295,7 +295,10 @@ async fn uploads_with_a_time_sftp_cannot_store_are_refused_before_anything_is_wr
     for ms in [-1000, (i64::from(u32::MAX) + 1) * 1000] {
         let options = WriteOptions { mtime_ms: Some(ms), ..WriteOptions::default() };
         assert_eq!(err(upload(&remote, b"/home/u/f", &options, &mut Bytes::new(b"x")).await), times);
-        assert_eq!(err(open_for_write(remote.client(), b"/home/u/g", &options, &cancel()).await), times);
+        assert_eq!(
+            err(open_for_write(remote.client(), remote.extensions(), b"/home/u/g", &options, &cancel()).await),
+            times
+        );
     }
     assert_eq!(fake.kinds(), Vec::<String>::new());
     assert_eq!(fake.node("/home/u/f"), None);
@@ -329,7 +332,11 @@ async fn upload_failures() {
     fake.rule(Rule::new(FXP_WRITE, Action::Status(FX_FAILURE, "Failure")).once());
     assert_eq!(
         err(upload(&remote, b"/home/u/b", &create_new(), &mut Bytes::new(b"x")).await),
-        named(ErrorName::ProtocolError, "/home/u/b: Failure")
+        named(
+            ErrorName::ProtocolError,
+            "The server could not store /home/u/b. A storage quota may be used up, or the file is too large for the \
+             server's disk"
+        )
     );
     let mut source = Bytes { fail_at: Some(8), ..Bytes::new(&digits(20)) };
     assert_eq!(
@@ -962,7 +969,8 @@ async fn open_for_read_refuses_fifos_sockets_and_devices_without_opening_them() 
 }
 
 async fn writer(fake: &Fake, remote: &Remote, path: &[u8], options: &WriteOptions, chunk: u32) -> SftpWrite {
-    let handle = open_for_write(remote.client(), path, options, &cancel()).await.unwrap();
+    let handle =
+        open_for_write(remote.client(), remote.extensions(), path, options, &cancel()).await.unwrap();
     fake.take_log();
     SftpWrite::new(remote.client().clone(), *remote.extensions(), handle, path.to_vec(), options, chunk)
 }
@@ -1002,7 +1010,7 @@ async fn long_writes_are_synced_every_64_mib() {
     let replacing = WriteOptions { disposition: Disposition::Truncate, ..WriteOptions::default() };
     let resumed =
         WriteOptions { disposition: Disposition::Resume, resume_offset: 3, ..WriteOptions::default() };
-    for (options, start) in [(replacing.clone(), 0), (resumed, 3)] {
+    for (options, start) in [(replacing, 0), (resumed, 3)] {
         fake.file("/home/u/f", &b"abc"[..start]);
         let mut h = writer(&fake, &remote, b"/home/u/f", &options, chunk).await;
         h.write(&vec![7; (2 * PIECES + 1) * PIECE], &cancel()).await.unwrap();

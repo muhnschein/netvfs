@@ -139,6 +139,15 @@ fn entries_of_attributes() {
 }
 
 #[test]
+fn a_folder_shown_as_a_link_twice_is_still_a_link() {
+    let folder = Info { times: Times::default(), size: 0, attributes: 0x10, reparse_tag: None };
+    assert!(folder.is_dir() && !folder.is_link());
+    let link = folder.linked_folder();
+    assert!(link.is_link());
+    assert_eq!(link.linked_folder().attributes, link.attributes);
+}
+
+#[test]
 fn entries_of_reparse_tags() {
     let listed = |attributes, ea_size| {
         let e = dir_entry(&DirEntry {

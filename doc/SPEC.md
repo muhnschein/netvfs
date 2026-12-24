@@ -139,6 +139,8 @@ Any process can start it, so it trusts nothing of caller:
 - Auth: `none` first to learn methods. Without prompter: stored password answers one non-echo keyboard-interactive prompt only; partial success (2FA) = `AuthFailed` naming multi-factor. Denied → message names accepted methods.
 - Keys: generate Ed25519; import Ed25519, ECDSA (OpenSSH, PKCS#8 incl. encrypted, SEC1). KDF cost capped before trying passphrase: bcrypt ≤ 1024 rounds, PBKDF2 ≤ 1,000,000, scrypt ≤ 64 MiB, parallelism 4; over: `Unsupported`, detail `too costly`, own headline in Settings. Cost unreadable or KDF unknown: refused. PKCS#8 encryption other than PBES2 with AES and PBKDF2 (HMAC-SHA-2) or scrypt (PBES1, PKCS#12, 3DES, HMAC-SHA-1): refused naming re-encryption, never called wrong passphrase.
 - Caps: listing ≤ 200,000 entries.
+- OpenSSH answers a read-only disk, a used-up quota and a move between disks with the same `SSH_FX_FAILURE`. After it: `statvfs@openssh.com` says read-only → `ReadOnlyFilesystem`, too little space → `NoSpace`; rename into another folder → `Unsupported`, so caller copies and deletes (SMB: `STATUS_NOT_SAME_DEVICE`).
+- Rename that changes only case on a server that ignores case: `posix-rename@openssh.com`; plain rename finds the item itself and refuses.
 
 ### WebDAV
 

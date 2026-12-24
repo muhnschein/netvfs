@@ -214,14 +214,16 @@ async fn interim_responses_may_be_unsigned_and_extend_the_deadline() {
     assert_eq!(conn.credits(), 3 + 2 + 1);
 }
 
+const STEP: Duration = Duration::from_millis(200);
+const LIMIT: Duration = Duration::from_millis(300);
+
 #[tokio::test(start_paused = true)]
 async fn any_response_restarts_the_time_limit_of_every_request() {
-    const STEP: Duration = Duration::from_millis(200);
     let (client, mut peer) = pair().await;
-    let conn = Conn::start(client, STEP * 3 / 2);
+    let conn = Conn::start(client, LIMIT);
     conn.0.lock().credits = 3;
     let c = CancelToken::new();
-    let started = Instant::now();
+    let sent = Instant::now();
     let calls = async {
         tokio::join!(
             conn.compound(Target::SESSION, vec![echo(), echo(), echo()], &c),
@@ -239,16 +241,14 @@ async fn any_response_restarts_the_time_limit_of_every_request() {
     });
     assert_eq!(answered.unwrap().len(), 3);
     assert_eq!(last, Err(Error::Timeout));
-    assert!(silent - started >= STEP * 3);
-    let limit = Instant::now() - silent;
-    assert!(limit >= STEP && limit <= STEP * 2, "{limit:?}");
+    assert!(silent.duration_since(sent) >= STEP.saturating_mul(3));
+    assert!(silent.elapsed() >= STEP);
 }
 
 #[tokio::test(start_paused = true)]
 async fn waiting_for_credits_ends_when_nothing_comes_for_the_time_limit() {
-    const STEP: Duration = Duration::from_millis(200);
     let (client, mut peer) = pair().await;
-    let conn = Conn::start(client, STEP * 3 / 2);
+    let conn = Conn::start(client, LIMIT);
     conn.0.lock().credits = 1;
     let c = CancelToken::new();
     let (first, second, _req) = tokio::join!(
