@@ -3,6 +3,7 @@
 #include "accountstore.h"
 #include "backendloader.h"
 #include "errortexts.h"
+#include "logging.h"
 #include "paths.h"
 #include "servicepolicy.h"
 
@@ -287,8 +288,8 @@ QString InputRules::hostProblem(const QString &host) const
         //% "Server address is required"
         return qtTrId("settings-accounts-netvfs-la-host_empty");
     }
-    if (value.contains(QLatin1String("://"))) {
-        //% "Enter the address without sftp:// or smb://"
+    if (value.contains(QLatin1Char('/')) || value.contains(QLatin1Char('\\'))) {
+        //% "Enter only the server address, without https:// or a path"
         return qtTrId("settings-accounts-netvfs-la-host_url");
     }
     if (value.contains(QLatin1Char('@'))) {
@@ -297,6 +298,11 @@ QString InputRules::hostProblem(const QString &host) const
     }
     if (const QString bare = stripBrackets(value); isIpv6Literal(bare) || isHostName(bare))
         return QString();
+    static const QRegularExpression withPort(QStringLiteral("^(\\[[^\\]]*\\]|[^:]+):[0-9]{1,5}$"));
+    if (withPort.match(value).hasMatch()) {
+        //% "Enter the port under Advanced"
+        return qtTrId("settings-accounts-netvfs-la-host_port");
+    }
     //% "Server address is not valid"
     return qtTrId("settings-accounts-netvfs-la-host_invalid");
 }
@@ -394,9 +400,15 @@ QString cleanFolderPath(const QString &provider, const QString &path)
     return normalized;
 }
 
-QString Helpers::accountLabel(const QString &userName, const QString &host) const
+QString Helpers::accountLabel(const QVariantMap &paramsMap) const
 {
-    return userName.trimmed() + QLatin1Char('@') + stripBrackets(host.trimmed());
+    const ConnectionParams params = paramsFromVariant(paramsMap);
+    QString label = stripBrackets(params.host.trimmed());
+    if (const QString user = params.username.trimmed(); !user.isEmpty())
+        label = user + QLatin1Char('@') + label;
+    if (const QString share = params.option(QLatin1String(OptionKeys::Share)).trimmed(); !share.isEmpty())
+        label += QLatin1Char('/') + share;
+    return label;
 }
 
 QVariantMap Helpers::makeParams(const QString &provider, const QString &host, const QString &port,
@@ -411,16 +423,20 @@ QVariantMap Helpers::makeParams(const QString &provider, const QString &host, co
     return paramsToVariant(params);
 }
 
-QVariantMap Helpers::withOptions(const QVariantMap &paramsMap, const QVariantMap &options) const
+ConnectionParams withOptions(ConnectionParams params, const QVariantMap &options)
 {
-    ConnectionParams params = paramsFromVariant(paramsMap);
     for (auto it = options.constBegin(); it != options.constEnd(); ++it) {
         if (it.value().type() == QVariant::String && it.value().toString().isEmpty())
             params.options.remove(it.key());
         else
             params.options.insert(it.key(), it.value());
     }
-    return paramsToVariant(params);
+    return params;
+}
+
+QVariantMap Helpers::withOptions(const QVariantMap &paramsMap, const QVariantMap &options) const
+{
+    return paramsToVariant(NetVfsUi::withOptions(paramsFromVariant(paramsMap), options));
 }
 
 QVariantMap Helpers::paramsFromConfiguration(const QString &provider, const QVariantMap &configuration) const
@@ -478,7 +494,7 @@ QVariantMap Helpers::credentialsLabelSettings(const QVariantMap &paramsMap) cons
 {
     const ConnectionParams params = paramsFromVariant(paramsMap);
     QVariantMap global;
-    global.insert(str(Keys::DefaultCredentialsUsername), accountLabel(params.username, params.host));
+    global.insert(str(Keys::DefaultCredentialsUsername), accountLabel(paramsMap));
     QVariantMap result;
     result.insert(QStringLiteral("global"), global);
     return result;
@@ -488,7 +504,7 @@ QVariantMap Helpers::updateSettings(const QVariantMap &paramsMap) const
 {
     const ConnectionParams params = paramsFromVariant(paramsMap);
     QVariantMap global;
-    global.insert(str(Keys::DefaultCredentialsUsername), accountLabel(params.username, params.host));
+    global.insert(str(Keys::DefaultCredentialsUsername), accountLabel(paramsMap));
     global.insert(str(Keys::CredentialsNeedUpdate), false);
     insertOptions(&global, params);
 
@@ -497,6 +513,8 @@ QVariantMap Helpers::updateSettings(const QVariantMap &paramsMap) const
            << providerOptionKey(params.provider, str(Keys::HostKeySeen));
     if (params.option(str(OptAuthMode)) != QLatin1String(AuthPublicKey))
         remove << providerOptionKey(params.provider, str(OptPublicKey));
+    if (params.option(str(OptHostKey)).isEmpty())
+        remove << providerOptionKey(params.provider, str(OptHostKey));
 
     QVariantMap result;
     result.insert(QStringLiteral("global"), global);
@@ -522,6 +540,13 @@ QVariantMap StoredAccounts::configuration(int accountId) const
     return values;
 }
 
+void StoredAccounts::clearAttention(int accountId) const
+{
+    Accounts::Manager manager;
+    if (const Result cleared = AccountStore(&manager).clearAttention(accountId); !cleared.ok())
+        qCWarning(lcNetVfsUi) << "Cannot clear the attention state:" << cleared.toString();
+}
+
 QString Helpers::attentionState(const QVariantMap &configuration) const
 {
     if (const Attention attention = attentionFromString(configuration.value(str(Keys::Attention)).toString());
@@ -536,16 +561,16 @@ QString Helpers::attentionText(const QString &state) const
 {
     switch (attentionFromString(state)) {
     case Attention::AuthFailed:
-        //% "Could not sign in. Update sign-in credentials to continue backing up."
+        //% "Could not sign in. Update sign-in credentials to use this account again."
         return qtTrId("settings-accounts-netvfs-la-attention_auth_failed");
     case Attention::ServerIdentityChanged:
-        //% "The server key or certificate has changed. Backup is paused until you accept it."
+        //% "The server key or certificate has changed. Check it to use this account again."
         return qtTrId("settings-accounts-netvfs-la-attention_identity_changed");
     case Attention::None:
         break;
     }
     if (state == QLatin1String(StateCredentialsMissing)) {
-        //% "Sign-in credentials are missing. Sign in again to continue backing up."
+        //% "Sign-in credentials are missing. Sign in again to use this account."
         return qtTrId("settings-accounts-netvfs-la-attention_credentials_missing");
     }
     return QString();

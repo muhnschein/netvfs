@@ -87,8 +87,12 @@ private slots:
         QTest::addColumn<QString>("host");
         QTest::addColumn<QString>("problem");
         const QString invalid = QStringLiteral("Server address is not valid");
+        const QString notOnlyHost = QStringLiteral("Enter only the server address, without https:// or a path");
+        const QString port = QStringLiteral("Enter the port under Advanced");
         QTest::newRow("empty") << "  " << "Server address is required";
-        QTest::newRow("url") << "sftp://nas" << "Enter the address without sftp:// or smb://";
+        QTest::newRow("url") << "sftp://nas" << notOnlyHost;
+        QTest::newRow("https url") << "https://alice@cloud.example.com" << notOnlyHost;
+        QTest::newRow("windows path") << "\\\\nas\\backup" << notOnlyHost;
         QTest::newRow("user") << "bob@nas" << "Enter the username in its own field";
         QTest::newRow("name") << "nas.example.org" << "";
         QTest::newRow("trailing dot") << "nas.example.org." << "";
@@ -106,9 +110,13 @@ private slots:
         QTest::newRow("empty label") << "nas..example" << invalid;
         QTest::newRow("label 63") << QString(63, QLatin1Char('a')) + QStringLiteral(".example") << "";
         QTest::newRow("label 64") << QString(64, QLatin1Char('a')) + QStringLiteral(".example") << invalid;
-        QTest::newRow("path") << "nas/share" << invalid;
-        QTest::newRow("one colon") << "nas:22" << invalid;
-        QTest::newRow("hex with port") << "ab:12" << invalid;
+        QTest::newRow("path") << "nas/share" << notOnlyHost;
+        QTest::newRow("one colon") << "nas:22" << port;
+        QTest::newRow("ipv4 with port") << "192.168.1.10:5006" << port;
+        QTest::newRow("ipv6 with port") << "[2001:db8::2]:445" << port;
+        QTest::newRow("colon without port") << "nas:" << invalid;
+        QTest::newRow("not a port") << "nas:smb" << invalid;
+        QTest::newRow("hex with port") << "ab:12" << port;
     }
 
     void host()
@@ -219,10 +227,14 @@ private slots:
 
     void accountLabel()
     {
-        QCOMPARE(helpers.accountLabel(QStringLiteral(" alice "), QStringLiteral(" nas.example ")),
-                 QStringLiteral("alice@nas.example"));
-        QCOMPARE(helpers.accountLabel(QStringLiteral("bob"), QStringLiteral("[2001:db8::2]")),
-                 QStringLiteral("bob@2001:db8::2"));
+        QCOMPARE(helpers.accountLabel(sftpParams()), QStringLiteral("alice@nas.example"));
+        QCOMPARE(helpers.accountLabel(smbParams()), QStringLiteral("bob@nas/backup"));
+        QVariantMap guest = smbParams();
+        guest.insert(QStringLiteral("host"), QStringLiteral("[2001:db8::2]"));
+        guest.remove(QStringLiteral("username"));
+        QCOMPARE(helpers.accountLabel(guest), QStringLiteral("2001:db8::2/backup"));
+        guest.remove(QStringLiteral("options"));
+        QCOMPARE(helpers.accountLabel(guest), QStringLiteral("2001:db8::2"));
     }
 
     void makeParams()
@@ -341,6 +353,9 @@ private slots:
         QCOMPARE(global.size(), 1);
         QCOMPARE(global.value(QStringLiteral("default_credentials_username")).toString(),
                  QStringLiteral("alice@nas.example"));
+        QCOMPARE(helpers.credentialsLabelSettings(smbParams()).value(QStringLiteral("global")).toMap()
+                         .value(QStringLiteral("default_credentials_username")).toString(),
+                 QStringLiteral("bob@nas/backup"));
     }
 
     void updateSettings()
@@ -360,6 +375,11 @@ private slots:
         QVERIFY(remove.contains(QStringLiteral("CredentialsNeedUpdateFrom")));
         QVERIFY(remove.contains(QStringLiteral("netvfs/sftp/host_key_seen")));
         QVERIFY(!remove.contains(QStringLiteral("netvfs/sftp/public_key")));
+        QVERIFY(!remove.contains(QStringLiteral("netvfs/sftp/host_key")));
+        const QVariantMap unpinned = helpers.updateSettings(
+                    helpers.withOptions(sftpParams(), { { QStringLiteral("host_key"), QString() } }));
+        QVERIFY(unpinned.value(QStringLiteral("remove")).toStringList().contains(QStringLiteral("netvfs/sftp/host_key")));
+        QVERIFY(!unpinned.value(QStringLiteral("global")).toMap().contains(QStringLiteral("netvfs/sftp/host_key")));
 
         QVariantMap password;
         password.insert(QStringLiteral("auth_mode"), QStringLiteral("password"));
@@ -381,13 +401,15 @@ private slots:
         configuration.insert(QStringLiteral("CredentialsNeedUpdate"), true);
         QCOMPARE(helpers.attentionState(configuration), QStringLiteral("credentials-missing"));
         QCOMPARE(helpers.attentionText(QStringLiteral("credentials-missing")),
-                 QStringLiteral("Sign-in credentials are missing. Sign in again to continue backing up."));
+                 QStringLiteral("Sign-in credentials are missing. Sign in again to use this account."));
         configuration.insert(QStringLiteral("netvfs/attention"), QStringLiteral("auth-failed"));
         QCOMPARE(helpers.attentionState(configuration), QStringLiteral("auth-failed"));
-        QVERIFY(helpers.attentionText(QStringLiteral("auth-failed")).startsWith(QStringLiteral("Could not sign in")));
+        QCOMPARE(helpers.attentionText(QStringLiteral("auth-failed")),
+                 QStringLiteral("Could not sign in. Update sign-in credentials to use this account again."));
         configuration.insert(QStringLiteral("netvfs/attention"), QStringLiteral("server-identity-changed"));
         QCOMPARE(helpers.attentionState(configuration), QStringLiteral("server-identity-changed"));
-        QVERIFY(helpers.attentionText(QStringLiteral("server-identity-changed")).contains(QStringLiteral("key or certificate has changed")));
+        QCOMPARE(helpers.attentionText(QStringLiteral("server-identity-changed")),
+                 QStringLiteral("The server key or certificate has changed. Check it to use this account again."));
         configuration.insert(QStringLiteral("CredentialsNeedUpdate"), false);
         configuration.insert(QStringLiteral("netvfs/attention"), QStringLiteral("unknown"));
         QCOMPARE(helpers.attentionState(configuration), QString());
@@ -534,6 +556,34 @@ private slots:
         QCOMPARE(NetVfsUi::userErrorText(Error::NetworkUnreachable),
                  QStringLiteral("Could not connect to server. Check the server address, port and network connection."));
         QCOMPARE(NetVfsUi::backendMissingText(), QStringLiteral("Support for this server type is not installed"));
+    }
+
+    void signInTexts_data()
+    {
+        QTest::addColumn<QString>("provider");
+        QTest::addColumn<int>("error");
+        QTest::addColumn<QString>("text");
+        QTest::newRow("smb share") << "smb" << int(Error::NotFound) << "Share not found";
+        QTest::newRow("smb permission") << "smb" << int(Error::PermissionDenied) << "No permission to access the share";
+        QTest::newRow("webdav path") << "webdav" << int(Error::NotFound)
+                                     << "WebDAV folder not found. Check the WebDAV path.";
+        QTest::newRow("webdav server root") << "webdav" << int(Error::Unsupported)
+                                            << "WebDAV folder not found. Check the WebDAV path.";
+        QTest::newRow("no sftp") << "sftp" << int(Error::Unsupported) << "SFTP is not enabled on the server";
+        for (const char *provider : { "smb", "webdav", "sftp", "ftps" })
+            QTest::newRow(provider) << provider << int(Error::AuthFailed)
+                                    << "Could not sign in. Check your username and password or key.";
+        QTest::newRow("other smb") << "smb" << int(Error::Unsupported)
+                                   << NetVfsUi::userErrorText(Error::Unsupported);
+        QTest::newRow("other sftp") << "sftp" << int(Error::NotFound) << NetVfsUi::userErrorText(Error::NotFound);
+    }
+
+    void signInTexts()
+    {
+        QFETCH(QString, provider);
+        QFETCH(int, error);
+        QFETCH(QString, text);
+        QCOMPARE(NetVfsUi::signInErrorText(static_cast<Error>(error), provider), text);
     }
 
     void activityTexts()

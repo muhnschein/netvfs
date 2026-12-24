@@ -104,8 +104,8 @@
         <translation>नए खाते</translation>
     </message>
     <message id="settings-accounts-netvfs-la-access_request">
-        <source>Choose what %1 can access. It cannot see your passwords or keys. You can change this later in Settings | Accounts | App access.</source>
-        <translation>चुनें कि %1 क्या-क्या एक्सेस कर सकता है. यह आपके पासवर्ड या कुंजियां नहीं देख सकता. आप इसे बाद में सेटिंग | खाते | ऐप एक्सेस में बदल सकते हैं.</translation>
+        <source>Choose what %1 can access. It cannot see your passwords or keys. You can change this later in the account&apos;s settings, under App access.</source>
+        <translation>चुनें कि %1 क्या-क्या एक्सेस कर सकता है. यह आपके पासवर्ड या कुंजियां नहीं देख सकता. आप इसे बाद में खाते की सेटिंग में ऐप एक्सेस के अंतर्गत बदल सकते हैं.</translation>
     </message>
     <message id="settings-accounts-netvfs-la-setup_busy">
         <source>Another account is being saved. Please try again in a moment.</source>
@@ -696,8 +696,8 @@
         <translation>सर्वर का पता आवश्यक है</translation>
     </message>
     <message id="settings-accounts-netvfs-la-host_url">
-        <source>Enter the address without sftp:// or smb://</source>
-        <translation>पता sftp:// या smb:// के बिना दर्ज करें</translation>
+        <source>Enter only the server address, without https:// or a path</source>
+        <translation>केवल सर्वर का पता दर्ज करें, https:// या पाथ के बिना</translation>
     </message>
     <message id="settings-accounts-netvfs-la-host_user">
         <source>Enter the username in its own field</source>
@@ -744,16 +744,16 @@
         <translation>&quot;%1&quot; फोल्डर का वैध नाम नहीं है. नाम में \ : * ? &quot; &lt; &gt; | नहीं हो सकते और नाम के अंत में स्पेस या डॉट नहीं हो सकता.</translation>
     </message>
     <message id="settings-accounts-netvfs-la-attention_auth_failed">
-        <source>Could not sign in. Update sign-in credentials to continue backing up.</source>
-        <translation>साइन-इन नहीं किया जा सका. बैकअप जारी रखने के लिए लॉग-इन विवरणों को अपडेट करें.</translation>
+        <source>Could not sign in. Update sign-in credentials to use this account again.</source>
+        <translation>साइन-इन नहीं किया जा सका. इस खाते का दोबारा उपयोग करने के लिए लॉग-इन विवरणों को अपडेट करें.</translation>
     </message>
     <message id="settings-accounts-netvfs-la-attention_identity_changed">
-        <source>The server key or certificate has changed. Backup is paused until you accept it.</source>
-        <translation>सर्वर की कुंजी या सर्टिफिकेट बदल गया है. जब तक आप इसे स्वीकार नहीं करते, बैकअप रुका रहेगा.</translation>
+        <source>The server key or certificate has changed. Check it to use this account again.</source>
+        <translation>सर्वर की कुंजी या सर्टिफिकेट बदल गया है. इस खाते का दोबारा उपयोग करने के लिए इसे जांचें.</translation>
     </message>
     <message id="settings-accounts-netvfs-la-attention_credentials_missing">
-        <source>Sign-in credentials are missing. Sign in again to continue backing up.</source>
-        <translation>लॉग-इन विवरण मौजूद नहीं हैं. बैकअप जारी रखने के लिए दोबारा साइन-इन करें.</translation>
+        <source>Sign-in credentials are missing. Sign in again to use this account.</source>
+        <translation>लॉग-इन विवरण मौजूद नहीं हैं. इस खाते का उपयोग करने के लिए दोबारा साइन-इन करें.</translation>
     </message>
     <message id="settings-accounts-netvfs-la-certificate_hint">
         <source>To see the fingerprint, run this on the server certificate: %1</source>
@@ -794,6 +794,26 @@
     <message id="settings-accounts-netvfs-no-access_request_body">
         <source>Tap to choose what it can access</source>
         <translation>यह क्या-क्या एक्सेस कर सकता है, यह चुनने के लिए टैप करें</translation>
+    </message>
+    <message id="settings-accounts-netvfs-la-error_share_not_found">
+        <source>Share not found</source>
+        <translation>साझा फोल्डर नहीं मिला</translation>
+    </message>
+    <message id="settings-accounts-netvfs-la-error_share_permission">
+        <source>No permission to access the share</source>
+        <translation>साझा फोल्डर को एक्सेस करने की अनुमति नहीं है</translation>
+    </message>
+    <message id="settings-accounts-netvfs-la-error_webdav_path">
+        <source>WebDAV folder not found. Check the WebDAV path.</source>
+        <translation>WebDAV फोल्डर नहीं मिला. WebDAV पाथ जांचें.</translation>
+    </message>
+    <message id="settings-accounts-netvfs-la-error_sftp_disabled">
+        <source>SFTP is not enabled on the server</source>
+        <translation>सर्वर पर SFTP सक्षम नहीं है</translation>
+    </message>
+    <message id="settings-accounts-netvfs-la-host_port">
+        <source>Enter the port under Advanced</source>
+        <translation>पोर्ट एडवांस के अंतर्गत दर्ज करें</translation>
     </message>
 </context>
 </TS>

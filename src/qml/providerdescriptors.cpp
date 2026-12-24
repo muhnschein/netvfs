@@ -461,7 +461,8 @@ QVariantMap ProviderDescriptors::makeParams(const QString &provider, const QVari
         if (const bool stored = field.value(QStringLiteral("type")).toString() != QLatin1String(TypeNote)
                     && !field.contains(QStringLiteral("service")) && !isConnectionKey(key);
             stored && isVisible(field, values, QStringList()))
-            options.insert(key, values.value(key));
+            options.insert(key, field.value(QStringLiteral("type")).toString() == QLatin1String(TypeText)
+                           ? QVariant(values.value(key).toString().trimmed()) : values.value(key));
         if (key == QLatin1String(KeyUserName) && isVisible(field, values, QStringList()))
             user = values.value(key).toString();
     }

@@ -104,8 +104,8 @@
         <translation>Jauni konti</translation>
     </message>
     <message id="settings-accounts-netvfs-la-access_request">
-        <source>Choose what %1 can access. It cannot see your passwords or keys. You can change this later in Settings | Accounts | App access.</source>
-        <translation>Izvēlieties, kam %1 var piekļūt. Lietotne neredz ne jūsu paroles, ne atslēgas. Vēlāk to varat mainīt sadaļā Iestatījumi | Konti | Lietotņu piekļuve.</translation>
+        <source>Choose what %1 can access. It cannot see your passwords or keys. You can change this later in the account&apos;s settings, under App access.</source>
+        <translation>Izvēlieties, kam %1 var piekļūt. Lietotne neredz ne jūsu paroles, ne atslēgas. Vēlāk to varat mainīt konta iestatījumos, sadaļā „Lietotņu piekļuve”.</translation>
     </message>
     <message id="settings-accounts-netvfs-la-setup_busy">
         <source>Another account is being saved. Please try again in a moment.</source>
@@ -696,8 +696,8 @@
         <translation>Nepieciešama servera adrese</translation>
     </message>
     <message id="settings-accounts-netvfs-la-host_url">
-        <source>Enter the address without sftp:// or smb://</source>
-        <translation>Ievadiet adresi bez sftp:// vai smb://</translation>
+        <source>Enter only the server address, without https:// or a path</source>
+        <translation>Ievadiet tikai servera adresi, bez https:// un bez ceļa</translation>
     </message>
     <message id="settings-accounts-netvfs-la-host_user">
         <source>Enter the username in its own field</source>
@@ -744,16 +744,16 @@
         <translation>“%1” nav derīgs mapes nosaukums. Nosaukums nedrīkst beigties ar atstarpi vai punktu, un tajā nedrīkst būt \ : * ? &quot; &lt; &gt; |</translation>
     </message>
     <message id="settings-accounts-netvfs-la-attention_auth_failed">
-        <source>Could not sign in. Update sign-in credentials to continue backing up.</source>
-        <translation>Nevarēja pierakstīties. Lai turpinātu dublēšanu, atjauniniet pieteikšanās datus.</translation>
+        <source>Could not sign in. Update sign-in credentials to use this account again.</source>
+        <translation>Nevarēja pierakstīties. Lai atkal lietotu šo kontu, atjauniniet pieteikšanās datus.</translation>
     </message>
     <message id="settings-accounts-netvfs-la-attention_identity_changed">
-        <source>The server key or certificate has changed. Backup is paused until you accept it.</source>
-        <translation>Servera atslēga vai sertifikāts ir mainījies. Dublēšana ir apturēta, līdz jūs to pieņemsiet.</translation>
+        <source>The server key or certificate has changed. Check it to use this account again.</source>
+        <translation>Servera atslēga vai sertifikāts ir mainījies. Lai atkal lietotu šo kontu, pārbaudiet to.</translation>
     </message>
     <message id="settings-accounts-netvfs-la-attention_credentials_missing">
-        <source>Sign-in credentials are missing. Sign in again to continue backing up.</source>
-        <translation>Trūkst pieteikšanās datu. Lai turpinātu dublēšanu, pierakstieties vēlreiz.</translation>
+        <source>Sign-in credentials are missing. Sign in again to use this account.</source>
+        <translation>Trūkst pieteikšanās datu. Lai lietotu šo kontu, pierakstieties vēlreiz.</translation>
     </message>
     <message id="settings-accounts-netvfs-la-certificate_hint">
         <source>To see the fingerprint, run this on the server certificate: %1</source>
@@ -794,6 +794,26 @@
     <message id="settings-accounts-netvfs-no-access_request_body">
         <source>Tap to choose what it can access</source>
         <translation>Pieskarieties, lai izvēlētos, kam lietotne var piekļūt</translation>
+    </message>
+    <message id="settings-accounts-netvfs-la-error_share_not_found">
+        <source>Share not found</source>
+        <translation>Koplietojums nav atrasts</translation>
+    </message>
+    <message id="settings-accounts-netvfs-la-error_share_permission">
+        <source>No permission to access the share</source>
+        <translation>Nav atļaujas piekļūt koplietojumam</translation>
+    </message>
+    <message id="settings-accounts-netvfs-la-error_webdav_path">
+        <source>WebDAV folder not found. Check the WebDAV path.</source>
+        <translation>WebDAV mape nav atrasta. Pārbaudiet WebDAV vietu.</translation>
+    </message>
+    <message id="settings-accounts-netvfs-la-error_sftp_disabled">
+        <source>SFTP is not enabled on the server</source>
+        <translation>Serverī nav iespējots SFTP</translation>
+    </message>
+    <message id="settings-accounts-netvfs-la-host_port">
+        <source>Enter the port under Advanced</source>
+        <translation>Ievadiet pieslēgvietu sadaļā „Papildu iestatījumi”</translation>
     </message>
 </context>
 </TS>

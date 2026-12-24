@@ -104,8 +104,8 @@
         <translation>Новые учётные записи</translation>
     </message>
     <message id="settings-accounts-netvfs-la-access_request">
-        <source>Choose what %1 can access. It cannot see your passwords or keys. You can change this later in Settings | Accounts | App access.</source>
-        <translation>Выберите, к чему %1 получит доступ. Приложение не видит Ваши пароли и ключи. Это можно изменить позже в Настройки | Учётные записи | Доступ приложений.</translation>
+        <source>Choose what %1 can access. It cannot see your passwords or keys. You can change this later in the account&apos;s settings, under App access.</source>
+        <translation>Выберите, к чему %1 получит доступ. Приложение не видит Ваши пароли и ключи. Это можно изменить позже в настройках учётной записи, в разделе «Доступ приложений».</translation>
     </message>
     <message id="settings-accounts-netvfs-la-setup_busy">
         <source>Another account is being saved. Please try again in a moment.</source>
@@ -696,8 +696,8 @@
         <translation>Требуется адрес сервера</translation>
     </message>
     <message id="settings-accounts-netvfs-la-host_url">
-        <source>Enter the address without sftp:// or smb://</source>
-        <translation>Введите адрес без sftp:// или smb://</translation>
+        <source>Enter only the server address, without https:// or a path</source>
+        <translation>Введите только адрес сервера, без https:// и пути</translation>
     </message>
     <message id="settings-accounts-netvfs-la-host_user">
         <source>Enter the username in its own field</source>
@@ -744,16 +744,16 @@
         <translation>«%1» — недопустимое имя папки. Имена не могут содержать \ : * ? &quot; &lt; &gt; | или заканчиваться пробелом или точкой.</translation>
     </message>
     <message id="settings-accounts-netvfs-la-attention_auth_failed">
-        <source>Could not sign in. Update sign-in credentials to continue backing up.</source>
-        <translation>Не удалось войти. Обновите учётные данные, чтобы продолжить резервное копирование.</translation>
+        <source>Could not sign in. Update sign-in credentials to use this account again.</source>
+        <translation>Не удалось войти. Обновите учётные данные, чтобы снова использовать эту учётную запись.</translation>
     </message>
     <message id="settings-accounts-netvfs-la-attention_identity_changed">
-        <source>The server key or certificate has changed. Backup is paused until you accept it.</source>
-        <translation>Ключ или сертификат сервера изменился. Резервное копирование приостановлено, пока Вы его не примете.</translation>
+        <source>The server key or certificate has changed. Check it to use this account again.</source>
+        <translation>Ключ или сертификат сервера изменился. Проверьте его, чтобы снова использовать эту учётную запись.</translation>
     </message>
     <message id="settings-accounts-netvfs-la-attention_credentials_missing">
-        <source>Sign-in credentials are missing. Sign in again to continue backing up.</source>
-        <translation>Учётные данные отсутствуют. Войдите снова, чтобы продолжить резервное копирование.</translation>
+        <source>Sign-in credentials are missing. Sign in again to use this account.</source>
+        <translation>Учётные данные отсутствуют. Войдите снова, чтобы использовать эту учётную запись.</translation>
     </message>
     <message id="settings-accounts-netvfs-la-certificate_hint">
         <source>To see the fingerprint, run this on the server certificate: %1</source>
@@ -794,6 +794,26 @@
     <message id="settings-accounts-netvfs-no-access_request_body">
         <source>Tap to choose what it can access</source>
         <translation>Коснитесь, чтобы выбрать, к чему приложение получит доступ</translation>
+    </message>
+    <message id="settings-accounts-netvfs-la-error_share_not_found">
+        <source>Share not found</source>
+        <translation>Общий ресурс не найден</translation>
+    </message>
+    <message id="settings-accounts-netvfs-la-error_share_permission">
+        <source>No permission to access the share</source>
+        <translation>Нет прав для доступа к общему ресурсу</translation>
+    </message>
+    <message id="settings-accounts-netvfs-la-error_webdav_path">
+        <source>WebDAV folder not found. Check the WebDAV path.</source>
+        <translation>Папка WebDAV не найдена. Проверьте путь WebDAV.</translation>
+    </message>
+    <message id="settings-accounts-netvfs-la-error_sftp_disabled">
+        <source>SFTP is not enabled on the server</source>
+        <translation>SFTP не включён на сервере</translation>
+    </message>
+    <message id="settings-accounts-netvfs-la-host_port">
+        <source>Enter the port under Advanced</source>
+        <translation>Введите порт в разделе «Расширенные настройки»</translation>
     </message>
 </context>
 </TS>

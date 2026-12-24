@@ -21,6 +21,7 @@ AccountCreationAgent {
     property Item _busyPage
     property Item _keyPage
     property bool _verifying
+    property bool _finishing
 
     property NetVfsProbe _probe: NetVfsProbe {
         onIdentified: root._identified()
@@ -35,7 +36,7 @@ AccountCreationAgent {
         onFailed: root._setupFailed(text)
     }
 
-    delayDeletion: _setup.busy
+    delayDeletion: _setup.busy || _finishing
 
     function _collectInput() {
         if (connectionDialog.keySource !== _keySource || connectionDialog.authMode !== _authMode) {
@@ -95,7 +96,8 @@ AccountCreationAgent {
             _params = NetVfsHelpers.withOptions(_params, { "public_key": _keyTool.publicKey })
         }
         if (_backup) {
-            _probe.verify(_params, { "username": _params.username, "secret": _secret() }, _backupsPath, "backup")
+            _probe.verify(_params, { "username": _params.username, "secret": _secret() }, _backupsPath, "backup",
+                          _files ? _filesRoot : "")
         } else {
             _probe.verify(_params, { "username": _params.username, "secret": _secret() }, _filesRoot, "files")
         }
@@ -120,7 +122,12 @@ AccountCreationAgent {
         connectionDialog.clearPassword()
         _keyTool.clear()
         root.accountCreated(accountId)
-        pageStack.replace(finishComponent, { "files": _files })
+        _finishing = true
+        if (root.endDestinationAction === PageStackAction.Pop && root.endDestination) {
+            pageStack.replaceAbove(root.endDestination, finishComponent, { "files": _files, "backNavigation": true })
+        } else {
+            pageStack.replace(finishComponent, { "files": _files })
+        }
     }
 
     function _setupFailed(text) {
@@ -240,7 +247,12 @@ AccountCreationAgent {
             acceptDestinationAction: root.endDestinationAction
             acceptDestinationProperties: root.endDestinationProperties
             acceptDestinationReplaceTarget: root.endDestinationReplaceTarget
-            onAccepted: root._setup.rename(descriptionField.text.trim())
+            onDone: root._setup.rename(descriptionField.text.trim())
+            onPageContainerChanged: {
+                if (pageContainer === null) {
+                    root._finishing = false
+                }
+            }
 
             SilicaFlickable {
                 anchors.fill: parent

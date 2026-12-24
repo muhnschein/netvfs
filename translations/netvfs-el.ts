@@ -104,8 +104,8 @@
         <translation>Νέοι λογαριασμοί</translation>
     </message>
     <message id="settings-accounts-netvfs-la-access_request">
-        <source>Choose what %1 can access. It cannot see your passwords or keys. You can change this later in Settings | Accounts | App access.</source>
-        <translation>Επιλέξτε πού θα έχει πρόσβαση η εφαρμογή %1. Δεν μπορεί να δει τους κωδικούς πρόσβασης ή τα κλειδιά σας. Μπορείτε να το αλλάξετε αργότερα στις Ρυθμίσεις | Λογαριασμοί | Πρόσβαση εφαρμογών.</translation>
+        <source>Choose what %1 can access. It cannot see your passwords or keys. You can change this later in the account&apos;s settings, under App access.</source>
+        <translation>Επιλέξτε πού θα έχει πρόσβαση η εφαρμογή %1. Δεν μπορεί να δει τους κωδικούς πρόσβασης ή τα κλειδιά σας. Μπορείτε να το αλλάξετε αργότερα στις ρυθμίσεις του λογαριασμού, στην ενότητα «Πρόσβαση εφαρμογών».</translation>
     </message>
     <message id="settings-accounts-netvfs-la-setup_busy">
         <source>Another account is being saved. Please try again in a moment.</source>
@@ -696,8 +696,8 @@
         <translation>Απαιτείται διεύθυνση διακομιστή</translation>
     </message>
     <message id="settings-accounts-netvfs-la-host_url">
-        <source>Enter the address without sftp:// or smb://</source>
-        <translation>Εισαγάγετε τη διεύθυνση χωρίς sftp:// ή smb://</translation>
+        <source>Enter only the server address, without https:// or a path</source>
+        <translation>Εισαγάγετε μόνο τη διεύθυνση του διακομιστή, χωρίς https:// ή διαδρομή</translation>
     </message>
     <message id="settings-accounts-netvfs-la-host_user">
         <source>Enter the username in its own field</source>
@@ -744,16 +744,16 @@
         <translation>Το «%1» δεν είναι έγκυρο όνομα φακέλου. Τα ονόματα δεν μπορούν να περιέχουν \ : * ? &quot; &lt; &gt; | ή να τελειώνουν σε κενό ή τελεία.</translation>
     </message>
     <message id="settings-accounts-netvfs-la-attention_auth_failed">
-        <source>Could not sign in. Update sign-in credentials to continue backing up.</source>
-        <translation>Αδύνατη η σύνδεση. Ενημερώστε τα διαπιστευτήρια σύνδεσης για να συνεχιστεί η δημιουργία αντιγράφων ασφαλείας.</translation>
+        <source>Could not sign in. Update sign-in credentials to use this account again.</source>
+        <translation>Αδύνατη η σύνδεση. Ενημερώστε τα διαπιστευτήρια σύνδεσης για να χρησιμοποιήσετε ξανά αυτόν τον λογαριασμό.</translation>
     </message>
     <message id="settings-accounts-netvfs-la-attention_identity_changed">
-        <source>The server key or certificate has changed. Backup is paused until you accept it.</source>
-        <translation>Το κλειδί ή το πιστοποιητικό του διακομιστή άλλαξε. Η δημιουργία αντιγράφων ασφαλείας έχει τεθεί σε παύση μέχρι να το αποδεχτείτε.</translation>
+        <source>The server key or certificate has changed. Check it to use this account again.</source>
+        <translation>Το κλειδί ή το πιστοποιητικό του διακομιστή άλλαξε. Ελέγξτε το για να χρησιμοποιήσετε ξανά αυτόν τον λογαριασμό.</translation>
     </message>
     <message id="settings-accounts-netvfs-la-attention_credentials_missing">
-        <source>Sign-in credentials are missing. Sign in again to continue backing up.</source>
-        <translation>Λείπουν τα διαπιστευτήρια σύνδεσης. Συνδεθείτε ξανά για να συνεχιστεί η δημιουργία αντιγράφων ασφαλείας.</translation>
+        <source>Sign-in credentials are missing. Sign in again to use this account.</source>
+        <translation>Λείπουν τα διαπιστευτήρια σύνδεσης. Συνδεθείτε ξανά για να χρησιμοποιήσετε αυτόν τον λογαριασμό.</translation>
     </message>
     <message id="settings-accounts-netvfs-la-certificate_hint">
         <source>To see the fingerprint, run this on the server certificate: %1</source>
@@ -794,6 +794,26 @@
     <message id="settings-accounts-netvfs-no-access_request_body">
         <source>Tap to choose what it can access</source>
         <translation>Πατήστε για να επιλέξετε πού θα έχει πρόσβαση</translation>
+    </message>
+    <message id="settings-accounts-netvfs-la-error_share_not_found">
+        <source>Share not found</source>
+        <translation>Ο κοινόχρηστος φάκελος δεν βρέθηκε</translation>
+    </message>
+    <message id="settings-accounts-netvfs-la-error_share_permission">
+        <source>No permission to access the share</source>
+        <translation>Δεν υπάρχει άδεια πρόσβασης στον κοινόχρηστο φάκελο</translation>
+    </message>
+    <message id="settings-accounts-netvfs-la-error_webdav_path">
+        <source>WebDAV folder not found. Check the WebDAV path.</source>
+        <translation>Ο φάκελος WebDAV δεν βρέθηκε. Ελέγξτε τη διαδρομή WebDAV.</translation>
+    </message>
+    <message id="settings-accounts-netvfs-la-error_sftp_disabled">
+        <source>SFTP is not enabled on the server</source>
+        <translation>Το SFTP δεν είναι ενεργοποιημένο στον διακομιστή</translation>
+    </message>
+    <message id="settings-accounts-netvfs-la-host_port">
+        <source>Enter the port under Advanced</source>
+        <translation>Εισαγάγετε τη θύρα στην ενότητα «Προηγμένες»</translation>
     </message>
 </context>
 </TS>

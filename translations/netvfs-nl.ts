@@ -104,8 +104,8 @@
         <translation>Nieuwe accounts</translation>
     </message>
     <message id="settings-accounts-netvfs-la-access_request">
-        <source>Choose what %1 can access. It cannot see your passwords or keys. You can change this later in Settings | Accounts | App access.</source>
-        <translation>Kies waartoe %1 toegang heeft. De app kan je wachtwoorden en sleutels niet zien. Je kunt dit later wijzigen in Instellingen | Accounts | App-toegang.</translation>
+        <source>Choose what %1 can access. It cannot see your passwords or keys. You can change this later in the account&apos;s settings, under App access.</source>
+        <translation>Kies waartoe %1 toegang heeft. De app kan je wachtwoorden en sleutels niet zien. Je kunt dit later wijzigen in de instellingen van het account, onder ‘App-toegang’.</translation>
     </message>
     <message id="settings-accounts-netvfs-la-setup_busy">
         <source>Another account is being saved. Please try again in a moment.</source>
@@ -696,8 +696,8 @@
         <translation>Serveradres is vereist</translation>
     </message>
     <message id="settings-accounts-netvfs-la-host_url">
-        <source>Enter the address without sftp:// or smb://</source>
-        <translation>Voer het adres in zonder sftp:// of smb://</translation>
+        <source>Enter only the server address, without https:// or a path</source>
+        <translation>Voer alleen het serveradres in, zonder https:// of pad</translation>
     </message>
     <message id="settings-accounts-netvfs-la-host_user">
         <source>Enter the username in its own field</source>
@@ -744,16 +744,16 @@
         <translation>‘%1’ is geen geldige mapnaam. Namen mogen geen \ : * ? &quot; &lt; &gt; | bevatten en niet eindigen op een spatie of punt.</translation>
     </message>
     <message id="settings-accounts-netvfs-la-attention_auth_failed">
-        <source>Could not sign in. Update sign-in credentials to continue backing up.</source>
-        <translation>Aanmelden mislukt. Werk je aanmeldgegevens bij om verder te gaan met back-uppen.</translation>
+        <source>Could not sign in. Update sign-in credentials to use this account again.</source>
+        <translation>Aanmelden mislukt. Werk je aanmeldgegevens bij om dit account weer te gebruiken.</translation>
     </message>
     <message id="settings-accounts-netvfs-la-attention_identity_changed">
-        <source>The server key or certificate has changed. Backup is paused until you accept it.</source>
-        <translation>De sleutel of het certificaat van de server is gewijzigd. Back-uppen is gepauzeerd tot je de wijziging accepteert.</translation>
+        <source>The server key or certificate has changed. Check it to use this account again.</source>
+        <translation>De sleutel of het certificaat van de server is gewijzigd. Controleer de wijziging om dit account weer te gebruiken.</translation>
     </message>
     <message id="settings-accounts-netvfs-la-attention_credentials_missing">
-        <source>Sign-in credentials are missing. Sign in again to continue backing up.</source>
-        <translation>Aanmeldgegevens ontbreken. Meld je opnieuw aan om verder te gaan met back-uppen.</translation>
+        <source>Sign-in credentials are missing. Sign in again to use this account.</source>
+        <translation>Aanmeldgegevens ontbreken. Meld je opnieuw aan om dit account te gebruiken.</translation>
     </message>
     <message id="settings-accounts-netvfs-la-certificate_hint">
         <source>To see the fingerprint, run this on the server certificate: %1</source>
@@ -794,6 +794,26 @@
     <message id="settings-accounts-netvfs-no-access_request_body">
         <source>Tap to choose what it can access</source>
         <translation>Tik om te kiezen waartoe de app toegang heeft</translation>
+    </message>
+    <message id="settings-accounts-netvfs-la-error_share_not_found">
+        <source>Share not found</source>
+        <translation>Share niet gevonden</translation>
+    </message>
+    <message id="settings-accounts-netvfs-la-error_share_permission">
+        <source>No permission to access the share</source>
+        <translation>Geen machtiging voor toegang tot de share</translation>
+    </message>
+    <message id="settings-accounts-netvfs-la-error_webdav_path">
+        <source>WebDAV folder not found. Check the WebDAV path.</source>
+        <translation>WebDAV-map niet gevonden. Controleer het WebDAV-pad.</translation>
+    </message>
+    <message id="settings-accounts-netvfs-la-error_sftp_disabled">
+        <source>SFTP is not enabled on the server</source>
+        <translation>SFTP is niet ingeschakeld op de server</translation>
+    </message>
+    <message id="settings-accounts-netvfs-la-host_port">
+        <source>Enter the port under Advanced</source>
+        <translation>Voer de poort in onder ‘Geavanceerd’</translation>
     </message>
 </context>
 </TS>

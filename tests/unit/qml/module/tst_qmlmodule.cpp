@@ -286,6 +286,51 @@ private slots:
         QVERIFY(page.match(code).hasMatch());
     }
 
+    void theFinishPageCanBeLeftBackwards()
+    {
+        const QString code = codeOf(SourceDir + QStringLiteral("/src/qml/NetVfsCreationAgent.qml"));
+        QVERIFY(code.contains(QStringLiteral(
+            "pageStack.replaceAbove(root.endDestination, finishComponent, { \"files\": _files, \"backNavigation\": true })")));
+        QVERIFY(code.contains(QStringLiteral("onDone: root._setup.rename(descriptionField.text.trim())")));
+        QVERIFY(code.contains(QStringLiteral("delayDeletion: _setup.busy || _finishing")));
+    }
+
+    void bothServicesAreChecked()
+    {
+        QVERIFY(codeOf(SourceDir + QStringLiteral("/src/qml/NetVfsCreationAgent.qml"))
+                .contains(QStringLiteral("_files ? _filesRoot : \"\")")));
+        QVERIFY(codeOf(SourceDir + QStringLiteral("/src/qml/NetVfsSettingsPage.qml"))
+                .contains(QStringLiteral("_testService(), filesSwitch.checked && _offersFiles)")));
+    }
+
+    void aWorkingConnectionClearsTheWarning()
+    {
+        const QString code = codeOf(SourceDir + QStringLiteral("/src/qml/NetVfsSettingsPage.qml"));
+        const int verified = code.indexOf(QStringLiteral("function _verifiedForTest()"));
+        QVERIFY(verified > 0);
+        QVERIFY(code.mid(verified, 300).contains(QStringLiteral("NetVfsAccounts.clearAttention(agent.accountId)")));
+    }
+
+    void theSavedSecretIsTriedBeforeAskingForANewOne()
+    {
+        const QString code = codeOf(SourceDir + QStringLiteral("/src/qml/NetVfsUpdateAgent.qml"));
+        QVERIFY(code.contains(QStringLiteral("_attention === \"auth-failed\"")));
+        QVERIFY(code.contains(QStringLiteral("Object.keys(pinOptions).length > 0")));
+    }
+
+    void aTrustedCertificateEndsThePinning()
+    {
+        const QString code = codeOf(SourceDir + QStringLiteral("/src/qml/NetVfsUpdateAgent.qml"));
+        QVERIFY(code.contains(QStringLiteral("_probe.identify(NetVfsHelpers.withOptions(_storedParams, { \"host_key\": \"\" }))")));
+        QVERIFY(code.contains(QStringLiteral("status === NetVfsProbe.NoIdentity ? { \"host_key\": \"\" } : _pinOptions")));
+    }
+
+    void aSwitchSaysWhatIsMissing()
+    {
+        QVERIFY(codeOf(SourceDir + QStringLiteral("/src/qml/ConnectionDialog.qml"))
+                .contains(QStringLiteral("description: fieldItem.problem !== \"\" ? fieldItem.problem : fieldItem.description")));
+    }
+
     void signInAgainKeepsTheUserName()
     {
         const QString dialog = codeOf(SourceDir + QStringLiteral("/src/qml/ConnectionDialog.qml"));
@@ -319,7 +364,8 @@ private slots:
         QVERIFY(code.contains(QStringLiteral("_updating = true\n        credentialsUpdater.pushCredentialsUpdatePage(")));
         QVERIFY(code.contains(QStringLiteral(
             "if (status === PageStatus.Active) {\n            _backFromUpdate()")));
-        QVERIFY(code.contains(QStringLiteral("_readStored(NetVfsAccounts.configuration(agent.accountId))")));
+        QVERIFY(code.contains(QStringLiteral(
+            "_updating = false\n        _readStored(NetVfsAccounts.configuration(agent.accountId))")));
     }
 
     void qmllintAccepts_data()

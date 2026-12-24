@@ -104,8 +104,8 @@
         <translation>Új fiókok</translation>
     </message>
     <message id="settings-accounts-netvfs-la-access_request">
-        <source>Choose what %1 can access. It cannot see your passwords or keys. You can change this later in Settings | Accounts | App access.</source>
-        <translation>Válaszd ki, mihez férhet hozzá a(z) %1. A jelszavaidat és kulcsaidat nem látja. Ezt később módosíthatod a Beállítások | Fiókok | Alkalmazások hozzáférése menüpontban.</translation>
+        <source>Choose what %1 can access. It cannot see your passwords or keys. You can change this later in the account&apos;s settings, under App access.</source>
+        <translation>Válaszd ki, mihez férhet hozzá a(z) %1. A jelszavaidat és kulcsaidat nem látja. Ezt később módosíthatod a fiók beállításaiban, az „Alkalmazások hozzáférése” részben.</translation>
     </message>
     <message id="settings-accounts-netvfs-la-setup_busy">
         <source>Another account is being saved. Please try again in a moment.</source>
@@ -696,8 +696,8 @@
         <translation>A szerver megadása kötelező</translation>
     </message>
     <message id="settings-accounts-netvfs-la-host_url">
-        <source>Enter the address without sftp:// or smb://</source>
-        <translation>A címet sftp:// vagy smb:// nélkül add meg</translation>
+        <source>Enter only the server address, without https:// or a path</source>
+        <translation>Csak a szerver címét add meg, https:// és elérési út nélkül</translation>
     </message>
     <message id="settings-accounts-netvfs-la-host_user">
         <source>Enter the username in its own field</source>
@@ -744,16 +744,16 @@
         <translation>A(z) &quot;%1&quot; nem érvényes mappanév. A név nem végződhet szóközre vagy pontra, és nem lehet benne: \ : * ? &quot; &lt; &gt; |</translation>
     </message>
     <message id="settings-accounts-netvfs-la-attention_auth_failed">
-        <source>Could not sign in. Update sign-in credentials to continue backing up.</source>
-        <translation>Bejelentkezés sikertelen. A biztonsági mentés folytatásához frissítsd a bejelentkezési adatokat.</translation>
+        <source>Could not sign in. Update sign-in credentials to use this account again.</source>
+        <translation>Bejelentkezés sikertelen. A fiók további használatához frissítsd a bejelentkezési adatokat.</translation>
     </message>
     <message id="settings-accounts-netvfs-la-attention_identity_changed">
-        <source>The server key or certificate has changed. Backup is paused until you accept it.</source>
-        <translation>A szerver kulcsa vagy tanúsítványa megváltozott. A biztonsági mentés szünetel, amíg el nem fogadod.</translation>
+        <source>The server key or certificate has changed. Check it to use this account again.</source>
+        <translation>A szerver kulcsa vagy tanúsítványa megváltozott. A fiók további használatához ellenőrizd.</translation>
     </message>
     <message id="settings-accounts-netvfs-la-attention_credentials_missing">
-        <source>Sign-in credentials are missing. Sign in again to continue backing up.</source>
-        <translation>Hiányoznak a bejelentkezési adatok. A biztonsági mentés folytatásához jelentkezz be újra.</translation>
+        <source>Sign-in credentials are missing. Sign in again to use this account.</source>
+        <translation>Hiányoznak a bejelentkezési adatok. A fiók használatához jelentkezz be újra.</translation>
     </message>
     <message id="settings-accounts-netvfs-la-certificate_hint">
         <source>To see the fingerprint, run this on the server certificate: %1</source>
@@ -794,6 +794,26 @@
     <message id="settings-accounts-netvfs-no-access_request_body">
         <source>Tap to choose what it can access</source>
         <translation>Koppints ide, és válaszd ki, mihez férhet hozzá</translation>
+    </message>
+    <message id="settings-accounts-netvfs-la-error_share_not_found">
+        <source>Share not found</source>
+        <translation>A megosztás nem található</translation>
+    </message>
+    <message id="settings-accounts-netvfs-la-error_share_permission">
+        <source>No permission to access the share</source>
+        <translation>Nincs jogosultság a megosztás megnyitásához</translation>
+    </message>
+    <message id="settings-accounts-netvfs-la-error_webdav_path">
+        <source>WebDAV folder not found. Check the WebDAV path.</source>
+        <translation>A WebDAV mappa nem található. Ellenőrizd a WebDAV elérési utat.</translation>
+    </message>
+    <message id="settings-accounts-netvfs-la-error_sftp_disabled">
+        <source>SFTP is not enabled on the server</source>
+        <translation>Az SFTP nincs engedélyezve a szerveren</translation>
+    </message>
+    <message id="settings-accounts-netvfs-la-host_port">
+        <source>Enter the port under Advanced</source>
+        <translation>A portot a „Haladó beállítások” részben add meg</translation>
     </message>
 </context>
 </TS>
