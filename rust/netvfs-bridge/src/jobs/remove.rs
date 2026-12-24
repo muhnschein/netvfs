@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: LGPL-2.1-or-later
-//! The `RemoveTree` body: progress counts files and folders removed; `JobFinished` carries `files` and `dirs`, also after a failure.
+//! The `RemoveTree` body: progress counts files and folders removed; `JobFinished` carries `files` and `dirs`, also after a failure. One request for the whole tree (`RecursiveDelete`) counts as one folder.
 
 use super::progress::JobProgress;
 use super::{Extra, JobOutcome, count};

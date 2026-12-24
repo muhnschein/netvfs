@@ -8,7 +8,7 @@ use super::tree::{Tree, below};
 use crate::access::{self, After};
 use crate::errors::ErrorName;
 use crate::limits::MAX_LIST_BATCH;
-use crate::wire::{WireCheckItem, WireCheckResult, WireEntry, WireWalkItem, check_changed};
+use crate::wire::{WireCheckItem, WireCheckResult, WireEntry, WireWalkItem, check_changed, entry_kind};
 use std::collections::HashMap;
 use std::fs::File;
 use std::io::Read;
@@ -332,6 +332,10 @@ async fn download(
 
 pub(super) async fn run_remove_tree(env: Env, job: u32, cancel: Arc<AtomicBool>, loc: String, path: Vec<u8>) {
     let failure = env.job_failure("RemoveTree");
+    let whole = env.shared.with(|s| {
+        s.caps.get(&loc).is_some_and(|c| c.flags.iter().any(|f| f == "RecursiveDelete"))
+            && s.tree_mut(&loc).stat(&path, false).is_ok_and(|e| e.kind == entry_kind::DIRECTORY)
+    });
     let result = if cancel.load(Ordering::SeqCst) {
         Err(canceled())
     } else if let Some(f) = failure {
@@ -339,8 +343,9 @@ pub(super) async fn run_remove_tree(env: Env, job: u32, cancel: Arc<AtomicBool>,
     } else {
         env.shared.with(|s| s.tree_mut(&loc).remove_tree(&path)).map_err(Fail::from).map(|c| {
             let mut extra = Extra::new();
-            extra.insert("files".to_owned(), Variant::from(c.files));
-            extra.insert("dirs".to_owned(), Variant::from(c.dirs));
+            let (files, dirs) = if whole { (0, 1) } else { (c.files, c.dirs) };
+            extra.insert("files".to_owned(), Variant::from(files));
+            extra.insert("dirs".to_owned(), Variant::from(dirs));
             extra
         })
     };

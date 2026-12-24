@@ -4,7 +4,7 @@
 use super::state::ConnectionState;
 use crate::consent::Level;
 use crate::ffi::Params;
-use netvfs_bridge_proto::{WireLocation, location_state};
+use netvfs_bridge_proto::{Lane, WireLocation, location_state};
 use std::collections::HashMap;
 use std::sync::OnceLock;
 use zbus::wire::{OwnedVariant, Str, Variant};
@@ -80,6 +80,12 @@ impl LocationSpec {
     #[must_use]
     pub fn host_key(&self) -> String {
         format!("{}://{}:{}", self.provider, self.params.host.to_lowercase(), self.params.port)
+    }
+
+    /// Where `RemoveTree` runs: with the long jobs, but past them where one request does it and they are all busy.
+    #[must_use]
+    pub fn remove_tree_lane(&self, bulk_busy: bool) -> Lane {
+        if bulk_busy && self.provider == "webdav" { Lane::Interactive } else { Lane::Bulk }
     }
 
     /// Whether `other` connects the same way.
@@ -206,6 +212,17 @@ mod tests {
         assert_eq!((account.provider.as_str(), account.name.as_str()), ("sftp", "Seven"));
         assert_eq!(account.start_path, b"/r");
         assert_eq!(account.host_key(), "sftp://host.example:2222");
+    }
+
+    #[test]
+    fn a_tree_is_removed_past_waiting_uploads_where_one_request_does_it() {
+        for (provider, lane) in
+            [("webdav", Lane::Interactive), ("sftp", Lane::Bulk), ("smb", Lane::Bulk), ("ftps", Lane::Bulk)]
+        {
+            let spec = LocationSpec::account(1, provider, "A", params("h", 1), Vec::new(), Attention::None);
+            assert_eq!(spec.remove_tree_lane(true), lane, "{provider}");
+            assert_eq!(spec.remove_tree_lane(false), Lane::Bulk, "{provider}");
+        }
     }
 
     #[test]

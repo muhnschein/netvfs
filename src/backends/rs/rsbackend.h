@@ -27,6 +27,7 @@ public:
     Result makeDir(const QString &path, bool exclusive) override;
     Result removeFile(const QString &path) override;
     Result removeDir(const QString &path) override;
+    Result removeTreeNative(const QString &path) override;
     Result rename(const QString &from, const QString &to, RenameMode mode) override;
     Result setAttributes(const QString &path, const AttributeChanges &changes) override;
     Result readLink(const QString &path, QString *target) override;

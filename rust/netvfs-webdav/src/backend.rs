@@ -40,6 +40,7 @@ const OC_TOTAL_LENGTH: HeaderName = HeaderName::from_static("oc-total-length");
 const ASSEMBLED: &[u8] = b"/.file";
 const ASSEMBLED_PER_SECOND: u64 = 5_000_000;
 const MAX_ASSEMBLING: Duration = Duration::from_mins(30);
+const REMOVING_A_TREE: Duration = Duration::from_mins(10);
 const DASL: HeaderName = HeaderName::from_static("dasl");
 const BASIC_SEARCH: &str = "DAV:basicsearch";
 const MULTI_STATUS: u16 = 207;
@@ -515,6 +516,17 @@ impl Dav {
         simple(&mut http, Req::new(Method::DELETE, decoded), Op::Other).await.map(drop)
     }
 
+    async fn remove_tree(&self, path: &[u8]) -> Result<(), Status> {
+        if last_name(path).is_empty() {
+            return Err(Status::permission_denied("Refusing to remove the account's folder"));
+        }
+        if self.stat(path).await?.kind != EntryType::Directory {
+            return Err(Status::new(ErrorName::NotADirectory, "Not a folder"));
+        }
+        let req = Req::new(Method::DELETE, self.base.resolve(path, true)?).patience(REMOVING_A_TREE);
+        simple(&mut *self.http.lock().await, req, Op::Other).await.map(drop)
+    }
+
     async fn transfer(
         &self,
         method: &'static [u8],
@@ -767,7 +779,7 @@ impl Webdav {
     }
 }
 
-const fn capabilities() -> [Capability; 10] {
+const fn capabilities() -> [Capability; 11] {
     [
         Capability::AtomicPut,
         Capability::DeepETags,
@@ -779,6 +791,7 @@ const fn capabilities() -> [Capability; 10] {
         Capability::ServerCopyRecursive,
         Capability::SpaceInfo,
         Capability::ETags,
+        Capability::RecursiveDelete,
     ]
 }
 
@@ -962,6 +975,11 @@ impl Backend for Webdav {
     async fn remove_dir(&mut self, path: &[u8], cancel: &CancelToken) -> Result<(), Status> {
         let dav = self.dav(cancel)?;
         cancel.guard(dav.remove_dir(path)).await
+    }
+
+    async fn remove_tree(&mut self, path: &[u8], cancel: &CancelToken) -> Result<(), Status> {
+        let dav = self.dav(cancel)?;
+        cancel.guard(dav.remove_tree(path)).await
     }
 
     async fn rename(

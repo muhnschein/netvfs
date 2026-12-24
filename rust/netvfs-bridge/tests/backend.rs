@@ -627,6 +627,7 @@ fn walk_and_remove_tree(env: &Env) {
     outcome.result.as_ref().unwrap();
     assert_eq!(batches.iter().map(Vec::len).sum::<usize>(), 2, "the root's children only");
 
+    f.fail_op("removeTreeNative", ErrorName::Unsupported);
     let rx = on_worker(
         &mut rig,
         &id,

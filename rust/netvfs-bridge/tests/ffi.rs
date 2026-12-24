@@ -669,6 +669,7 @@ fn remove_tree_counts(env: &Env) {
     f.add_file(b"/r/three", b"3");
     let mut conn = connected(env);
     let mut ticks = Ticks::default();
+    f.fail_op("removeTreeNative", ErrorName::Unsupported);
     let (counts, result) = conn.remove_tree(b"/r", Some(&mut ticks));
     result.unwrap();
     assert_eq!(counts, TreeCounts { files: 3, dirs: 2 });
@@ -679,12 +680,17 @@ fn remove_tree_counts(env: &Env) {
     f.add_file(b"/s/a", b"1");
     f.add_file(b"/s/b", b"2");
     let mut stopping = Ticks { cancel_after: Some(1), ..Ticks::default() };
+    f.fail_op("removeTreeNative", ErrorName::Unsupported);
     let (counts, result) = conn.remove_tree(b"/s", Some(&mut stopping));
     assert_eq!((name_of(&result), counts.files), (Some(ErrorName::Canceled), 1));
     assert!(f.exists(b"/s"));
-    let (counts, result) = conn.remove_tree(b"/s", None);
+    f.add_file(b"/s/c/d", b"3");
+    let mut ticks = Ticks::default();
+    let (counts, result) = conn.remove_tree(b"/s", Some(&mut ticks));
     result.unwrap();
-    assert_eq!(counts, TreeCounts { files: 1, dirs: 1 });
+    assert_eq!(counts, TreeCounts { files: 0, dirs: 1 }, "one request, counted as the folder alone");
+    assert_eq!(ticks.updates, [(1, -1)]);
+    assert!(!f.exists(b"/s/c/d"));
     let (counts, result) = conn.remove_tree(b"/s", None);
     assert_eq!((name_of(&result), counts), (Some(ErrorName::NotFound), TreeCounts::default()));
 }
@@ -1006,6 +1012,7 @@ fn callback_panics_do_not_unwind(env: &Env) {
     let r = conn.walk(b"/p", &WalkOptions::default(), |_, _| panic!("visit broke"));
     panicked(&r, "visit broke");
     let mut ticks = Ticks { panic: true, ..Ticks::default() };
+    f.fail_op("removeTreeNative", ErrorName::Unsupported);
     let (_, r) = conn.remove_tree(b"/p", Some(&mut ticks));
     panicked(&r, "progress broke");
     let mut source = Memory { data: b"data".to_vec(), panic_on_read: true, ..Memory::default() };

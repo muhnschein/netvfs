@@ -64,6 +64,17 @@ async fn signed_in(fake: &Fake, base: &str) -> Webdav {
     w
 }
 
+async fn signed_in_within(fake: &Fake, request_timeout: Duration) -> Webdav {
+    let mut w = Webdav::with_anchors(anchors());
+    let c = CancelToken::new();
+    let mut p = params(fake, &[]);
+    p.request_timeout_ms = i32::try_from(request_timeout.as_millis()).unwrap();
+    w.connect(&p, &c).await.unwrap();
+    w.authenticate(&creds("alice", "secret"), None, &c).await.unwrap();
+    fake.clear_seen();
+    w
+}
+
 #[derive(Default)]
 struct Collect(Vec<Entry>);
 
@@ -185,7 +196,7 @@ async fn sign_in_sends_basic_credentials() {
     assert_eq!(last.path, b"/");
     assert_eq!(
         w.capabilities().names(),
-        ["ETags", "NativeNoReplace", "ReadHandles", "ServerCopy", "ServerCopyRecursive"]
+        ["ETags", "NativeNoReplace", "ReadHandles", "RecursiveDelete", "ServerCopy", "ServerCopyRecursive"]
     );
     fake.with(|s| s.quota = Some(("-3", "20")));
     w.connect(&params(&fake, &[]), &c).await.unwrap();
@@ -223,6 +234,7 @@ async fn owncloud_and_nextcloud_folders_have_etags_that_cover_what_is_below() {
             "ETags",
             "NativeNoReplace",
             "ReadHandles",
+            "RecursiveDelete",
             "ServerCopy",
             "ServerCopyRecursive",
             "SetModifiedOnUpload"
@@ -1070,6 +1082,48 @@ async fn remove_files_and_empty_folders_only() {
     let deletes: Vec<Vec<u8>> =
         fake.seen().into_iter().filter(|s| s.method == Method::DELETE).map(|s| s.path).collect();
     assert_eq!(deletes, [b"/f".to_vec(), b"/d/".to_vec()]);
+}
+
+#[tokio::test]
+async fn a_folder_goes_with_everything_in_it_in_one_request() {
+    let fake = server(Cert::Trusted).await;
+    for dir in ["/d", "/d/sub"] {
+        fake.put(dir, Node::Dir);
+    }
+    fake.put("/d/sub/f", file(b"x"));
+    fake.put("/f", file(b"x"));
+    let mut w = signed_in(&fake, "").await;
+    assert!(w.capabilities().has(Capability::RecursiveDelete));
+    let c = CancelToken::new();
+    assert_eq!(w.remove_tree(b"/", &c).await.unwrap_err().name, ErrorName::PermissionDenied);
+    assert_eq!(w.remove_tree(b"/f", &c).await.unwrap_err().name, ErrorName::NotADirectory);
+    assert_eq!(w.remove_tree(b"/gone", &c).await.unwrap_err().name, ErrorName::NotFound);
+    assert!(!fake.methods().contains(&"DELETE".to_owned()));
+    w.remove_tree(b"/d", &c).await.unwrap();
+    assert_eq!((fake.get("/d"), fake.get("/d/sub/f"), fake.get("/f")), (None, None, Some(file(b"x"))));
+    let deletes: Vec<Vec<u8>> =
+        fake.seen().into_iter().filter(|s| s.method == Method::DELETE).map(|s| s.path).collect();
+    assert_eq!(deletes, [b"/d/".to_vec()]);
+}
+
+#[tokio::test]
+async fn a_tree_removal_answered_with_a_failed_member_is_not_a_success() {
+    let fake = server(Cert::Trusted).await;
+    fake.put("/d", Node::Dir);
+    let mut w = signed_in(&fake, "").await;
+    answer_with_multistatus(&fake, b"DELETE", &multistatus_of(&["HTTP/1.1 423 Locked"]));
+    let e = w.remove_tree(b"/d", &CancelToken::new()).await.unwrap_err();
+    assert_eq!(e.name, ErrorName::Locked);
+}
+
+#[tokio::test]
+async fn a_large_folder_may_take_the_server_longer_than_the_request_timeout_to_remove() {
+    let fake = server(Cert::Trusted).await;
+    fake.put("/d", Node::Dir);
+    let mut w = signed_in_within(&fake, Duration::from_secs(1)).await;
+    fake.with(|s| s.slow = Some((Method::DELETE, Duration::from_millis(1500))));
+    w.remove_tree(b"/d", &CancelToken::new()).await.unwrap();
+    assert_eq!(fake.get("/d"), None);
 }
 
 #[tokio::test]

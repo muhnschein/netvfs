@@ -754,6 +754,17 @@ void tst_RsShim::namespaceCalls()
     QCOMPARE(backend->removeDir(QStringLiteral("dir")), Result::success());
     QCOMPARE(backend->removeDir(QStringLiteral("dir")), Result(Error::NotFound));
 
+    const std::unique_ptr<Backend> trees = connected({ { QStringLiteral("recursive-delete"), QStringLiteral("true") } });
+    QVERIFY(trees);
+    QVERIFY(trees->capabilities().has(Capability::RecursiveDelete));
+    QVERIFY(!backend->capabilities().has(Capability::RecursiveDelete));
+    QCOMPARE(trees->makePath(QStringLiteral("deep/er")), Result::success());
+    QCOMPARE(put(trees.get(), QStringLiteral("deep/er/f"), data), Result::success());
+    QCOMPARE(trees->removeTreeNative(QStringLiteral("file")), Result(Error::NotADirectory));
+    QCOMPARE(backend->removeTreeNative(QStringLiteral("deep")), Result(Error::Unsupported));
+    QCOMPARE(trees->removeTreeNative(QStringLiteral("deep")), Result::success());
+    QCOMPARE(trees->removeTreeNative(QStringLiteral("deep")), Result(Error::NotFound));
+
     QString target = QStringLiteral("stale");
     QCOMPARE(backend->makeSymlink(QStringLiteral("../some where"), QStringLiteral("link")), Result::success());
     QCOMPARE(backend->readLink(QStringLiteral("link"), &target), Result::success());

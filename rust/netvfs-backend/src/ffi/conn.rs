@@ -333,6 +333,15 @@ pub unsafe extern "C" fn remove_dir(c: *mut NvrConn, path: NvbBytes) -> *mut Nvb
     })
 }
 
+pub unsafe extern "C" fn remove_tree(c: *mut NvrConn, path: NvbBytes) -> *mut NvbError {
+    status(|| {
+        // SAFETY: contract.
+        let (conn, path) = unsafe { (conn(c)?, slice(path)) };
+        let (mut state, cancel) = conn.enter()?;
+        run(&cancel, state.backend.remove_tree(path, &cancel))
+    })
+}
+
 const fn mode(replace: i32) -> RenameMode {
     if replace != 0 { RenameMode::Replace } else { RenameMode::NoReplace }
 }

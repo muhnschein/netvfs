@@ -22,6 +22,7 @@ use rustls::pki_types::{CertificateDer, PrivateKeyDer, PrivatePkcs8KeyDer};
 use std::collections::BTreeMap;
 use std::net::{Ipv4Addr, SocketAddr};
 use std::sync::{Arc, Mutex};
+use std::time::Duration;
 use tokio::net::TcpListener;
 use tokio_rustls::TlsAcceptor;
 
@@ -68,6 +69,7 @@ pub struct State {
     pub processing: BTreeMap<Vec<u8>, usize>,
     pub ignore_if_none_match: bool,
     pub directory_slash: bool,
+    pub slow: Option<(Method, Duration)>,
 }
 
 #[derive(Debug, Default, Clone, Copy, PartialEq, Eq)]
@@ -138,6 +140,7 @@ impl Fake {
                             }
                             let method = req.method().clone();
                             let out = handle(&state, req).await;
+                            answer_slowly(&state, &method).await;
                             let mut s = state.lock().unwrap();
                             if s.drop_answer_to.as_ref() == Some(&method) {
                                 s.drop_answer_to = None;
@@ -175,6 +178,13 @@ impl Fake {
 
     pub fn with(&self, f: impl FnOnce(&mut State)) {
         f(&mut self.state.lock().unwrap());
+    }
+}
+
+async fn answer_slowly(state: &Mutex<State>, method: &Method) {
+    let slow = state.lock().unwrap().slow.clone().filter(|(m, _)| m == method);
+    if let Some((_, delay)) = slow {
+        tokio::time::sleep(delay).await;
     }
 }
 

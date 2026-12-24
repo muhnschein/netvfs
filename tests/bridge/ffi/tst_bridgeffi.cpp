@@ -900,6 +900,7 @@ void tst_BridgeFfi::removeTreeCounts()
     const nvb_progress progress = progressed.progress();
     int64_t files = -1;
     int64_t dirs = -1;
+    f->fail_op(lit("removeTreeNative"), lit("Unsupported"));
     QVERIFY(!ErrorPtr(t->remove_tree(conn.get(), lit("/r"), &progress, &files, &dirs)));
     QCOMPARE(files, int64_t(3));
     QCOMPARE(dirs, int64_t(2));
@@ -912,10 +913,16 @@ void tst_BridgeFfi::removeTreeCounts()
     Progressed stopping;
     stopping.cancelAfter = 1;
     const nvb_progress stop = stopping.progress();
+    f->fail_op(lit("removeTreeNative"), lit("Unsupported"));
     QCOMPARE(nameOf(ErrorPtr(t->remove_tree(conn.get(), lit("/s"), &stop, &files, &dirs))),
              QStringLiteral("Canceled"));
     QCOMPARE(files, int64_t(1));
     QCOMPARE(f->exists(lit("/s")), 1);
+
+    QVERIFY(!ErrorPtr(t->remove_tree(conn.get(), lit("/s"), nullptr, &files, &dirs)));
+    QCOMPARE(files, int64_t(0));
+    QCOMPARE(dirs, int64_t(1));
+    QCOMPARE(f->exists(lit("/s")), 0);
 }
 
 void tst_BridgeFfi::metadataAndNamespace()

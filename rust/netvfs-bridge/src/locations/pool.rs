@@ -141,6 +141,13 @@ impl<B: Backend> Pool<B> {
         self.workers.iter().any(|w| w.id() == worker)
     }
 
+    /// Whether work in `lane` would wait for other work: it has all its connections, and none is idle.
+    #[must_use]
+    pub fn all_busy(&self, lane: Lane) -> bool {
+        let mut loads = self.workers.iter().filter(|w| w.lane() == lane).map(Worker::load);
+        loads.clone().count() >= pool_size(lane) && loads.all(|load| load > 0)
+    }
+
     /// Live connections.
     #[must_use]
     pub fn connection_count(&self) -> usize {

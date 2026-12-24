@@ -425,6 +425,10 @@ impl Conn {
         res(unsafe { (t().remove_dir)(self.0, b(path)) })
     }
 
+    fn rmtree(&self, path: &[u8]) -> Result<(), Fail> {
+        res(unsafe { (t().remove_tree)(self.0, b(path)) })
+    }
+
     fn rename(&self, from: &[u8], to: &[u8], replace: bool) -> Result<(), Fail> {
         res(unsafe { (t().rename)(self.0, b(from), b(to), i32::from(replace)) })
     }
@@ -731,6 +735,25 @@ fn namespace() {
     c.keep_alive().unwrap();
     drop(c);
     assert_no_leaks();
+}
+
+#[test]
+fn removing_a_tree_in_one_call() {
+    let c = Conn::open("removing_a_tree", &[("recursive-delete", "true")]);
+    c.mkdir(b"d", true).unwrap();
+    c.mkdir(b"d/sub", true).unwrap();
+    c.put(b"d/sub/f", b"1").unwrap();
+    c.put(b"d/g", b"2").unwrap();
+    c.put(b"f", b"3").unwrap();
+    assert_eq!(name(c.rmtree(b"f")), "NotADirectory");
+    assert_eq!(name(c.rmtree(b"gone")), "NotFound");
+    c.rmtree(b"d").unwrap();
+    assert_eq!(c.names(b""), [b"f"]);
+
+    let plain = Conn::open("removing_a_tree", &[]);
+    plain.mkdir(b"d", true).unwrap();
+    assert_eq!(name(plain.rmtree(b"d")), "Unsupported");
+    assert_eq!(plain.names(b"").len(), 2);
 }
 
 #[test]
@@ -1601,6 +1624,7 @@ fn null_connections_and_handles() {
         assert_eq!(missing((t().make_dir)(none, b(b"d"), 1)), conn);
         assert_eq!(missing((t().remove_file)(none, b(b"d"))), conn);
         assert_eq!(missing((t().remove_dir)(none, b(b"d"))), conn);
+        assert_eq!(missing((t().remove_tree)(none, b(b"d"))), conn);
         assert_eq!(missing((t().rename)(none, b(b"a"), b(b"b"), 0)), conn);
         assert_eq!(missing((t().make_symlink)(none, b(b"a"), b(b"b"))), conn);
         assert_eq!(missing((t().make_hardlink)(none, b(b"a"), b(b"b"))), conn);

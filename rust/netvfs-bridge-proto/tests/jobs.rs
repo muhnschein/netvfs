@@ -311,6 +311,25 @@ async fn copy_across_moves_a_tree_between_locations() {
 }
 
 #[tokio::test]
+async fn a_tree_removed_in_one_request_counts_as_one_folder() {
+    let (fake, conn, mut signals) = setup().await;
+    let trees = [(&[][..], 2, 2), (&["RecursiveDelete"][..], 0, 1)];
+    for (flags, files, dirs) in trees {
+        fake.set_capabilities("account:1", flags, &[], 255);
+        fake.put_file("account:1", b"t/a", b"x");
+        fake.put_file("account:1", b"t/sub/b", b"x");
+        let job = conn.proxy().remove_tree("account:1", b"t").await.unwrap();
+        let (_, error, extra) = finish(&mut signals, job).await;
+        assert_eq!((error.as_str(), extra["files"], extra["dirs"]), ("", files, dirs), "{flags:?}");
+        assert!(fake.file("account:1", b"t/sub/b").is_none());
+    }
+    fake.put_file("account:1", b"f", b"x");
+    let job = conn.proxy().remove_tree("account:1", b"f").await.unwrap();
+    let (_, _, extra) = finish(&mut signals, job).await;
+    assert_eq!((extra["files"], extra["dirs"]), (1, 0));
+}
+
+#[tokio::test]
 async fn server_copy_needs_the_recursive_option_for_folders() {
     let (fake, conn, _signals) = setup().await;
     fake.put_file("account:1", b"d/f", b"x");

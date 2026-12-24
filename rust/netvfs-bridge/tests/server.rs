@@ -1308,8 +1308,14 @@ fn walk_remove_tree_copy_across(h: &Harness) {
         let job = c.proxy().remove_tree(ACCOUNT_LOC, b"/t").await.unwrap();
         let (error, _, extra) = finished(&mut signals, job).await;
         assert_eq!(error, "");
+        assert_eq!((count(&extra, "files"), count(&extra, "dirs")), (0, 1));
+        assert!(!fake.exists(b"/t") && !fake.exists(b"/t/a/1"));
+        fake.fail_op("removeTreeNative", ErrorName::Unsupported);
+        let job = c.proxy().remove_tree("account:2", b"/copy").await.unwrap();
+        let (error, _, extra) = finished(&mut signals, job).await;
+        assert_eq!(error, "");
         assert_eq!((count(&extra, "files"), count(&extra, "dirs")), (3, 2));
-        assert!(!fake.exists(b"/t"));
+        assert!(!fake.exists(b"/copy"));
         assert_eq!(error_name(&c.proxy().remove_tree("account:9", b"/t").await), name(ErrorName::NotFound));
         assert_eq!(
             error_name(&c.proxy().walk("account:9", b"/t", &no_opts()).await),

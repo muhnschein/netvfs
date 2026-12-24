@@ -514,6 +514,13 @@ private slots:
         QCOMPARE(run({ S("rm"), S("-r"), S("/") }), code(Error::InvalidName));
         QVERIFY(server->exists(S("tree/g")));
         QCOMPARE(run({ S("rm"), S("-r"), S("tree") }), 0);
+        QVERIFY(server->log.contains(S("removeTreeNative:tree")));
+        QVERIFY(!server->exists(S("tree")));
+        QVERIFY(server->exists(S("keep/precious")));
+        server->addFile(S("tree/sub/f"), "f");
+        server->addSymlink(S("tree/sub/out"), S("/keep"));
+        server->capabilities.flags.remove(Capability::RecursiveDelete);
+        QCOMPARE(run({ S("rm"), S("-r"), S("tree") }), 0);
         QVERIFY(!server->exists(S("tree")));
         QVERIFY(server->exists(S("keep/precious")));
         QCOMPARE(run({ S("rm"), S("-r"), S("tree") }), code(Error::NotFound));

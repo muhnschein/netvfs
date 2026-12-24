@@ -62,6 +62,7 @@ pub static TABLE: NvrTable = NvrTable {
     alive: conn::alive,
     dns_decode: dns::dns_decode,
     authorized_keys_has: conn::authorized_keys_has,
+    remove_tree: conn::remove_tree,
 };
 
 /// `nvr_get`: the table.
