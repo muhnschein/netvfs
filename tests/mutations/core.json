@@ -149,9 +149,16 @@
   {
     "name": "key block the server did not take left in authorized_keys",
     "file": "src/core/sshkeys.cpp",
-    "search": "        writeKeys(backend, path, keys);\n    }\n    return Result(Error::AuthFailed",
-    "replace": "    }\n    return Result(Error::AuthFailed",
+    "search": "        r = removeBlock(backend, path, block);\n",
+    "replace": "",
     "test": "build/tests/unit/core/tst_core"
+  },
+  {
+    "name": "key block written over what others added to authorized_keys",
+    "file": "src/core/sshkeys.cpp",
+    "search": "        r = writeKeys(backend, path, withLine(keys, block));",
+    "replace": "        r = writeKeys(backend, path, withLine(keys.left(keys.indexOf('\\n') + 1), block));",
+    "test": "build/tests/unit/core/tst_core installAuthorizedKeyChecksThatTheServerTakesTheKey"
   },
   {
     "name": "too costly key detail differs from the SFTP backend's",

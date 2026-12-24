@@ -32,6 +32,8 @@ pub struct Info {
     pub attributes: u32,
     /// The reparse tag, where the server said it (directory listings).
     pub reparse_tag: Option<u32>,
+    /// A linked folder that may be the folder itself.
+    pub either: bool,
 }
 
 impl Info {
@@ -43,6 +45,7 @@ impl Info {
             size: created.end_of_file,
             attributes: created.attributes,
             reparse_tag: None,
+            either: false,
         }
     }
 
@@ -83,6 +86,9 @@ impl Info {
                 flags = flags.union(flag);
             }
         }
+        if self.either {
+            flags = flags.union(EntryFlags::TARGET_UNKNOWN);
+        }
         if std::str::from_utf8(&name).is_err() {
             flags = flags.union(EntryFlags::NAME_NOT_UTF8);
         }
@@ -114,7 +120,13 @@ impl Info {
 }
 
 fn listed(d: &DirEntry) -> Info {
-    Info { times: d.times, size: d.size, attributes: d.attributes, reparse_tag: Some(d.ea_size) }
+    Info {
+        times: d.times,
+        size: d.size,
+        attributes: d.attributes,
+        reparse_tag: Some(d.ea_size),
+        either: false,
+    }
 }
 
 /// The entry of a QUERY_DIRECTORY record.
@@ -167,7 +179,7 @@ pub async fn stat(conn: &Conn, target: Target, path: &[u16], cancel: &CancelToke
     }
 }
 
-/// The entry at `path` itself, a link rather than what it points to (FILE_OPEN_REPARSE_POINT), with its tag; with `links`, a folder that is or may be a linked one too.
+/// The entry at `path` itself, a link rather than what it points to (FILE_OPEN_REPARSE_POINT), with its tag; with `links`, a folder that is or may be a linked one too (`TARGET_UNKNOWN` where it may).
 ///
 /// # Errors
 /// The server's refusal, the connection's failures.
@@ -179,16 +191,12 @@ pub async fn lstat(
     cancel: &CancelToken,
 ) -> Result<Info> {
     let info = stat_opened(conn, target, path, options::OPEN_REPARSE_POINT, cancel).await?;
-    match links {
-        Some(links)
-            if info.is_dir()
-                && !info.is_link()
-                && links::is_link(conn, target, links, path, cancel).await? =>
-        {
-            Ok(info.linked_folder())
-        }
-        _ => Ok(info),
-    }
+    let Some(links) = links.filter(|_| info.is_dir() && !info.is_link()) else { return Ok(info) };
+    Ok(match links::shown(conn, target, links, path, cancel).await? {
+        Shown::Folder => info,
+        Shown::Link => info.linked_folder(),
+        Shown::Either => Info { either: true, ..info.linked_folder() },
+    })
 }
 
 pub(crate) async fn is_shown_as_link(

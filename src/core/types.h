@@ -22,7 +22,7 @@ enum class EntryFlag : quint16 {
     ReadOnly      = 0x0002,
     System        = 0x0004,
     NameNotUtf8   = 0x0008,
-    TargetUnknown = 0x0010
+    TargetUnknown = 0x0010  // on a Symlink to a Directory: may be that folder itself
 };
 Q_DECLARE_FLAGS(EntryFlags, EntryFlag)
 

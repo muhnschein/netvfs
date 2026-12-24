@@ -88,6 +88,27 @@ QByteArray rfc4716(const QByteArray &line)
         block.append(key.mid(at, Rfc4716LineLength)).append('\n');
     return block.append("---- END SSH2 PUBLIC KEY ----");
 }
+
+Result addBlock(Backend *backend, const QString &path, const QByteArray &block, bool *added)
+{
+    QByteArray keys;
+    Result r = readKeys(backend, path, &keys);
+    if (r.ok() && !keys.contains(block)) {
+        r = writeKeys(backend, path, withLine(keys, block));
+        *added = r.ok();
+    }
+    return r;
+}
+
+Result removeBlock(Backend *backend, const QString &path, const QByteArray &block)
+{
+    QByteArray keys;
+    const Result r = readKeys(backend, path, &keys);
+    const int at = keys.indexOf(block + '\n');
+    if (!r.ok() || at < 0)
+        return r;
+    return writeKeys(backend, path, keys.remove(at, block.size() + 1));
+}
 }
 
 SshKeyMaterial::SshKeyMaterial(const SshKeyMaterial &other)
@@ -176,13 +197,14 @@ Result installAuthorizedKey(Backend *backend, const QString &publicLine, const s
         return Result::success();
 
     const QByteArray block = rfc4716(line);
-    if (!keys.contains(block)) {
-        r = writeKeys(backend, path, withLine(keys, block));
-        if (r.ok() && signIn().error() != Error::AuthFailed)
+    bool added = false;
+    r = addBlock(backend, path, block, &added);
+    if (added) {
+        if (signIn().error() != Error::AuthFailed)
             return Result::success();
-        writeKeys(backend, path, keys);
+        r = removeBlock(backend, path, block);
     }
-    return Result(Error::AuthFailed, QString(), QString::fromLatin1(KeyNotAcceptedDetail));
+    return Result(Error::AuthFailed, r.message(), QString::fromLatin1(KeyNotAcceptedDetail));
 }
 
 }

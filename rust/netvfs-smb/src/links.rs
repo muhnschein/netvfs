@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: LGPL-2.1-or-later
 //! Links to folders on Samba. Samba follows a link inside a share and lists it as the folder it leads to, up to 4.19 also when asked for the link itself. File ids give it away: `..` of a folder has the id of the folder that lists it, `..` of a linked folder another one. A link to a folder of the same listing has the right `..`, but shares its own id.
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::sync::{Mutex, PoisonError};
 use std::time::Duration;
 
@@ -22,32 +22,44 @@ const BACKSLASH: u16 = 0x5C;
 pub const DOTS_BUFFER: usize = 256;
 /// Folders looked into at once.
 pub const LOOKS: usize = 64;
-/// How long a folder counts as holding no two names of one folder.
+/// How long the names and ids of a folder's folders are trusted.
 pub const DISTINCT_FOR: Duration = Duration::from_mins(1);
 const MAX_DISTINCT: usize = 256;
+const MAX_NAMES: usize = 65_536;
 
-/// What is known of one share of a Samba server.
+#[derive(Debug)]
+struct Distinct {
+    since: Instant,
+    ids: HashMap<Vec<u16>, u64>,
+}
+
+/// What is known of one share of a Samba server: folders that held no two names of one folder.
 #[derive(Debug, Default)]
 pub struct Links {
-    distinct: Mutex<HashMap<Vec<u16>, Instant>>,
+    distinct: Mutex<HashMap<Vec<u16>, Distinct>>,
 }
 
 impl Links {
-    fn is_distinct(&self, dir: &[u16]) -> bool {
+    fn is_distinct(&self, path: &[u16], id: u64) -> bool {
         let known = self.distinct.lock().unwrap_or_else(PoisonError::into_inner);
-        known.get(dir).is_some_and(|at| at.elapsed() < DISTINCT_FOR)
+        known
+            .get(parent(path))
+            .is_some_and(|d| d.since.elapsed() < DISTINCT_FOR && d.ids.get(name_of(path)) == Some(&id))
     }
 
-    fn note(&self, dir: &[u16], distinct: bool) {
+    fn note(&self, dir: &[u16], folders: &[DirEntry]) {
+        let ids: HashMap<_, _> = folders.iter().map(|e| (e.name.clone(), e.file_id)).collect();
+        let distinct = ids.values().collect::<HashSet<_>>().len() == folders.len();
         let mut known = self.distinct.lock().unwrap_or_else(PoisonError::into_inner);
-        if !distinct {
-            known.remove(dir);
+        known.remove(dir);
+        if !distinct || ids.is_empty() {
             return;
         }
-        if known.len() >= MAX_DISTINCT {
+        let names = known.values().fold(ids.len(), |sum, d| sum.saturating_add(d.ids.len()));
+        if known.len() >= MAX_DISTINCT || names > MAX_NAMES {
             known.clear();
         }
-        known.insert(dir.to_vec(), Instant::now());
+        known.insert(dir.to_vec(), Distinct { since: Instant::now(), ids });
     }
 }
 
@@ -113,6 +125,10 @@ pub fn child(dir: &[u16], name: &[u16]) -> Vec<u16> {
 fn parent(path: &[u16]) -> &[u16] {
     let end = path.iter().rposition(|u| *u == BACKSLASH).unwrap_or_default();
     path.get(..end).unwrap_or_default()
+}
+
+fn name_of(path: &[u16]) -> &[u16] {
+    path.rsplit(|u| *u == BACKSLASH).next().unwrap_or_default()
 }
 
 fn look(path: &[u16]) -> Result<Vec<Element>> {
@@ -196,7 +212,7 @@ pub async fn among(
         names.entry(entry.file_id).or_default().push(at);
     }
     names.retain(|_, same| same.len() > 1);
-    links.note(dir, names.is_empty());
+    links.note(dir, folders);
     for same in names.into_values() {
         let mut told = Vec::new();
         for at in &same {
@@ -217,56 +233,46 @@ pub async fn among(
     Ok(verdicts)
 }
 
-/// Whether the folder at `path`, which the server shows as a plain one, is a link or may be one.
+/// What the folder at `path` is, which the server shows as a plain one.
 ///
 /// # Errors
 /// The connection's failures.
-pub async fn is_link(
+pub async fn shown(
     conn: &Conn,
     target: Target,
     links: &Links,
     path: &[u16],
     cancel: &CancelToken,
-) -> Result<bool> {
+) -> Result<Shown> {
     if path.is_empty() {
-        return Ok(false);
+        return Ok(Shown::Folder);
     }
     let dir = parent(path);
     let seen = look_into(conn, target, &[dir.to_vec(), path.to_vec()], cancel).await?;
-    let [Some(above), Some(here)] = *seen else { return Ok(false) };
+    let [Some(above), Some(here)] = *seen else { return Ok(Shown::Folder) };
     if leads_elsewhere(Some(here), above.own) {
-        return Ok(true);
+        return Ok(Shown::Link);
     }
-    if here.own == 0 || links.is_distinct(dir) {
-        return Ok(false);
+    if here.own == 0 || links.is_distinct(path, here.own) {
+        return Ok(Shown::Folder);
     }
-    let mut same = Vec::new();
-    let mut ids: HashMap<u64, usize> = HashMap::new();
+    let mut folders = Vec::new();
     let mut keep = |entries: Vec<DirEntry>| {
-        for e in
-            entries.into_iter().filter(|e| e.file_id != 0 && is_entry_name(&e.name) && shown_as_folder(e))
-        {
-            let count = ids.entry(e.file_id).or_default();
-            *count = count.saturating_add(1);
-            if e.file_id == here.own {
-                same.push(e);
-            }
-        }
+        folders.extend(entries.into_iter().filter(|e| is_entry_name(&e.name) && shown_as_folder(e)));
         Ok(())
     };
     match fs::each_page(conn, target, dir, &mut keep, cancel).await {
         Ok(()) => {}
-        Err(Error::Status(_)) => return Ok(false),
+        Err(Error::Status(_)) => return Ok(Shown::Folder),
         Err(e) => return Err(e),
     }
-    links.note(dir, ids.values().all(|count| *count == 1));
-    if same.len() < 2 {
-        return Ok(false);
+    links.note(dir, &folders);
+    folders.retain(|e| e.file_id == here.own);
+    if folders.len() < 2 {
+        return Ok(Shown::Folder);
     }
-    Ok(among(conn, target, links, (dir, above.own), &same, cancel)
-        .await?
-        .into_iter()
-        .all(|v| v != Shown::Folder))
+    let shown = among(conn, target, links, (dir, above.own), &folders, cancel).await?;
+    Ok(if shown.contains(&Shown::Folder) { Shown::Folder } else { Shown::Either })
 }
 
 #[cfg(test)]
