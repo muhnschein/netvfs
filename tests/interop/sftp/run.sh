@@ -152,6 +152,20 @@ cli_check() {
     "$cli" "$@" verify "cli check"
     "$cli" "$@" put "$work/cli.bin" "cli check/cli.bin"
     "$cli" "$@" ls "cli check" | grep -q -- "- 3000000 cli.bin\$"
+    NETVFS_CLI_KEY=$(docker exec "$container" cat /setup/client_key) \
+        "$cli" --secret-env NETVFS_CLI_KEY "$@" ls "cli check" | grep -q -- "- 3000000 cli.bin\$"
+    mkdir -p "$work/cli.modes/private"
+    echo x > "$work/cli.modes/private/run.sh"
+    chmod 0750 "$work/cli.modes/private/run.sh"
+    chmod 0700 "$work/cli.modes/private"
+    "$cli" --url "file://$work/cli.modes" cp -r --to-option "host_key=$pin" \
+        --to-url "sftp://alice@127.0.0.1:$port" private "cli check/private"
+    test "$(docker exec "$container" stat -c %a "/home/alice/cli check/private" "/home/alice/cli check/private/run.sh" \
+        | tr '\n' ' ')" = "700 750 "
+    docker exec "$container" chmod 666 "/home/alice/cli check/private/run.sh"
+    "$cli" "$@" put "$work/cli.modes/private/run.sh" "cli check/private"
+    test "$(docker exec "$container" stat -c %a "/home/alice/cli check/private/run.sh")" = 666
+    "$cli" "$@" rm -r "cli check/private"
     "$cli" "$@" ls -l "cli check" | grep -Eq -- "^-rw[-rwx]+ [^ ]+ [^ ]+ 3000000 [0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9:]{8}Z [-A-Z]+ cli.bin\$"
     "$cli" "$@" stat "cli check/cli.bin" | grep -Eq -- "^-rw[-rwx]+ .* 3000000 .* cli check/cli.bin\$"
     "$cli" "$@" stat --json "cli check/cli.bin" | grep -q -- '"size": 3000000'

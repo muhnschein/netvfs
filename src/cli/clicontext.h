@@ -59,6 +59,7 @@ struct Context {
     const Connector &connector;
     QTextStream &out;
     QTextStream &err;
+    QString *pinOption;
 };
 
 using Handler = Result (*)(const Context &);
