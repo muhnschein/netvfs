@@ -15,11 +15,17 @@ use netvfs_vfs::{
 use std::pin::pin;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicU32, Ordering};
-use std::time::SystemTime;
+use std::time::{Duration, Instant, SystemTime};
 use tokio::sync::{Mutex, mpsc};
 
 /// Upload chunk.
 pub const CHUNK: usize = 256 * 1024;
+/// Largest `PUT` to Nextcloud while [`MAX_PIECES`] of them hold the file: servers limit the size of one request.
+pub const PIECE: u64 = 64 * 1024 * 1024;
+/// Most pieces Nextcloud puts together.
+pub const MAX_PIECES: u64 = 10_000;
+/// Most bytes a [`WebdavRead`] asks for ahead of its reader.
+pub const MAX_READ_AHEAD: u64 = 4 * 1024 * 1024;
 
 fn canceled() -> Status {
     Status::canceled()
@@ -194,8 +200,6 @@ fn oc_mtime(ms: i64) -> Option<HeaderValue> {
     (seconds > OC_MTIME_FLOOR_SECONDS).then(|| HeaderValue::from(seconds))
 }
 
-const CHUNK_NAME: &[u8] = b"/00001";
-
 fn staging(uploads: &[u8]) -> Vec<u8> {
     static COUNT: AtomicU32 = AtomicU32::new(0);
     let now = SystemTime::now().duration_since(SystemTime::UNIX_EPOCH).unwrap_or_default().as_nanos();
@@ -204,9 +208,98 @@ fn staging(uploads: &[u8]) -> Vec<u8> {
     [uploads, name.as_bytes()].concat()
 }
 
-/// `Backend::upload`: one PUT, the body streamed from `source`. On Nextcloud a file that is replaced, and one of
-/// unknown size, goes to the account's uploads folder first and is assembled from there: the target keeps its
-/// identity (shares, versions) and never holds part of an upload.
+fn piece_len(size: Option<u64>) -> u64 {
+    size.map_or(PIECE, |s| s.div_ceil(MAX_PIECES).max(PIECE))
+}
+
+struct Piece<'a> {
+    source: &'a mut dyn Source,
+    head: Vec<u8>,
+    left: u64,
+}
+
+impl Source for Piece<'_> {
+    fn read(&mut self, buf: &mut [u8]) -> Result<usize, Status> {
+        let most = usize::try_from(self.left).unwrap_or(usize::MAX).min(buf.len());
+        let buf = buf.get_mut(..most).unwrap_or_default();
+        if buf.is_empty() {
+            return Ok(0);
+        }
+        let n = if self.head.is_empty() {
+            self.source.read(buf)?
+        } else {
+            let n = self.head.len().min(buf.len());
+            for (to, from) in buf.iter_mut().zip(self.head.drain(..n)) {
+                *to = from;
+            }
+            n
+        };
+        self.left = self.left.saturating_sub(n as u64);
+        Ok(n)
+    }
+
+    fn size(&self) -> Option<u64> {
+        None
+    }
+}
+
+struct Onward<'a> {
+    progress: &'a mut dyn Progress,
+    before: u64,
+    total: Option<u64>,
+}
+
+impl Progress for Onward<'_> {
+    fn upload_opened(&mut self) {
+        self.progress.upload_opened();
+    }
+
+    fn update(&mut self, done: u64, _: Option<u64>) {
+        self.progress.update(self.before.saturating_add(done), self.total);
+    }
+
+    fn canceled(&mut self) -> bool {
+        self.progress.canceled()
+    }
+}
+
+async fn put_pieces(
+    dav: &Dav,
+    staging: &[u8],
+    size: Option<u64>,
+    source: &mut dyn Source,
+    progress: &mut dyn Progress,
+) -> Result<u64, Status> {
+    let most = piece_len(size);
+    let mut sent = 0u64;
+    let mut head = Vec::new();
+    for n in 1u64.. {
+        let rest = size.map(|s| s.saturating_sub(sent));
+        let last = rest.is_some_and(|r| r <= most);
+        let left = if last { u64::MAX } else { most };
+        let mut piece = Piece { source: &mut *source, head: std::mem::take(&mut head), left };
+        let mut onward = Onward { progress: &mut *progress, before: sent, total: size };
+        let req = Req::new(Method::PUT, [staging, format!("/{n:05}").as_bytes()].concat());
+        let put = put(dav, req, rest.map(|r| r.min(most)), &mut piece, &mut onward).await?;
+        sent = sent.saturating_add(put);
+        if last || put < most {
+            break;
+        }
+        if size.is_none() {
+            head = vec![0u8; CHUNK];
+            let n = source.read(&mut head)?;
+            head.truncate(n);
+            if n == 0 {
+                break;
+            }
+        }
+    }
+    Ok(sent)
+}
+
+/// `Backend::upload`: one PUT, the body streamed from `source`. On Nextcloud a file that is replaced, one of
+/// unknown size and one over [`PIECE`] goes in pieces to the account's uploads folder first and is assembled from
+/// there: the target keeps its identity (shares, versions) and never holds part of an upload.
 ///
 /// # Errors
 /// `AlreadyExists` (`CreateNew`), `IsADirectory`, `Unsupported` (`Resume`), request errors, the source's errors,
@@ -230,12 +323,13 @@ pub async fn upload(
     let mut source = ExactSource::new(source, options);
     let mtime = options.mtime_ms.and_then(oc_mtime).filter(|_| dav.owncloud).map(|m| (X_OC_MTIME, m));
     let done = match &dav.uploads {
-        Some(uploads) if size.is_none() || (!create && dav.holds_file(path).await?) => {
+        Some(uploads) if size.is_none_or(|s| s > PIECE) || (!create && dav.holds_file(path).await?) => {
             let staging = staging(uploads);
             dav.make_staging(&staging).await?;
-            let chunk = Req::new(Method::PUT, [staging.as_slice(), CHUNK_NAME].concat());
-            let sent = put(dav, chunk, size, &mut source, progress).await?;
-            dav.assemble(&staging, &decoded, !create, sent, mtime).await
+            match put_pieces(dav, &staging, size, &mut source, progress).await {
+                Ok(sent) => dav.assemble(&staging, &decoded, !create, sent, mtime).await,
+                Err(e) => return Err(dav.drop_staging(&staging, e).await),
+            }
         }
         _ => {
             let mut req = Req::new(Method::PUT, decoded);
@@ -319,15 +413,80 @@ pub async fn open_read(dav: &Dav, path: &[u8]) -> Result<WebdavRead, Status> {
     if entry.kind == EntryType::Directory {
         return Err(Status::new(ErrorName::IsADirectory, "Is a folder"));
     }
-    Ok(WebdavRead { http: Arc::clone(&dav.http), path: dav.base.resolve(path, false)?, size: entry.size })
+    Ok(WebdavRead {
+        http: Arc::clone(&dav.http),
+        path: dav.base.resolve(path, false)?,
+        size: entry.size,
+        held: Vec::new(),
+        held_at: 0,
+        next: 0,
+        ahead: 0,
+        asked: None,
+    })
 }
 
-/// A file read with ranged GETs.
+fn next_ahead(before: u64, got: u64, took: Duration) -> u64 {
+    let within_a_second =
+        u128::from(got).saturating_mul(1000).checked_div(took.as_millis()).unwrap_or(u128::MAX);
+    u64::try_from(within_a_second)
+        .unwrap_or(u64::MAX)
+        .min(before.max(got).saturating_mul(2))
+        .min(MAX_READ_AHEAD)
+}
+
+/// A file read with ranged GETs. Read in order, or after `read_ahead`, each asks for more than its reader wants, up
+/// to what the last one shows to arrive within a second, and the next reads are served from memory.
 #[derive(Debug)]
 pub struct WebdavRead {
     http: Arc<Mutex<Http>>,
     path: Vec<u8>,
     size: Option<u64>,
+    held: Vec<u8>,
+    held_at: u64,
+    next: u64,
+    ahead: u64,
+    asked: Option<(u64, u64)>,
+}
+
+impl WebdavRead {
+    fn copy_held(&self, offset: u64, buf: &mut [u8]) -> usize {
+        let Some(at) = offset.checked_sub(self.held_at).and_then(|at| usize::try_from(at).ok()) else {
+            return 0;
+        };
+        let held = self.held.get(at..).unwrap_or_default();
+        let n = held.len().min(buf.len());
+        if let (Some(to), Some(from)) = (buf.get_mut(..n), held.get(..n)) {
+            to.copy_from_slice(from);
+        }
+        n
+    }
+
+    fn piece(&mut self, offset: u64, want: u64) -> u64 {
+        let asked = self.asked.take_if(|(from, until)| (*from..*until).contains(&offset));
+        let asked = asked.map_or(0, |(_, until)| until.saturating_sub(offset));
+        want.max(self.ahead).max(asked)
+    }
+
+    async fn fetch(&mut self, offset: u64, length: u64) -> Result<(), Status> {
+        self.held.clear();
+        self.held_at = offset;
+        let held = &mut self.held;
+        let mut http = self.http.lock().await;
+        let started = Instant::now();
+        let got = get(&mut http, &self.path, offset, Some(length), |data| {
+            held.extend_from_slice(data);
+            Ok(())
+        })
+        .await
+        .inspect_err(|_e| http.close());
+        drop(http);
+        if let Err(e) = got {
+            self.held.clear();
+            return Err(e);
+        }
+        self.ahead = next_ahead(self.ahead, self.held.len() as u64, started.elapsed());
+        Ok(())
+    }
 }
 
 impl ReadHandle for WebdavRead {
@@ -339,26 +498,25 @@ impl ReadHandle for WebdavRead {
         if buf.is_empty() {
             return Ok(0);
         }
-        let want = buf.len() as u64;
-        let work = async {
-            let mut http = self.http.lock().await;
-            let mut filled = 0usize;
-            get(&mut http, &self.path, offset, Some(want), |data| {
-                let end = filled.saturating_add(data.len());
-                buf.get_mut(filled..end)
-                    .ok_or_else(|| Status::internal("read past the buffer"))?
-                    .copy_from_slice(data);
-                filled = end;
-                Ok(())
-            })
-            .await
-            .inspect_err(|_e| http.close())?;
-            Ok(filled)
-        };
-        cancel.guard(work).await
+        cancel.check()?;
+        let mut filled = self.copy_held(offset, buf);
+        let reached = offset.saturating_add(filled as u64);
+        let rest = buf.get_mut(filled..).unwrap_or_default();
+        if !rest.is_empty() && self.size.is_none_or(|size| reached < size) {
+            if offset != self.next {
+                self.ahead = 0;
+            }
+            let length = self.piece(reached, rest.len() as u64);
+            cancel.guard(self.fetch(reached, length)).await?;
+            filled = filled.saturating_add(self.copy_held(reached, rest));
+        }
+        self.next = offset.saturating_add(filled as u64);
+        Ok(filled)
     }
 
-    fn read_ahead(&mut self, _offset: u64, _bytes: u64) {}
+    fn read_ahead(&mut self, offset: u64, bytes: u64) {
+        self.asked = Some((offset, offset.saturating_add(bytes.min(MAX_READ_AHEAD))));
+    }
 
     fn close(self, _cancel: &CancelToken) -> impl Future<Output = Result<(), Status>> {
         std::future::ready(Ok(()))
@@ -366,6 +524,7 @@ impl ReadHandle for WebdavRead {
 }
 
 #[cfg(test)]
+#[allow(clippy::arithmetic_side_effects, reason = "tests")]
 mod tests {
     use super::*;
 
@@ -377,6 +536,65 @@ mod tests {
         assert_eq!(range(u64::MAX, Some(1)).unwrap(), format!("bytes={0}-{0}", u64::MAX).as_str());
         range(u64::MAX, Some(2)).unwrap_err();
         range(0, Some(0)).unwrap_err();
+    }
+
+    #[test]
+    fn a_piece_is_64_mib_until_10000_of_them_are_too_few() {
+        let mib = 1024 * 1024;
+        assert_eq!(piece_len(None), 64 * mib);
+        assert_eq!(piece_len(Some(0)), 64 * mib);
+        assert_eq!(piece_len(Some(640_000 * mib)), 64 * mib);
+        assert_eq!(piece_len(Some(640_000 * mib + 1)), 64 * mib + 1);
+        assert_eq!(piece_len(Some(6_400_000 * mib)), 640 * mib);
+    }
+
+    struct Counted(u8, usize);
+
+    impl Source for Counted {
+        fn read(&mut self, buf: &mut [u8]) -> Result<usize, Status> {
+            let n = buf.len().min(self.1);
+            for b in buf.iter_mut().take(n) {
+                self.0 += 1;
+                *b = self.0;
+            }
+            self.1 -= n;
+            Ok(n)
+        }
+
+        fn size(&self) -> Option<u64> {
+            None
+        }
+    }
+
+    #[test]
+    fn a_piece_starts_with_what_was_read_before_it_and_leaves_the_rest() {
+        let mut source = Counted(3, 100);
+        let mut piece = Piece { source: &mut source, head: vec![1, 2, 3], left: 6 };
+        let mut got = Vec::new();
+        let mut buf = [0u8; 2];
+        loop {
+            let n = piece.read(&mut buf).unwrap();
+            if n == 0 {
+                break;
+            }
+            got.push(buf[..n].to_vec());
+        }
+        assert_eq!(got, [vec![1, 2], vec![3], vec![4, 5], vec![6]]);
+        assert_eq!(source.1, 97);
+    }
+
+    #[test]
+    fn reading_ahead_doubles_up_to_4_mib_and_to_what_arrives_within_a_second() {
+        let (kib, mib) = (1024, 1024 * 1024);
+        let ms = Duration::from_millis;
+        assert_eq!(next_ahead(0, 64 * kib, ms(0)), 128 * kib);
+        assert_eq!(next_ahead(0, 64 * kib, ms(10)), 128 * kib);
+        assert_eq!(next_ahead(mib, mib, ms(100)), 2 * mib);
+        assert_eq!(next_ahead(mib, 100, ms(0)), 2 * mib, "a short piece at the end of what is there");
+        assert_eq!(next_ahead(4 * mib, 4 * mib, ms(100)), 4 * mib);
+        assert_eq!(next_ahead(4 * mib, 4 * mib, ms(4000)), mib);
+        assert_eq!(next_ahead(0, 64 * kib, ms(1000)), 64 * kib);
+        assert_eq!(next_ahead(0, 0, ms(1000)), 0);
     }
 
     #[test]

@@ -2037,9 +2037,12 @@ async fn an_upload_over_a_file_that_fails_leaves_it_whole_on_nextcloud() {
         assert_eq!(e.name, ErrorName::Locked, "{method}");
         assert_eq!(fake.get(&target), Some(file(b"old")), "{method}");
         let cleaned = fake.methods().contains(&"DELETE".to_owned());
-        assert_eq!(cleaned, method.as_str() == "MOVE", "{method}");
+        assert_eq!(cleaned, method.as_str() != "MKCOL", "{method}");
+        assert_eq!(staged(&fake), usize::from(p.last.0 > 0), "{method}: only what the cancel left");
     }
 }
+
+const PIECE: usize = 64 * 1024 * 1024;
 
 struct Long(usize, bool);
 
@@ -2053,6 +2056,54 @@ impl Source for Long {
     fn size(&self) -> Option<u64> {
         self.1.then_some(self.0 as u64)
     }
+}
+
+async fn pieces_of(size: usize, known: bool) -> (Vec<(String, Option<String>)>, (u64, Option<u64>)) {
+    let fake = nextcloud().await;
+    let mut w = signed_in(&fake, CLOUD).await;
+    let mut p = Moves::default();
+    let new = WriteOptions { disposition: Disposition::CreateNew, ..REPLACE };
+    w.upload(b"big", &new, &mut Long(size, known), &mut p, &CancelToken::new()).await.unwrap();
+    let Some(Node::File(stored)) = fake.get(&format!("{CLOUD}/big")) else { panic!("no file") };
+    assert!(stored.len() == size && stored.iter().all(|b| *b == 7));
+    let name =
+        |path: &[u8]| String::from_utf8_lossy(path.rsplit(|b| *b == b'/').next().unwrap()).into_owned();
+    let puts = fake.seen().into_iter().filter(|s| s.method == Method::PUT);
+    let length = |s: &crate::fake::Seen| s.headers.get("content-length").map(|v| v.to_str().unwrap().into());
+    (puts.map(|s| (name(&s.path), length(&s))).collect(), p.last)
+}
+
+#[tokio::test]
+async fn a_large_file_goes_to_nextcloud_in_pieces() {
+    let total = PIECE as u64 + 3;
+    let (puts, last) = pieces_of(PIECE + 3, true).await;
+    let piece = |name: &str, len: usize| (name.to_owned(), Some(len.to_string()));
+    assert_eq!(puts, [piece("00001", PIECE), piece("00002", 3)]);
+    assert_eq!(last, (total, Some(total)));
+}
+
+#[tokio::test]
+async fn a_file_of_one_piece_goes_to_nextcloud_at_once() {
+    let (puts, _) = pieces_of(PIECE, true).await;
+    assert_eq!(puts, [("big".to_owned(), Some(PIECE.to_string()))]);
+}
+
+#[tokio::test]
+async fn a_long_stream_of_unknown_size_goes_to_nextcloud_in_pieces() {
+    let (puts, last) = pieces_of(PIECE + 300_000, false).await;
+    assert_eq!(puts, [("00001".to_owned(), None), ("00002".to_owned(), None)]);
+    assert_eq!(last, (PIECE as u64 + 300_000, None));
+    let (puts, _) = pieces_of(PIECE, false).await;
+    assert_eq!(puts, [("00001".to_owned(), None)], "no empty piece at the end");
+}
+
+#[tokio::test]
+async fn a_large_file_goes_to_other_servers_in_one_request() {
+    let fake = server(Cert::Trusted).await;
+    let mut w = signed_in(&fake, "").await;
+    let c = CancelToken::new();
+    w.upload(b"f", &REPLACE, &mut Long(PIECE + 1, true), &mut Moves::default(), &c).await.unwrap();
+    assert_eq!(fake.methods(), ["PUT"]);
 }
 
 #[tokio::test]
@@ -2371,6 +2422,112 @@ async fn read_handles_read_ranges() {
     w.disconnect().await;
     assert_eq!(h.read(0, &mut buf, &c).await.unwrap_err().name, ErrorName::ConnectionLost);
     h.close(&c).await.unwrap();
+}
+
+async fn reading(data: &[u8]) -> (Fake, Webdav, WebdavRead) {
+    let fake = server(Cert::Trusted).await;
+    fake.put("/f", file(data));
+    let mut w = signed_in(&fake, "").await;
+    let h = w.open_read(b"/f", &CancelToken::new()).await.unwrap();
+    fake.clear_seen();
+    (fake, w, h)
+}
+
+fn ranges_of(fake: &Fake) -> Vec<(u64, u64)> {
+    let of = |s: &crate::fake::Seen| {
+        let range = s.headers["range"].to_str().unwrap().strip_prefix("bytes=").unwrap();
+        let (first, last) = range.split_once('-').unwrap();
+        (first.parse().unwrap(), last.parse::<u64>().unwrap() + 1)
+    };
+    fake.seen().iter().map(of).collect()
+}
+
+fn counting(len: usize) -> Vec<u8> {
+    (0..=250u8).cycle().take(len).collect()
+}
+
+fn at(data: &[u8], offset: u64, len: usize) -> &[u8] {
+    data.get(usize::try_from(offset).unwrap()..).and_then(|d| d.get(..len)).unwrap()
+}
+
+#[tokio::test]
+async fn reads_in_order_ask_for_more_each_time_and_are_served_from_memory() {
+    let data = counting(3_000_000);
+    let (fake, _w, mut h) = reading(&data).await;
+    let c = CancelToken::new();
+    let mut got = Vec::new();
+    let mut buf = vec![0u8; 65_536];
+    loop {
+        let n = h.read(got.len() as u64, &mut buf, &c).await.unwrap();
+        got.extend_from_slice(&buf[..n]);
+        if n < buf.len() {
+            break;
+        }
+    }
+    assert!(got == data);
+    let asked = ranges_of(&fake);
+    assert_eq!(asked[0], (0, 65_536), "the first read asks for no more than it wants");
+    assert!(asked.len() < 46 && asked.windows(2).all(|w| w[0].1 == w[1].0), "{asked:?}");
+}
+
+#[tokio::test]
+async fn a_read_somewhere_else_asks_only_for_what_it_wants() {
+    let data = counting(3_000_000);
+    let (fake, _w, mut h) = reading(&data).await;
+    let c = CancelToken::new();
+    let mut buf = [0u8; 1000];
+    for offset in [0, 2_000_000, 500_000, 2_900_000, 7] {
+        assert_eq!(h.read(offset, &mut buf, &c).await.unwrap(), 1000);
+        assert_eq!(buf, at(&data, offset, 1000), "{offset}");
+    }
+    let want = [0, 2_000_000, 500_000, 2_900_000, 7].map(|at| (at, at + 1000));
+    assert_eq!(ranges_of(&fake), want);
+}
+
+#[tokio::test]
+async fn a_hint_fetches_what_it_names_with_the_first_read_in_it() {
+    let data = counting(6_000_000);
+    let (fake, _w, mut h) = reading(&data).await;
+    let c = CancelToken::new();
+    let mut buf = [0u8; 1000];
+    h.read_ahead(1_000_000, 200_000);
+    h.read(500_000, &mut buf, &c).await.unwrap();
+    for offset in [1_000_000, 1_100_000, 1_199_000] {
+        assert_eq!(h.read(offset, &mut buf, &c).await.unwrap(), 1000);
+        assert_eq!(buf, at(&data, offset, 1000), "{offset}");
+    }
+    assert_eq!(ranges_of(&fake), [(500_000, 501_000), (1_000_000, 1_200_000)]);
+    fake.clear_seen();
+    h.read_ahead(1_500_000, u64::MAX);
+    h.read(1_500_000, &mut buf, &c).await.unwrap();
+    assert_eq!(ranges_of(&fake), [(1_500_000, 1_500_000 + 4 * 1024 * 1024)]);
+}
+
+#[tokio::test]
+async fn a_read_past_what_is_held_fetches_only_the_rest() {
+    let data = counting(5000);
+    let (fake, _w, mut h) = reading(&data).await;
+    let c = CancelToken::new();
+    h.read_ahead(0, 1500);
+    let mut buf = [0u8; 1000];
+    h.read(0, &mut buf, &c).await.unwrap();
+    assert_eq!(h.read(1000, &mut buf, &c).await.unwrap(), 1000);
+    assert!(buf[..] == data[1000..2000]);
+    let asked = ranges_of(&fake);
+    assert_eq!((asked[0], asked[1].0, asked.len()), ((0, 1500), 1500, 2));
+    assert!(asked[1].1 >= 2000, "{asked:?}");
+}
+
+#[tokio::test]
+async fn a_failed_read_serves_nothing_from_memory_afterwards() {
+    let (fake, _w, mut h) = reading(b"0123456789").await;
+    let c = CancelToken::new();
+    let mut buf = [0u8; 4];
+    let locked = (Method::GET, StatusCode::LOCKED, Vec::new(), Bytes::new());
+    fake.with(|s| s.canned.push(locked));
+    assert_eq!(h.read(0, &mut buf, &c).await.unwrap_err().name, ErrorName::Locked);
+    assert_eq!(h.read(0, &mut buf, &c).await.unwrap(), 4);
+    assert_eq!(&buf, b"0123");
 }
 
 #[tokio::test]
