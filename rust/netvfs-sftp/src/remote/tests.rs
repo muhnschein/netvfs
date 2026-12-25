@@ -823,6 +823,30 @@ async fn rename_without_replacing() {
 }
 
 #[tokio::test]
+async fn rename_without_replacing_is_not_sent_when_the_server_refuses_to_look_at_the_target() {
+    let fake = Fake::new();
+    fake.file("/home/u/a", b"A");
+    fake.file("/home/u/b", b"B");
+    fake.rule(Rule::new(FXP_LSTAT, Action::Status(FX_PERMISSION_DENIED, "no")).on("/home/u/b").once());
+    let mut remote = fake.remote().await;
+    assert_eq!(
+        err(remote.rename(b"a", b"b", RenameMode::NoReplace, &cancel()).await),
+        named(ErrorName::PermissionDenied, "/home/u/b: permission denied")
+    );
+    assert_eq!(fake.requests(FXP_RENAME), []);
+}
+
+#[tokio::test]
+async fn rename_without_replacing_goes_on_when_the_server_only_says_failure_about_the_target() {
+    let fake = Fake::new();
+    fake.file("/home/u/a", b"A");
+    fake.rule(Rule::new(FXP_LSTAT, Action::Status(FX_FAILURE, "no")).on("/home/u/b").once());
+    let mut remote = fake.remote().await;
+    remote.rename(b"a", b"b", RenameMode::NoReplace, &cancel()).await.unwrap();
+    assert_eq!((fake.data("/home/u/a"), fake.data("/home/u/b")), (None, Some(b"A".to_vec())));
+}
+
+#[tokio::test]
 async fn rename_without_replacing_reports_a_name_taken_after_the_check_as_existing() {
     let fake = Fake::new();
     fake.file("/home/u/a", b"A");

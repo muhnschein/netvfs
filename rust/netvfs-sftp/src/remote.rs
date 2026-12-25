@@ -809,7 +809,11 @@ impl Remote {
         target: &[u8],
         cancel: &CancelToken,
     ) -> Result<(), Status> {
-        let shown = self.stat_remote(target, false, cancel).await.is_ok();
+        let shown = match self.stat_remote(target, false, cancel).await {
+            Ok(_) => true,
+            Err(s) if s.name == ErrorName::PermissionDenied => return Err(s),
+            Err(_) => false,
+        };
         if shown && !self.only_case_differs(source, target, cancel).await {
             return Err(Status::new(ErrorName::AlreadyExists, format!("{} exists", display(target))));
         }
