@@ -5,7 +5,7 @@ members = ["netvfs-accounts", "netvfs-bridge-proto", "netvfs-bridge", "netvfs-vf
 exclude = ["fuzz"]
 
 [workspace.package]
-version = "2.0.2"
+version = "2.0.3"
 edition = "2024"
 rust-version = "1.95"
 license = "LGPL-2.1-or-later"
