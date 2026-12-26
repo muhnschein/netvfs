@@ -2,115 +2,53 @@
 
 ## 2.0.3 - 2026-12-26
 
-Settings pages in the phone's own language, safer folder deletes, better handling of Nextcloud, and about 80 fixes for all four server types and the account pages.
+Account pages in the phone's language, safer folder deletes, better Nextcloud support, and about 80 fixes.
 
-Installs over any 2.0 version. Works with Lautta 1.1.0 and newer. Together with Lautta 1.1.3, deleting folders and replacing files on Nextcloud gets better too.
+Installs over any 2.0 version. Works with Lautta 1.1.0 and newer.
 
 ### Accounts in Settings
 
-- The account pages and the notification that an app wants access speak the phone's language, in the same 39 languages as Lautta. Their texts are shorter and use the words of the rest of Sailfish OS, and "Apps using network locations" is now called "App access". ([#290], [#399])
-- A failed sign-in says what is wrong: the user name or password, the share, the WebDAV path, the start folder, or SFTP being switched off. An address with https://, a port or a path says what to change. ([#449], [#290])
-- The "Could not sign in" warning goes away after you update the password, and after a backup or connection test that works. ([#449])
-- After you update sign-in details, the page shows the new server key at once, and once you accept a new certificate that the phone trusts, later renewals need no confirmation. ([#357], [#449])
-- After saving an SSH key on the server, Settings checks that the server accepts it. This also works on ProFTPD and on servers whose start folder is read-only, such as Synology. Choosing a public key, a PuTTY key or a file without a key says so. ([#449])
-- Accounts for two shares of one server get different names. ([#449])
-
-### App access
-
-- When a change to an app's access can't be saved, the page says so and shows the level still in effect. ([#357])
-- An app's access request no longer stays behind in Events when netvfs is updated or removed, and an app that asks again shows the notification again. ([#303], [#449])
+- The account pages and the access notification speak the phone's language, in 39 languages, with shorter texts. ([#290], [#399])
+- A failed sign-in says what is wrong, and its warning goes away once signing in works again. ([#449])
+- After saving an SSH key on the server, Settings checks that the server accepts it. ([#449])
+- Certificate renewals need no new confirmation once the phone trusts the certificate. ([#449])
 
 ### All servers
 
-- An old password is no longer sent again and again, which could lock you out of the server. ([#449])
-- Server names ending in `.local` work. ([#449])
-- Encrypted transfers need much less processor time. ([#449])
-- Opening a folder after a change of network no longer hangs for a minute, and an account no longer waits forever when the phone's sign-in service is restarting. ([#449], [#300])
-- Cancelling a transfer or a folder listing stops it at once or within seconds, also when the server has stopped answering or other work is ahead of it. ([#351], [#357], [#293], [#450])
-- Copying between two locations no longer fails with "Too many connections" while unused connections are still open. ([#351])
-- Copying a folder into one of its own subfolders is refused also when the folder is reached through a link. ([#357])
-- Files with very long names can be uploaded, and cancelling an upload early leaves other unfinished files alone. ([#396])
-- The list of nearby servers shows each server once and leaves out servers you have already set up. ([#449])
+- An old password is no longer sent again and again, which could lock you out. ([#449])
+- Encrypted transfers need much less processor time, and server names ending in `.local` work. ([#449])
+- Large files over a slow connection no longer stop after a minute, and accounts work again soon after a lost connection. ([#449], [#450], [#352])
+- Cancelling works at once or within seconds, also when the server has stopped answering. ([#351], [#357], [#293], [#450])
 
-### WebDAV and Nextcloud
+### Nextcloud and WebDAV
 
-- Folders on Apache servers open. ([#449])
 - Replacing a file on Nextcloud keeps its share link, favourite and old versions. ([#401])
-- Deleting a folder is one step in apps that support it, such as Lautta 1.1.3: faster, and Nextcloud's deleted files keep it as one folder. ([#450])
-- Files over 1 GB can be uploaded to Nextcloud servers that limit the size of one upload, and a large file no longer fails after a minute while the server is still storing it. ([#450])
-- Nextcloud answers faster, because it no longer checks the password on every request. ([#306])
-- Reading from an open file, such as unpacking an archive, is several times faster on connections with a delay. ([#450])
-- Partial downloads fetch what is missing or report an error, instead of leaving a damaged file. ([#395])
-- An upload into a full Nextcloud account says there is not enough space, not that the file is too large. ([#296])
-- Renaming, moving and copying work behind proxies that refused them before. ([#450])
-- An upload that must not replace anything no longer does on nginx, ownCloud Infinite Scale, rclone and SFTPGo, and newer Apache versions report a taken name as such. ([#305], [#291])
+- Deleting a folder is one quick step with Lautta 1.1.3, and files over 1 GB upload to servers that limit the size of one upload. ([#450])
+- Nextcloud answers faster, and folders on Apache servers open. ([#306], [#449])
 
-### SMB
+### SMB, SFTP and FTPS
 
-- Deleting a folder on a Samba server no longer empties folders it only links to. ([#449])
-- A wrong user name is reported as a wrong user name or password, a share you may not open as that, and a network drop while signing in as a lost connection. ([#449], [#302])
-- Large files over a slow connection no longer stop after a minute. ([#449])
-- Signing in to servers that use the Linux kernel's own file server (ksmbd) works, and an empty Windows drive opens as an empty folder. ([#449], [#352])
-- After you cancel an upload, its unfinished file no longer stays visible in the folder. ([#390])
-- Pipes and sockets show as special files, and deleting a read-only file says you don't have permission. ([#294], [#352])
-
-### SFTP
-
-- After the connection drops, the account works again at once instead of being blocked for a minute. ([#449])
-- Large files over a slow connection or to a slow disk no longer stop after a minute, and neither does copying a big file within one server. ([#449], [#352])
-- Moving a file onto an existing one no longer loses the old one when the move fails, and a rename is refused when the server won't show whether the new name is taken. ([#393], [#452])
-- Moving files between two disks of a server works in apps that can copy instead, such as Lautta. ([#449])
-- A read-only disk and a used-up quota are reported as such, and changing only upper and lower case of a name works on disks that ignore case. ([#449])
-- Opening a pipe or device on the server fails at once with a clear message instead of holding up the account. ([#298])
-
-### FTPS
-
-- Deleting a link to a folder no longer deletes what is in the linked folder. ([#449])
-- Without a start folder, an account opens your home folder instead of the server's top level, and linked files and folders open like what they point to. ([#449])
-- Many small files copy much faster on servers such as Pure-FTPd. ([#295])
-- Long transfers no longer fail at the very end behind routers that forget quiet connections. ([#449])
-- A full server and too many connections are reported as such, not as a lost connection or a wrong password. A server that never answers fails after 15 seconds instead of a minute, and one that cuts the connection right away is reported as unreachable. ([#449], [#352], [#304])
-- Moving to another disk of the server works in apps that can copy instead, such as Lautta. ([#449])
-
-### On the phone
-
-- A memory card or USB stick with a file system the phone can't read is reported as such. ([#449])
-- An account you switch off for a while is no longer treated as deleted. ([#449])
-- Checking folders with very long names for changes no longer fails. ([#361])
+- Deleting a folder on a Samba or FTPS server no longer deletes files in folders it only links to. ([#449])
+- A failed move over SFTP no longer loses the file it was meant to replace. ([#393], [#452])
+- Wrong user names, missing permissions, full disks and too many connections are reported as what they are. ([#449], [#352])
+- FTPS accounts open your home folder, links open like what they point to, and many small files copy much faster. ([#449], [#295])
 
 ### Command line
 
-- `netvfs-cli cp` never sends the first server's password or key to a second server. Copying to another server or user needs `--to-secret-env`. ([#449])
-- `cp -r` copies everything it can, names what it could not copy, and then ends with an error instead of reporting success. ([#301], [#449])
-- `get`, backup restores and `mv --replace` no longer delete or empty a file they should leave alone, and Ctrl-C removes the unfinished file. ([#357], [#351], [#449])
-- `put` and `get` into a folder keep the file's name, `put` keeps permissions and can read from a pipe, and an SSH key can be given as the secret. ([#449])
-- Commands report an error when their output can't be saved, and `ln` takes both names relative to the folder in the address. ([#392])
-- `tools/verify-rpm.sh` also compares a package's install scripts, dependencies and file capabilities. ([#353])
+- `netvfs-cli cp` between two servers never sends the first server's password to the second. Give the second one with `--to-secret-env`. ([#449])
+- `cp -r` copies everything it can and names what it could not. ([#301], [#449])
+
+All changes: [2.0.2 to 2.0.3](https://github.com/muhnschein/netvfs/compare/v2.0.2...v2.0.3)
 
 [#290]: https://github.com/muhnschein/netvfs/pull/290
-[#291]: https://github.com/muhnschein/netvfs/pull/291
 [#293]: https://github.com/muhnschein/netvfs/pull/293
-[#294]: https://github.com/muhnschein/netvfs/pull/294
 [#295]: https://github.com/muhnschein/netvfs/pull/295
-[#296]: https://github.com/muhnschein/netvfs/pull/296
-[#298]: https://github.com/muhnschein/netvfs/pull/298
-[#300]: https://github.com/muhnschein/netvfs/pull/300
 [#301]: https://github.com/muhnschein/netvfs/pull/301
-[#302]: https://github.com/muhnschein/netvfs/pull/302
-[#303]: https://github.com/muhnschein/netvfs/pull/303
-[#304]: https://github.com/muhnschein/netvfs/pull/304
-[#305]: https://github.com/muhnschein/netvfs/pull/305
 [#306]: https://github.com/muhnschein/netvfs/pull/306
 [#351]: https://github.com/muhnschein/netvfs/pull/351
 [#352]: https://github.com/muhnschein/netvfs/pull/352
-[#353]: https://github.com/muhnschein/netvfs/pull/353
 [#357]: https://github.com/muhnschein/netvfs/pull/357
-[#361]: https://github.com/muhnschein/netvfs/pull/361
-[#390]: https://github.com/muhnschein/netvfs/pull/390
-[#392]: https://github.com/muhnschein/netvfs/pull/392
 [#393]: https://github.com/muhnschein/netvfs/pull/393
-[#395]: https://github.com/muhnschein/netvfs/pull/395
-[#396]: https://github.com/muhnschein/netvfs/pull/396
 [#399]: https://github.com/muhnschein/netvfs/pull/399
 [#401]: https://github.com/muhnschein/netvfs/pull/401
 [#449]: https://github.com/muhnschein/netvfs/pull/449
