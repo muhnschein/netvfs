@@ -9,16 +9,17 @@
 )]
 
 use http::{HeaderName, HeaderValue, Method};
+use netvfs_faults::kit::{Data, Entries, Quiet, credentials, params, unique};
 use netvfs_tls::Anchors;
+use netvfs_tls::testing::pin_of;
 use netvfs_vfs::{
-    Backend, CancelToken, Capability, Credentials, Disposition, Entry, EntryType, ErrorName, ListOptions,
-    ListSink, Params, Progress, ReadHandle, RenameMode, Source, Status, Value, WriteOptions, Zeroizing,
+    Backend, CancelToken, Capability, Disposition, Entry, EntryType, ErrorName, ListOptions, Params,
+    ReadHandle, RenameMode, Source, Status, Value, WriteOptions,
 };
 use netvfs_webdav::backend::Webdav;
 use netvfs_webdav::http::{ALPN, Body, Http, Req, STALE_AFTER, Target};
 use rustls::RootCertStore;
 use std::sync::Arc;
-use std::sync::atomic::{AtomicU32, Ordering};
 use std::time::Duration;
 
 const HOME: &str = "/remote.php/dav/files/alice";
@@ -42,16 +43,7 @@ fn server() -> Option<Server> {
 
 impl Server {
     fn params(&self, user: &str, base: &str, pin: Option<&str>) -> Params {
-        let mut p = Params {
-            provider: "webdav".to_owned(),
-            host: "127.0.0.1".to_owned(),
-            port: self.port,
-            username: user.to_owned(),
-            connect_timeout_ms: 20_000,
-            request_timeout_ms: 60_000,
-            ..Params::default()
-        };
-        p.options.insert("base_path".to_owned(), Value::Str(base.to_owned()));
+        let mut p = params("webdav", "127.0.0.1", self.port, user, &[("base_path", base)]);
         if let Some(pin) = pin {
             p.options.insert("host_key".to_owned(), Value::Str(pin.to_owned()));
         }
@@ -62,15 +54,10 @@ impl Server {
         let anchors = || Anchors::Custom(Arc::new(RootCertStore::empty()));
         let mut w = Webdav::with_anchors(anchors());
         let id = w.connect(&self.params(user, base, None), &c()).await.unwrap().expect("an identity");
-        let pin = format!("tls-spki-sha256 {}", data_encoding::BASE64.encode(&id.public_key));
+        let pin = pin_of(&id.public_key);
         let mut w = Webdav::with_anchors(anchors());
         w.connect(&self.params(user, base, Some(&pin)), &c()).await.unwrap();
-        let credentials = Credentials {
-            user: user.to_owned(),
-            secret: Zeroizing::new(secret.as_bytes().to_vec()),
-            ..Credentials::default()
-        };
-        w.authenticate(&credentials, None, &c()).await?;
+        w.authenticate(&credentials(user, secret), None, &c()).await?;
         Ok(w)
     }
 
@@ -81,46 +68,6 @@ impl Server {
 
 fn c() -> CancelToken {
     CancelToken::new()
-}
-
-fn unique(prefix: &str) -> String {
-    static COUNTER: AtomicU32 = AtomicU32::new(0);
-    format!("{prefix}-{}-{}", std::process::id(), COUNTER.fetch_add(1, Ordering::Relaxed))
-}
-
-#[derive(Default)]
-struct Collect(Vec<Entry>);
-
-impl ListSink for Collect {
-    fn entries(&mut self, batch: &[Entry]) -> bool {
-        self.0.extend_from_slice(batch);
-        true
-    }
-}
-
-struct OneByte(bool);
-
-impl Source for OneByte {
-    fn read(&mut self, buf: &mut [u8]) -> Result<usize, Status> {
-        if self.0 || buf.is_empty() {
-            return Ok(0);
-        }
-        buf[0] = b'x';
-        self.0 = true;
-        Ok(1)
-    }
-    fn size(&self) -> Option<u64> {
-        Some(1)
-    }
-}
-
-struct Quiet;
-
-impl Progress for Quiet {
-    fn update(&mut self, _: u64, _: Option<u64>) {}
-    fn canceled(&mut self) -> bool {
-        false
-    }
 }
 
 async fn folders(w: &mut Webdav, paths: &[String]) {
@@ -135,7 +82,7 @@ async fn file(w: &mut Webdav, path: &str) {
         expected_size: Some(1),
         ..WriteOptions::default()
     };
-    w.upload(path.as_bytes(), &options, &mut OneByte(false), &mut Quiet, &c()).await.unwrap();
+    w.upload(path.as_bytes(), &options, &mut Data::new(b"x"), &mut Quiet, &c()).await.unwrap();
 }
 
 async fn etag(w: &mut Webdav, path: &str) -> Vec<u8> {
@@ -145,7 +92,7 @@ async fn etag(w: &mut Webdav, path: &str) -> Vec<u8> {
 }
 
 async fn found(w: &mut Webdav, root: &str, text: &str, limit: u32) -> Vec<Entry> {
-    let mut sink = Collect::default();
+    let mut sink = Entries::default();
     w.search(root.as_bytes(), text, limit, &mut sink, &c()).await.unwrap();
     sink.0.sort_by(|a, b| a.name.cmp(&b.name));
     sink.0
@@ -167,11 +114,11 @@ async fn an_upload_keeps_the_modification_time_it_names() {
         mtime_ms: Some(1_500_000_000_000),
         ..WriteOptions::default()
     };
-    w.upload(path.as_bytes(), &options, &mut OneByte(false), &mut Quiet, &c()).await.unwrap();
+    w.upload(path.as_bytes(), &options, &mut Data::new(b"x"), &mut Quiet, &c()).await.unwrap();
     assert_eq!(w.stat(path.as_bytes(), false, &c()).await.unwrap().mtime_ms, Some(1_500_000_000_000));
     let replace =
         WriteOptions { disposition: Disposition::Truncate, mtime_ms: Some(1_600_000_000_000), ..options };
-    w.upload(path.as_bytes(), &replace, &mut OneByte(false), &mut Quiet, &c()).await.unwrap();
+    w.upload(path.as_bytes(), &replace, &mut Data::new(b"x"), &mut Quiet, &c()).await.unwrap();
     assert_eq!(w.stat(path.as_bytes(), false, &c()).await.unwrap().mtime_ms, Some(1_600_000_000_000));
     w.remove_file(path.as_bytes(), &c()).await.unwrap();
 }
@@ -246,34 +193,8 @@ async fn an_account_on_a_subfolder_searches_below_itself() {
     assert_eq!(names(&mut sub, "deep", "harbour").await, ["harbour.txt"]);
 }
 
-struct Bytes(Vec<u8>, usize);
-
-impl Source for Bytes {
-    fn read(&mut self, buf: &mut [u8]) -> Result<usize, Status> {
-        let rest = self.0.get(self.1..).unwrap_or_default();
-        let n = buf.len().min(rest.len());
-        buf[..n].copy_from_slice(&rest[..n]);
-        self.1 = self.1.saturating_add(n);
-        Ok(n)
-    }
-    fn size(&self) -> Option<u64> {
-        Some(self.0.len() as u64)
-    }
-}
-
-struct SizeUnknown(Bytes);
-
-impl Source for SizeUnknown {
-    fn read(&mut self, buf: &mut [u8]) -> Result<usize, Status> {
-        self.0.read(buf)
-    }
-    fn size(&self) -> Option<u64> {
-        None
-    }
-}
-
 async fn listed(w: &mut Webdav, dir: &str) -> Vec<String> {
-    let mut sink = Collect::default();
+    let mut sink = Entries::default();
     w.list(dir.as_bytes(), ListOptions::default(), &mut sink, &c()).await.unwrap();
     let mut names: Vec<_> = sink.0.into_iter().map(|e| String::from_utf8(e.name).unwrap()).collect();
     names.sort();
@@ -353,7 +274,8 @@ async fn a_full_quota_is_no_space_and_leaves_no_file() {
     assert!(space.free.is_some_and(|free| free <= 1 << 20), "{space:?}");
     let name = unique("big");
     let options = WriteOptions { disposition: Disposition::CreateNew, ..WriteOptions::default() };
-    let mut data = Bytes(vec![7; 2 << 20], 0);
+    let bytes = vec![7; 2 << 20];
+    let mut data = Data::new(&bytes);
     let e = w.upload(name.as_bytes(), &options, &mut data, &mut Quiet, &c()).await.unwrap_err();
     assert_eq!(e.name, ErrorName::NoSpace, "{e:?}");
     assert_eq!(w.stat(name.as_bytes(), true, &c()).await.unwrap_err().name, ErrorName::NotFound);
@@ -365,7 +287,8 @@ async fn an_upload_of_unknown_size_into_a_full_quota_is_no_space() {
     let mut w = s.sign_in("carol", &s.password, "/remote.php/dav/files/carol").await.unwrap();
     let name = unique("big-unsized");
     let options = WriteOptions { disposition: Disposition::CreateNew, ..WriteOptions::default() };
-    let mut data = SizeUnknown(Bytes(vec![7; 2 << 20], 0));
+    let bytes = vec![7; 2 << 20];
+    let mut data = Data::size_unknown(&bytes);
     let e = w.upload(name.as_bytes(), &options, &mut data, &mut Quiet, &c()).await.unwrap_err();
     assert_eq!((e.name, e.detail.as_str()), (ErrorName::NoSpace, "HTTP 507 Insufficient Storage"), "{e:?}");
     assert_eq!(w.stat(name.as_bytes(), true, &c()).await.unwrap_err().name, ErrorName::NotFound);
@@ -377,7 +300,7 @@ async fn a_read_only_share_refuses_every_change_and_still_reads() {
     let mut w = s.sign_in("bob", &s.password, "/remote.php/dav/files/bob").await.unwrap();
     let options = WriteOptions { expected_size: Some(1), ..WriteOptions::default() };
     let e =
-        w.upload(b"read-only/new.txt", &options, &mut OneByte(false), &mut Quiet, &c()).await.unwrap_err();
+        w.upload(b"read-only/new.txt", &options, &mut Data::new(b"x"), &mut Quiet, &c()).await.unwrap_err();
     assert_eq!(e.name, ErrorName::PermissionDenied, "upload: {e:?}");
     let e = w.make_dir(b"read-only/sub", true, &c()).await.unwrap_err();
     assert_eq!(e.name, ErrorName::PermissionDenied, "make_dir: {e:?}");
@@ -415,7 +338,7 @@ async fn names_nextcloud_forbids_are_invalid_names_and_leave_nothing() {
         [("a.PART", &new), ("a.filepart", &new), ("back\\slash.txt", &new), ("a.part", &replace)]
     {
         let path = format!("{top}/{name}");
-        let e = w.upload(path.as_bytes(), options, &mut OneByte(false), &mut Quiet, &c()).await.unwrap_err();
+        let e = w.upload(path.as_bytes(), options, &mut Data::new(b"x"), &mut Quiet, &c()).await.unwrap_err();
         assert_eq!(e.name, ErrorName::InvalidName, "{name}: {e:?}");
     }
     let (moved, copied) = (format!("{top}/b.filepart"), format!("{top}/c.filepart"));
@@ -423,7 +346,7 @@ async fn names_nextcloud_forbids_are_invalid_names_and_leave_nothing() {
     assert_eq!(e.name, ErrorName::InvalidName, "{e:?}");
     let e = w.copy(seed.as_bytes(), copied.as_bytes(), false, RenameMode::NoReplace, &c()).await.unwrap_err();
     assert_eq!(e.name, ErrorName::InvalidName, "{e:?}");
-    let mut sink = Collect::default();
+    let mut sink = Entries::default();
     w.list(top.as_bytes(), ListOptions::default(), &mut sink, &c()).await.unwrap();
     let listed: Vec<_> = sink.0.into_iter().map(|e| String::from_utf8(e.name).unwrap()).collect();
     assert_eq!(listed, ["seed.txt"]);
@@ -463,12 +386,8 @@ async fn a_replaced_file_keeps_its_share_link() {
     let (code, text) = ocs_form(&s, Method::POST, SHARES, &s.password, form).await;
     assert_eq!(code, 200, "{text}");
     for (known, new) in [(true, b"first".to_vec()), (false, vec![7; 3 << 20]), (true, Vec::new())] {
-        let mut data = Bytes(new.clone(), 0);
-        if known {
-            w.upload(path.as_bytes(), &REPLACE, &mut data, &mut Quiet, &c()).await.unwrap();
-        } else {
-            w.upload(path.as_bytes(), &REPLACE, &mut SizeUnknown(data), &mut Quiet, &c()).await.unwrap();
-        }
+        let mut data = if known { Data::new(&new) } else { Data::size_unknown(&new) };
+        w.upload(path.as_bytes(), &REPLACE, &mut data, &mut Quiet, &c()).await.unwrap();
         assert_eq!(content(&mut w, &path).await, new);
         assert_eq!(w.stat(path.as_bytes(), true, &c()).await.unwrap().mtime_ms, Some(1_500_000_000_000));
         let (code, text) = ocs(&s, Method::GET, SHARES, &s.password).await;

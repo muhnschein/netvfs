@@ -2,6 +2,7 @@
 use super::*;
 use crate::session::sftp_not_enabled;
 use crate::testserver::{Proxy, Script, Server, Subsystem};
+use netvfs_faults::kit::{Data, Entries, Out, Quiet};
 use netvfs_vfs::{Capability, Disposition, EntryType, ReadHandle, Value, WriteHandle};
 use std::net::SocketAddr;
 
@@ -22,14 +23,14 @@ fn with_option(mut p: Params, key: &str, value: &str) -> Params {
     p
 }
 
-fn password(secret: &[u8]) -> Credentials {
-    Credentials { secret: Zeroizing::new(secret.to_vec()), ..Credentials::default() }
-}
-
 use zeroize::Zeroizing;
 
 fn c() -> CancelToken {
     CancelToken::new()
+}
+
+fn password(secret: &[u8]) -> Credentials {
+    Credentials { secret: Zeroizing::new(secret.to_vec()), ..Credentials::default() }
 }
 
 async fn signed_in(server: &Server) -> Sftp {
@@ -45,46 +46,6 @@ async fn eventually(check: impl FnMut() -> bool) {
 
 fn fresh() -> Status {
     Status::internal("authenticate() needs a fresh connection")
-}
-
-#[derive(Default)]
-struct Collect(Vec<u8>);
-impl Sink for Collect {
-    fn write(&mut self, data: &[u8]) -> Result<(), Status> {
-        self.0.extend_from_slice(data);
-        Ok(())
-    }
-}
-
-struct Bytes(&'static [u8], usize);
-impl Source for Bytes {
-    fn read(&mut self, buf: &mut [u8]) -> Result<usize, Status> {
-        let rest = &self.0[self.1..];
-        let n = rest.len().min(buf.len());
-        buf[..n].copy_from_slice(&rest[..n]);
-        self.1 = self.1.saturating_add(n);
-        Ok(n)
-    }
-    fn size(&self) -> Option<u64> {
-        Some(self.0.len().saturating_sub(self.1) as u64)
-    }
-}
-
-struct Quiet;
-impl Progress for Quiet {
-    fn update(&mut self, _: u64, _: Option<u64>) {}
-    fn canceled(&mut self) -> bool {
-        false
-    }
-}
-
-#[derive(Default)]
-struct Names(Vec<Vec<u8>>);
-impl ListSink for Names {
-    fn entries(&mut self, batch: &[Entry]) -> bool {
-        self.0.extend(batch.iter().map(|e| e.name.clone()));
-        true
-    }
 }
 
 #[test]
@@ -216,14 +177,14 @@ async fn connect_sign_in_and_work() {
     assert_eq!(sftp.stat(b"", true, &c()).await.unwrap().kind, EntryType::Directory);
     sftp.make_dir(b"Backups", true, &c()).await.unwrap();
     let options = WriteOptions { disposition: Disposition::CreateNew, ..WriteOptions::default() };
-    sftp.upload(b"Backups/a.tar", &options, &mut Bytes(b"archive", 0), &mut Quiet, &c()).await.unwrap();
+    sftp.upload(b"Backups/a.tar", &options, &mut Data::new(b"archive"), &mut Quiet, &c()).await.unwrap();
     assert_eq!(server.fake.data("/home/u/Backups/a.tar").unwrap(), b"archive");
-    let mut sink = Collect::default();
+    let mut sink = Out::default();
     sftp.download(b"Backups/a.tar", 2, Some(3), &mut sink, &mut Quiet, &c()).await.unwrap();
     assert_eq!(sink.0, b"chi");
-    let mut names = Names::default();
+    let mut names = Entries::default();
     sftp.list(b"Backups", ListOptions::default(), &mut names, &c()).await.unwrap();
-    assert_eq!(names.0, [b"a.tar".to_vec()]);
+    assert_eq!(names.names(), ["a.tar"]);
     sftp.rename(b"Backups/a.tar", b"Backups/b.tar", RenameMode::NoReplace, &c()).await.unwrap();
     sftp.copy(b"Backups/b.tar", b"Backups/c.tar", false, RenameMode::NoReplace, &c()).await.unwrap();
     assert_eq!(server.fake.data("/home/u/Backups/c.tar").unwrap(), b"archive");
@@ -268,7 +229,7 @@ async fn nothing_works_before_sign_in() {
         let n = Err(not_signed_in());
         assert_eq!(sftp.keep_alive(&c()).await, n);
         assert_eq!(sftp.stat(b"x", true, &c()).await.map(|_| ()), n);
-        assert_eq!(sftp.list(b"x", ListOptions::default(), &mut Names::default(), &c()).await, n);
+        assert_eq!(sftp.list(b"x", ListOptions::default(), &mut Entries::default(), &c()).await, n);
         assert_eq!(sftp.make_dir(b"x", true, &c()).await, n);
         assert_eq!(sftp.remove_file(b"x", &c()).await, n);
         assert_eq!(sftp.remove_dir(b"x", &c()).await, n);
@@ -281,9 +242,9 @@ async fn nothing_works_before_sign_in() {
         assert_eq!(sftp.space_info(b"x", &c()).await.map(|_| ()), n);
         assert_eq!(sftp.open_read(b"x", &c()).await.map(|_| ()), n);
         assert_eq!(sftp.open_write(b"x", &WriteOptions::default(), &c()).await.map(|_| ()), n);
-        let mut src = Bytes(b"", 0);
+        let mut src = Data::new(b"");
         assert_eq!(sftp.upload(b"x", &WriteOptions::default(), &mut src, &mut Quiet, &c()).await, n);
-        assert_eq!(sftp.download(b"x", 0, None, &mut Collect::default(), &mut Quiet, &c()).await, n);
+        assert_eq!(sftp.download(b"x", 0, None, &mut Out::default(), &mut Quiet, &c()).await, n);
         assert_eq!(
             sftp.checksum(b"x", "sha256", &c()).await.map(|_| ()).unwrap_err().name,
             ErrorName::Unsupported

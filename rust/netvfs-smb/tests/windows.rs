@@ -12,6 +12,7 @@ use std::path::{Path, PathBuf};
 use std::process::Command;
 use std::time::Duration;
 
+use netvfs_faults::kit::{Data, Entries, Out, Quiet, credentials, params};
 use netvfs_smb::auth::Account;
 use netvfs_smb::backend::Smb;
 use netvfs_smb::error::Error;
@@ -20,8 +21,8 @@ use netvfs_smb::session::{self, Session};
 use netvfs_smb::status::NtStatus;
 use netvfs_smb::transport;
 use netvfs_vfs::{
-    Backend, CancelToken, Credentials, Disposition, Entry, EntryType, ErrorName, ListOptions, ListSink,
-    Params, Progress, RenameMode, Sink, Source, Status, Value, WriteOptions,
+    Backend, CancelToken, Disposition, Entry, EntryType, ErrorName, ListOptions, ListSink, RenameMode,
+    WriteOptions,
 };
 use zeroize::Zeroizing;
 
@@ -64,32 +65,11 @@ impl Windows {
     }
 
     async fn backend(&self, options: &[(&str, &str)]) -> Smb {
-        let params = Params {
-            provider: "smb".into(),
-            host: self.host.clone(),
-            username: self.user.clone(),
-            options: options.iter().map(|(k, v)| ((*k).to_owned(), Value::Str((*v).to_owned()))).collect(),
-            ..Params::default()
-        };
-        let credentials = Credentials {
-            user: self.user.clone(),
-            secret: Zeroizing::new(self.password.clone().into_bytes()),
-            domain: String::new(),
-        };
+        let params = params("smb", &self.host, 0, &self.user, options);
         let mut smb = Smb::new();
         smb.connect(&params, &CancelToken::new()).await.unwrap();
-        smb.authenticate(&credentials, None, &CancelToken::new()).await.unwrap();
+        smb.authenticate(&credentials(&self.user, &self.password), None, &CancelToken::new()).await.unwrap();
         smb
-    }
-}
-
-#[derive(Default)]
-struct Names(Vec<String>);
-
-impl ListSink for Names {
-    fn entries(&mut self, batch: &[Entry]) -> bool {
-        self.0.extend(batch.iter().map(|e| String::from_utf8(e.name.clone()).unwrap()));
-        true
     }
 }
 
@@ -113,41 +93,6 @@ fn mklink(kind: &str, link: &Path, target: &Path) {
     }
     let done = command.arg(link).arg(target).status().unwrap();
     assert!(done.success(), "mklink {kind} {}", link.display());
-}
-
-struct Bytes<'a>(&'a [u8]);
-
-impl Source for Bytes<'_> {
-    fn read(&mut self, buf: &mut [u8]) -> Result<usize, Status> {
-        let n = buf.len().min(self.0.len());
-        buf[..n].copy_from_slice(&self.0[..n]);
-        self.0 = &self.0[n..];
-        Ok(n)
-    }
-
-    fn size(&self) -> Option<u64> {
-        Some(self.0.len() as u64)
-    }
-}
-
-#[derive(Default)]
-struct Collected(Vec<u8>);
-
-impl Sink for Collected {
-    fn write(&mut self, data: &[u8]) -> Result<(), Status> {
-        self.0.extend_from_slice(data);
-        Ok(())
-    }
-}
-
-struct Quiet;
-
-impl Progress for Quiet {
-    fn update(&mut self, _: u64, _: Option<u64>) {}
-
-    fn canceled(&mut self) -> bool {
-        false
-    }
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
@@ -188,20 +133,22 @@ async fn a_share_round_trip() {
     let content: Vec<u8> =
         (0..3 * 1024 * 1024 + 17_u32).map(|i| (i.wrapping_mul(131) >> 3).to_le_bytes()[0]).collect();
     let options = WriteOptions { disposition: Disposition::Truncate, ..WriteOptions::default() };
-    smb.upload(b"netvfs-rs/big.bin", &options, &mut Bytes(&content), &mut Quiet, &cancel).await.unwrap();
-    let mut got = Collected::default();
+    smb.upload(b"netvfs-rs/big.bin", &options, &mut Data::new(&content), &mut Quiet, &cancel).await.unwrap();
+    let mut got = Out::default();
     smb.download(b"netvfs-rs/big.bin", 0, None, &mut got, &mut Quiet, &cancel).await.unwrap();
     assert!(got.0 == content);
-    smb.upload(b"netvfs-rs/small.bin", &options, &mut Bytes(b"small"), &mut Quiet, &cancel).await.unwrap();
+    smb.upload(b"netvfs-rs/small.bin", &options, &mut Data::new(b"small"), &mut Quiet, &cancel)
+        .await
+        .unwrap();
     let e = smb
         .rename(b"netvfs-rs/small.bin", b"netvfs-rs/big.bin", RenameMode::NoReplace, &cancel)
         .await
         .unwrap_err();
     assert_eq!(e.name, ErrorName::AlreadyExists);
     smb.rename(b"netvfs-rs/small.bin", b"netvfs-rs/big.bin", RenameMode::Replace, &cancel).await.unwrap();
-    let mut names = Names::default();
+    let mut names = Entries::default();
     smb.list(b"netvfs-rs", ListOptions::default(), &mut names, &cancel).await.unwrap();
-    assert_eq!(names.0, ["big.bin"]);
+    assert_eq!(names.names(), ["big.bin"]);
     assert_eq!(smb.stat(b"netvfs-rs/big.bin", true, &cancel).await.unwrap().size, Some(5));
     assert!(smb.space_info(b"netvfs-rs", &cancel).await.unwrap().total.unwrap() > 0);
     smb.remove_file(b"netvfs-rs/big.bin", &cancel).await.unwrap();
@@ -213,11 +160,11 @@ async fn a_share_round_trip() {
 async fn server_mode_lists_the_share() {
     let Some(windows) = Windows::get() else { return };
     let mut smb = windows.backend(&[]).await;
-    let mut names = Names::default();
+    let mut names = Entries::default();
     smb.list(b"/", ListOptions::default(), &mut names, &CancelToken::new()).await.unwrap();
-    eprintln!("shares: {:?}", names.0);
-    assert!(names.0.iter().any(|n| n.eq_ignore_ascii_case(&windows.share)), "{:?}", names.0);
-    assert!(!names.0.iter().any(|n| n.ends_with('$')), "{:?}", names.0);
+    eprintln!("shares: {:?}", names.names());
+    assert!(names.names().iter().any(|n| n.eq_ignore_ascii_case(&windows.share)), "{:?}", names.names());
+    assert!(!names.names().iter().any(|n| n.ends_with('$')), "{:?}", names.names());
     smb.disconnect().await;
 }
 
@@ -247,11 +194,11 @@ async fn junctions_open_as_folders_and_symlinks_stay_links() {
             ("real".to_owned(), EntryType::Directory, EntryType::Unknown),
         ]
     );
-    let mut inside = Names::default();
+    let mut inside = Entries::default();
     smb.list(format!("{name}/junction").as_bytes(), ListOptions::default(), &mut inside, &cancel)
         .await
         .unwrap();
-    assert_eq!(inside.0, ["inner.txt"]);
+    assert_eq!(inside.names(), ["inner.txt"]);
     smb.disconnect().await;
     std::fs::remove_dir_all(&dir).unwrap();
 }
@@ -284,10 +231,9 @@ async fn links_are_renamed_and_removed_themselves_and_what_they_point_to_stays()
     smb.remove_dir(&at("moved"), &cancel).await.unwrap();
     smb.remove_file(&at("dirlink"), &cancel).await.unwrap();
     smb.remove_file(&at("filelink"), &cancel).await.unwrap();
-    let mut left = Names::default();
+    let mut left = Entries::default();
     smb.list(name.as_bytes(), ListOptions::default(), &mut left, &cancel).await.unwrap();
-    left.0.sort();
-    assert_eq!(left.0, ["file.txt", "real"]);
+    assert_eq!(left.names(), ["file.txt", "real"]);
     assert_eq!(std::fs::read(dir.join("real").join("inner.txt")).unwrap(), b"x");
     assert_eq!(std::fs::read(dir.join("file.txt")).unwrap(), b"y");
     smb.disconnect().await;

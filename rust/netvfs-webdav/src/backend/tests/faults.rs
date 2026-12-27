@@ -18,7 +18,7 @@ impl Subject for Dav {
     }
 
     async fn sign_in(&self, w: &mut Webdav, cancel: &CancelToken) -> Result<(), Status> {
-        w.authenticate(&creds("alice", "secret"), None, cancel).await
+        w.authenticate(&credentials("alice", "secret"), None, cancel).await
     }
 
     fn folder(&self) -> Vec<u8> {
@@ -106,10 +106,10 @@ async fn a_password_changed_on_the_server_fails_each_call_after_one_request_and_
     let options = WriteOptions { disposition: Disposition::Truncate, ..WriteOptions::default() };
     let names = vec![
         w.stat(b"/d/f", false, &c).await.map(drop),
-        w.list(b"/d", ListOptions::default(), &mut Collect::default(), &c).await,
+        w.list(b"/d", ListOptions::default(), &mut Entries::default(), &c).await,
         w.download(b"/d/f", 0, None, &mut Out::default(), &mut Moves::default(), &c).await,
-        w.upload(b"/d/f", &options, &mut Data(b"new".to_vec(), 0, true), &mut Moves::default(), &c).await,
-        w.upload(b"/d/g", &options, &mut Data(b"new".to_vec(), 0, false), &mut Moves::default(), &c).await,
+        w.upload(b"/d/f", &options, &mut Data::new(b"new"), &mut Moves::default(), &c).await,
+        w.upload(b"/d/g", &options, &mut Data::size_unknown(b"new"), &mut Moves::default(), &c).await,
         w.rename(b"/d/f", b"/d/g", RenameMode::NoReplace, &c).await,
         w.make_dir(b"/d/e", true, &c).await,
         w.remove_file(b"/d/f", &c).await,

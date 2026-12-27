@@ -12,12 +12,13 @@
     clippy::large_enum_variant
 )]
 
+use netvfs_faults::kit::{Data, Entries, Out, Quiet, credentials, names, params};
 use netvfs_ftps::backend::Ftps;
 use netvfs_sftp::backend::Sftp;
 use netvfs_smb::backend::Smb;
 use netvfs_vfs::{
-    Backend, CancelToken, Credentials, Entry, EntryType, ErrorName, ListOptions, ListSink, Params, Progress,
-    Sink, Source, Status, Value, WriteOptions, Zeroizing,
+    Backend, CancelToken, Credentials, Entry, EntryType, ErrorName, ListOptions, ListSink, Params, Sink,
+    Source, Status, Value, WriteOptions,
 };
 use netvfs_webdav::backend::Webdav;
 use std::future::Future;
@@ -90,26 +91,6 @@ fn port(name: &str) -> i32 {
     var(name).parse().unwrap_or_else(|_bad| panic!("{name} is not a port"))
 }
 
-fn params(provider: &str, host: String, port: i32, user: &str, options: &[(&str, &str)]) -> Params {
-    Params {
-        provider: provider.to_owned(),
-        host,
-        port,
-        username: user.to_owned(),
-        options: options.iter().map(|(k, v)| ((*k).to_owned(), Value::Str((*v).to_owned()))).collect(),
-        connect_timeout_ms: 20_000,
-        request_timeout_ms: 60_000,
-    }
-}
-
-fn credentials(user: &str, password: String) -> Credentials {
-    Credentials {
-        user: user.to_owned(),
-        secret: Zeroizing::new(password.into_bytes()),
-        ..Credentials::default()
-    }
-}
-
 fn sftp_config() -> (i32, String) {
     let text = std::fs::read(var("NETVFS_SFTP_INTEROP_CONFIG")).expect("the SFTP interop configuration");
     let config: serde_json::Value = serde_json::from_slice(&text).expect("the configuration is JSON");
@@ -131,18 +112,14 @@ async fn open(proto: Proto) -> Conn {
         Proto::Sftp => {
             let (port, password) = sftp_config();
             let mut b = Sftp::new();
-            pinned(
-                &mut b,
-                params("sftp", "127.0.0.1".into(), port, "alice", &[]),
-                &credentials("alice", password),
-            )
-            .await
-            .map(|()| Conn::Sftp(b))
+            pinned(&mut b, params("sftp", "127.0.0.1", port, "alice", &[]), &credentials("alice", &password))
+                .await
+                .map(|()| Conn::Sftp(b))
         }
         Proto::Smb => {
             let mut b = Smb::new();
-            let p = params("smb", var("NETVFS_INTEROP_SMB_STRICT"), 445, "backup", &[("share", "backup")]);
-            pinned(&mut b, p, &credentials("backup", var("NETVFS_INTEROP_SMB_PASSWORD")))
+            let p = params("smb", &var("NETVFS_INTEROP_SMB_STRICT"), 445, "backup", &[("share", "backup")]);
+            pinned(&mut b, p, &credentials("backup", &var("NETVFS_INTEROP_SMB_PASSWORD")))
                 .await
                 .map(|()| Conn::Smb(b))
         }
@@ -150,42 +127,24 @@ async fn open(proto: Proto) -> Conn {
             let mut b = Webdav::new();
             let p = params(
                 "webdav",
-                "127.0.0.1".into(),
+                "127.0.0.1",
                 port("NETVFS_INTEROP_WEBDAV_SELF"),
                 "alice",
                 &[("base_path", "/dav")],
             );
-            pinned(&mut b, p, &credentials("alice", var("NETVFS_INTEROP_WEBDAV_PASSWORD")))
+            pinned(&mut b, p, &credentials("alice", &var("NETVFS_INTEROP_WEBDAV_PASSWORD")))
                 .await
                 .map(|()| Conn::Webdav(b))
         }
         Proto::Ftps => {
             let mut b = Ftps::new();
-            let p = params("ftps", "127.0.0.1".into(), port("NETVFS_INTEROP_FTPS_PORT"), "alice", &[]);
-            pinned(&mut b, p, &credentials("alice", var("NETVFS_INTEROP_FTPS_PASSWORD")))
+            let p = params("ftps", "127.0.0.1", port("NETVFS_INTEROP_FTPS_PORT"), "alice", &[]);
+            pinned(&mut b, p, &credentials("alice", &var("NETVFS_INTEROP_FTPS_PASSWORD")))
                 .await
                 .map(|()| Conn::Ftps(b))
         }
     };
     opened.unwrap_or_else(|e| panic!("{proto:?}: sign-in failed: {e:?}"))
-}
-
-struct Collect(Vec<Entry>);
-
-impl ListSink for Collect {
-    fn entries(&mut self, batch: &[Entry]) -> bool {
-        self.0.extend_from_slice(batch);
-        true
-    }
-}
-
-struct Quiet;
-
-impl Progress for Quiet {
-    fn update(&mut self, _: u64, _: Option<u64>) {}
-    fn canceled(&mut self) -> bool {
-        false
-    }
 }
 
 const fn mix(mut z: u64) -> u64 {
@@ -260,31 +219,6 @@ impl Sink for Compare {
     }
 }
 
-#[derive(Default)]
-struct Bytes(Vec<u8>);
-
-impl Sink for Bytes {
-    fn write(&mut self, data: &[u8]) -> Result<(), Status> {
-        self.0.extend_from_slice(data);
-        Ok(())
-    }
-}
-
-struct Slice<'a>(&'a [u8]);
-
-impl Source for Slice<'_> {
-    fn read(&mut self, buf: &mut [u8]) -> Result<usize, Status> {
-        let n = self.0.len().min(buf.len());
-        buf[..n].copy_from_slice(&self.0[..n]);
-        self.0 = &self.0[n..];
-        Ok(n)
-    }
-
-    fn size(&self) -> Option<u64> {
-        Some(self.0.len() as u64)
-    }
-}
-
 impl Conn {
     async fn make_dir(&mut self, path: &[u8]) -> Result<(), Status> {
         each!(self, b => b.make_dir(path, true, &c()).await)
@@ -317,7 +251,7 @@ impl Conn {
     }
 
     async fn list(&mut self, dir: &[u8]) -> Result<Vec<Entry>, Status> {
-        let mut sink = Collect(Vec::new());
+        let mut sink = Entries::default();
         each!(self, b => b.list(dir, ListOptions::default(), &mut sink, &c()).await)?;
         Ok(sink.0)
     }
@@ -358,13 +292,6 @@ fn join(dir: &[u8], name: &[u8]) -> Vec<u8> {
     path.push(b'/');
     path.extend_from_slice(name);
     path
-}
-
-fn names(entries: &[Entry]) -> Vec<String> {
-    let mut names: Vec<String> =
-        entries.iter().map(|e| String::from_utf8_lossy(&e.name).into_owned()).collect();
-    names.sort();
-    names
 }
 
 fn text(path: &[u8]) -> String {
@@ -511,7 +438,7 @@ async fn deep_tree(proto: Proto, top: &[u8]) -> Result<(), String> {
         let dir = join(dirs.last().expect("a parent"), format!("d{level:03}").as_bytes());
         conn.make_dir(&dir).await.map_err(|e| format!("{proto:?}: mkdir at level {level}: {e:?}"))?;
         let body = format!("{level}");
-        conn.upload(&join(&dir, b"f"), &mut Slice(body.as_bytes()))
+        conn.upload(&join(&dir, b"f"), &mut Data::new(body.as_bytes()))
             .await
             .map_err(|e| format!("{proto:?}: upload at level {level}: {e:?}"))?;
         dirs.push(dir);
@@ -540,7 +467,7 @@ async fn deep_tree(proto: Proto, top: &[u8]) -> Result<(), String> {
                 }
                 EntryType::File => {
                     seen_files += 1;
-                    let mut body = Bytes::default();
+                    let mut body = Out::default();
                     conn.download(&path, 0, None, &mut body)
                         .await
                         .map_err(|e| format!("{proto:?}: read at depth {depth}: {e:?}"))?;
@@ -615,7 +542,7 @@ async fn copy_ring(dirs: &[(Proto, Vec<u8>)]) -> Result<(), String> {
     from.make_dir(first_dir).await.map_err(|e| format!("{first:?}: mkdir: {e:?}"))?;
     for i in 0..SMALL_FILES {
         let body = small_body(i);
-        from.upload(&join(first_dir, small_name(i).as_bytes()), &mut Slice(&body))
+        from.upload(&join(first_dir, small_name(i).as_bytes()), &mut Data::new(&body))
             .await
             .map_err(|e| format!("{first:?}: upload of file {i}: {e:?}"))?;
     }
@@ -630,14 +557,14 @@ async fn copy_ring(dirs: &[(Proto, Vec<u8>)]) -> Result<(), String> {
         }
         for i in 0..SMALL_FILES {
             let name = small_name(i);
-            let mut body = Bytes::default();
+            let mut body = Out::default();
             from.download(&join(src_dir, name.as_bytes()), 0, None, &mut body)
                 .await
                 .map_err(|e| format!("{src:?}: read of {name}: {e:?}"))?;
             if body.0 != small_body(i) {
                 return Err(format!("{src:?}: {name} holds {} other bytes", body.0.len()));
             }
-            to.upload(&join(dst_dir, name.as_bytes()), &mut Slice(&body.0))
+            to.upload(&join(dst_dir, name.as_bytes()), &mut Data::new(&body.0))
                 .await
                 .map_err(|e| format!("{src:?} to {dst:?}: upload of {name}: {e:?}"))?;
         }
@@ -652,7 +579,7 @@ async fn copy_ring(dirs: &[(Proto, Vec<u8>)]) -> Result<(), String> {
     }
     for i in 0..SMALL_FILES {
         let name = small_name(i);
-        let mut body = Bytes::default();
+        let mut body = Out::default();
         from.download(&join(last_dir, name.as_bytes()), 0, None, &mut body)
             .await
             .map_err(|e| format!("{last:?}: read of {name}: {e:?}"))?;

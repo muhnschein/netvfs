@@ -7,10 +7,10 @@
     reason = "tests"
 )]
 
+use netvfs_tls::testing::{Cert, server_config};
 use netvfs_vfs::CancelToken;
-use rustls::pki_types::{CertificateDer, PrivateKeyDer, PrivatePkcs8KeyDer};
+use rustls::HandshakeKind;
 use rustls::server::ServerSessionMemoryCache;
-use rustls::{HandshakeKind, ServerConfig};
 use std::collections::BTreeMap;
 use std::net::{Ipv4Addr, SocketAddr};
 use std::sync::mpsc::Sender;
@@ -21,12 +21,6 @@ use tokio::net::{TcpListener, TcpStream};
 use tokio::sync::{Notify, watch};
 use tokio_rustls::TlsAcceptor;
 use tokio_rustls::server::TlsStream;
-
-pub const CA: &[u8] = include_bytes!("../../netvfs-tls/testdata/ca.der");
-pub const LEAF: &[u8] = include_bytes!("../../netvfs-tls/testdata/leaf.der");
-const LEAF_KEY: &[u8] = include_bytes!("../../netvfs-tls/testdata/leaf.key.der");
-pub const SELF: &[u8] = include_bytes!("../../netvfs-tls/testdata/self.der");
-const SELF_KEY: &[u8] = include_bytes!("../../netvfs-tls/testdata/self.key.der");
 
 pub const MODIFY: &str = "20261028000000";
 pub const MTIME_MS: i64 = 1_793_145_600_000;
@@ -122,30 +116,6 @@ impl Default for State {
     }
 }
 
-#[derive(Debug, Clone, Copy)]
-pub enum Cert {
-    Trusted,
-    SelfSigned,
-}
-
-fn config(cert: Cert) -> Arc<ServerConfig> {
-    let (c, k) = match cert {
-        Cert::Trusted => (LEAF, LEAF_KEY),
-        Cert::SelfSigned => (SELF, SELF_KEY),
-    };
-    #[allow(deprecated, reason = "same ring provider as netvfs-tls")]
-    let config = ServerConfig::builder_with_provider(Arc::new(rustls::crypto::ring::default_provider()))
-        .with_protocol_versions(&[&rustls::version::TLS13])
-        .unwrap()
-        .with_no_client_auth()
-        .with_single_cert(
-            vec![CertificateDer::from(c.to_vec())],
-            PrivateKeyDer::Pkcs8(PrivatePkcs8KeyDer::from(k.to_vec())),
-        )
-        .unwrap();
-    Arc::new(config)
-}
-
 #[derive(Debug, Clone)]
 pub struct Fake {
     pub state: Arc<Mutex<State>>,
@@ -157,7 +127,7 @@ impl Fake {
         let listener = TcpListener::bind((Ipv4Addr::LOCALHOST, 0)).await.unwrap();
         let addr = listener.local_addr().unwrap();
         let state = Arc::new(Mutex::new(State::default()));
-        let config = config(cert);
+        let config = server_config(cert);
         let shared = Arc::clone(&state);
         tokio::spawn(async move {
             while let Ok((tcp, _)) = listener.accept().await {
@@ -166,7 +136,7 @@ impl Fake {
                     s.connections.send_modify(|n| *n += 1);
                     s.tickets
                 };
-                let mut own = (*config).clone();
+                let mut own = config.clone();
                 own.session_storage = ServerSessionMemoryCache::new(32);
                 let mut quiet = own.clone();
                 quiet.send_tls13_tickets = 0;

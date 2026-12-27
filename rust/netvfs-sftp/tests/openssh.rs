@@ -13,16 +13,16 @@
 #[path = "../../netvfs-vfs/tests/wait/mod.rs"]
 mod testwait;
 
+use netvfs_faults::kit::{Data, Entries, Out, Quiet, credentials, params, unique};
 use netvfs_sftp::backend::Sftp;
 use netvfs_sftp::keys;
 use netvfs_vfs::{
-    Attributes, Backend, CancelToken, Capability, Credentials, Disposition, Entry, EntryType, ErrorName,
-    ListOptions, ListSink, Params, Progress, PromptRequest, Prompter, ReadHandle, RenameMode, Sink, Source,
-    Status, Value, WriteHandle, WriteOptions, Zeroizing,
+    Attributes, Backend, CancelToken, Capability, Credentials, Disposition, EntryType, ErrorName,
+    ListOptions, Params, PromptRequest, Prompter, ReadHandle, RenameMode, Status, Value, WriteHandle,
+    WriteOptions, Zeroizing,
 };
 use std::io::Write as _;
 use std::process::{Command, Stdio};
-use std::sync::atomic::{AtomicU32, Ordering};
 use std::time::{Duration, Instant};
 
 struct Servers {
@@ -72,15 +72,7 @@ impl Servers {
     }
 
     fn params(&self, server: &str, instance: &str, user: &str, auth_mode: Option<&str>) -> Params {
-        let mut p = Params {
-            provider: "sftp".to_owned(),
-            host: "127.0.0.1".to_owned(),
-            port: self.port(server, instance),
-            username: user.to_owned(),
-            connect_timeout_ms: 20_000,
-            request_timeout_ms: 30_000,
-            ..Params::default()
-        };
+        let mut p = params("sftp", "127.0.0.1", self.port(server, instance), user, &[]);
         if let Some(mode) = auth_mode {
             p.options.insert("auth_mode".to_owned(), Value::Str(mode.to_owned()));
         }
@@ -99,11 +91,7 @@ impl Servers {
     }
 
     fn credentials(&self, user: &str) -> Credentials {
-        Credentials {
-            user: user.to_owned(),
-            secret: Zeroizing::new(self.password.clone().into_bytes()),
-            ..Credentials::default()
-        }
+        credentials(user, &self.password)
     }
 }
 
@@ -124,13 +112,6 @@ fn c() -> CancelToken {
     CancelToken::new()
 }
 
-fn unique(prefix: &str) -> String {
-    static COUNTER: AtomicU32 = AtomicU32::new(0);
-    let nanos =
-        std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0, |d| d.subsec_nanos());
-    format!("{prefix}-{}-{nanos}-{}", std::process::id(), COUNTER.fetch_add(1, Ordering::Relaxed))
-}
-
 async fn sign_in(params: &Params, credentials: &Credentials) -> Result<Sftp, Status> {
     let mut sftp = Sftp::new();
     let identity = sftp.connect(params, &c()).await?.expect("an identity");
@@ -144,45 +125,6 @@ async fn password_session(s: &Servers, server: &str, instance: &str) -> Sftp {
     sign_in(&s.params(server, instance, "alice", None), &s.credentials("alice"))
         .await
         .unwrap_or_else(|e| panic!("{server} {instance}: {e:?}"))
-}
-
-struct Bytes<'a>(&'a [u8]);
-impl Source for Bytes<'_> {
-    fn read(&mut self, buf: &mut [u8]) -> Result<usize, Status> {
-        let n = self.0.len().min(buf.len());
-        buf[..n].copy_from_slice(&self.0[..n]);
-        self.0 = &self.0[n..];
-        Ok(n)
-    }
-    fn size(&self) -> Option<u64> {
-        Some(self.0.len() as u64)
-    }
-}
-
-#[derive(Default)]
-struct Collect(Vec<u8>);
-impl Sink for Collect {
-    fn write(&mut self, data: &[u8]) -> Result<(), Status> {
-        self.0.extend_from_slice(data);
-        Ok(())
-    }
-}
-
-struct Quiet;
-impl Progress for Quiet {
-    fn update(&mut self, _: u64, _: Option<u64>) {}
-    fn canceled(&mut self) -> bool {
-        false
-    }
-}
-
-#[derive(Default)]
-struct Entries(Vec<Entry>);
-impl ListSink for Entries {
-    fn entries(&mut self, batch: &[Entry]) -> bool {
-        self.0.extend_from_slice(batch);
-        true
-    }
 }
 
 struct Answers {
@@ -203,11 +145,11 @@ impl Prompter for Answers {
 }
 
 async fn put(sftp: &mut Sftp, path: &str, data: &[u8], options: &WriteOptions) -> Result<(), Status> {
-    sftp.upload(path.as_bytes(), options, &mut Bytes(data), &mut Quiet, &c()).await
+    sftp.upload(path.as_bytes(), options, &mut Data::new(data), &mut Quiet, &c()).await
 }
 
 async fn get(sftp: &mut Sftp, path: &str, offset: u64, length: Option<u64>) -> Result<Vec<u8>, Status> {
-    let mut sink = Collect::default();
+    let mut sink = Out::default();
     sftp.download(path.as_bytes(), offset, length, &mut sink, &mut Quiet, &c()).await?;
     Ok(sink.0)
 }

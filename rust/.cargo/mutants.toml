@@ -8,6 +8,8 @@ exclude_globs = [
     "**/netvfs-vfs/tests/wait/**",
     "netvfs-backend/src/mem/**",
     "netvfs-faults/src/matrix.rs",
+    "netvfs-faults/src/kit.rs",
+    "netvfs-tls/src/testing.rs",
 ]
 
 exclude_re = [

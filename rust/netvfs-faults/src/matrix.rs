@@ -5,10 +5,10 @@
 
 mod verdict;
 
+use crate::kit::{Data, Out, Quiet};
 use crate::{Action, Fault, Pace, Proxy, Side};
 use netvfs_vfs::{
-    Backend, CancelToken, Entry, ErrorName, ListOptions, ListSink, Progress, RenameMode, Sink, Source,
-    Status, WriteOptions,
+    Backend, CancelToken, Entry, ErrorName, ListOptions, ListSink, RenameMode, Status, WriteOptions,
 };
 use std::pin::pin;
 use std::time::Duration;
@@ -118,47 +118,6 @@ pub fn pattern() -> Vec<u8> {
     (0..FILE).map(|i| u8::try_from(i.wrapping_mul(31).wrapping_add(i / 251) % 256).unwrap_or(0)).collect()
 }
 
-struct Bytes {
-    data: Vec<u8>,
-    at: usize,
-}
-
-impl Source for Bytes {
-    fn read(&mut self, buf: &mut [u8]) -> Result<usize, Status> {
-        let left = self.data.get(self.at..).unwrap_or_default();
-        let n = left.len().min(buf.len());
-        if let (Some(to), Some(from)) = (buf.get_mut(..n), left.get(..n)) {
-            to.copy_from_slice(from);
-        }
-        self.at = self.at.saturating_add(n);
-        Ok(n)
-    }
-
-    fn size(&self) -> Option<u64> {
-        u64::try_from(self.data.len()).ok()
-    }
-}
-
-#[derive(Default)]
-struct Kept(Vec<u8>);
-
-impl Sink for Kept {
-    fn write(&mut self, data: &[u8]) -> Result<(), Status> {
-        self.0.extend_from_slice(data);
-        Ok(())
-    }
-}
-
-struct Quiet;
-
-impl Progress for Quiet {
-    fn update(&mut self, _: u64, _: Option<u64>) {}
-
-    fn canceled(&mut self) -> bool {
-        false
-    }
-}
-
 #[derive(Default)]
 struct Names(Vec<(String, u64)>);
 
@@ -193,12 +152,12 @@ async fn put<B: Backend>(
     cancel: &CancelToken,
 ) -> Result<(), Status> {
     let options = WriteOptions { expected_size: u64::try_from(data.len()).ok(), ..WriteOptions::default() };
-    let mut source = Bytes { data: data.to_vec(), at: 0 };
+    let mut source = Data::new(data);
     backend.upload(path, &options, &mut source, &mut Quiet, cancel).await
 }
 
 async fn get<B: Backend>(backend: &mut B, path: &[u8], cancel: &CancelToken) -> Result<Vec<u8>, Status> {
-    let mut kept = Kept::default();
+    let mut kept = Out::default();
     backend.download(path, 0, None, &mut kept, &mut Quiet, cancel).await?;
     Ok(kept.0)
 }

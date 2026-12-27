@@ -11,11 +11,11 @@
     clippy::unwrap_in_result
 )]
 
+use netvfs_faults::kit::{Data, Entries, Out, Quiet, credentials, params};
 use netvfs_ftps::backend::Ftps;
 use netvfs_vfs::{
-    Backend, CancelToken, Capability, Credentials, Disposition, Entry, EntryType, ErrorName, IdentityKind,
-    ListOptions, ListSink, Params, Progress, RenameMode, Sink, Source, Status, Value, WriteOptions,
-    Zeroizing,
+    Backend, CancelToken, Capability, Disposition, EntryType, ErrorName, IdentityKind, ListOptions, Params,
+    Progress, RenameMode, Value, WriteOptions,
 };
 
 struct Server {
@@ -34,27 +34,11 @@ fn server() -> Option<Server> {
 
 impl Server {
     fn params(&self, pin: Option<&str>) -> Params {
-        let mut p = Params {
-            provider: "ftps".to_owned(),
-            host: "127.0.0.1".to_owned(),
-            port: self.port,
-            username: "alice".to_owned(),
-            connect_timeout_ms: 20_000,
-            request_timeout_ms: 30_000,
-            ..Params::default()
-        };
+        let mut p = params("ftps", "127.0.0.1", self.port, "alice", &[]);
         if let Some(pin) = pin {
             p.options.insert("host_key".to_owned(), Value::Str(pin.to_owned()));
         }
         p
-    }
-
-    fn credentials(secret: &str) -> Credentials {
-        Credentials {
-            user: "alice".to_owned(),
-            secret: Zeroizing::new(secret.as_bytes().to_vec()),
-            ..Credentials::default()
-        }
     }
 
     async fn signed_in(&self) -> Ftps {
@@ -68,51 +52,8 @@ impl Server {
             f.connect(&self.params(Some(&pin)), &c).await.unwrap().map(|i| i.public_key),
             Some(id.public_key)
         );
-        f.authenticate(&Self::credentials(&self.password), None, &c).await.unwrap();
+        f.authenticate(&credentials("alice", &self.password), None, &c).await.unwrap();
         f
-    }
-}
-
-#[derive(Default)]
-struct Collect(Vec<Entry>);
-
-impl ListSink for Collect {
-    fn entries(&mut self, batch: &[Entry]) -> bool {
-        self.0.extend_from_slice(batch);
-        true
-    }
-}
-
-struct Data(Vec<u8>, usize);
-
-impl Source for Data {
-    fn read(&mut self, buf: &mut [u8]) -> Result<usize, Status> {
-        let n = buf.len().min(self.0.len() - self.1);
-        buf[..n].copy_from_slice(&self.0[self.1..self.1 + n]);
-        self.1 += n;
-        Ok(n)
-    }
-    fn size(&self) -> Option<u64> {
-        Some(self.0.len() as u64)
-    }
-}
-
-#[derive(Default)]
-struct Out(Vec<u8>);
-
-impl Sink for Out {
-    fn write(&mut self, data: &[u8]) -> Result<(), Status> {
-        self.0.extend_from_slice(data);
-        Ok(())
-    }
-}
-
-struct Quiet;
-
-impl Progress for Quiet {
-    fn update(&mut self, _: u64, _: Option<u64>) {}
-    fn canceled(&mut self) -> bool {
-        false
     }
 }
 
@@ -122,7 +63,7 @@ async fn a_wrong_password_is_refused() {
     let c = CancelToken::new();
     let mut f = Ftps::new();
     f.connect(&s.params(None), &c).await.unwrap();
-    let e = f.authenticate(&Server::credentials("wrong"), None, &c).await.unwrap_err();
+    let e = f.authenticate(&credentials("alice", "wrong"), None, &c).await.unwrap_err();
     assert_eq!(e.name, ErrorName::AuthFailed);
 }
 
@@ -137,13 +78,13 @@ async fn files_and_folders_round_trip() {
     assert_eq!(f.make_dir(b"/round trip/inner", true, &c).await.unwrap_err().name, ErrorName::AlreadyExists);
     let body: Vec<u8> = (0..3_000_000u32).map(|i| (i * 7 % 251) as u8).collect();
     let o = WriteOptions { disposition: Disposition::CreateNew, ..WriteOptions::default() };
-    f.upload(b"/round trip/a b.bin", &o, &mut Data(body.clone(), 0), &mut Quiet, &c).await.unwrap();
-    let e = f.upload(b"/round trip/a b.bin", &o, &mut Data(vec![1], 0), &mut Quiet, &c).await.unwrap_err();
+    f.upload(b"/round trip/a b.bin", &o, &mut Data::new(&body), &mut Quiet, &c).await.unwrap();
+    let e = f.upload(b"/round trip/a b.bin", &o, &mut Data::new(&[1]), &mut Quiet, &c).await.unwrap_err();
     assert_eq!(e.name, ErrorName::AlreadyExists);
     let st = f.stat(b"/round trip/a b.bin", true, &c).await.unwrap();
     assert_eq!((st.kind, st.size), (EntryType::File, Some(3_000_000)));
     assert!(st.mtime_ms.is_some());
-    let mut list = Collect::default();
+    let mut list = Entries::default();
     f.list(dir, ListOptions::default(), &mut list, &c).await.unwrap();
     let mut names: Vec<_> =
         list.0.iter().map(|e| (String::from_utf8_lossy(&e.name).into_owned(), e.kind)).collect();
@@ -174,7 +115,7 @@ async fn a_listing_names_what_links_lead_to() {
     let mut f = s.signed_in().await;
     let options = ListOptions { resolve_symlink_types: true, ..ListOptions::default() };
     for _ in 0..2 {
-        let mut got = Collect::default();
+        let mut got = Entries::default();
         f.list(b"links", options, &mut got, &c).await.unwrap();
         got.0.sort_by(|a, b| a.name.cmp(&b.name));
         let seen: Vec<_> = got.0.iter().map(|e| (e.name.as_slice(), e.kind, e.target_kind)).collect();
@@ -194,10 +135,10 @@ async fn an_upload_keeps_the_modification_time_it_names() {
     assert!(f.capabilities().has(Capability::SetModifiedOnUpload), "{:?}", f.capabilities().names());
     let path = format!("/dated-{}", std::process::id());
     let o = WriteOptions { mtime_ms: Some(1_500_000_000_000), ..WriteOptions::default() };
-    f.upload(path.as_bytes(), &o, &mut Data(vec![1, 2, 3], 0), &mut Quiet, &c).await.unwrap();
+    f.upload(path.as_bytes(), &o, &mut Data::new(&[1, 2, 3]), &mut Quiet, &c).await.unwrap();
     assert_eq!(f.stat(path.as_bytes(), true, &c).await.unwrap().mtime_ms, Some(1_500_000_000_000));
     let o = WriteOptions { disposition: Disposition::Truncate, mtime_ms: Some(1_600_000_000_000), ..o };
-    f.upload(path.as_bytes(), &o, &mut Data(vec![4], 0), &mut Quiet, &c).await.unwrap();
+    f.upload(path.as_bytes(), &o, &mut Data::new(&[4]), &mut Quiet, &c).await.unwrap();
     let st = f.stat(path.as_bytes(), true, &c).await.unwrap();
     assert_eq!((st.size, st.mtime_ms), (Some(1), Some(1_600_000_000_000)));
     f.remove_file(path.as_bytes(), &c).await.unwrap();
@@ -212,9 +153,9 @@ async fn many_small_uploads_on_one_connection() {
     let o = WriteOptions { disposition: Disposition::Truncate, ..WriteOptions::default() };
     for i in 0..6 {
         let path = format!("/small/{i}");
-        f.upload(path.as_bytes(), &o, &mut Data(vec![b'x'], 0), &mut Quiet, &c).await.unwrap();
+        f.upload(path.as_bytes(), &o, &mut Data::new(b"x"), &mut Quiet, &c).await.unwrap();
     }
-    let mut names = Collect::default();
+    let mut names = Entries::default();
     f.list(b"/small", ListOptions::default(), &mut names, &c).await.unwrap();
     assert_eq!(names.0.len(), 6);
 }
@@ -236,20 +177,20 @@ async fn stopped_transfers_leave_the_session_usable() {
     f.make_dir(b"/stops", false, &c).await.unwrap();
     let o = WriteOptions { disposition: Disposition::Truncate, ..WriteOptions::default() };
     let body = vec![7u8; 4 << 20];
-    f.upload(b"/stops/data", &o, &mut Data(body.clone(), 0), &mut Quiet, &c).await.unwrap();
+    f.upload(b"/stops/data", &o, &mut Data::new(&body), &mut Quiet, &c).await.unwrap();
     for _ in 0..3 {
-        let e = f.download(b"/stops/data", 0, None, &mut Out(Vec::new()), &mut Stop, &c).await.unwrap_err();
+        let e = f.download(b"/stops/data", 0, None, &mut Out::default(), &mut Stop, &c).await.unwrap_err();
         assert_eq!(e.name, ErrorName::Canceled);
-        let e = f.upload(b"/stops/up", &o, &mut Data(body.clone(), 0), &mut Stop, &c).await.unwrap_err();
+        let e = f.upload(b"/stops/up", &o, &mut Data::new(&body), &mut Stop, &c).await.unwrap_err();
         assert_eq!(e.name, ErrorName::Canceled);
     }
     let token = CancelToken::new();
-    let e = f.download(b"/stops/data", 0, None, &mut Out(Vec::new()), &mut Trip(token.clone()), &token).await;
+    let e = f.download(b"/stops/data", 0, None, &mut Out::default(), &mut Trip(token.clone()), &token).await;
     assert_eq!(e.unwrap_err().name, ErrorName::Canceled);
     let token = CancelToken::new();
-    let e = f.upload(b"/stops/up", &o, &mut Data(body.clone(), 0), &mut Trip(token.clone()), &token).await;
+    let e = f.upload(b"/stops/up", &o, &mut Data::new(&body), &mut Trip(token.clone()), &token).await;
     assert_eq!(e.unwrap_err().name, ErrorName::Canceled);
-    let mut out = Out(Vec::new());
+    let mut out = Out::default();
     f.download(b"/stops/data", 0, None, &mut out, &mut Quiet, &c).await.unwrap();
     assert_eq!(out.0, body);
 }

@@ -17,20 +17,13 @@ use hyper::body::Incoming;
 use hyper::server::conn::http1;
 use hyper::service::service_fn;
 use hyper_util::rt::TokioIo;
-use rustls::ServerConfig;
-use rustls::pki_types::{CertificateDer, PrivateKeyDer, PrivatePkcs8KeyDer};
+use netvfs_tls::testing::{Cert, server_config};
 use std::collections::BTreeMap;
 use std::net::{Ipv4Addr, SocketAddr};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 use tokio::net::TcpListener;
 use tokio_rustls::TlsAcceptor;
-
-pub const CA: &[u8] = include_bytes!("../../netvfs-tls/testdata/ca.der");
-pub const LEAF: &[u8] = include_bytes!("../../netvfs-tls/testdata/leaf.der");
-const LEAF_KEY: &[u8] = include_bytes!("../../netvfs-tls/testdata/leaf.key.der");
-pub const SELF: &[u8] = include_bytes!("../../netvfs-tls/testdata/self.der");
-const SELF_KEY: &[u8] = include_bytes!("../../netvfs-tls/testdata/self.key.der");
 
 pub const MTIME_MS: i64 = 784_111_777_000;
 const MTIME: &str = "Sun, 06 Nov 1994 08:49:37 GMT";
@@ -91,33 +84,10 @@ pub struct Fake {
     pub addr: SocketAddr,
 }
 
-#[derive(Debug, Clone, Copy)]
-pub enum Cert {
-    Trusted,
-    SelfSigned,
-}
-
-fn config(cert: Cert) -> Arc<ServerConfig> {
-    let (c, k) = match cert {
-        Cert::Trusted => (LEAF, LEAF_KEY),
-        Cert::SelfSigned => (SELF, SELF_KEY),
-    };
-    #[allow(deprecated, reason = "same ring provider as netvfs-tls")]
-    let mut config = ServerConfig::builder_with_provider(Arc::new(rustls::crypto::ring::default_provider()))
-        .with_protocol_versions(&[&rustls::version::TLS13])
-        .unwrap()
-        .with_no_client_auth()
-        .with_single_cert(
-            vec![CertificateDer::from(c.to_vec())],
-            PrivateKeyDer::Pkcs8(PrivatePkcs8KeyDer::from(k.to_vec())),
-        )
-        .unwrap();
-    config.alpn_protocols = vec![b"http/1.1".to_vec()];
-    Arc::new(config)
-}
-
 pub fn acceptor(cert: Cert) -> TlsAcceptor {
-    TlsAcceptor::from(config(cert))
+    let mut config = server_config(cert);
+    config.alpn_protocols = vec![b"http/1.1".to_vec()];
+    TlsAcceptor::from(Arc::new(config))
 }
 
 impl Fake {
@@ -127,7 +97,7 @@ impl Fake {
         let mut state = State::default();
         state.tree.insert(Vec::new(), Node::Dir);
         let state = Arc::new(Mutex::new(state));
-        let acceptor = TlsAcceptor::from(config(cert));
+        let acceptor = acceptor(cert);
         let shared = Arc::clone(&state);
         tokio::spawn(async move {
             while let Ok((tcp, _)) = listener.accept().await {

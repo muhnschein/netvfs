@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: LGPL-2.1-or-later
 use std::time::Duration;
 
+use netvfs_faults::kit::Out;
 use netvfs_vfs::{Entry, ListSink};
 
 use super::*;
@@ -243,16 +244,6 @@ impl Source for Bytes {
     }
 }
 
-#[derive(Default)]
-struct Collected(Vec<u8>);
-
-impl Sink for Collected {
-    fn write(&mut self, data: &[u8]) -> std::result::Result<(), Status> {
-        self.0.extend_from_slice(data);
-        Ok(())
-    }
-}
-
 #[test]
 fn helpers() {
     assert!(representable(None));
@@ -428,7 +419,7 @@ async fn the_server_root_holds_only_the_shares() {
     assert_eq!(smb.open_write(b"/data", &options, &c).await.unwrap_err(), denied("open"));
     let changes = Attributes { mtime_ms: Some(MS), ..Attributes::default() };
     assert_eq!(smb.set_attributes(b"/", &changes, &c).await, Err(denied("set attributes")));
-    let mut sink = Collected::default();
+    let mut sink = Out::default();
     let mut progress = Moves::default();
     assert_eq!(smb.download(b"/", 0, None, &mut sink, &mut progress, &c).await, Err(denied("download")));
     let share_denied = Status::permission_denied("rename: a share cannot be removed or renamed");
@@ -625,7 +616,7 @@ async fn the_root_lists_saved_and_found_shares() {
 async fn download_reads_ahead_in_chunks_and_closes() {
     let (mut smb, mut peer) = signed(&share_mode(), 1000).await;
     let c = CancelToken::new();
-    let mut sink = Collected::default();
+    let mut sink = Out::default();
     let mut progress = Moves::default();
     let (r, ()) = tokio::join!(smb.download(b"/f", 0, None, &mut sink, &mut progress, &c), async {
         let req = create(&mut peer, NtStatus::SUCCESS, 0x20, 2500).await;
@@ -637,7 +628,7 @@ async fn download_reads_ahead_in_chunks_and_closes() {
     r.unwrap();
     assert_eq!(sink.0, content(0, 2500));
     assert_eq!(progress.updates, [(1000, Some(2500)), (2000, Some(2500)), (2500, Some(2500))]);
-    let mut sink = Collected::default();
+    let mut sink = Out::default();
     let mut progress = Moves::default();
     let (r, ()) = tokio::join!(smb.download(b"/f", 500, Some(700), &mut sink, &mut progress, &c), async {
         create(&mut peer, NtStatus::SUCCESS, 0x20, 2500).await;
@@ -647,7 +638,7 @@ async fn download_reads_ahead_in_chunks_and_closes() {
     r.unwrap();
     assert_eq!(sink.0, content(500, 1200));
     assert_eq!(progress.updates, [(700, Some(700))]);
-    let mut sink = Collected::default();
+    let mut sink = Out::default();
     let mut progress = Moves { cancel_after: Some(1), ..Moves::default() };
     let (r, ()) = tokio::join!(smb.download(b"/f", 500, Some(700), &mut sink, &mut progress, &c), async {
         create(&mut peer, NtStatus::SUCCESS, 0x20, 2500).await;
@@ -657,7 +648,7 @@ async fn download_reads_ahead_in_chunks_and_closes() {
     r.unwrap();
     assert_eq!(sink.0, content(500, 1200));
     let mut progress = Moves { cancel_after: Some(0), ..Moves::default() };
-    let mut sink = Collected::default();
+    let mut sink = Out::default();
     let (r, ()) = tokio::join!(smb.download(b"/f", 0, None, &mut sink, &mut progress, &c), async {
         create(&mut peer, NtStatus::SUCCESS, 0x20, 2500).await;
         let close = peer.recv_one().await;

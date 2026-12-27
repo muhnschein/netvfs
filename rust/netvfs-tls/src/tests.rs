@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: LGPL-2.1-or-later
 use super::*;
+use crate::testing::{CA, LEAF, LEAF_KEY, SELF, SELF_KEY, anchors};
 use rustls::ServerConfig;
 use rustls::pki_types::{PrivateKeyDer, PrivatePkcs8KeyDer};
 use rustls::sign::{CertifiedKey, SingleCertAndKey};
@@ -8,23 +9,12 @@ use tokio::io::{AsyncReadExt, AsyncWriteExt};
 use tokio::net::TcpListener;
 use tokio_rustls::TlsAcceptor;
 
-const CA: &[u8] = include_bytes!("../testdata/ca.der");
-const LEAF: &[u8] = include_bytes!("../testdata/leaf.der");
-const LEAF_KEY: &[u8] = include_bytes!("../testdata/leaf.key.der");
-const SELF: &[u8] = include_bytes!("../testdata/self.der");
-const SELF_KEY: &[u8] = include_bytes!("../testdata/self.key.der");
 const SAN_ONLY: &[u8] = include_bytes!("../testdata/san-only.der");
 const V1: &[u8] = include_bytes!("../testdata/v1-self.der");
 const V1_KEY: &[u8] = include_bytes!("../testdata/v1-self.key.der");
 const CRITICAL: &[u8] = include_bytes!("../testdata/critical-self.der");
 const CRITICAL_KEY: &[u8] = include_bytes!("../testdata/critical-self.key.der");
 const LONG: Duration = Duration::from_secs(20);
-
-fn anchors() -> Anchors {
-    let mut store = RootCertStore::empty();
-    store.add(CertificateDer::from(CA.to_vec())).unwrap();
-    Anchors::Custom(Arc::new(store))
-}
 
 fn server_config(
     cert: &[u8],

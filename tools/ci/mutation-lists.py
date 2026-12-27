@@ -25,6 +25,7 @@ SHARED = [
     (re.compile(r"^rust/(Cargo\.(toml|lock)$|vendor/|netvfs-vfs/|netvfs-backend/)"), "rust/"),
     (re.compile(r"^tests/bridge/common/"), "tests/bridge/"),
     (re.compile(r"^tests/unit/fake/"), "tests/unit/"),
+    (re.compile(r"^tests/interop/lib\.sh$"), "tests/interop/"),
 ]
 WORKFLOW = ".github/workflows/ci.yml"
 WORKFLOW_PARTS = ("", "changes", "mutation")

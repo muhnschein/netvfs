@@ -10,6 +10,7 @@
 
 use std::time::Duration;
 
+use netvfs_faults::kit::{self, Data, Entries, Out, Quiet, credentials};
 use netvfs_smb::auth::Account;
 use netvfs_smb::backend::Smb;
 use netvfs_smb::conn::{Conn, Element};
@@ -23,8 +24,7 @@ use netvfs_smb::status::NtStatus;
 use netvfs_smb::transport;
 use netvfs_vfs::{
     Attributes, Backend, CancelToken, Capability, Credentials, Disposition, Entry, EntryType, ErrorName,
-    ListOptions, ListSink, Params, Progress, ReadHandle, RenameMode, Sink, Source, Status, Value,
-    WriteHandle, WriteOptions,
+    ListOptions, Params, ReadHandle, RenameMode, Status, WriteHandle, WriteOptions,
 };
 use zeroize::Zeroizing;
 
@@ -60,14 +60,6 @@ impl Servers {
         }
     }
 
-    fn credentials(&self) -> Credentials {
-        Credentials {
-            user: "backup".into(),
-            secret: Zeroizing::new(self.password.clone().into_bytes()),
-            domain: String::new(),
-        }
-    }
-
     async fn sign_in(
         &self,
         server: &str,
@@ -87,7 +79,7 @@ impl Servers {
         let credentials = if options.contains(&("security_profile", "guest")) {
             Credentials::default()
         } else {
-            self.credentials()
+            credentials("backup", &self.password)
         };
         smb.authenticate(&credentials, None, &CancelToken::new()).await?;
         Ok(smb)
@@ -100,70 +92,11 @@ fn host(server: &str) -> String {
 }
 
 fn params(server: &str, port: u16, options: &[(&str, &str)]) -> Params {
-    Params {
-        provider: "smb".into(),
-        host: host(server),
-        port: i32::from(port),
-        username: "backup".into(),
-        options: options.iter().map(|(k, v)| ((*k).to_owned(), Value::Str((*v).to_owned()))).collect(),
-        ..Params::default()
-    }
+    kit::params("smb", &host(server), i32::from(port), "backup", options)
 }
 
 fn share(name: &str) -> [(&'static str, &str); 1] {
     [("share", name)]
-}
-
-#[derive(Default)]
-struct Names(Vec<Entry>, usize);
-
-impl ListSink for Names {
-    fn entries(&mut self, batch: &[Entry]) -> bool {
-        self.0.extend_from_slice(batch);
-        self.1 += 1;
-        true
-    }
-}
-
-impl Names {
-    fn names(&self) -> Vec<String> {
-        self.0.iter().map(|e| String::from_utf8(e.name.clone()).unwrap()).collect()
-    }
-}
-
-struct Bytes<'a>(&'a [u8]);
-
-impl Source for Bytes<'_> {
-    fn read(&mut self, buf: &mut [u8]) -> Result<usize, Status> {
-        let n = buf.len().min(self.0.len());
-        buf[..n].copy_from_slice(&self.0[..n]);
-        self.0 = &self.0[n..];
-        Ok(n)
-    }
-
-    fn size(&self) -> Option<u64> {
-        Some(self.0.len() as u64)
-    }
-}
-
-#[derive(Default)]
-struct Collected(Vec<u8>);
-
-impl Sink for Collected {
-    fn write(&mut self, data: &[u8]) -> Result<(), Status> {
-        self.0.extend_from_slice(data);
-        Ok(())
-    }
-}
-
-struct Quiet;
-
-impl Progress for Quiet {
-    fn update(&mut self, _: u64, _: Option<u64>) {}
-
-    fn canceled(&mut self) -> bool {
-        false
-    }
 }
 
 fn pattern(size: usize, seed: u64) -> Vec<u8> {
@@ -181,11 +114,11 @@ fn pattern(size: usize, seed: u64) -> Vec<u8> {
 
 async fn put(smb: &mut Smb, path: &str, data: &[u8]) -> Result<(), Status> {
     let options = WriteOptions { disposition: Disposition::Truncate, ..WriteOptions::default() };
-    smb.upload(path.as_bytes(), &options, &mut Bytes(data), &mut Quiet, &CancelToken::new()).await
+    smb.upload(path.as_bytes(), &options, &mut Data::new(data), &mut Quiet, &CancelToken::new()).await
 }
 
 async fn get(smb: &mut Smb, path: &str) -> Result<Vec<u8>, Status> {
-    let mut sink = Collected::default();
+    let mut sink = Out::default();
     smb.download(path.as_bytes(), 0, None, &mut sink, &mut Quiet, &CancelToken::new()).await?;
     Ok(sink.0)
 }
@@ -317,7 +250,7 @@ async fn credentials_and_share_names() {
     let mut smb = Smb::new();
     let cancel = CancelToken::new();
     smb.connect(&params("strict", 445, &share("nosuchshare")), &cancel).await.unwrap();
-    let e = smb.authenticate(&servers.credentials(), None, &cancel).await.unwrap_err();
+    let e = smb.authenticate(&credentials("backup", &servers.password), None, &cancel).await.unwrap_err();
     assert_eq!(e.name, ErrorName::NotFound);
     assert!(e.message.contains("share not found") && e.message.contains("0xc00000cc"), "{}", e.message);
 }
@@ -406,7 +339,7 @@ async fn stalled_requests_cancel_and_time_out() {
     params.request_timeout_ms = 2000;
     let mut smb = Smb::new();
     smb.connect(&params, &CancelToken::new()).await.unwrap();
-    smb.authenticate(&servers.credentials(), None, &CancelToken::new()).await.unwrap();
+    smb.authenticate(&credentials("backup", &servers.password), None, &CancelToken::new()).await.unwrap();
     assert_eq!(guarded(stat(&mut smb, "")).await.unwrap_err().name, ErrorName::Timeout);
 }
 
@@ -421,7 +354,9 @@ async fn a_stalled_sign_in_cancels() {
         tokio::time::sleep(Duration::from_millis(500)).await;
         trip.cancel();
     });
-    let e = guarded(smb.authenticate(&servers.credentials(), None, &cancel)).await.unwrap_err();
+    let e = guarded(smb.authenticate(&credentials("backup", &servers.password), None, &cancel))
+        .await
+        .unwrap_err();
     assert_eq!(e.name, ErrorName::Canceled);
 }
 
@@ -460,7 +395,7 @@ async fn a_share_round_trip() {
     put(&mut smb, &big, &content).await.unwrap();
     assert_eq!(stat(&mut smb, &big).await.unwrap().size, Some(content.len() as u64));
     assert!(get(&mut smb, &big).await.unwrap() == content);
-    let mut ranged = Collected::default();
+    let mut ranged = Out::default();
     smb.download(big.as_bytes(), 1000, Some(1024 * 1024 + 5), &mut ranged, &mut Quiet, &cancel)
         .await
         .unwrap();
@@ -517,11 +452,10 @@ async fn a_share_round_trip() {
     for i in 0..9 {
         put(&mut smb, &format!("{dir}/f{i}"), &vec![b'x'; i]).await.unwrap();
     }
-    let mut names = Names::default();
+    let mut names = Entries::default();
     let options = ListOptions { batch_size: 4, ..ListOptions::default() };
     smb.list(dir.as_bytes(), options, &mut names, &cancel).await.unwrap();
-    let mut listed = names.names();
-    listed.sort();
+    let listed = names.names();
     assert_eq!(listed, ["big.bin", "f0", "f1", "f2", "f3", "f4", "f5", "f6", "f7", "f8"]);
     assert_eq!(names.1, 3);
     assert!(names.0.iter().all(|e| e.kind == EntryType::File && e.mode.is_none()));
@@ -553,7 +487,7 @@ async fn a_read_only_share() {
 async fn fifos_and_sockets_are_special_files_that_refuse_to_open() {
     let Some(servers) = Servers::get() else { return };
     let mut smb = servers.backend("current", 445, &share("readonly")).await.unwrap();
-    let mut names = Names::default();
+    let mut names = Entries::default();
     smb.list(b"special", ListOptions::default(), &mut names, &CancelToken::new()).await.unwrap();
     let mut kinds: Vec<(String, EntryType)> =
         names.0.iter().map(|e| (String::from_utf8(e.name.clone()).unwrap(), e.kind)).collect();
@@ -580,7 +514,7 @@ async fn a_linked_folder_is_a_link_on_old_and_new_servers() {
     for server in ["strict", "current"] {
         let mut smb = servers.backend(server, 445, &share("readonly")).await.unwrap();
         let cancel = CancelToken::new();
-        let mut names = Names::default();
+        let mut names = Entries::default();
         smb.list(b"links/site", ListOptions::default(), &mut names, &cancel).await.unwrap();
         let mut kinds: Vec<_> = names.0.iter().map(|e| (e.name.as_slice(), e.kind, e.target_kind)).collect();
         kinds.sort_by_key(|(name, ..)| *name);
@@ -611,7 +545,7 @@ async fn a_full_share() {
     let mut smb = servers.backend("strict", 445, &share("small")).await.unwrap();
     let data = pattern(17 * 1024 * 1024, 7);
     let options = WriteOptions { disposition: Disposition::Truncate, ..WriteOptions::default() };
-    let mut source = Bytes(&data);
+    let mut source = Data::new(&data);
     let e =
         smb.upload(b"rs-full.bin", &options, &mut source, &mut Quiet, &CancelToken::new()).await.unwrap_err();
     assert_eq!(e.name, ErrorName::NoSpace, "{}", e.message);
@@ -631,9 +565,10 @@ async fn server_mode_lists_shares() {
     let Some(servers) = Servers::get() else { return };
     let mut smb = servers.backend("strict", 445, &[("shares", "backup, Saved")]).await.unwrap();
     assert!(smb.capabilities().flags.contains(&Capability::ShareEnumeration));
-    let mut names = Names::default();
+    let mut names = Entries::default();
     smb.list(b"/", ListOptions::default(), &mut names, &CancelToken::new()).await.unwrap();
-    assert_eq!(names.names(), ["backup", "Saved", "readonly", "small", "media", "dfs"]);
+    let order: Vec<_> = names.0.iter().map(|e| std::str::from_utf8(&e.name).unwrap()).collect();
+    assert_eq!(order, ["backup", "Saved", "readonly", "small", "media", "dfs"]);
     assert!(names.0.iter().all(|e| e.kind == EntryType::Directory));
     assert_eq!(stat(&mut smb, "/media").await.unwrap().kind, EntryType::Directory);
     assert_eq!(stat(&mut smb, "/Saved").await.unwrap_err().name, ErrorName::NotFound);
@@ -642,7 +577,7 @@ async fn server_mode_lists_shares() {
     smb.remove_file(b"/media/rs-server-mode.txt", &CancelToken::new()).await.unwrap();
 
     let mut admin = servers.backend("strict", 445, &[("show_admin_shares", "true")]).await.unwrap();
-    let mut names = Names::default();
+    let mut names = Entries::default();
     admin.list(b"/", ListOptions::default(), &mut names, &CancelToken::new()).await.unwrap();
     let names = names.names();
     assert!(names.iter().any(|n| n == "hidden$") && !names.iter().any(|n| n == "IPC$"), "{names:?}");

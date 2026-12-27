@@ -7,6 +7,7 @@
 //! tells a test that the fault has bitten.
 #![forbid(unsafe_code)]
 
+pub mod kit;
 pub mod matrix;
 
 use std::io;

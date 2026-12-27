@@ -26,6 +26,7 @@ zeroize = "1"
 data-encoding = "2"
 
 [dev-dependencies]
+netvfs-tls = { path = "../netvfs-tls", features = ["testing"] }
 netvfs-faults = { path = "../netvfs-faults" }
 tokio = { version = "1", default-features = false, features = ["rt", "rt-multi-thread", "net", "io-util", "time", "sync", "macros", "test-util"] }
 hyper = { version = "1", default-features = false, features = ["server", "http1"] }

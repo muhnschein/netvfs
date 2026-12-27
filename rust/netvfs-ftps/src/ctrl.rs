@@ -567,7 +567,8 @@ mod tests {
 
     #[tokio::test]
     async fn the_control_connection_is_probed_every_minute() {
-        use crate::fake::{Cert, Fake};
+        use crate::fake::Fake;
+        use netvfs_tls::testing::Cert;
         let fake = Fake::start(Cert::SelfSigned).await;
         let limit = Duration::from_secs(20);
         let target = Target {

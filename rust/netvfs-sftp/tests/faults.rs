@@ -9,11 +9,11 @@
 )]
 
 use netvfs_faults::Proxy;
+use netvfs_faults::kit::{credentials, params, unique};
 use netvfs_faults::matrix::{self, Subject, Trouble};
 use netvfs_sftp::backend::Sftp;
-use netvfs_vfs::{Backend, CancelToken, Credentials, Params, Status, Value, Zeroizing};
+use netvfs_vfs::{Backend, CancelToken, Status, Value};
 use std::net::{Ipv4Addr, SocketAddr};
-use std::sync::atomic::{AtomicU32, Ordering};
 
 const LOST: [&str; 6] = [
     "Connect: NetworkUnreachable",
@@ -23,8 +23,6 @@ const LOST: [&str; 6] = [
     "Write: ConnectionLost, then ConnectionLost",
     "Rename: ConnectionLost, then ConnectionLost",
 ];
-
-static NEXT: AtomicU32 = AtomicU32::new(0);
 
 struct Server {
     upstream: SocketAddr,
@@ -42,12 +40,7 @@ impl Server {
         let port = config["servers"]["o103"]["ports"]["default"].as_u64().unwrap();
         let upstream = SocketAddr::from((Ipv4Addr::LOCALHOST, u16::try_from(port).unwrap()));
         let password = config["password"].as_str().unwrap().to_owned();
-        let stamp = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap().as_nanos();
-        let folder = format!(
-            "netvfs-rs-faults-{}-{stamp}-{}",
-            std::process::id(),
-            NEXT.fetch_add(1, Ordering::Relaxed)
-        );
+        let folder = unique("netvfs-rs-faults");
         let server = Self { upstream, password, folder };
         let quiet = CancelToken::new();
         let mut sftp = server.connect(upstream.port(), &quiet).await.unwrap();
@@ -71,15 +64,7 @@ impl Subject for Server {
     type Backend = Sftp;
 
     async fn connect(&self, port: u16, cancel: &CancelToken) -> Result<Sftp, Status> {
-        let mut params = Params {
-            provider: "sftp".to_owned(),
-            host: "127.0.0.1".to_owned(),
-            port: i32::from(port),
-            username: "alice".to_owned(),
-            connect_timeout_ms: 20_000,
-            request_timeout_ms: 30_000,
-            ..Params::default()
-        };
+        let mut params = params("sftp", "127.0.0.1", i32::from(port), "alice", &[]);
         let mut sftp = Sftp::new();
         let identity = sftp.connect(&params, cancel).await?.expect("an identity");
         let pin = format!("{} {}", identity.algorithm, data_encoding::BASE64.encode(&identity.public_key));
@@ -89,12 +74,7 @@ impl Subject for Server {
     }
 
     async fn sign_in(&self, sftp: &mut Sftp, cancel: &CancelToken) -> Result<(), Status> {
-        let credentials = Credentials {
-            user: "alice".to_owned(),
-            secret: Zeroizing::new(self.password.clone().into_bytes()),
-            ..Credentials::default()
-        };
-        sftp.authenticate(&credentials, None, cancel).await
+        sftp.authenticate(&credentials("alice", &self.password), None, cancel).await
     }
 
     fn folder(&self) -> Vec<u8> {

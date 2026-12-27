@@ -10,16 +10,14 @@
     clippy::many_single_char_names
 )]
 
+use netvfs_faults::kit::{Data, Entries, Out, Quiet, credentials, params, unique};
 use netvfs_tls::Anchors;
+use netvfs_tls::testing::{pin_of, trusting};
 use netvfs_vfs::{
-    Backend, CancelToken, Credentials, Disposition, Entry, EntryType, ErrorName, IdentityKind, ListOptions,
-    ListSink, Params, Progress, ReadHandle, RenameMode, Sink, Source, Status, Value, WriteOptions, Zeroizing,
+    Backend, CancelToken, Credentials, Disposition, EntryType, ErrorName, IdentityKind, ListOptions, Params,
+    ReadHandle, RenameMode, Status, Value, WriteOptions,
 };
 use netvfs_webdav::backend::Webdav;
-use rustls::RootCertStore;
-use rustls::pki_types::CertificateDer;
-use std::sync::Arc;
-use std::sync::atomic::{AtomicU32, Ordering};
 
 struct Server {
     password: String,
@@ -41,16 +39,7 @@ impl Server {
     }
 
     fn params(port: &str, host: &str, base: &str, pin: Option<&str>) -> Params {
-        let mut p = Params {
-            provider: "webdav".to_owned(),
-            host: host.to_owned(),
-            port: Self::port(port),
-            username: "alice".to_owned(),
-            connect_timeout_ms: 20_000,
-            request_timeout_ms: 30_000,
-            ..Params::default()
-        };
-        p.options.insert("base_path".to_owned(), Value::Str(base.to_owned()));
+        let mut p = params("webdav", host, Self::port(port), "alice", &[("base_path", base)]);
         if let Some(pin) = pin {
             p.options.insert("host_key".to_owned(), Value::Str(pin.to_owned()));
         }
@@ -58,19 +47,12 @@ impl Server {
     }
 
     fn credentials(&self, secret: &str) -> Credentials {
-        let secret = if secret.is_empty() { self.password.clone() } else { secret.to_owned() };
-        Credentials {
-            user: "alice".to_owned(),
-            secret: Zeroizing::new(secret.into_bytes()),
-            ..Credentials::default()
-        }
+        credentials("alice", if secret.is_empty() { &self.password } else { secret })
     }
 
     fn anchors(&self) -> Anchors {
         let der = std::fs::read(format!("{}/certs/ca.der", self.work)).expect("the CA certificate");
-        let mut store = RootCertStore::empty();
-        store.add(CertificateDer::from(der)).unwrap();
-        Anchors::Custom(Arc::new(store))
+        trusting(&der)
     }
 
     async fn pin(&self) -> String {
@@ -80,7 +62,7 @@ impl Server {
             .await
             .unwrap()
             .expect("an identity");
-        format!("tls-spki-sha256 {}", data_encoding::BASE64.encode(&id.public_key))
+        pin_of(&id.public_key)
     }
 
     async fn signed_in(&self) -> Webdav {
@@ -106,56 +88,6 @@ fn c() -> CancelToken {
     CancelToken::new()
 }
 
-fn unique(prefix: &str) -> String {
-    static COUNTER: AtomicU32 = AtomicU32::new(0);
-    let nanos =
-        std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0, |d| d.subsec_nanos());
-    format!("{prefix} {nanos} {}", COUNTER.fetch_add(1, Ordering::Relaxed))
-}
-
-#[derive(Default)]
-struct Collect(Vec<Entry>);
-
-impl ListSink for Collect {
-    fn entries(&mut self, batch: &[Entry]) -> bool {
-        self.0.extend_from_slice(batch);
-        true
-    }
-}
-
-struct Data(Vec<u8>, usize);
-
-impl Source for Data {
-    fn read(&mut self, buf: &mut [u8]) -> Result<usize, Status> {
-        let n = buf.len().min(self.0.len() - self.1);
-        buf[..n].copy_from_slice(&self.0[self.1..self.1 + n]);
-        self.1 += n;
-        Ok(n)
-    }
-    fn size(&self) -> Option<u64> {
-        Some(self.0.len() as u64)
-    }
-}
-
-#[derive(Default)]
-struct Out(Vec<u8>);
-
-impl Sink for Out {
-    fn write(&mut self, data: &[u8]) -> Result<(), Status> {
-        self.0.extend_from_slice(data);
-        Ok(())
-    }
-}
-
-struct Quiet;
-
-impl Progress for Quiet {
-    fn update(&mut self, _: u64, _: Option<u64>) {}
-    fn canceled(&mut self) -> bool {
-        false
-    }
-}
-
 fn data(n: usize) -> Vec<u8> {
     (0..n).map(|i| u8::try_from((i * 7 + i / 251) % 256).unwrap()).collect()
 }
@@ -163,7 +95,7 @@ fn data(n: usize) -> Vec<u8> {
 async fn put(w: &mut Webdav, path: &str, bytes: &[u8], disposition: Disposition) -> Result<(), Status> {
     let options =
         WriteOptions { disposition, expected_size: Some(bytes.len() as u64), ..WriteOptions::default() };
-    w.upload(path.as_bytes(), &options, &mut Data(bytes.to_vec(), 0), &mut Quiet, &c()).await
+    w.upload(path.as_bytes(), &options, &mut Data::new(bytes), &mut Quiet, &c()).await
 }
 
 async fn get(w: &mut Webdav, path: &str, offset: u64, length: Option<u64>) -> Result<Vec<u8>, Status> {
@@ -173,7 +105,7 @@ async fn get(w: &mut Webdav, path: &str, offset: u64, length: Option<u64>) -> Re
 }
 
 async fn names(w: &mut Webdav, dir: &str) -> Vec<(String, EntryType, Option<u64>)> {
-    let mut sink = Collect::default();
+    let mut sink = Entries::default();
     w.list(dir.as_bytes(), ListOptions::default(), &mut sink, &c()).await.unwrap();
     let mut out: Vec<_> =
         sink.0.into_iter().map(|e| (String::from_utf8(e.name).unwrap(), e.kind, e.size)).collect();
@@ -189,7 +121,7 @@ async fn a_self_signed_certificate_signs_in_only_when_pinned() {
     assert_eq!((id.kind, id.algorithm.as_str()), (IdentityKind::Tls, "tls-spki-sha256"));
     assert!(id.fingerprint.starts_with("SHA256:"), "{}", id.fingerprint);
 
-    let other = format!("tls-spki-sha256 {}", data_encoding::BASE64.encode(b"another key"));
+    let other = pin_of(b"another key");
     let mut w = Webdav::with_anchors(s.anchors());
     w.connect(&Server::params("SELF", "127.0.0.1", "/dav", Some(&other)), &c()).await.unwrap();
     let e = w.authenticate(&s.credentials(""), None, &c()).await.unwrap_err();

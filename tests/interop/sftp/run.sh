@@ -3,7 +3,7 @@
 set -eu
 
 here=$(cd "$(dirname "$0")" && pwd)
-build=$(cd "$1" && pwd)
+. "$here/../lib.sh"
 shift
 work="$build/interop-sftp"
 prefix="netvfs-sftp-it-$$"
@@ -105,7 +105,7 @@ ports_json() {
     separator=""
     printf '{'
     for instance in $instances; do
-        port=$(docker port "$container" "$(instance_port "$instance")/tcp" | head -n 1 | sed 's/.*://')
+        port=$(port_of "$container" "$(instance_port "$instance")")
         printf '%s "%s": %s' "$separator" "$instance" "$port"
         separator=","
     done
@@ -118,23 +118,9 @@ server_json() {
     printf '    "%s": { "container": "%s", "ports": %s }' "$server" "$prefix-$server" "$(ports_json "$server" "$instances")"
 }
 
-expect_code() {
-    want=$1
-    shift
-    set +e
-    "$@" >/dev/null 2>&1
-    got=$?
-    set -e
-    if [ "$got" -ne "$want" ]; then
-        log "expected exit code $want, got $got: $*"
-        return 1
-    fi
-}
-
 cli_check() {
-    cli="$build/bin/netvfs-cli"
     container="$prefix-o103"
-    port=$(docker port "$container" 2201/tcp | head -n 1 | sed 's/.*://')
+    port=$(port_of "$container" 2201)
     set -- --provider sftp --host 127.0.0.1 --port "$port" --user alice
     log "netvfs-cli end to end"
     identity=$("$cli" "$@" identify)
@@ -250,12 +236,11 @@ cli_check() {
     log "netvfs-cli ok"
 }
 
-conformance() {
-    conformance_config="$work/conformance.json"
-    o103_port=$(docker port "$prefix-o103" 2201/tcp | head -n 1 | sed 's/.*://')
-    o103_stall=$(docker port "$prefix-o103" 2209/tcp | head -n 1 | sed 's/.*://')
-    cat > "$conformance_config" <<JSON
-{ "targets": [
+conformance_suite() {
+    o103_port=$(port_of "$prefix-o103" 2201)
+    o103_stall=$(port_of "$prefix-o103" 2209)
+    log "running tst_conformance"
+    conformance <<JSON
   { "name": "sftp-openssh103", "provider": "sftp", "host": "127.0.0.1", "port": $o103_port,
     "user": "conf", "secretEnv": "NETVFS_CONFORMANCE_SECRET", "trustOnFirstUse": true,
     "baseDir": "/srv/conformance", "hostPath": "$work/conformance-o103",
@@ -263,14 +248,7 @@ conformance() {
                     "engage": "docker exec $prefix-o103 touch /tmp/stall",
                     "release": "docker exec $prefix-o103 rm -f /tmp/stall" },
     "restart": "docker exec $prefix-o103 /setup/restart-instance.sh default conf" }
-] }
 JSON
-    log "running tst_conformance"
-    (
-        umask 000
-        NETVFS_CONFORMANCE_SECRET="$password" NETVFS_CONFORMANCE_CONFIG="$conformance_config" \
-            "$build/tests/conformance/tst_conformance"
-    )
 }
 
 no_zombies() {
@@ -306,7 +284,7 @@ if [ -n "${NETVFS_SFTP_INTEROP_CONFIG:-}" ]; then
 else
     build_images
 
-    password=$(od -An -N12 -tx1 /dev/urandom | tr -d ' \n')
+    password=$(new_password)
     otp=$(od -An -N4 -tu4 /dev/urandom | tr -d ' \n' | cut -c 1-6)
     rm -rf "${work:?}/conformance-o103"
     mkdir -p "$work/conformance-o103"
@@ -340,8 +318,6 @@ if [ "${NETVFS_SFTP_SERVERS_ONLY:-0}" = 1 ]; then
     exit 0
 fi
 
-export NETVFS_BACKEND_PATH="$build/lib/netvfs/backends"
-export NETVFS_RS_LIB="$build/lib/netvfs/libnetvfs-rs.so"
 export NETVFS_SFTP_INTEROP_CONFIG="$config"
 status=0
 if [ -z "${NETVFS_INTEROP_CLI_ONLY:-}" ]; then
@@ -357,7 +333,7 @@ if [ $# -eq 0 ]; then
     set -e
 fi
 if [ $# -eq 0 ] && [ -z "${NETVFS_INTEROP_CLI_ONLY:-}" ] && [ "${NETVFS_SFTP_CONFORMANCE:-1}" != 0 ] \
-        && ! conformance; then
+        && ! conformance_suite; then
     status=1
 fi
 if [ $# -eq 0 ] && [ -z "${NETVFS_INTEROP_CLI_ONLY:-}" ] && [ "${NETVFS_SFTP_RUST:-1}" != 0 ]; then

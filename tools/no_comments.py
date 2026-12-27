@@ -32,7 +32,7 @@ DATA_EXTENSIONS = (".json", ".md", ".svg", ".png", ".lock", ".ts", ".txt", ".exp
 DATA_NAMES = {"LICENSE"}
 SPDX_LANGUAGES = {"rust", "js", "cpp", "sh", "py", "make"}
 INTEGRATION_TEST = re.compile(r"^rust/[^/]+/tests/")
-PUBLIC_API_XML = ("tests/bridge/contract/org.netvfs.Bridge1.xml", "rust/netvfs-bridge-proto/org.netvfs.Bridge1.xml")
+PUBLIC_API_XML = ("rust/netvfs-bridge-proto/org.netvfs.Bridge1.xml",)
 
 SPDX = re.compile(r"^(//|#|/\*|<!--) SPDX-License-Identifier: [\w.+-]+( OR [\w.+-]+)*( \*/| -->)?$")
 SPDX_PREFIX = re.compile(r"^(// SPDX-License-Identifier: [\w.+-]+)\s")

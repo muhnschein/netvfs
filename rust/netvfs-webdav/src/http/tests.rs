@@ -2,23 +2,18 @@
 #![allow(clippy::arithmetic_side_effects, reason = "tests")]
 use super::*;
 use crate::backend::MAX_ERROR_BODY;
-use crate::fake::{CA, Cert, Fake, acceptor};
+use crate::fake::{Fake, acceptor};
 use crate::testwait::eventually;
 use http::StatusCode;
-use netvfs_tls::Anchors;
-use rustls::RootCertStore;
-use rustls::pki_types::CertificateDer;
+use netvfs_tls::testing::{Cert, anchors};
 use std::net::{Ipv4Addr, SocketAddr};
-use std::sync::Arc;
 use tokio::io::{AsyncReadExt, AsyncWriteExt, DuplexStream};
 use tokio::net::TcpListener;
 
 const LONG: Duration = Duration::from_secs(20);
 
 fn http_to(addr: SocketAddr, request_timeout: Duration, stale_after: Duration) -> Http {
-    let mut store = RootCertStore::empty();
-    store.add(CertificateDer::from(CA.to_vec())).unwrap();
-    let tls = Tls::new("localhost", &[ALPN], &Anchors::Custom(Arc::new(store))).unwrap();
+    let tls = Tls::new("localhost", &[ALPN], &anchors()).unwrap();
     let target = Target {
         host: "localhost".into(),
         port: addr.port(),
