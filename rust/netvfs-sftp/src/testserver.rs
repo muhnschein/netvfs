@@ -116,14 +116,13 @@ impl Server {
         let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
         let addr = listener.local_addr().unwrap();
         let public = keys.iter().map(|k| k.public_key().clone()).collect();
-        let config = Arc::new(server::Config {
-            server_id: SshId::Standard(Cow::Borrowed("SSH-2.0-OpenSSH_9.6")),
-            auth_rejection_time: Duration::ZERO,
-            auth_rejection_time_initial: Some(Duration::ZERO),
-            keys,
-            inactivity_timeout: None,
-            ..server::Config::default()
-        });
+        let mut config = server::Config::default();
+        config.server_id = SshId::Standard(Cow::Borrowed("SSH-2.0-OpenSSH_9.6"));
+        config.auth_rejection_time = Duration::ZERO;
+        config.auth_rejection_time_initial = Some(Duration::ZERO);
+        config.keys = keys;
+        config.inactivity_timeout = None;
+        let config = Arc::new(config);
         let server = Self {
             addr,
             fake: Fake::new(),

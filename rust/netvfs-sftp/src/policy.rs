@@ -71,12 +71,11 @@ pub fn preferred(pin: Option<&Algorithm>) -> Preferred {
 /// The lists, no automatic keepalive or inactivity timeout (`keepAlive()` is the caller's).
 #[must_use]
 pub fn config(pin: Option<&Algorithm>) -> client::Config {
-    client::Config {
-        client_id: SshId::Standard(Cow::Borrowed(concat!("SSH-2.0-netvfs_", env!("CARGO_PKG_VERSION")))),
-        preferred: preferred(pin),
-        nodelay: true,
-        ..client::Config::default()
-    }
+    let mut config = client::Config::default();
+    config.client_id = SshId::Standard(Cow::Borrowed(concat!("SSH-2.0-netvfs_", env!("CARGO_PKG_VERSION"))));
+    config.preferred = preferred(pin);
+    config.nodelay = true;
+    config
 }
 
 /// For a negotiation with nothing in common: the list name and what the server offered, minus ext-info and
