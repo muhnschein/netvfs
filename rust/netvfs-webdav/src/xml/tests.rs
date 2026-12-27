@@ -298,6 +298,14 @@ fn malformed_bodies() {
 }
 
 #[test]
+fn a_refused_body_says_what_is_wrong_with_it() {
+    let detail = |body: &str| parse(body.as_bytes()).unwrap_err().detail;
+    assert_eq!(detail(&ms(&response("/a&#0;", "", "HTTP/1.1 200 OK"))), "invalid character reference");
+    let tag = detail(&ms("<d:response></d:propstat>"));
+    assert!(tag.contains("d:propstat"), "{tag}");
+}
+
+#[test]
 fn properties_count_only_in_their_place() {
     let ok = "<d:status>HTTP/1.1 200 OK</d:status>";
     let r = one(&format!(

@@ -377,7 +377,7 @@ impl Parser {
             Event::GeneralRef(r) => {
                 let resolved = if r.is_char_ref() {
                     r.resolve_char_ref()
-                        .map_err(|e| bad(e.to_string()))?
+                        .map_err(|e| unreadable(&e))?
                         .ok_or_else(|| bad("bad character"))?
                         .to_string()
                 } else {
