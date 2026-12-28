@@ -175,6 +175,10 @@ fn bad(why: impl Into<String>) -> Status {
     Status::new(ErrorName::ProtocolError, "The server sent a malformed folder listing").with_detail(why)
 }
 
+fn unreadable(e: &quick_xml::Error) -> Status {
+    bad(std::error::Error::source(e).map_or_else(|| e.to_string(), ToString::to_string))
+}
+
 fn status_code(line: &str) -> Option<u16> {
     line.split_ascii_whitespace().nth(1)?.parse().ok()
 }
@@ -373,7 +377,7 @@ impl Parser {
             Event::GeneralRef(r) => {
                 let resolved = if r.is_char_ref() {
                     r.resolve_char_ref()
-                        .map_err(|e| bad(e.to_string()))?
+                        .map_err(|e| unreadable(&e))?
                         .ok_or_else(|| bad("bad character"))?
                         .to_string()
                 } else {
@@ -408,7 +412,7 @@ pub fn parse(body: &[u8]) -> Result<Vec<Response>, Status> {
     let mut p = Parser::default();
     loop {
         let start = reader.buffer_position();
-        let (ns, event) = reader.read_resolved_event().map_err(|e| bad(e.to_string()))?;
+        let (ns, event) = reader.read_resolved_event().map_err(|e| unreadable(&e))?;
         let eof = p.event(&ns, event)?;
         if reader.buffer_position().saturating_sub(start) > MAX_EVENT as u64 {
             return Err(bad("markup too long"));
@@ -489,7 +493,7 @@ async fn drive(
         buf.clear();
         reader.get_mut().taken = 0;
         let (ns, event) =
-            reader.read_resolved_event_into_async(&mut buf).await.map_err(|e| bad(e.to_string()))?;
+            reader.read_resolved_event_into_async(&mut buf).await.map_err(|e| unreadable(&e))?;
         let eof = p.event(&ns, event)?;
         for r in p.out.drain(..) {
             on(r)?;
