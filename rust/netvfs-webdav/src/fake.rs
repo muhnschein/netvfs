@@ -491,7 +491,7 @@ fn get(s: &State, k: &[u8], headers: &HeaderMap) -> Answer {
 
 pub fn etag_of(data: &[u8]) -> String {
     let sum: u64 = data.iter().map(|b| u64::from(*b)).sum();
-    format!("\"{}.{sum}\"", data.len())
+    format!("\"{sum}\"")
 }
 
 fn tagged_etag(condition: &HeaderValue) -> Option<(Vec<u8>, &str)> {

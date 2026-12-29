@@ -231,8 +231,9 @@
         server, is lost. The renamed file is a new one: permission bits are
         kept, owner, access lists and hard links are not.
       - A change that leaves etag, date and size as they were is not seen. Dates
-        have whole seconds on many servers. Nextcloud keeps the etag of a file
-        replaced by one of the same size and date.
+        have whole seconds on many servers. Nextcloud can keep the etag of a
+        file that is written again within the same second, so give all three
+        parts where Stat has them.
       - JobFinished, extra "size" (x), "mtimeMs" (x) and "etag" (ay): the new
         version. "etag" is left out when the server has none or when it may
         already be someone else's.

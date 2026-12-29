@@ -573,7 +573,7 @@ async fn stat_files_folders_and_missing_ones() {
             kind: EntryType::File,
             size: Some(5),
             mtime_ms: Some(MTIME_MS),
-            etag: b"\"5.532\"".to_vec(),
+            etag: b"\"532\"".to_vec(),
             content_type: "application/octet-stream".into(),
             ..Entry::default()
         }
@@ -2064,15 +2064,18 @@ async fn nextcloud_replaces_a_file_from_its_uploads_folder() {
     assert_eq!(staged(&fake), 0);
 }
 
-struct Meanwhile<'a>(&'a Fake, Option<Node>);
+const T: u64 = 1_700_000_000;
+
+struct Meanwhile<'a>(&'a Fake, Option<Node>, u64);
 
 impl Progress for Meanwhile<'_> {
     fn update(&mut self, _done: u64, _total: Option<u64>) {
         let target = format!("{CLOUD}/a file").into_bytes();
         self.0.with(|s| match self.1.clone() {
-            Some(node) => drop(s.tree.insert(target, node)),
+            Some(node) => drop(s.tree.insert(target.clone(), node)),
             None => drop(s.tree.remove(&target)),
         });
+        self.0.with(|s| s.modified.extend([(target, self.2)]));
     }
     fn canceled(&mut self) -> bool {
         false
@@ -2097,23 +2100,31 @@ async fn nextcloud_itself_checks_the_version_it_replaces() {
     let seen = fake.seen();
     let moved = seen.iter().find(|s| s.method.as_str() == "MOVE").unwrap();
     let condition = moved.headers.get("if").unwrap().to_str().unwrap();
-    assert_eq!(condition, "</cloud/remote.php/dav/files/alice/a%20file> ([\"3.319\"])");
+    assert_eq!(condition, "</cloud/remote.php/dav/files/alice/a%20file> ([\"319\"])");
 }
 
 #[tokio::test]
 async fn a_file_that_changed_during_the_upload_stays_as_it_is_on_nextcloud() {
-    for (now, detail) in [(Some(file(b"theirs")), "changed"), (None, "deleted")] {
+    let server_checks = ["MKCOL", "PUT", "PROPFIND", "MOVE", "DELETE"];
+    let same_etag = ["MKCOL", "PUT", "PROPFIND", "DELETE"];
+    for (now, secs, detail, requests) in [
+        (Some(file(b"new")), T, "changed", &server_checks[..]),
+        (None, T, "deleted", &server_checks),
+        (Some(file(b"dol")), T + 1, "changed", &same_etag),
+        (Some(file(b"\0old")), T, "changed", &same_etag),
+    ] {
         let fake = nextcloud().await;
         let target = format!("{CLOUD}/a file");
         fake.put(&target, file(b"old"));
+        fake.with(|s| s.modified.extend([(target.clone().into_bytes(), T)]));
         let mut w = signed_in(&fake, CLOUD).await;
         let mut data = Data(b"new".to_vec(), 0, true);
-        let mut p = Meanwhile(&fake, now.clone());
+        let mut p = Meanwhile(&fake, now.clone(), secs);
         let e = w.upload(b"a file", &known(b"old"), &mut data, &mut p, &CancelToken::new()).await;
         let e = e.unwrap_err();
         assert_eq!((e.name, e.detail.as_str()), (ErrorName::TargetChanged, detail));
         assert_eq!((fake.get(&target), staged(&fake)), (now, 0), "{detail}");
-        assert_eq!(fake.methods()[1..], ["MKCOL", "PUT", "MOVE", "DELETE"], "{detail}");
+        assert_eq!(fake.methods()[1..], *requests, "{detail}");
     }
 }
 

@@ -331,6 +331,15 @@ impl Dav {
         Ok(there)
     }
 
+    pub(crate) async fn still(&self, path: &[u8], known: Option<&Entry>) -> Result<(), Status> {
+        match self.found(path).await?.zip(known) {
+            Some((now, known)) if (now.size, now.mtime_ms) != (known.size, known.mtime_ms) => {
+                Err(target_changed(false))
+            }
+            _ => Ok(()),
+        }
+    }
+
     async fn describe(
         &self,
         path: Vec<u8>,
@@ -779,7 +788,7 @@ impl Dav {
         Ok(busy)
     }
 
-    async fn discard(&self, dst: &[u8]) -> Result<(), Status> {
+    pub(crate) async fn discard(&self, dst: &[u8]) -> Result<(), Status> {
         let req = Req::new(Method::DELETE, dst.to_vec());
         let removed = simple(&mut *self.http.lock().await, req, Op::Other).await;
         match removed {

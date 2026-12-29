@@ -508,7 +508,14 @@ async fn an_upload_cut_short_leaves_the_file_it_was_to_replace_and_no_new_one() 
     assert_eq!(other.stat(new.as_bytes(), true, &c()).await.unwrap_err().name, ErrorName::NotFound);
 }
 
-struct Interrupted<'a>(&'a Server, String, Option<Vec<u8>>, bool);
+#[derive(Clone, Copy)]
+enum Theirs {
+    Written(&'static [u8]),
+    MovedOver(&'static [u8]),
+    Deleted,
+}
+
+struct Interrupted<'a>(&'a Server, String, Theirs, bool);
 
 impl Source for Interrupted<'_> {
     fn read(&mut self, buf: &mut [u8]) -> Result<usize, Status> {
@@ -531,9 +538,18 @@ impl Interrupted<'_> {
         runtime.block_on(async {
             let mut w = self.0.signed_in(HOME).await;
             let path = self.1.as_bytes();
-            match self.2.clone() {
-                Some(data) => w.upload(path, &REPLACE, &mut Bytes(data, 0), &mut Quiet, &c()).await.unwrap(),
-                None => w.remove_file(path, &c()).await.unwrap(),
+            match self.2 {
+                Theirs::Written(data) => {
+                    let mut data = Bytes(data.to_vec(), 0);
+                    w.upload(path, &REPLACE, &mut data, &mut Quiet, &c()).await.unwrap();
+                }
+                Theirs::MovedOver(data) => {
+                    let other = unique("moved over").into_bytes();
+                    let mut data = Bytes(data.to_vec(), 0);
+                    w.upload(&other, &REPLACE, &mut data, &mut Quiet, &c()).await.unwrap();
+                    w.rename(&other, path, RenameMode::Replace, &c()).await.unwrap();
+                }
+                Theirs::Deleted => w.remove_file(path, &c()).await.unwrap(),
             }
         });
     }
@@ -558,12 +574,16 @@ async fn nextcloud_replaces_a_known_version_only() {
     assert_eq!((e.name, e.detail.as_str()), (ErrorName::TargetChanged, "changed"));
     assert_eq!(content(&mut w, &path).await, b"second");
 
-    for (theirs, detail) in [(Some(b"theirs, longer".to_vec()), "changed"), (None, "deleted")] {
+    for (theirs, detail) in [
+        (Theirs::Written(b"theirs, longer"), "changed"),
+        (Theirs::MovedOver(b"same length..."), "changed"),
+        (Theirs::Deleted, "deleted"),
+    ] {
         let etag = w.stat(path.as_bytes(), true, &c()).await.unwrap().etag;
-        let mut data = Interrupted(&s, path.clone(), theirs.clone(), false);
+        let mut data = Interrupted(&s, path.clone(), theirs, false);
         let e = w.upload(path.as_bytes(), &known(&etag), &mut data, &mut Quiet, &c()).await.unwrap_err();
         assert_eq!((e.name, e.detail.as_str()), (ErrorName::TargetChanged, detail), "{e:?}");
-        if let Some(theirs) = theirs {
+        if let Theirs::Written(theirs) | Theirs::MovedOver(theirs) = theirs {
             assert_eq!(content(&mut w, &path).await, theirs);
         }
     }

@@ -332,6 +332,12 @@ pub async fn upload(
             dav.make_staging(&staging).await?;
             match put_pieces(dav, &staging, size, &mut source, progress).await {
                 Ok(sent) => {
+                    if if_etag.is_some()
+                        && let Err(e) = dav.still(path, before.as_ref()).await
+                    {
+                        dav.discard(&staging).await.ok();
+                        return Err(e);
+                    }
                     let modified = mtime.or_else(|| oc_mtime(now_ms()));
                     dav.assemble(&staging, &decoded, !create, before.as_ref(), (sent, modified), if_etag)
                         .await
