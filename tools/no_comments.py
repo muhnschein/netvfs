@@ -20,7 +20,7 @@ EXCLUDED_PREFIXES = (
     ".github/codeql/rust-queries/HardcodedCryptographicValue.ql",
 )
 EXCLUDED_PARTS = ("/testdata/", "/tests/data/", "/corpus/", "/fixtures/")
-NAMED = {"Makefile": "make", ".qmake.conf": "make", ".gitignore": "line", ".gitmodules": "line", "qmldir": "line"}
+NAMED = {"Makefile": "make", ".qmake.conf": "make", ".gitignore": "line", ".gitmodules": "line", ".shellcheckrc": "line", "qmldir": "line"}
 EXTENSIONS = {
     ".rs": "rust", ".qml": "js", ".js": "js", ".cpp": "cpp", ".h": "cpp", ".c": "cpp", ".map": "cpp",
     ".sh": "sh", ".py": "py", ".pro": "make", ".pri": "make", ".xml": "xml",
