@@ -1,9 +1,11 @@
+#!/bin/sh
 # SPDX-License-Identifier: LGPL-2.1-or-later
+: "${root:?}" "${prefix:?}" "${build:?}"
 interop=$root/tests/interop
 work=$(mktemp -d)
 password=$(od -An -N16 -tx1 /dev/urandom | tr -d ' \n')
 ftp_port=$((21000 + $$ % 1000 * 10))
-images="netvfs-sftp-openssh96:test netvfs-smb-samba:ubuntu24.04 netvfs-webdav-apache:2.4 netvfs-ftps-proftpd:1.3.8"
+export images="netvfs-sftp-openssh96:test netvfs-smb-samba:ubuntu24.04 netvfs-webdav-apache:2.4 netvfs-ftps-proftpd:1.3.8"
 
 cleanup() {
     status=$?
