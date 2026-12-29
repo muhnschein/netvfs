@@ -173,6 +173,8 @@ capabilities! {
     DeepETags,
     /// `search`.
     Search,
+    /// [`WriteOptions::if_etag`]: the server itself checks it as it replaces the file.
+    ConditionalReplace,
 }
 
 impl Capability {
@@ -397,7 +399,7 @@ pub enum Disposition {
 }
 
 /// `NetVfs::WriteOptions`.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+#[derive(Debug, Clone, PartialEq, Eq, Default)]
 pub struct WriteOptions {
     /// What happens to an existing file.
     pub disposition: Disposition,
@@ -409,6 +411,9 @@ pub struct WriteOptions {
     pub expected_size: Option<u64>,
     /// Applied on commit (`SetModified`, `SetModifiedOnUpload`).
     pub mtime_ms: Option<i64>,
+    /// `Truncate`, needs `ConditionalReplace`: only a file that still has this etag is replaced, else
+    /// `TargetChanged`.
+    pub if_etag: Option<Vec<u8>>,
 }
 
 /// `NetVfs::SpaceInfo`.
@@ -496,6 +501,7 @@ mod tests {
                 "ETags",
                 "DeepETags",
                 "Search",
+                "ConditionalReplace",
             ]
         );
         for c in Capability::ALL {

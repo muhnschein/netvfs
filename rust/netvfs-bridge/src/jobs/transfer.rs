@@ -1,17 +1,18 @@
 // SPDX-License-Identifier: LGPL-2.1-or-later
-//! The `Upload` and `Download` bodies: regular files are read and written at explicit offsets, FIFOs sequentially. `JobFinished` carries `bytes`, the bytes read or written locally.
+//! The `Upload` and `Download` bodies: regular files are read and written at explicit offsets, FIFOs sequentially. `JobFinished` carries `bytes`, the bytes read or written locally; for an upload that replaces a known version also the version written: `etag`, `mtimeMs`, `size`.
 
 use super::fd::FdInfo;
 use super::fdio::FdDevice;
 use super::progress::JobProgress;
 use super::{Extra, JobOutcome, count};
 use crate::Status;
-use crate::ffi::{Conn, UploadOptions};
+use crate::ffi::{Conn, UploadOptions, Version};
 use crate::server::args::{Disposition, TransferOpts};
 use netvfs_bridge_proto::ErrorName;
 use std::io;
 use std::os::fd::{AsFd as _, OwnedFd};
 use std::sync::atomic::AtomicBool;
+use zbus::wire::{OwnedVariant, Variant};
 
 /// What an `Upload` or `Download` needs on the worker thread.
 #[derive(Debug)]
@@ -61,6 +62,15 @@ pub fn transfer_extra(bytes: i64) -> Extra {
     extra
 }
 
+fn version_extra(version: Version) -> Extra {
+    let Version { etag, mtime_ms, size } = version;
+    let etag = (!etag.is_empty()).then(|| OwnedVariant::try_from(Variant::from(etag)).ok()).flatten();
+    [("etag", etag), ("mtimeMs", mtime_ms.map(count)), ("size", size.map(count))]
+        .into_iter()
+        .filter_map(|(key, value)| Some((key.to_owned(), value?)))
+        .collect()
+}
+
 fn local_failure(status: Status, write_error: Option<i32>) -> Status {
     match write_error {
         None | Some(libc::ENOSPC | libc::EDQUOT) => status,
@@ -84,7 +94,13 @@ pub fn transfer<F: FnMut(i64, i64)>(
     let mut device = FdDevice::new(t.fd.as_fd(), t.info, offset, length, cancel);
     let mut progress = JobProgress::new(cancel, report);
     let shape = (device.is_sequential(), device.size());
-    let result = if t.upload {
+    let mut written = None;
+    let result = if let Some(known) = &t.opts.only_if {
+        let options = (&upload_options_for(&t.opts, length), known);
+        let replaced = conn.replace(&t.path, options, &mut device, shape, Some(&mut progress));
+        written = replaced.0;
+        replaced.1
+    } else if t.upload {
         conn.upload(&t.path, &upload_options_for(&t.opts, length), &mut device, shape, Some(&mut progress))
     } else {
         conn.download(&t.path, (t.opts.offset, t.opts.size), &mut device, shape, Some(&mut progress))
@@ -92,7 +108,9 @@ pub fn transfer<F: FnMut(i64, i64)>(
     let result = result.map_err(|status| {
         if status.name == ErrorName::NoSpace { local_failure(status, device.write_error()) } else { status }
     });
-    JobOutcome { result, extra: transfer_extra(device.transferred()) }
+    let mut extra = transfer_extra(device.transferred());
+    extra.extend(written.map(version_extra).unwrap_or_default());
+    JobOutcome { result, extra }
 }
 
 #[cfg(test)]

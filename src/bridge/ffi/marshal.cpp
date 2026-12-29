@@ -149,14 +149,22 @@ static_assert(sizeof(void *) != 8
                   && offsetof(nvb_io, read) == 24
                   && offsetof(nvb_io, write) == 32));
 static_assert(sizeof(void *) != 8
-              || (sizeof(nvb_upload_opts) == 40
+              || (sizeof(nvb_upload_opts) == 56
                   && alignof(nvb_upload_opts) == 8
                   && offsetof(nvb_upload_opts, disposition) == 0
                   && offsetof(nvb_upload_opts, create_mode) == 4
                   && offsetof(nvb_upload_opts, resume_offset) == 8
                   && offsetof(nvb_upload_opts, expected_size) == 16
                   && offsetof(nvb_upload_opts, has_mtime) == 24
-                  && offsetof(nvb_upload_opts, mtime_ms) == 32));
+                  && offsetof(nvb_upload_opts, mtime_ms) == 32
+                  && offsetof(nvb_upload_opts, if_etag) == 40));
+static_assert(sizeof(void *) != 8
+              || (sizeof(nvb_version) == 40
+                  && alignof(nvb_version) == 8
+                  && offsetof(nvb_version, etag) == 0
+                  && offsetof(nvb_version, has_mtime) == 16
+                  && offsetof(nvb_version, mtime_ms) == 24
+                  && offsetof(nvb_version, size) == 32));
 static_assert(sizeof(void *) != 8
               || (sizeof(nvb_nearby) == 72
                   && alignof(nvb_nearby) == 8
@@ -177,7 +185,7 @@ static_assert(sizeof(void *) != 8
                   && offsetof(nvb_access_request, summary) == 16
                   && offsetof(nvb_access_request, body) == 32));
 static_assert(sizeof(void *) != 8
-              || (sizeof(nvb_ffi) == 360
+              || (sizeof(nvb_ffi) == 368
                   && alignof(nvb_ffi) == 8
                   && offsetof(nvb_ffi, init) == 0
                   && offsetof(nvb_ffi, run) == 8
@@ -223,7 +231,8 @@ static_assert(sizeof(void *) != 8
                   && offsetof(nvb_ffi, conn_search) == 328
                   && offsetof(nvb_ffi, conn_alive) == 336
                   && offsetof(nvb_ffi, access_request) == 344
-                  && offsetof(nvb_ffi, conn_keep_alive) == 352));
+                  && offsetof(nvb_ffi, conn_keep_alive) == 352
+                  && offsetof(nvb_ffi, conn_replace) == 360));
 
 QByteArray toByteArray(nvb_bytes bytes)
 {

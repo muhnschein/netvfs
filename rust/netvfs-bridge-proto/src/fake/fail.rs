@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: LGPL-2.1-or-later
 
-use super::tree::TreeError;
+use super::tree::{TreeError, Version};
 use crate::errors::{ERROR_PREFIX, ErrorName, INVALID_ARGS, UNKNOWN_METHOD};
 use std::collections::HashMap;
 use zbus::DBusError;
@@ -13,6 +13,7 @@ pub struct Fail {
     message: String,
     detail: Option<String>,
     retry_after_ms: Option<u64>,
+    written: Option<Box<Version>>,
 }
 
 impl Fail {
@@ -26,6 +27,7 @@ impl Fail {
             message: message.to_owned(),
             detail: None,
             retry_after_ms: None,
+            written: None,
         }
     }
 
@@ -35,6 +37,7 @@ impl Fail {
             message: message.to_owned(),
             detail: None,
             retry_after_ms: None,
+            written: None,
         }
     }
 
@@ -44,12 +47,18 @@ impl Fail {
             message: format!("No such method \"{method}\""),
             detail: None,
             retry_after_ms: None,
+            written: None,
         }
     }
 
     pub fn with_detail(mut self, detail: Option<String>, retry_after_ms: Option<u64>) -> Self {
         self.detail = detail;
         self.retry_after_ms = retry_after_ms;
+        self
+    }
+
+    pub fn with_written(mut self, version: Version) -> Self {
+        self.written = Some(Box::new(version));
         self
     }
 
@@ -69,6 +78,7 @@ impl Fail {
         if let Some(r) = self.retry_after_ms {
             extra.insert("retryAfterMs".to_owned(), Variant::from(i64::try_from(r).unwrap_or(i64::MAX)));
         }
+        extra.extend(self.written.iter().flat_map(|v| v.extra()));
         extra
     }
 }

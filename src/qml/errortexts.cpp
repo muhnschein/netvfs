@@ -125,6 +125,7 @@ QString genericText(Error error)
     case Error::RateLimited:
         //% "Too many attempts. Try again later."
         return qtTrId("settings-accounts-netvfs-la-error_rate_limited");
+    case Error::TargetChanged:
     case Error::Internal:
         break;
     }

@@ -937,6 +937,9 @@ void tst_RsShim::transfers()
     truncate.write.disposition = WriteOptions::Disposition::Truncate;
     QCOMPARE(backend->upload(&stream, QStringLiteral("big"), truncate, &unknown), Result::success());
     QCOMPARE(unknown.updates, (QVector<QPair<qint64, qint64>>({ qMakePair(qint64(5000), qint64(-1)) })));
+    UploadOptions known = truncate;
+    known.write.ifEtag = "\"1\"";
+    QCOMPARE(backend->upload(&stream, QStringLiteral("big"), known, nullptr), Result(Error::Unsupported));
     Device expected(Device::Mode::Works, data.left(5000));
     expected.open(QIODevice::ReadOnly);
     Watch announced;

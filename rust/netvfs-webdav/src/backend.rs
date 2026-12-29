@@ -38,6 +38,7 @@ pub const MAX_ERROR_BODY: usize = 64 * 1024;
 
 const DEPTH: HeaderName = HeaderName::from_static("depth");
 const DESTINATION: HeaderName = HeaderName::from_static("destination");
+const IF: HeaderName = HeaderName::from_static("if");
 const OVERWRITE: HeaderName = HeaderName::from_static("overwrite");
 const OC_TOTAL_LENGTH: HeaderName = HeaderName::from_static("oc-total-length");
 const ASSEMBLED: &[u8] = b"/.file";
@@ -238,6 +239,28 @@ pub async fn simple(http: &mut Http, req: Req, op: Op) -> Result<StatusCode, Sta
         Ok(head.status)
     } else {
         Err(error(head.status, op, &head.headers, &page, SystemTime::now()))
+    }
+}
+
+fn only_if(dst: &[u8], etag: &[u8]) -> Result<HeaderValue, Status> {
+    let condition = [b"<", encode(dst).as_bytes(), b"> ([", etag, b"])"].concat();
+    HeaderValue::from_bytes(&condition).map_err(|_bad| Status::invalid_args("Unusable etag"))
+}
+
+pub(crate) fn target_changed(gone: bool) -> Status {
+    let (message, detail) = if gone {
+        ("The file is gone from the server", "deleted")
+    } else {
+        ("The file changed on the server", "changed")
+    };
+    Status::new(ErrorName::TargetChanged, message).with_detail(detail)
+}
+
+fn not_replaced(e: Status) -> Status {
+    match e.name {
+        ErrorName::AlreadyExists => target_changed(false),
+        ErrorName::NotFound => target_changed(true),
+        _ => e,
     }
 }
 
@@ -660,8 +683,8 @@ impl Dav {
         dst: &[u8],
         replace: bool,
         before: Option<&Entry>,
-        bytes: u64,
-        modified: Option<i64>,
+        (bytes, modified): (u64, Option<i64>),
+        if_etag: Option<&[u8]>,
     ) -> Result<(), Status> {
         let method = Method::from_bytes(b"MOVE").map_err(|e| Status::internal(e.to_string()))?;
         let mut req = Req::new(method, [staging, ASSEMBLED].concat())
@@ -672,13 +695,19 @@ impl Dav {
         if let Some(seconds) = modified {
             req = req.header(X_OC_MTIME, HeaderValue::from(seconds));
         }
+        if let Some(etag) = if_etag {
+            req = req.header(IF, only_if(dst, etag)?);
+        }
         let moved = simple(&mut *self.http.lock().await, req, Op::Other).await;
         match moved {
             Ok(_) => Ok(()),
             Err(e) if proxy_gave_up(&e) => {
                 self.assembled_later(staging, dst, before, (bytes, modified), e).await
             }
-            Err(e) => Err(self.drop_staging(staging, e).await),
+            Err(e) => {
+                let e = self.drop_staging(staging, e).await;
+                Err(if if_etag.is_some() { not_replaced(e) } else { e })
+            }
         }
     }
 
@@ -875,9 +904,10 @@ impl Webdav {
     }
 }
 
-const fn capabilities() -> [Capability; 11] {
+const fn capabilities() -> [Capability; 12] {
     [
         Capability::AtomicPut,
+        Capability::ConditionalReplace,
         Capability::DeepETags,
         Capability::SetModifiedOnUpload,
         Capability::Search,
@@ -981,7 +1011,10 @@ impl Backend for Webdav {
                         dav.owncloud || !matches!(c, Capability::DeepETags | Capability::SetModifiedOnUpload)
                     })
                     .filter(|c| dav.search_root.is_some() || *c != Capability::Search)
-                    .filter(|c| dav.uploads.is_some() || *c != Capability::AtomicPut)
+                    .filter(|c| {
+                        dav.uploads.is_some()
+                            || !matches!(c, Capability::AtomicPut | Capability::ConditionalReplace)
+                    })
                     .collect(),
                 ..Capabilities::default()
             },

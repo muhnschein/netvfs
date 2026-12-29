@@ -32,7 +32,7 @@ Result readHeader(QDataStream &stream)
     qint32 error = 0;
     QString message;
     stream >> error >> message;
-    if (stream.status() != QDataStream::Ok || error < 0 || error > qint32(Error::RateLimited))
+    if (stream.status() != QDataStream::Ok || error < 0 || error > qint32(Error::TargetChanged))
         return malformed();
     return Result(Error(error), message);
 }

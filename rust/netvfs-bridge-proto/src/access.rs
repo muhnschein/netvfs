@@ -190,6 +190,7 @@ const fn made_nothing(error: ErrorName) -> bool {
             | ErrorName::InvalidName
             | ErrorName::ProtocolError
             | ErrorName::Unsupported
+            | ErrorName::TargetChanged
             | ErrorName::ReadOnlyFilesystem
             | ErrorName::AuthFailed
             | ErrorName::ServerIdentityUnknown

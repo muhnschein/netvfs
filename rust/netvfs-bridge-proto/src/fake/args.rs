@@ -1,13 +1,13 @@
 // SPDX-License-Identifier: LGPL-2.1-or-later
 
 use super::fail::Fail;
-use super::tree::normalize;
+use super::tree::{Version, normalize};
 use crate::limits::{
     DEFAULT_LIST_BATCH, MAX_CHECK_ETAG, MAX_CHECK_ITEMS, MAX_ID, MAX_LIST_BATCH, MAX_OFFSET, MAX_READ,
     MAX_SEARCH_RESULTS, MAX_TIME_MS, MAX_WALK_DEPTH, MIN_TIME_MS,
 };
 use crate::methods::Lane;
-use crate::wire::{WireCheckItem, value_bool, value_i64, value_str};
+use crate::wire::{WireCheckItem, value_bool, value_bytes, value_i64, value_str};
 use std::collections::HashMap;
 use zbus::wire::OwnedVariant;
 
@@ -177,6 +177,7 @@ pub struct TransferOpts {
     pub disposition: Disposition,
     pub create_mode: Option<i32>,
     pub mtime_ms: Option<i64>,
+    pub only_if: Option<Version>,
 }
 
 impl Default for TransferOpts {
@@ -188,6 +189,7 @@ impl Default for TransferOpts {
             disposition: Disposition::Create,
             create_mode: None,
             mtime_ms: None,
+            only_if: None,
         }
     }
 }
@@ -198,6 +200,30 @@ fn disposition(key: &str, v: &OwnedVariant) -> Result<Disposition, Fail> {
         Some("truncate") => Ok(Disposition::Truncate),
         Some("resume") => Ok(Disposition::Resume),
         _ => Err(Fail::args(&format!("Option \"{key}\" must be create, truncate or resume"))),
+    }
+}
+
+fn version_option(key: &str, v: &OwnedVariant, known: &mut Version) -> Result<(), Fail> {
+    match key {
+        "ifEtag" => {
+            let etag = value_bytes(v).ok_or_else(|| Fail::args("Option \"ifEtag\" must be bytes"))?;
+            if etag.len() > MAX_CHECK_ETAG {
+                return Err(Fail::args("Etag too long"));
+            }
+            known.etag = etag;
+        }
+        "ifMtimeMs" => {
+            known.mtime_ms = Some(int_option(key, v, MIN_TIME_MS, MAX_TIME_MS)?).filter(|ms| *ms != -1);
+        }
+        _ => known.size = Some(int_option(key, v, 0, MAX_OFFSET)?),
+    }
+    Ok(())
+}
+
+pub fn without_versions(opts: &Dict) -> Result<(), Fail> {
+    match opts.keys().find(|key| ["ifEtag", "ifMtimeMs", "ifSize"].contains(&key.as_str())) {
+        Some(key) => Err(unknown(key)),
+        None => Ok(()),
     }
 }
 
@@ -218,7 +244,18 @@ pub fn transfer_opts(opts: &Dict, upload: bool) -> Result<TransferOpts, Fail> {
                 out.create_mode = Some(i32::try_from(int_option(key, v, 0, 0o7777)?).unwrap_or(0));
             }
             "mtimeMs" if upload => out.mtime_ms = Some(int_option(key, v, MIN_TIME_MS, MAX_TIME_MS)?),
+            "ifEtag" | "ifMtimeMs" | "ifSize" if upload => {
+                version_option(key, v, out.only_if.get_or_insert_default())?;
+            }
             _ => return Err(unknown(key)),
+        }
+    }
+    if let Some(known) = &out.only_if {
+        if out.disposition != Disposition::Truncate {
+            return Err(Fail::args("A version needs the disposition truncate"));
+        }
+        if known.etag.is_empty() && (known.mtime_ms.is_none() || known.size.is_none()) {
+            return Err(Fail::args("A version needs ifEtag, or ifMtimeMs and ifSize"));
         }
     }
     if out.disposition == Disposition::Resume && out.offset == 0 {

@@ -4,7 +4,7 @@ use super::args::{CopyOpts, Disposition, TransferOpts, WalkOpts};
 use super::fail::Fail;
 use super::iface::Iface;
 use super::state::{JobFailure, Session, Shared};
-use super::tree::{Tree, below};
+use super::tree::{Tree, Version, below};
 use crate::access::{self, After};
 use crate::errors::ErrorName;
 use crate::limits::MAX_LIST_BATCH;
@@ -197,7 +197,24 @@ pub(super) async fn run_upload(
     env.finish(job, result).await;
 }
 
+fn still(tree: &Tree, path: &[u8], known: &Version) -> Result<(), Fail> {
+    let changed = |message: &str, detail: &str| {
+        Err(Fail::net(ErrorName::TargetChanged, message).with_detail(Some(detail.to_owned()), None))
+    };
+    match tree.stat(path, false) {
+        Err(_) => changed("The file is gone from the server", "deleted"),
+        Ok(now) if now.kind == entry_kind::SYMLINK => Err(Fail::net(ErrorName::Unsupported, "A link")),
+        Ok(now) if now.kind != entry_kind::FILE || !known.matches(&now) => {
+            changed("The file changed on the server", "changed")
+        }
+        Ok(_) => Ok(()),
+    }
+}
+
 fn upload_start(tree: &Tree, path: &[u8], opts: &TransferOpts) -> Result<usize, Fail> {
+    if let Some(known) = &opts.only_if {
+        still(tree, path, known)?;
+    }
     let existing = tree.node(path).is_some();
     match opts.disposition {
         Disposition::Create if existing => Err(Fail::net(ErrorName::AlreadyExists, "The destination exists")),
@@ -237,7 +254,7 @@ async fn upload(
     let mut done = 0u64;
     let mut outcome = Ok(());
     loop {
-        if let Some(f) = failure.as_ref().filter(|f| done >= f.after_bytes) {
+        if let Some(f) = failure.as_ref().filter(|f| !f.landed && done >= f.after_bytes) {
             outcome = Err(job_fail(f));
             break;
         }
@@ -250,8 +267,33 @@ async fn upload(
             }
         }
     }
+    let mut extra = bytes_extra(done);
+    if let Some(known) = &opts.only_if {
+        let all = length.is_none_or(|l| done >= l);
+        let written = env.shared.with(|s| {
+            let tree = s.tree_mut(loc);
+            let own = Version {
+                etag: Vec::new(),
+                mtime_ms: Some(opts.mtime_ms.unwrap_or(tree.now_ms)),
+                size: i64::try_from(done).ok(),
+            };
+            outcome.map_err(|e| if all { e.with_written(own) } else { e })?;
+            still(tree, path, known)?;
+            tree.write_file(path, at, &data, opts.mtime_ms)?;
+            Ok::<_, Fail>(Version::of(tree.stat(path, false)?))
+        })?;
+        if let Some(f) = failure.as_ref().filter(|f| f.landed) {
+            return Err(job_fail(f).with_written(Version { etag: Vec::new(), ..written }));
+        }
+        extra.extend(written.extra());
+        return Ok(extra);
+    }
     env.shared.with(|s| s.tree_mut(loc).write_file(path, at, &data, opts.mtime_ms))?;
-    outcome.map(|()| bytes_extra(done))
+    outcome?;
+    match failure.as_ref().filter(|f| f.landed) {
+        Some(f) => Err(job_fail(f)),
+        None => Ok(extra),
+    }
 }
 
 async fn upload_step(

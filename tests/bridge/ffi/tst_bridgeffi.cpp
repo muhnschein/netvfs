@@ -317,6 +317,7 @@ private slots:
     void metadataAndNamespace();
     void handlesReadEof();
     void uploadDownloadViaIo();
+    void replaceComparesEveryPartOfTheVersion();
     void cancelFromOtherThreadDuringList();
     void copyAcrossTwoConns();
     void urlParseFormat();
@@ -1059,6 +1060,43 @@ void tst_BridgeFfi::uploadDownloadViaIo()
     opts.disposition = NVB_DISPOSITION_TRUNCATE;
     QCOMPARE(nameOf(ErrorPtr(t->conn_upload(conn.get(), lit("/up"), &opts, &in2, &stop))),
              QStringLiteral("Canceled"));
+}
+
+void tst_BridgeFfi::replaceComparesEveryPartOfTheVersion()
+{
+    f->add_file(lit("/doc"), lit("old"));
+    ConnPtr conn = connected();
+    QVERIFY(conn);
+    nvb_entry *raw = nullptr;
+    QVERIFY(!ErrorPtr(t->conn_stat(conn.get(), lit("/doc"), 1, &raw)));
+    const int64_t mtime = Owned<nvb_entry>(raw)->mtime_ms;
+    const nvb_upload_opts opts { NVB_DISPOSITION_TRUNCATE, -1, 0, 5, 1, 5000 };
+    const auto replace = [&conn, &opts](const nvb_version *known, nvb_entry **out) {
+        Memory source;
+        source.data = "newer";
+        const nvb_io in = source.io(true);
+        return nameOf(ErrorPtr(t->conn_replace(conn.get(), lit("/doc"), &opts, known, &in, nullptr, out)));
+    };
+    const QString changed = QStringLiteral("TargetChanged");
+    const nvb_version none { {}, 0, 0, -1 };
+    const nvb_version etag { lit("other"), 1, mtime, 3 };
+    const nvb_version time { {}, 1, mtime + 1, 3 };
+    const nvb_version size { {}, 1, mtime, 4 };
+    const nvb_version same { {}, 1, mtime, 3 };
+    QCOMPARE(replace(nullptr, nullptr), QStringLiteral("Internal"));
+    QCOMPARE(replace(&none, nullptr), QStringLiteral("Internal"));
+    for (const nvb_version *other : { &etag, &time, &size }) {
+        raw = reinterpret_cast<nvb_entry *>(&raw);
+        QCOMPARE(replace(other, &raw), changed);
+        QVERIFY(!raw);
+    }
+    QCOMPARE(replace(&same, &raw), QString());
+    const Owned<nvb_entry> written(raw);
+    QVERIFY(written);
+    QCOMPARE(written->size, int64_t(5));
+    QCOMPARE(written->mtime_ms, int64_t(5000));
+    const Owned<nvb_blob> stored(f->file_data(lit("/doc")));
+    QCOMPARE(toBytes(stored->data), QByteArray("newer"));
 }
 
 void tst_BridgeFfi::cancelFromOtherThreadDuringList()

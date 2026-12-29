@@ -8,7 +8,7 @@ use super::raw::{
     NVB_PHASE_CONNECT, NVB_PHASE_CREDENTIALS, NVB_PHASE_DONE, NVB_PHASE_IDENTITY, NVB_SECRET_BYTES,
     NVB_SECRET_NONE, NVB_SECRET_SIGNON, NvbAttributes, NvbBlob, NvbBytes, NvbCapabilities, NvbConn,
     NvbCopyOpts, NvbEntry, NvbError, NvbEstablishHooks, NvbHandle, NvbIdentityFn, NvbIo, NvbProgress,
-    NvbPromptFn, NvbSecret, NvbSpace, NvbUploadOpts, NvbWalkOpts,
+    NvbPromptFn, NvbSecret, NvbSpace, NvbUploadOpts, NvbVersion, NvbWalkOpts,
 };
 use crate::Status;
 use netvfs_bridge_proto::{WireCapabilities, WireEntry};
@@ -242,7 +242,27 @@ impl UploadOptions {
             expected_size: size.unwrap_or(-1),
             has_mtime: u8::from(mtime.is_some()),
             mtime_ms: mtime.unwrap_or(0),
+            if_etag: NvbBytes::EMPTY,
         }
+    }
+}
+
+/// The version a file must still have to be replaced; at least one part.
+#[derive(Debug, Clone, PartialEq, Eq, Default)]
+pub struct Version {
+    /// Empty: not compared.
+    pub etag: Vec<u8>,
+    /// Modification time, ms since the epoch.
+    pub mtime_ms: Option<i64>,
+    /// Bytes.
+    pub size: Option<i64>,
+}
+
+fn version(entry: &WireEntry) -> Version {
+    Version {
+        etag: entry.etag.clone(),
+        mtime_ms: (entry.mtime_ms != -1).then_some(entry.mtime_ms),
+        size: (entry.size >= 0).then_some(entry.size),
     }
 }
 
@@ -686,6 +706,56 @@ impl Conn {
             )
         };
         progress.finish(io_ctx.finish(self.ffi().check(error)))
+    }
+
+    /// As [`Conn::upload`], over a file only while it still is `expected`: a cut upload leaves it as it was. Also
+    /// gives the version written, on failure only if it may have come after the replacement.
+    pub fn replace(
+        &mut self,
+        path: &[u8],
+        (options, expected): (&UploadOptions, &Version),
+        local: &mut dyn ReadAt,
+        (sequential, size): (bool, i64),
+        progress: Option<&mut dyn Progress>,
+    ) -> (Option<Version>, Result<(), Status>) {
+        let conn = match self.core.ready() {
+            Ok(conn) => conn,
+            Err(status) => return (None, Err(status)),
+        };
+        let options = options.raw();
+        let expected = NvbVersion {
+            etag: NvbBytes::of(&expected.etag),
+            has_mtime: u8::from(expected.mtime_ms.is_some()),
+            mtime_ms: expected.mtime_ms.unwrap_or(0),
+            size: expected.size.unwrap_or(-1),
+        };
+        let mut io_ctx = Ctx::new(local);
+        let io = NvbIo {
+            ctx: io_ctx.as_ctx(),
+            sequential: u8::from(sequential),
+            size,
+            read: Some(callback::io_read::<dyn ReadAt>),
+            write: None,
+        };
+        let mut progress = ProgressArg::new(progress);
+        let raw_progress = progress.raw();
+        let mut out: *mut NvbEntry = ptr::null_mut();
+        // SAFETY: as in `upload`; `out` is ours.
+        let error = unsafe {
+            (self.ffi().t.conn_replace)(
+                conn,
+                NvbBytes::of(path),
+                &raw const options,
+                &raw const expected,
+                &raw const io,
+                opt_ptr(raw_progress.as_ref()),
+                &raw mut out,
+            )
+        };
+        let result = progress.finish(io_ctx.finish(self.ffi().check(error)));
+        // SAFETY: the block holds everything it points to.
+        let written = self.ffi().take(out, |e| unsafe { marshal::entry(e) }).ok();
+        (written.map(|e| version(&e)), result)
     }
 
     /// `Backend::download` of `length` bytes (-1: to the end) from `offset`

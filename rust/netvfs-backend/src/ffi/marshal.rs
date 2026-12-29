@@ -129,6 +129,7 @@ pub fn write_options(o: RawWriteOptions) -> Result<WriteOptions, Status> {
         resume_offset: unsigned(o.resume_offset, "resume offset")?,
         expected_size: optional(o.expected_size, "expected size")?,
         mtime_ms: (o.has_mtime != 0).then_some(o.mtime_ms),
+        if_etag: None,
     })
 }
 

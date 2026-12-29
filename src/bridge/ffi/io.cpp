@@ -109,6 +109,18 @@ UploadOptions uploadOptionsOf(const nvb_upload_opts *opts)
     return options;
 }
 
+Transfer::FileVersion versionOf(const nvb_version *version)
+{
+    Transfer::FileVersion out;
+    if (!version)
+        return out;
+    out.etag = toByteArray(version->etag);
+    if (version->has_mtime)
+        out.modified = fromMs(version->mtime_ms);
+    out.size = version->size;
+    return out;
+}
+
 }
 void ProgressAdapter::update(qint64 done, qint64 total)
 {
@@ -136,6 +148,32 @@ nvb_error *connUpload(nvb_conn *conn, nvb_bytes path, const nvb_upload_opts *opt
         device.open(QIODevice::ReadOnly | QIODevice::Unbuffered);
         ProgressAdapter adapter(progress);
         return backend->upload(&device, toPath(path), uploadOptionsOf(opts), &adapter);
+    });
+}
+
+nvb_error *connReplace(nvb_conn *conn, nvb_bytes path, const nvb_upload_opts *opts, const nvb_version *onlyIf,
+                       const nvb_io *io, const nvb_progress *progress, nvb_entry **written) noexcept
+{
+    clearOut(written);
+    return guarded([conn, path, opts, onlyIf, io, progress, written]() {
+        Backend *backend = backendOf(conn);
+        const Transfer::FileVersion expected = versionOf(onlyIf);
+        if (expected.isEmpty())
+            throw std::invalid_argument("no version");
+        CallbackDevice device(ioOf(io));
+        device.open(QIODevice::ReadOnly | QIODevice::Unbuffered);
+        ProgressAdapter adapter(progress);
+        const WriteOptions write = uploadOptionsOf(opts).write;
+        Entry now;
+        Transfer::TransferPolicy policy;
+        policy.createMode = write.createMode;
+        policy.modified = write.modified;
+        policy.onlyIf = expected;
+        policy.written = &now;
+        const Result r = Transfer::upload(backend, &device, write.expectedSize, toPath(path), &adapter, policy);
+        if (written && now.type != EntryType::Unknown)
+            *written = packEntry(now);
+        return r;
     });
 }
 

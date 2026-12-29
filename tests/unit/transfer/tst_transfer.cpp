@@ -13,6 +13,7 @@
 
 #include <cerrno>
 #include <cstring>
+#include <functional>
 
 #include <sys/inotify.h>
 #include <unistd.h>
@@ -59,6 +60,24 @@ public:
     bool stop = false;
 };
 
+class InterferingProgress : public Progress
+{
+public:
+    explicit InterferingProgress(std::function<void()> act) : m_act(std::move(act)) {}
+    void update(qint64, qint64) override
+    {
+        if (m_act)
+            m_act();
+        m_act = nullptr;
+    }
+
+private:
+    std::function<void()> m_act;
+};
+
+const QDateTime OldTime = QDateTime::fromMSecsSinceEpoch(1700000000000, Qt::UTC);
+const QDateTime NewTime = QDateTime::fromMSecsSinceEpoch(1700000500000, Qt::UTC);
+
 QByteArray pattern(int size)
 {
     QByteArray data(size, Qt::Uninitialized);
@@ -83,6 +102,35 @@ private:
         server->log.clear();
     }
 
+    void addKnown(bool serverChecks, const QByteArray &data = "old")
+    {
+        if (serverChecks)
+            server->capabilities.flags.insert(Capability::ConditionalReplace);
+        server->addFile(QStringLiteral("dir/f"), data, OldTime, 0640);
+        server->nodes[QStringLiteral("dir/f")].etag = "\"old\"";
+        server->log.clear();
+    }
+
+    Result replaceKnown(const QByteArray &data, Entry *written, Progress *progress = nullptr,
+                        const Transfer::FileVersion &known = Transfer::FileVersion { QByteArray(), OldTime, 3 })
+    {
+        Transfer::TransferPolicy policy;
+        policy.modified = NewTime;
+        policy.onlyIf = known;
+        policy.written = written;
+        SequentialSource source(data);
+        return Transfer::upload(backend.data(), &source, data.size(), QStringLiteral("dir/f"), progress, policy);
+    }
+
+    void addServerChecks()
+    {
+        QTest::addColumn<bool>("serverChecks");
+        QTest::newRow("bridge looks") << false;
+        QTest::newRow("server checks") << true;
+    }
+
+    QStringList inDir() const { return server->children(QStringLiteral("dir")); }
+
 private slots:
     void init()
     {
@@ -92,6 +140,210 @@ private slots:
     }
 
     void partName() { QCOMPARE(Transfer::partName(QStringLiteral("a/b.tar")), QStringLiteral("a/b.tar.partial")); }
+
+    void versionsMatchByEveryPartGiven_data()
+    {
+        QTest::addColumn<QByteArray>("etag");
+        QTest::addColumn<QDateTime>("modified");
+        QTest::addColumn<qint64>("size");
+        QTest::addColumn<bool>("matches");
+        QTest::newRow("all") << QByteArray("\"a\"") << OldTime << qint64(3) << true;
+        QTest::newRow("etag") << QByteArray("\"a\"") << QDateTime() << qint64(-1) << true;
+        QTest::newRow("weak etag") << QByteArray("W/\"a\"") << QDateTime() << qint64(-1) << true;
+        QTest::newRow("date and size") << QByteArray() << OldTime << qint64(3) << true;
+        QTest::newRow("another etag") << QByteArray("\"b\"") << OldTime << qint64(3) << false;
+        QTest::newRow("another date") << QByteArray("\"a\"") << NewTime << qint64(3) << false;
+        QTest::newRow("another size") << QByteArray("\"a\"") << OldTime << qint64(0) << false;
+    }
+
+    void versionsMatchByEveryPartGiven()
+    {
+        QFETCH(QByteArray, etag);
+        QFETCH(QDateTime, modified);
+        QFETCH(qint64, size);
+        Entry entry;
+        entry.modified = OldTime;
+        entry.size = 3;
+        const Transfer::FileVersion version { etag, modified, size };
+        QVERIFY(!version.isEmpty());
+        for (const QByteArray &now : { QByteArray("\"a\""), QByteArray("W/\"a\"") }) {
+            entry.etag = now;
+            QTEST(version.matches(entry), "matches");
+        }
+    }
+
+    void aKnownVersionIsReplaced_data() { addServerChecks(); }
+
+    void aKnownVersionIsReplaced()
+    {
+        QFETCH(bool, serverChecks);
+        addKnown(serverChecks);
+        Entry written;
+        QVERIFY(replaceKnown("newer", &written, nullptr, { "\"old\"", OldTime, 3 }).ok());
+        const FakeServer::Node now = server->node(QStringLiteral("dir/f"));
+        QCOMPARE(now.data, QByteArray("newer"));
+        QCOMPARE(now.mode, 0640);
+        QCOMPARE(now.modified, NewTime);
+        QCOMPARE(inDir(), QStringList({ QStringLiteral("f") }));
+        QCOMPARE(written.size, qint64(5));
+        QCOMPARE(written.modified, NewTime);
+        QCOMPARE(written.etag, now.etag);
+        QCOMPARE(server->log.filter(QStringLiteral("rename:")).size(), serverChecks ? 0 : 1);
+        QCOMPARE(server->log.filter(QStringLiteral("replace:")).size(), serverChecks ? 1 : 0);
+    }
+
+    void aVersionWrittenWithoutADateHasWholeSeconds()
+    {
+        addKnown(true);
+        SequentialSource source("newer");
+        Transfer::TransferPolicy policy;
+        policy.onlyIf.etag = "\"old\"";
+        Entry written;
+        policy.written = &written;
+        QVERIFY(Transfer::upload(backend.data(), &source, 5, QStringLiteral("dir/f"), nullptr, policy).ok());
+        QVERIFY(written.modified.isValid());
+        QCOMPARE(written.modified.toMSecsSinceEpoch() % 1000, qint64(0));
+        QCOMPARE(written.modified, server->node(QStringLiteral("dir/f")).modified);
+    }
+
+    void nothingIsSentForAnotherVersion_data()
+    {
+        QTest::addColumn<bool>("serverChecks");
+        QTest::addColumn<QString>("now");
+        QTest::addColumn<QString>("detail");
+        for (const bool checks : { false, true }) {
+            const QByteArray who = checks ? "server checks, " : "bridge looks, ";
+            QTest::newRow((who + "changed").constData()) << checks << "file" << "changed";
+            QTest::newRow((who + "folder").constData()) << checks << "folder" << "changed";
+            QTest::newRow((who + "deleted").constData()) << checks << "nothing" << "deleted";
+        }
+    }
+
+    void nothingIsSentForAnotherVersion()
+    {
+        QFETCH(bool, serverChecks);
+        QFETCH(QString, now);
+        addKnown(serverChecks, "changed");
+        if (now != QLatin1String("file"))
+            server->nodes.remove(QStringLiteral("dir/f"));
+        if (now == QLatin1String("folder"))
+            server->addDir(QStringLiteral("dir/f"));
+        const QStringList before = inDir();
+        Entry written;
+        const Result r = replaceKnown("newer", &written);
+        QCOMPARE(r.error(), Error::TargetChanged);
+        QTEST(r.detail(), "detail");
+        QCOMPARE(server->log, QStringList({ QStringLiteral("lstat:dir/f") }));
+        QCOMPARE(inDir(), before);
+        QCOMPARE(written.type, EntryType::Unknown);
+    }
+
+    void aLinkIsNotReplaced()
+    {
+        addKnown(false);
+        server->addSymlink(QStringLiteral("dir/link"), QStringLiteral("f"));
+        SequentialSource source("newer");
+        Transfer::TransferPolicy policy;
+        policy.onlyIf.size = 3;
+        QCOMPARE(Transfer::upload(backend.data(), &source, 5, QStringLiteral("dir/link"), nullptr, policy).error(),
+                 Error::Unsupported);
+        QCOMPARE(server->fileData(QStringLiteral("dir/f")), QByteArray("old"));
+        QCOMPARE(server->node(QStringLiteral("dir/link")).type, EntryType::Symlink);
+    }
+
+    void aFileThatChangesDuringTheUploadStaysAsItIs_data()
+    {
+        QTest::addColumn<bool>("serverChecks");
+        QTest::addColumn<bool>("deleted");
+        QTest::newRow("bridge looks, changed") << false << false;
+        QTest::newRow("bridge looks, deleted") << false << true;
+        QTest::newRow("server checks, changed") << true << false;
+        QTest::newRow("server checks, deleted") << true << true;
+    }
+
+    void aFileThatChangesDuringTheUploadStaysAsItIs()
+    {
+        QFETCH(bool, serverChecks);
+        QFETCH(bool, deleted);
+        addKnown(serverChecks);
+        InterferingProgress progress([this, deleted]() {
+            FakeServer::Node node = server->nodes.take(QStringLiteral("dir/f"));
+            node.data = "theirs";
+            node.etag = "\"theirs\"";
+            if (!deleted)
+                server->nodes.insert(QStringLiteral("dir/f"), node);
+        });
+        Entry written;
+        const Result r = replaceKnown("newer", &written, &progress);
+        QCOMPARE(r.error(), Error::TargetChanged);
+        QCOMPARE(r.detail(), deleted ? QStringLiteral("deleted") : QStringLiteral("changed"));
+        QCOMPARE(inDir(), deleted ? QStringList() : QStringList({ QStringLiteral("f") }));
+        QCOMPARE(server->fileData(QStringLiteral("dir/f")), deleted ? QByteArray() : QByteArray("theirs"));
+        QCOMPARE(written.type, EntryType::Unknown);
+    }
+
+    void aCutUploadLeavesTheOldVersion_data()
+    {
+        QTest::addColumn<bool>("serverChecks");
+        QTest::addColumn<bool>("canceled");
+        QTest::newRow("bridge looks, connection lost") << false << false;
+        QTest::newRow("bridge looks, canceled") << false << true;
+        QTest::newRow("server checks, connection lost") << true << false;
+        QTest::newRow("server checks, canceled") << true << true;
+    }
+
+    void aCutUploadLeavesTheOldVersion()
+    {
+        QFETCH(bool, serverChecks);
+        QFETCH(bool, canceled);
+        addKnown(serverChecks);
+        CancelingProgress stop;
+        if (!canceled)
+            server->failUploadAfterBytes = 1;
+        Entry written;
+        const Result r = replaceKnown(pattern(300 * 1024), &written, canceled ? &stop : nullptr);
+        QCOMPARE(r.error(), canceled ? Error::Canceled : Error::ConnectionLost);
+        QCOMPARE(server->fileData(QStringLiteral("dir/f")), QByteArray("old"));
+        QCOMPARE(inDir(), QStringList({ QStringLiteral("f") }));
+        QVERIFY(server->log.filter(QStringLiteral("rename:")).isEmpty());
+    }
+
+    void aLostAnswerStillTellsTheVersionWritten_data() { addServerChecks(); }
+
+    void aLostAnswerStillTellsTheVersionWritten()
+    {
+        QFETCH(bool, serverChecks);
+        addKnown(serverChecks);
+        server->loseReplaceAnswer = true;
+        Entry written;
+        QCOMPARE(replaceKnown("newer", &written).error(), Error::ConnectionLost);
+        QCOMPARE(server->fileData(QStringLiteral("dir/f")), QByteArray("newer"));
+        QCOMPARE(written.type, EntryType::File);
+        QCOMPARE(written.size, qint64(5));
+        QCOMPARE(written.modified, NewTime);
+        QCOMPARE(written.etag, QByteArray());
+    }
+
+    void aRefusedRenameLeavesTheOldVersion()
+    {
+        addKnown(false);
+        server->failOps.insert(QStringLiteral("rename"), Result(Error::PermissionDenied));
+        Entry written;
+        QCOMPARE(replaceKnown("newer", &written).error(), Error::PermissionDenied);
+        QCOMPARE(server->fileData(QStringLiteral("dir/f")), QByteArray("old"));
+        QCOMPARE(inDir(), QStringList({ QStringLiteral("f") }));
+        QCOMPARE(written.size, qint64(5));
+    }
+
+    void theEtagOfAVersionWrittenIsLeftOutWhenItMayBeSomeoneElses()
+    {
+        addKnown(true);
+        server->failOps.insert(QStringLiteral("stat:dir/f"), Result(Error::Timeout));
+        Entry written;
+        QVERIFY(replaceKnown("newer", &written).ok());
+        QCOMPARE(written.etag, QByteArray());
+        QCOMPARE(written.size, qint64(5));
+    }
 
     void uploadViaPartAndRename()
     {

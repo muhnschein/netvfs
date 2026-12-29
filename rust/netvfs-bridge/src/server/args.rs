@@ -4,6 +4,7 @@
 //! Errors: `InvalidName` for paths and link targets, `ProtocolError` for everything else (dispatch replies `org.freedesktop.DBus.Error.InvalidArgs`), `Unsupported` for an unknown method.
 
 use super::paths::{NPath, normalize};
+use crate::ffi::Version;
 use crate::status::Status;
 use netvfs_bridge_proto::limits::{
     DECODE_MAX_DEPTH, DECODE_MAX_ELEMENTS, DEFAULT_LIST_BATCH, MAX_CHECK_ETAG, MAX_CHECK_ITEMS, MAX_ID,
@@ -11,7 +12,7 @@ use netvfs_bridge_proto::limits::{
     MAX_TIME_MS, MAX_WALK_DEPTH, MIN_TIME_MS, max_body,
 };
 use netvfs_bridge_proto::methods::find_method;
-use netvfs_bridge_proto::{ErrorName, Lane, MethodInfo, WireCheckItem, drive_info};
+use netvfs_bridge_proto::{ErrorName, Lane, MethodInfo, WireCheckItem, drive_info, wire::value_bytes};
 use std::collections::BTreeMap;
 use std::os::fd::OwnedFd;
 use zbus::Message;
@@ -67,7 +68,7 @@ pub enum Disposition {
 }
 
 /// `Upload` and `Download` options.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct TransferOpts {
     /// First byte, in the local file and remotely.
     pub offset: i64,
@@ -79,11 +80,20 @@ pub struct TransferOpts {
     pub create_mode: Option<u32>,
     /// Upload only.
     pub mtime_ms: Option<i64>,
+    /// Upload only, with `Truncate`: the version to replace.
+    pub only_if: Option<Version>,
 }
 
 impl Default for TransferOpts {
     fn default() -> Self {
-        Self { offset: 0, size: -1, disposition: Disposition::CreateNew, create_mode: None, mtime_ms: None }
+        Self {
+            offset: 0,
+            size: -1,
+            disposition: Disposition::CreateNew,
+            create_mode: None,
+            mtime_ms: None,
+            only_if: None,
+        }
     }
 }
 
@@ -484,6 +494,14 @@ fn transfer(body: &Body, upload: bool) -> Result<(LocId, NPath, OwnedFd, Transfe
     if parsed.disposition == Disposition::Resume && parsed.offset == 0 {
         return Err(Status::invalid_args("Resume needs an offset"));
     }
+    if let Some(known) = &parsed.only_if {
+        if parsed.disposition != Disposition::Truncate {
+            return Err(Status::invalid_args("A version needs the disposition truncate"));
+        }
+        if known.etag.is_empty() && (known.mtime_ms.is_none() || known.size.is_none()) {
+            return Err(Status::invalid_args("A version needs ifEtag, or ifMtimeMs and ifSize"));
+        }
+    }
     Ok((loc, path, fd.into(), parsed, lane))
 }
 
@@ -673,6 +691,15 @@ fn option_time(key: &str, value: &Variant<'_>) -> Result<i64, Status> {
     option_int(key, value, MIN_TIME_MS, MAX_TIME_MS)
 }
 
+fn option_etag(key: &str, value: &Variant<'_>) -> Result<Vec<u8>, Status> {
+    let etag =
+        value_bytes(value).ok_or_else(|| Status::invalid_args(format!("Option \"{key}\" must be bytes")))?;
+    if etag.len() > MAX_CHECK_ETAG {
+        return Err(Status::invalid_args("Etag too long"));
+    }
+    Ok(etag)
+}
+
 fn attribute_option(key: &str, value: &Variant<'_>, changes: &mut AttributeChanges) -> Result<(), Status> {
     match key {
         "mode" => changes.mode = Some(option_mode(key, value)?),
@@ -736,6 +763,14 @@ fn transfer_option(
         ("disposition", true) => opts.disposition = disposition(key, value)?,
         ("createMode", true) => opts.create_mode = Some(option_mode(key, value)?),
         ("mtimeMs", true) => opts.mtime_ms = Some(option_time(key, value)?),
+        ("ifEtag", true) => opts.only_if.get_or_insert_default().etag = option_etag(key, value)?,
+        ("ifMtimeMs", true) => {
+            opts.only_if.get_or_insert_default().mtime_ms =
+                Some(option_time(key, value)?).filter(|ms| *ms != -1);
+        }
+        ("ifSize", true) => {
+            opts.only_if.get_or_insert_default().size = Some(option_int(key, value, 0, MAX_OFFSET)?);
+        }
         _ => return Err(unknown_option(key)),
     }
     Ok(())

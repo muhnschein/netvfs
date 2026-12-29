@@ -24,13 +24,6 @@ namespace NetVfs::Ffi {
 
 namespace {
 
-template <typename T>
-void clearOut(T **out)
-{
-    if (out)
-        *out = nullptr;
-}
-
 ReadHandle *readHandleOf(const nvb_handle *h)
 {
     if (!h || !h->handle)

@@ -416,6 +416,22 @@ pub struct NvbUploadOpts {
     pub has_mtime: u8,
     /// Modification time to set.
     pub mtime_ms: i64,
+    /// The etag the replaced file must have; empty: any.
+    pub if_etag: NvbBytes,
+}
+
+/// `nvb_version`: the version a file must have to be replaced.
+#[repr(C)]
+#[derive(Debug, Clone, Copy)]
+pub struct NvbVersion {
+    /// Empty: not compared.
+    pub etag: NvbBytes,
+    /// Whether `mtime_ms` is compared.
+    pub has_mtime: u8,
+    /// Modification time, ms since the epoch.
+    pub mtime_ms: i64,
+    /// -1: not compared.
+    pub size: i64,
 }
 
 /// `nvb_nearby`: a discovered server.
@@ -650,7 +666,7 @@ mod layout {
             ],
             [0, 8, 16, 24, 32]
         );
-        assert_eq!((size_of::<NvbUploadOpts>(), align_of::<NvbUploadOpts>()), (40, 8));
+        assert_eq!((size_of::<NvbUploadOpts>(), align_of::<NvbUploadOpts>()), (56, 8));
         assert_eq!(
             [
                 offset_of!(NvbUploadOpts, disposition),
@@ -658,9 +674,20 @@ mod layout {
                 offset_of!(NvbUploadOpts, resume_offset),
                 offset_of!(NvbUploadOpts, expected_size),
                 offset_of!(NvbUploadOpts, has_mtime),
-                offset_of!(NvbUploadOpts, mtime_ms)
+                offset_of!(NvbUploadOpts, mtime_ms),
+                offset_of!(NvbUploadOpts, if_etag)
             ],
-            [0, 4, 8, 16, 24, 32]
+            [0, 4, 8, 16, 24, 32, 40]
+        );
+        assert_eq!((size_of::<NvbVersion>(), align_of::<NvbVersion>()), (40, 8));
+        assert_eq!(
+            [
+                offset_of!(NvbVersion, etag),
+                offset_of!(NvbVersion, has_mtime),
+                offset_of!(NvbVersion, mtime_ms),
+                offset_of!(NvbVersion, size)
+            ],
+            [0, 16, 24, 32]
         );
         assert_eq!((size_of::<NvbNearby>(), align_of::<NvbNearby>()), (72, 8));
         assert_eq!(

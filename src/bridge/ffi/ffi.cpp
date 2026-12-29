@@ -236,6 +236,7 @@ const nvb_ffi Table = {
     connAlive,
     accessRequest,
     connKeepAlive,
+    connReplace,
 };
 
 }

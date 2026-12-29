@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: LGPL-2.1-or-later
 //! GET with ranges (downloads, read handles) and streamed PUT (uploads).
 
-use crate::backend::{Dav, MAX_ERROR_BODY, storing};
+use crate::backend::{Dav, MAX_ERROR_BODY, storing, target_changed};
 use crate::http::{Body, Http, Req};
 use crate::status::{Op, error};
 use bytes::Bytes;
@@ -322,6 +322,10 @@ pub async fn upload(
     let mut source = ExactSource::new(source, options);
     let mtime = options.mtime_ms.and_then(oc_mtime).filter(|_| dav.owncloud);
     let before = if dav.uploads.is_some() && !create { dav.replaceable(path).await? } else { None };
+    let if_etag = options.if_etag.as_deref();
+    if if_etag.is_some_and(|known| before.as_ref().is_none_or(|e| e.etag != known)) {
+        return Err(target_changed(before.is_none()));
+    }
     let done = match &dav.uploads {
         Some(uploads) if size.is_none_or(|s| s > PIECE) || before.is_some() => {
             let staging = staging(uploads);
@@ -329,7 +333,8 @@ pub async fn upload(
             match put_pieces(dav, &staging, size, &mut source, progress).await {
                 Ok(sent) => {
                     let modified = mtime.or_else(|| oc_mtime(now_ms()));
-                    dav.assemble(&staging, &decoded, !create, before.as_ref(), sent, modified).await
+                    dav.assemble(&staging, &decoded, !create, before.as_ref(), (sent, modified), if_etag)
+                        .await
                 }
                 Err(e) => return Err(dav.drop_staging(&staging, e).await),
             }

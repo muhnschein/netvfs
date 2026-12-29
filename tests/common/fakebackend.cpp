@@ -82,6 +82,7 @@ void FakeServer::reset()
     uploadFailure = Error::ConnectionLost;
     chunkDelayMs = 0;
     reportSizeMismatch = false;
+    loseReplaceAnswer = false;
     nodes.clear();
     log.clear();
     uploadThread = nullptr;
@@ -410,6 +411,7 @@ Entry FakeBackend::entryFor(const QString &key, const FakeServer::Node &node, bo
     e.mode = key.isEmpty() ? FakeServer::DefaultDirMode : node.mode;
     e.modified = node.modified;
     e.accessed = node.accessed;
+    e.etag = node.etag;
     switch (e.type) {
     case EntryType::File:
         e.size = node.data.size();
@@ -732,7 +734,7 @@ Result FakeBackend::rename(const QString &from, const QString &to, RenameMode mo
             m_server->nodes.insert(target + existing.mid(source.size()), m_server->nodes.take(existing));
     }
     m_server->nodes.insert(target, m_server->nodes.take(source));
-    return r;
+    return mode == RenameMode::Replace ? m_server->replaceAnswer() : r;
 }
 
 Result FakeBackend::setAttributes(const QString &path, const AttributeChanges &changes)
@@ -943,8 +945,46 @@ Result FakeBackend::openWrite(const QString &path, const WriteOptions &options, 
     return r;
 }
 
+Result FakeServer::replaceAnswer() const
+{
+    return loseReplaceAnswer ? Result(Error::ConnectionLost) : Result::success();
+}
+
+Result FakeBackend::replaceKnown(QIODevice *source, const QString &path, const WriteOptions &options,
+                                 Progress *progress)
+{
+    if (!has(Capability::ConditionalReplace))
+        return unsupported("Replacing a known version");
+    QByteArray data;
+    for (;;) {
+        if (m_canceled || (progress && progress->canceled()))
+            return Result(Error::Canceled);
+        const QByteArray chunk = source->read(ChunkSize);
+        if (chunk.isEmpty())
+            break;
+        data += chunk;
+        if (m_server->failUploadAfterBytes >= 0 && data.size() >= m_server->failUploadAfterBytes)
+            return Result(m_server->uploadFailure, QStringLiteral("upload stopped"));
+        if (progress)
+            progress->update(data.size(), source->size());
+    }
+    QMutexLocker lock(&m_server->mutex);
+    m_server->log << QStringLiteral("replace:") + path;
+    if (!m_server->nodes.contains(path))
+        return Result(Error::TargetChanged, path, QStringLiteral("deleted"));
+    FakeServer::Node &node = m_server->nodes[path];
+    if (node.etag != options.ifEtag)
+        return Result(Error::TargetChanged, path, QStringLiteral("changed"));
+    node.data = data;
+    node.etag = "\"new\"";
+    finishWrite(path, options);
+    return m_server->replaceAnswer();
+}
+
 Result FakeBackend::upload(QIODevice *source, const QString &path, const UploadOptions &options, Progress *progress)
 {
+    if (!options.write.ifEtag.isEmpty())
+        return replaceKnown(source, path, options.write, progress);
     QString resolved;
     int delay = 0;
     qint64 failAfter = -1;

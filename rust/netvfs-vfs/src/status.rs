@@ -88,6 +88,8 @@ error_names! {
     TooManyConnections,
     /// The server asks to slow down (with Retry-After).
     RateLimited,
+    /// The file is no longer the version the caller knows (`replace-if-unchanged`).
+    TargetChanged,
 }
 
 impl ErrorName {

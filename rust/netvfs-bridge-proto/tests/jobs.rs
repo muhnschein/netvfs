@@ -7,15 +7,17 @@ mod wait;
 
 use futures_lite::StreamExt as _;
 use netvfs_bridge_proto::Fd;
-use netvfs_bridge_proto::fake::FakeBridge;
+use netvfs_bridge_proto::fake::{FakeBridge, JobFailure};
 use netvfs_bridge_proto::limits::{MAX_HANDLES, MAX_JOBS, MAX_REQUESTS, RETRY_AFTER_MS};
 use netvfs_bridge_proto::{
     BridgeError, Connection, Opts, OptsBuilder, Signal, SignalStream, WireCheckItem, WireCheckResult,
-    WireNearby, value_i64, value_str,
+    WireNearby, value_i64, value_str, wire::value_bytes,
 };
 use std::collections::HashMap;
+use std::io::Write as _;
 use std::os::fd::AsFd as _;
 use std::time::Duration;
+use zbus::wire::OwnedVariant;
 
 async fn setup() -> (FakeBridge, Connection, SignalStream) {
     let fake = FakeBridge::new();
@@ -279,7 +281,10 @@ async fn the_network_kind_is_told_when_it_changes() {
     }
     assert_eq!(conn.proxy().get_network().await.unwrap(), "mobile");
     let features = conn.proxy().get_features().await.unwrap();
-    assert_eq!(features, ["storage-settings", "drives", "network", "check", "search"]);
+    assert_eq!(
+        features,
+        ["storage-settings", "drives", "network", "check", "search", "replace-if-unchanged"]
+    );
 }
 
 #[tokio::test]
@@ -530,6 +535,151 @@ async fn add_only_keeps_what_the_app_added() {
     let walk = p.walk("account:1", b"in", &OptsBuilder::new().build()).await.unwrap();
     let (paths, error, _) = finish(&mut signals, walk).await;
     assert_eq!((paths, error.as_str()), (vec![b"in/sub".to_vec()], ""));
+}
+
+async fn replace(
+    conn: &Connection,
+    signals: &mut SignalStream,
+    content: &[u8],
+    opts: &Opts,
+) -> (String, HashMap<String, OwnedVariant>) {
+    let (reader, mut writer) = std::io::pipe().unwrap();
+    writer.write_all(content).unwrap();
+    drop(writer);
+    let job = conn.proxy().upload("account:1", b"doc", Fd::from(reader.as_fd()), opts).await.unwrap();
+    loop {
+        if let Signal::JobFinished { job: j, error, extra, .. } = next_signal(signals).await {
+            assert_eq!(j, job);
+            return (error, extra);
+        }
+    }
+}
+
+fn number(extra: &HashMap<String, OwnedVariant>, key: &str) -> Option<i64> {
+    extra.get(key).and_then(|v| value_i64(v))
+}
+
+fn text(extra: &HashMap<String, OwnedVariant>, key: &str) -> Option<String> {
+    extra.get(key).and_then(|v| value_str(v))
+}
+
+async fn seen(conn: &Connection) -> OptsBuilder {
+    let now = conn.proxy().stat("account:1", b"doc", false, "").await.unwrap();
+    let known = OptsBuilder::new().str("disposition", "truncate");
+    known.bytes("ifEtag", &now.etag).int("ifMtimeMs", now.mtime_ms).int("ifSize", now.size)
+}
+
+#[tokio::test]
+async fn a_known_version_is_replaced_and_the_new_one_told() {
+    let (fake, conn, mut signals) = setup().await;
+    for etags in [false, true] {
+        fake.set_deep_etags("account:1", etags);
+        fake.put_file("account:1", b"doc", b"old");
+        let known = seen(&conn).await.int("mtimeMs", T0 + 5000).build();
+        let (error, extra) = replace(&conn, &mut signals, b"newer", &known).await;
+        assert_eq!(error, "");
+        assert_eq!(fake.file("account:1", b"doc").unwrap(), b"newer");
+        let now = conn.proxy().stat("account:1", b"doc", false, "").await.unwrap();
+        assert_eq!((now.size, now.mtime_ms, now.etag.is_empty()), (5, T0 + 5000, !etags));
+        assert_eq!(number(&extra, "bytes"), Some(5));
+        assert_eq!((number(&extra, "size"), number(&extra, "mtimeMs")), (Some(5), Some(T0 + 5000)));
+        assert_eq!(extra.get("etag").and_then(|v| value_bytes(v)), etags.then_some(now.etag));
+
+        let (error, extra) = replace(&conn, &mut signals, b"third", &known).await;
+        assert_eq!((error.as_str(), text(&extra, "detail").as_deref()), ("TargetChanged", Some("changed")));
+        assert_eq!(fake.file("account:1", b"doc").unwrap(), b"newer");
+    }
+}
+
+#[tokio::test]
+async fn a_weak_etag_is_the_same_version_as_its_strong_one() {
+    let (fake, conn, mut signals) = setup().await;
+    fake.set_deep_etags("account:1", true);
+    fake.put_file("account:1", b"doc", b"old");
+    let now = conn.proxy().stat("account:1", b"doc", false, "").await.unwrap();
+    let weak = [b"W/", now.etag.as_slice()].concat();
+    let known = OptsBuilder::new().str("disposition", "truncate").bytes("ifEtag", &weak).build();
+    assert_eq!(replace(&conn, &mut signals, b"newer", &known).await.0, "");
+}
+
+#[tokio::test]
+async fn a_file_that_changes_during_the_upload_stays_as_it_is() {
+    let (fake, conn, mut signals) = setup().await;
+    for (theirs, detail) in [(Some(b"theirs"), "changed"), (None, "deleted")] {
+        fake.put_file("account:1", b"doc", b"old");
+        let known = seen(&conn).await.build();
+        let (reader, mut writer) = std::io::pipe().unwrap();
+        writer.write_all(b"new").unwrap();
+        let job = conn.proxy().upload("account:1", b"doc", Fd::from(reader.as_fd()), &known).await.unwrap();
+        while !matches!(next_signal(&mut signals).await, Signal::JobProgress { .. }) {}
+        match theirs {
+            Some(data) => fake.put_file("account:1", b"doc", data),
+            None => conn.proxy().remove_file("account:1", b"doc").await.unwrap(),
+        }
+        drop(writer);
+        let (error, extra) = loop {
+            if let Signal::JobFinished { job: j, error, extra, .. } = next_signal(&mut signals).await {
+                assert_eq!(j, job);
+                break (error, extra);
+            }
+        };
+        assert_eq!((error.as_str(), text(&extra, "detail").as_deref()), ("TargetChanged", Some(detail)));
+        assert_eq!(fake.file("account:1", b"doc"), theirs.map(|t| t.to_vec()), "{detail}");
+    }
+}
+
+#[tokio::test]
+async fn after_a_lost_connection_the_version_tells_whether_the_replacement_landed() {
+    let (fake, conn, mut signals) = setup().await;
+    let cut = |bytes| JobFailure::new("Upload", bytes, "ConnectionLost", "cut");
+    for (failure, told, landed) in
+        [(cut(0), false, false), (cut(5), true, false), (cut(5).landed(), true, true)]
+    {
+        fake.put_file("account:1", b"doc", b"old");
+        let known = seen(&conn).await.int("size", 5).int("mtimeMs", T0 + 5000).build();
+        fake.fail_job(failure);
+        let (error, extra) = replace(&conn, &mut signals, b"newer", &known).await;
+        assert_eq!(error, "ConnectionLost");
+        let version = told.then_some((5, T0 + 5000));
+        assert_eq!(number(&extra, "size").zip(number(&extra, "mtimeMs")), version);
+        let now = fake.file("account:1", b"doc").unwrap();
+        assert_eq!(now, if landed { &b"newer"[..] } else { b"old" });
+    }
+}
+
+#[tokio::test]
+async fn a_landed_upload_without_a_version_fails_too() {
+    let (fake, conn, mut signals) = setup().await;
+    fake.fail_job(JobFailure::new("Upload", 0, "ConnectionLost", "cut").landed());
+    let (error, _) = replace(&conn, &mut signals, b"new", &OptsBuilder::new().build()).await;
+    assert_eq!(error, "ConnectionLost");
+    assert_eq!(fake.file("account:1", b"doc").unwrap(), b"new");
+}
+
+#[tokio::test]
+async fn links_and_folders_are_not_replaced() {
+    let (fake, conn, _signals) = setup().await;
+    let mut signals = conn.signals();
+    fake.put_file("account:1", b"target", b"old");
+    conn.proxy().make_symlink("account:1", b"target", b"doc").await.unwrap();
+    let known = seen(&conn).await.int("ifMtimeMs", T0).build();
+    assert_eq!(replace(&conn, &mut signals, b"new", &known).await.0, "Unsupported");
+    assert_eq!(fake.file("account:1", b"target").unwrap(), b"old");
+    conn.proxy().remove_file("account:1", b"doc").await.unwrap();
+    fake.put_dir("account:1", b"doc");
+    assert_eq!(replace(&conn, &mut signals, b"new", &known).await.0, "TargetChanged");
+}
+
+#[tokio::test]
+async fn an_older_bridge_refuses_a_version_it_does_not_know() {
+    let (fake, conn, _signals) = setup().await;
+    fake.set_features(Some(&["check", "search"]));
+    fake.put_file("account:1", b"doc", b"old");
+    let known = seen(&conn).await.build();
+    let (reader, _writer) = std::io::pipe().unwrap();
+    let e = conn.proxy().upload("account:1", b"doc", Fd::from(reader.as_fd()), &known).await.unwrap_err();
+    assert!(matches!(BridgeError::from(e), BridgeError::InvalidArgs(_)));
+    assert_eq!(fake.file("account:1", b"doc").unwrap(), b"old");
 }
 
 async fn until(what: &str, done: impl FnMut() -> bool) {

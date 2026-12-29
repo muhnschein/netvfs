@@ -152,7 +152,7 @@ private slots:
 
     void errorNames()
     {
-        for (int i = 0; i <= static_cast<int>(Error::RateLimited); ++i) {
+        for (int i = 0; i <= static_cast<int>(Error::TargetChanged); ++i) {
             const Error e = static_cast<Error>(i);
             QCOMPARE(errorFromName(errorName(e)), e);
         }
@@ -177,6 +177,7 @@ private slots:
         QTest::newRow("Locked") << static_cast<int>(Error::Locked) << "Locked";
         QTest::newRow("TooManyConnections") << static_cast<int>(Error::TooManyConnections) << "TooManyConnections";
         QTest::newRow("RateLimited") << static_cast<int>(Error::RateLimited) << "RateLimited";
+        QTest::newRow("TargetChanged") << static_cast<int>(Error::TargetChanged) << "TargetChanged";
         QTest::newRow("Internal") << static_cast<int>(Error::Internal) << "Internal";
         QTest::newRow("None") << static_cast<int>(Error::None) << "None";
     }
@@ -242,7 +243,7 @@ private slots:
     void capabilityNames()
     {
         const QVector<Capability> all = allCapabilities();
-        QCOMPARE(all.size(), static_cast<int>(Capability::Search) + 1);
+        QCOMPARE(all.size(), static_cast<int>(Capability::ConditionalReplace) + 1);
         QSet<QString> seen;
         for (const Capability c : all) {
             const QString name = capabilityName(c);

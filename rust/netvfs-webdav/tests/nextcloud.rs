@@ -450,6 +450,7 @@ const REPLACE: WriteOptions = WriteOptions {
     resume_offset: 0,
     expected_size: None,
     mtime_ms: Some(1_500_000_000_000),
+    if_etag: None,
 };
 
 #[tokio::test]
@@ -505,4 +506,67 @@ async fn an_upload_cut_short_leaves_the_file_it_was_to_replace_and_no_new_one() 
     let mut other = s.signed_in(HOME).await;
     assert_eq!(content(&mut other, &path).await, b"x");
     assert_eq!(other.stat(new.as_bytes(), true, &c()).await.unwrap_err().name, ErrorName::NotFound);
+}
+
+struct Interrupted<'a>(&'a Server, String, Option<Vec<u8>>, bool);
+
+impl Source for Interrupted<'_> {
+    fn read(&mut self, buf: &mut [u8]) -> Result<usize, Status> {
+        if std::mem::replace(&mut self.3, true) {
+            return Ok(0);
+        }
+        std::thread::scope(|scope| scope.spawn(|| self.other_client()).join())
+            .map_err(|_panic| Status::internal("The other client failed"))?;
+        buf[..4].copy_from_slice(b"mine");
+        Ok(4)
+    }
+    fn size(&self) -> Option<u64> {
+        Some(4)
+    }
+}
+
+impl Interrupted<'_> {
+    fn other_client(&self) {
+        let runtime = tokio::runtime::Builder::new_current_thread().enable_all().build().unwrap();
+        runtime.block_on(async {
+            let mut w = self.0.signed_in(HOME).await;
+            let path = self.1.as_bytes();
+            match self.2.clone() {
+                Some(data) => w.upload(path, &REPLACE, &mut Bytes(data, 0), &mut Quiet, &c()).await.unwrap(),
+                None => w.remove_file(path, &c()).await.unwrap(),
+            }
+        });
+    }
+}
+
+#[tokio::test]
+async fn nextcloud_replaces_a_known_version_only() {
+    let Some(s) = server() else { return };
+    let mut w = s.signed_in(HOME).await;
+    assert!(w.capabilities().has(Capability::ConditionalReplace), "{:?}", w.capabilities().names());
+    let path = unique("known version");
+    file(&mut w, &path).await;
+    let first = w.stat(path.as_bytes(), true, &c()).await.unwrap().etag;
+    let known = |etag: &[u8]| WriteOptions { if_etag: Some(etag.to_vec()), ..REPLACE };
+    let mut data = Bytes(b"second".to_vec(), 0);
+    w.upload(path.as_bytes(), &known(&first), &mut data, &mut Quiet, &c()).await.unwrap();
+    let second = w.stat(path.as_bytes(), true, &c()).await.unwrap().etag;
+    assert_ne!(first, second);
+
+    let mut data = Bytes(b"third".to_vec(), 0);
+    let e = w.upload(path.as_bytes(), &known(&first), &mut data, &mut Quiet, &c()).await.unwrap_err();
+    assert_eq!((e.name, e.detail.as_str()), (ErrorName::TargetChanged, "changed"));
+    assert_eq!(content(&mut w, &path).await, b"second");
+
+    for (theirs, detail) in [(Some(b"theirs".to_vec()), "changed"), (None, "deleted")] {
+        let etag = w.stat(path.as_bytes(), true, &c()).await.unwrap().etag;
+        let mut data = Interrupted(&s, path.clone(), theirs.clone(), false);
+        let e = w.upload(path.as_bytes(), &known(&etag), &mut data, &mut Quiet, &c()).await.unwrap_err();
+        assert_eq!((e.name, e.detail.as_str()), (ErrorName::TargetChanged, detail), "{e:?}");
+        if let Some(theirs) = theirs {
+            assert_eq!(content(&mut w, &path).await, theirs);
+        }
+    }
+    let gone = w.stat(path.as_bytes(), true, &c()).await.unwrap_err();
+    assert_eq!(gone.name, ErrorName::NotFound);
 }

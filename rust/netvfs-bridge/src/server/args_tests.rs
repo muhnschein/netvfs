@@ -6,6 +6,7 @@ use super::{
     MAX_OFFSET, MAX_PATH, MAX_READ, MAX_READ_AHEAD, MAX_TIME_MS, MIN_TIME_MS, Message, Status, TransferOpts,
     Variant, WalkOpts, decode, decoder, is_valid_location_id, is_valid_token, lane_hint, location_id,
 };
+use super::{MAX_CHECK_ETAG, Version};
 use netvfs_bridge_proto::limits::MAX_CALL_BODY;
 use netvfs_bridge_proto::methods::{INTERFACE, METHODS, OBJECT_PATH};
 use std::collections::HashMap;
@@ -119,7 +120,7 @@ fn check_takes_folders_with_the_version_known() {
     let item = (p, none, -1i64);
     assert_eq!(message_of(vec![item; super::MAX_CHECK_ITEMS + 1]), "Check takes 1 to 1024 folders");
     assert!(validate("Check", &(LOC, vec![(none, none, -1i64); super::MAX_CHECK_ITEMS], "")).is_ok());
-    let long = vec![b'e'; super::MAX_CHECK_ETAG + 1];
+    let long = vec![b'e'; MAX_CHECK_ETAG + 1];
     assert_eq!(message_of(vec![(p, &long[..], -1)]), "Etag too long");
     assert!(validate("Check", &(LOC, vec![(p, &long[1..], -1i64)], "")).is_ok());
     assert_eq!(message_of(vec![(p, none, MIN_TIME_MS - 1)]), "Modification time out of range");
@@ -316,7 +317,8 @@ fn transfer_options() {
             size: 5,
             disposition: Disposition::Resume,
             create_mode: Some(0o600),
-            mtime_ms: Some(99)
+            mtime_ms: Some(99),
+            only_if: None
         }
     );
     assert_eq!(lane, Lane::Stream);
@@ -609,4 +611,44 @@ fn variant_depth_and_element_limits() {
     let keys: Map<'_> = names[1..].iter().map(|k| (k.as_str(), Variant::from(1i32))).collect();
     assert_eq!(keys.len(), DECODE_MAX_ELEMENTS);
     assert!(validate("SetAttributes", &(LOC, p, keys)).unwrap_err().message.starts_with("Unknown option"));
+}
+
+#[test]
+fn a_version_to_replace_is_an_etag_or_a_date_with_a_size() {
+    let file = null_fd();
+    let upload = |disposition: &'static str, pairs: &[(&'static str, Variant<'_>)]| {
+        let mut opts = map(pairs);
+        opts.insert("disposition", Variant::from(disposition));
+        let call = validate("Upload", &(LOC, &b"a"[..], Fd::from(file.as_fd()), opts))?;
+        let Call::Upload { opts, .. } = call else { panic!("{call:?}") };
+        Ok::<_, Status>(opts.only_if)
+    };
+    let etag = |len: usize| ("ifEtag", Variant::from(vec![b'e'; len]));
+    let time = |ms: i64| ("ifMtimeMs", Variant::from(ms));
+    let size = |bytes: i64| ("ifSize", Variant::from(bytes));
+    let version = |etag: &[u8], mtime_ms, size| Some(Version { etag: etag.to_vec(), mtime_ms, size });
+    assert_eq!(upload("truncate", &[]).unwrap(), None);
+    assert_eq!(upload("truncate", &[etag(2)]).unwrap(), version(b"ee", None, None));
+    assert_eq!(upload("truncate", &[time(7), size(0)]).unwrap(), version(b"", Some(7), Some(0)));
+    let unknown_date = upload("truncate", &[etag(1), time(-1), size(3)]).unwrap();
+    assert_eq!(unknown_date, version(b"e", None, Some(3)));
+    let longest = upload("truncate", &[etag(MAX_CHECK_ETAG)]).unwrap().unwrap();
+    assert_eq!(longest.etag.len(), MAX_CHECK_ETAG);
+
+    let refused = |disposition, pairs: &[_]| upload(disposition, pairs).unwrap_err().message;
+    for disposition in ["create", "resume"] {
+        let pairs = [etag(1), ("offset", Variant::from(1i64))];
+        assert_eq!(refused(disposition, &pairs), "A version needs the disposition truncate");
+    }
+    for pairs in [&[etag(0)][..], &[time(7)], &[size(3)], &[time(-1), size(3)]] {
+        assert_eq!(refused("truncate", pairs), "A version needs ifEtag, or ifMtimeMs and ifSize");
+    }
+    assert_eq!(refused("truncate", &[etag(MAX_CHECK_ETAG + 1)]), "Etag too long");
+    let text = ("ifEtag", Variant::from("e"));
+    assert_eq!(refused("truncate", &[text]), "Option \"ifEtag\" must be bytes");
+    assert_eq!(refused("truncate", &[size(-1)]), "Option \"ifSize\" is out of range");
+    assert_eq!(refused("truncate", &[size(MAX_OFFSET + 1)]), "Option \"ifSize\" is out of range");
+    assert_eq!(refused("truncate", &[time(MAX_TIME_MS + 1)]), "Option \"ifMtimeMs\" is out of range");
+    let download = validate("Download", &(LOC, &b"a"[..], Fd::from(file.as_fd()), map(&[etag(1)])));
+    assert_eq!(download.unwrap_err().message, "Unknown option \"ifEtag\"");
 }

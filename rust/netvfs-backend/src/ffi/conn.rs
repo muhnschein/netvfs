@@ -14,7 +14,7 @@ use super::raw::{
 use crate::erased::{DynBackend, DynRead, DynWrite};
 use crate::providers;
 use crate::runtime::{finish, now, run};
-use netvfs_vfs::{CancelToken, ListOptions, Prompter, RenameMode, Status};
+use netvfs_vfs::{CancelToken, Capability, ListOptions, Prompter, RenameMode, Status, WriteOptions};
 use std::any::Any;
 use std::cell::Cell;
 use std::panic::{AssertUnwindSafe, catch_unwind};
@@ -664,9 +664,15 @@ pub unsafe extern "C" fn upload(
             has_mtime: o.has_mtime,
             mtime_ms: o.mtime_ms,
         })?;
+        // SAFETY: contract.
+        let if_etag = unsafe { slice(o.if_etag) };
+        let options = WriteOptions { if_etag: (!if_etag.is_empty()).then(|| if_etag.to_vec()), ..options };
         let mut source = IoSource::new(*io).ok_or_else(|| bad("read function"))?;
         let mut progress = ProgressAdapter::new(pr.copied());
         let (mut state, cancel) = conn.enter()?;
+        if options.if_etag.is_some() && !state.backend.capabilities().has(Capability::ConditionalReplace) {
+            return Err(Status::unsupported("The server cannot check the version it replaces"));
+        }
         let result = run(&cancel, state.backend.upload(path, &options, &mut source, &mut progress, &cancel));
         // SAFETY: contract.
         if let Some(slot) = unsafe { opened.as_mut() } {

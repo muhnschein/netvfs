@@ -22,6 +22,7 @@ public:
         QByteArray data;
         QDateTime modified;
         QDateTime accessed;
+        QByteArray etag;
         qint32 mode = 0644;
         QString target;
         int linkGroup = 0;
@@ -50,6 +51,7 @@ public:
     Error uploadFailure = Error::ConnectionLost;
     int chunkDelayMs = 0;
     bool reportSizeMismatch = false;
+    bool loseReplaceAnswer = false;
 
     QHash<QString, Node> nodes;
     QStringList log;
@@ -68,6 +70,7 @@ public:
     Node node(const QString &path) const;
     QStringList children(const QString &dir) const;
 
+    Result replaceAnswer() const;
     bool takesKey(const QByteArray &secret) const;
     void setData(const QString &path, const QByteArray &data);
     static QString keyFor(const QString &path);
@@ -133,6 +136,7 @@ private:
     bool has(Capability c) const;
     Entry entryFor(const QString &key, const FakeServer::Node &node, bool resolveTarget) const;
     Result prepareWrite(const QString &key, const WriteOptions &options, QString *resolved);
+    Result replaceKnown(QIODevice *source, const QString &path, const WriteOptions &options, Progress *progress);
     void finishWrite(const QString &resolved, const WriteOptions &options);
     Result checkHandle(quint64 generation) const;
     static Result key(const QString &path, QString *out);

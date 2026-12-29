@@ -19,7 +19,9 @@
 #include <QtCore/QTemporaryDir>
 #include <QtTest/QtTest>
 
+#include <functional>
 #include <memory>
+#include <thread>
 
 using namespace NetVfs;
 using namespace Conformance;
@@ -60,6 +62,21 @@ qint64 seconds(const QDateTime &time)
 {
     return time.toMSecsSinceEpoch() / 1000;
 }
+
+class MeanwhileProgress : public Progress
+{
+public:
+    explicit MeanwhileProgress(std::function<void()> act) : m_act(std::move(act)) {}
+    void update(qint64, qint64) override
+    {
+        if (m_act)
+            std::thread(m_act).join();
+        m_act = nullptr;
+    }
+
+private:
+    std::function<void()> m_act;
+};
 
 QString describe(const Result &r)
 {
@@ -117,6 +134,7 @@ private slots:
     void handlesAfterDisconnect();
     void uploadDownload();
     void uploadOptions();
+    void replaceKnownVersion();
     void progressCancel();
     void largeSparse();
     void copy();
@@ -1185,6 +1203,69 @@ void TestConformance::uploadOptions()
     QCOMPARE(m_backend->stat(p(QStringLiteral("default")), &entry), Result::success());
     if (has(Capability::PosixModes))
         QCOMPARE(entry.mode & 0600, 0600);
+}
+
+void TestConformance::replaceKnownVersion()
+{
+    const QString path = p(QStringLiteral("saved"));
+    QCOMPARE(putFile(m_backend.get(), path, "first"), Result::success());
+    Result r;
+    const std::unique_ptr<Backend> other = connectTo(m_target.params, &r);
+    QVERIFY2(other, qPrintable(r.toString()));
+    const auto version = [this, &path]() {
+        Entry entry;
+        const bool there = m_backend->stat(path, &entry).ok();
+        return there ? Transfer::FileVersion { entry.etag, entry.modified, entry.size } : Transfer::FileVersion();
+    };
+    const auto replace = [this, &path](const Transfer::FileVersion &known, const QByteArray &data, Entry *written,
+                                       Progress *progress) {
+        QBuffer source;
+        source.setData(data);
+        source.open(QIODevice::ReadOnly);
+        Transfer::TransferPolicy policy;
+        policy.onlyIf = known;
+        policy.written = written;
+        return Transfer::upload(m_backend.get(), &source, data.size(), path, progress, policy);
+    };
+    const auto content = [&other, &path]() {
+        QByteArray out;
+        const Result got = download(other.get(), path, 0, -1, &out);
+        return got.ok() ? out : got.toString().toUtf8();
+    };
+
+    const Transfer::FileVersion first = version();
+    QVERIFY(!first.isEmpty());
+    Entry written;
+    QCOMPARE(replace(first, "second one", &written, nullptr), Result::success());
+    QCOMPARE(content(), QByteArray("second one"));
+    const Transfer::FileVersion second = version();
+    QCOMPARE(written.size, second.size);
+    QCOMPARE(written.modified, second.modified);
+    QVERIFY(second.matches(written));
+
+    r = replace(first, "third", nullptr, nullptr);
+    QCOMPARE(r, Result(Error::TargetChanged));
+    QCOMPARE(r.detail(), QStringLiteral("changed"));
+    QCOMPARE(content(), QByteArray("second one"));
+
+    MeanwhileProgress changes([&other, &path]() { putFile(other.get(), path, "theirs"); });
+    r = replace(second, "third", nullptr, &changes);
+    QCOMPARE(r, Result(Error::TargetChanged));
+    QCOMPARE(r.detail(), QStringLiteral("changed"));
+    QCOMPARE(content(), QByteArray("theirs"));
+
+    RecordingProgress stop;
+    stop.cancelAfterFirst = true;
+    QCOMPARE(replace(version(), pattern(4 * MiB, 11), nullptr, &stop), Result(Error::Canceled));
+    QCOMPARE(content(), QByteArray("theirs"));
+
+    MeanwhileProgress removes([&other, &path]() { other->removeFile(path); });
+    r = replace(version(), "third", nullptr, &removes);
+    QCOMPARE(r, Result(Error::TargetChanged));
+    QCOMPARE(r.detail(), QStringLiteral("deleted"));
+    QVector<Entry> left;
+    QCOMPARE(m_backend->list(m_dir, &left), Result::success());
+    QCOMPARE(left.size(), 0);
 }
 
 void TestConformance::progressCancel()

@@ -62,7 +62,8 @@ enum class Capability : quint32 {
     ShareEnumeration,
     ETags,
     DeepETags,
-    Search
+    Search,
+    ConditionalReplace
 };
 
 inline uint qHash(Capability c, uint seed = 0) noexcept
@@ -222,6 +223,8 @@ struct WriteOptions {
     qint32 createMode = -1;  // -1: backend default
     qint64 expectedSize = -1;
     QDateTime modified;
+    // Truncate only, needs ConditionalReplace: the server replaces only a file that still has this etag, else TargetChanged.
+    QByteArray ifEtag;
 };
 
 struct UploadOptions {

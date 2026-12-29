@@ -7,6 +7,7 @@
 #include "backend.h"
 #include "marshal.h"
 #include "ops.h"
+#include "transfer.h"
 
 #include <QtCore/QLoggingCategory>
 
@@ -91,6 +92,13 @@ private:
     const nvb_progress *m_progress;
 };
 
+template <typename T>
+void clearOut(T **out)
+{
+    if (out)
+        *out = nullptr;
+}
+
 Backend *backendOf(const nvb_conn *conn);
 
 bool postToQt(std::function<void()> fn);
@@ -128,6 +136,8 @@ nvb_error *connEstablish(nvb_conn *conn, const nvb_params *params, nvb_bytes pin
 void replySet(nvb_reply *reply, const nvb_bytes *answers, size_t count) noexcept;
 nvb_error *connUpload(nvb_conn *conn, nvb_bytes path, const nvb_upload_opts *opts, const nvb_io *io,
                       const nvb_progress *progress) noexcept;
+nvb_error *connReplace(nvb_conn *conn, nvb_bytes path, const nvb_upload_opts *opts, const nvb_version *onlyIf,
+                       const nvb_io *io, const nvb_progress *progress, nvb_entry **written) noexcept;
 nvb_error *connDownload(nvb_conn *conn, nvb_bytes path, int64_t offset, int64_t length, const nvb_io *io,
                         const nvb_progress *progress) noexcept;
 nvb_error *removeTree(nvb_conn *conn, nvb_bytes path, const nvb_progress *progress, int64_t *files,
