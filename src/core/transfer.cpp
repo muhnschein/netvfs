@@ -289,7 +289,7 @@ Result writeFresh(Backend *backend, CountingReader *reader, const QString &path,
     return backend->upload(reader, path, options, progress);
 }
 
-qint32 keptModeOf(Backend *backend, const Entry &existing)
+qint32 keptModeOf(const Backend *backend, const Entry &existing)
 {
     const bool known = existing.mode >= 0 && backend->capabilities().has(Capability::PosixModes);
     return known ? existing.mode & PermissionBits : -1;
@@ -377,6 +377,8 @@ Result commitUpload(Backend *backend, const QString &part, const QString &target
     }
     if (r.ok() && part != target)
         r = backend->rename(part, target, policy.commitMode);
+    if (r.ok() && policy.written && !policy.onlyIf.isEmpty())
+        *policy.written = versionWritten(backend, target, *policy.written);
     return r;
 }
 
@@ -384,6 +386,41 @@ void cleanupPartial(Backend *backend, const QString &part, const TransferPolicy 
 {
     if (policy.useTempName && !policy.resume)
         removeQuietly(backend, part, cause);
+}
+
+Result prepareTarget(Backend *backend, const QString &target, TransferPolicy *policy, QByteArray *ifEtag,
+                     qint32 *keptMode)
+{
+    Result r;
+    if (!policy->onlyIf.isEmpty()) {
+        Entry existing;
+        r = lookAtVersion(backend, target, policy->onlyIf, &existing);
+        if (!r.ok())
+            return r;
+        if (backend->capabilities().has(Capability::ConditionalReplace))
+            *ifEtag = existing.etag;
+        *keptMode = keptModeOf(backend, existing);
+        policy->commitMode = RenameMode::Replace;
+        policy->useTempName = ifEtag->isEmpty();
+        policy->verifySize = policy->useTempName;
+        if (!policy->useTempName)
+            policy->modified = wholeSeconds(policy->modified);
+    } else if (policy->checkTarget) {
+        r = lookAtTarget(backend, target, policy->commitMode, keptMode);
+    }
+    if (r.ok() && *keptMode >= 0)
+        policy->createMode = *keptMode;
+    return r;
+}
+
+void tellReplaced(const TransferPolicy &policy, const Result &r, qint64 sent, qint64 size)
+{
+    if (const bool allSent = r.ok() || sent == size;
+        policy.written && allSent && r.error() != Error::TargetChanged) {
+        policy.written->type = EntryType::File;
+        policy.written->size = sent;
+        policy.written->modified = policy.modified;
+    }
 }
 
 }
@@ -400,32 +437,10 @@ Result upload(Backend *backend, QIODevice *source, qint64 size, const QString &f
         return r;
 
     qint32 keptMode = -1;
-    if (policy.checkTarget) {
-        r = lookAtTarget(backend, target, policy.commitMode, &keptMode);
-        if (!r.ok())
-            return r;
-        if (keptMode >= 0)
-            policy.createMode = keptMode;
-    }
-
-    const bool conditional = !policy.onlyIf.isEmpty();
     QByteArray ifEtag;
-    if (conditional) {
-        Entry existing;
-        r = lookAtVersion(backend, target, policy.onlyIf, &existing);
-        if (!r.ok())
-            return r;
-        if (backend->capabilities().has(Capability::ConditionalReplace))
-            ifEtag = existing.etag;
-        keptMode = keptModeOf(backend, existing);
-        if (keptMode >= 0)
-            policy.createMode = keptMode;
-        policy.commitMode = RenameMode::Replace;
-        policy.useTempName = ifEtag.isEmpty();
-        policy.verifySize = policy.useTempName;
-        if (!policy.useTempName)
-            policy.modified = wholeSeconds(policy.modified);
-    }
+    r = prepareTarget(backend, target, &policy, &ifEtag, &keptMode);
+    if (!r.ok())
+        return r;
 
     const qint64 base = policy.resume ? policy.resumeOffset : 0;
     r = checkFreeSpace(backend, target, size < 0 ? -1 : size - base);
@@ -448,12 +463,8 @@ Result upload(Backend *backend, QIODevice *source, qint64 size, const QString &f
         part = automaticPart(target, limit, true);
         r = writeFresh(backend, &reader, part, size, policy, ifEtag, progress);
     }
-    const bool allSent = r.ok() || reader.count() == size;
-    if (!ifEtag.isEmpty() && policy.written && allSent && r.error() != Error::TargetChanged) {
-        policy.written->type = EntryType::File;
-        policy.written->size = reader.count();
-        policy.written->modified = policy.modified;
-    }
+    if (!ifEtag.isEmpty())
+        tellReplaced(policy, r, reader.count(), size);
     if (!r.ok()) {
         if (reader.opened() && !(r.error() == Error::AlreadyExists && ownsTemporaryName(policy)))
             cleanupPartial(backend, part, policy, progress && progress->canceled() ? Result(Error::Canceled) : r);
@@ -470,8 +481,6 @@ Result upload(Backend *backend, QIODevice *source, qint64 size, const QString &f
     r = commitUpload(backend, part, target, sent, policy, keptMode);
     if (!r.ok())
         cleanupPartial(backend, part, policy, r);
-    else if (conditional && policy.written)
-        *policy.written = versionWritten(backend, target, *policy.written);
     return r;
 }
 
