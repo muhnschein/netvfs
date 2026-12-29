@@ -849,6 +849,8 @@ fn replace_a_known_version(env: &Env) {
     result.unwrap();
     assert_eq!(written, Some(Version { etag: Vec::new(), mtime_ms: Some(5000), size: Some(5) }));
     assert_eq!(f.file_data(b"/doc").unwrap(), b"newer");
+    let (_, result) = replace(&Version { etag: Vec::new(), mtime_ms: Some(5000), size: None });
+    result.unwrap();
 }
 
 fn cancel_from_other_thread_during_list(env: &Env) {
