@@ -229,7 +229,8 @@
         Without it the bridge looks right before it renames the new file over
         the old one: a change in between, the time of a few requests to the
         server, is lost. The renamed file is a new one: permission bits are
-        kept, owner, access lists and hard links are not.
+        kept where the server reports them (SMB does not), owner, access lists
+        and hard links are not.
       - A change that leaves etag, date and size as they were is not seen. Dates
         have whole seconds on many servers. Nextcloud can keep the etag of a
         file that is written again within the same second, so give all three
