@@ -632,6 +632,8 @@ fn a_version_to_replace_is_an_etag_or_a_date_with_a_size() {
     assert_eq!(upload("truncate", &[time(7), size(0)]).unwrap(), version(b"", Some(7), Some(0)));
     let unknown_date = upload("truncate", &[etag(1), time(-1), size(3)]).unwrap();
     assert_eq!(unknown_date, version(b"e", None, Some(3)));
+    let unknown_size = upload("truncate", &[etag(1), time(7), size(-1)]).unwrap();
+    assert_eq!(unknown_size, version(b"e", Some(7), None));
     let longest = upload("truncate", &[etag(MAX_CHECK_ETAG)]).unwrap().unwrap();
     assert_eq!(longest.etag.len(), MAX_CHECK_ETAG);
 
@@ -640,13 +642,13 @@ fn a_version_to_replace_is_an_etag_or_a_date_with_a_size() {
         let pairs = [etag(1), ("offset", Variant::from(1i64))];
         assert_eq!(refused(disposition, &pairs), "A version needs the disposition truncate");
     }
-    for pairs in [&[etag(0)][..], &[time(7)], &[size(3)], &[time(-1), size(3)]] {
+    for pairs in [&[etag(0)][..], &[time(7)], &[size(3)], &[time(-1), size(3)], &[time(7), size(-1)]] {
         assert_eq!(refused("truncate", pairs), "A version needs ifEtag, or ifMtimeMs and ifSize");
     }
     assert_eq!(refused("truncate", &[etag(MAX_CHECK_ETAG + 1)]), "Etag too long");
     let text = ("ifEtag", Variant::from("e"));
     assert_eq!(refused("truncate", &[text]), "Option \"ifEtag\" must be bytes");
-    assert_eq!(refused("truncate", &[size(-1)]), "Option \"ifSize\" is out of range");
+    assert_eq!(refused("truncate", &[size(-2)]), "Option \"ifSize\" is out of range");
     assert_eq!(refused("truncate", &[size(MAX_OFFSET + 1)]), "Option \"ifSize\" is out of range");
     assert_eq!(refused("truncate", &[time(MAX_TIME_MS + 1)]), "Option \"ifMtimeMs\" is out of range");
     let download = validate("Download", &(LOC, &b"a"[..], Fd::from(file.as_fd()), map(&[etag(1)])));

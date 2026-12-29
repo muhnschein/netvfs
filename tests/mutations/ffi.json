@@ -257,5 +257,26 @@
     "search": "const QString key = service.endpointKey();",
     "replace": "const QString key = service.key();",
     "test": "build/tests/bridge/ffi/tst_bridgeffi"
+  },
+  {
+    "name": "replacement without a version accepted",
+    "file": "src/bridge/ffi/io.cpp",
+    "search": "        if (expected.isEmpty())\n            throw std::invalid_argument(\"no version\");\n",
+    "replace": "",
+    "test": "build/tests/bridge/ffi/tst_bridgeffi"
+  },
+  {
+    "name": "known version not passed on",
+    "file": "src/bridge/ffi/io.cpp",
+    "search": "        policy.onlyIf = expected;\n",
+    "replace": "        policy.onlyIf.size = expected.size;\n",
+    "test": "build/tests/bridge/ffi/tst_bridgeffi"
+  },
+  {
+    "name": "version written not returned",
+    "file": "src/bridge/ffi/io.cpp",
+    "search": "        if (written && now.type != EntryType::Unknown)",
+    "replace": "        if (false)",
+    "test": "build/tests/bridge/ffi/tst_bridgeffi"
   }
 ]

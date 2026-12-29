@@ -6,6 +6,7 @@
 use super::paths::{NPath, normalize};
 use crate::ffi::Version;
 use crate::status::Status;
+use crate::sys::fd::{self as sysfd, FileKind};
 use netvfs_bridge_proto::limits::{
     DECODE_MAX_DEPTH, DECODE_MAX_ELEMENTS, DEFAULT_LIST_BATCH, MAX_CHECK_ETAG, MAX_CHECK_ITEMS, MAX_ID,
     MAX_LIST_BATCH, MAX_OFFSET, MAX_PATH, MAX_READ, MAX_READ_AHEAD, MAX_SEARCH_RESULTS, MAX_SHORT,
@@ -14,7 +15,7 @@ use netvfs_bridge_proto::limits::{
 use netvfs_bridge_proto::methods::find_method;
 use netvfs_bridge_proto::{ErrorName, Lane, MethodInfo, WireCheckItem, drive_info, wire::value_bytes};
 use std::collections::BTreeMap;
-use std::os::fd::OwnedFd;
+use std::os::fd::{AsRawFd as _, OwnedFd};
 use zbus::Message;
 use zbus::Variant;
 use zbus::message::Body;
@@ -501,6 +502,9 @@ fn transfer(body: &Body, upload: bool) -> Result<(LocId, NPath, OwnedFd, Transfe
         if known.etag.is_empty() && (known.mtime_ms.is_none() || known.size.is_none()) {
             return Err(Status::invalid_args("A version needs ifEtag, or ifMtimeMs and ifSize"));
         }
+        if parsed.size < 0 && sysfd::stat(fd.as_raw_fd()).is_ok_and(|st| st.kind == FileKind::Fifo) {
+            return Err(Status::invalid_args("A version needs size when the content comes from a pipe"));
+        }
     }
     Ok((loc, path, fd.into(), parsed, lane))
 }
@@ -769,7 +773,8 @@ fn transfer_option(
                 Some(option_time(key, value)?).filter(|ms| *ms != -1);
         }
         ("ifSize", true) => {
-            opts.only_if.get_or_insert_default().size = Some(option_int(key, value, 0, MAX_OFFSET)?);
+            opts.only_if.get_or_insert_default().size =
+                Some(option_int(key, value, -1, MAX_OFFSET)?).filter(|size| *size != -1);
         }
         _ => return Err(unknown_option(key)),
     }

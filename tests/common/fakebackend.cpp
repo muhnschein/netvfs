@@ -83,6 +83,7 @@ void FakeServer::reset()
     chunkDelayMs = 0;
     reportSizeMismatch = false;
     loseReplaceAnswer = false;
+    afterReplace = nullptr;
     nodes.clear();
     log.clear();
     uploadThread = nullptr;
@@ -925,6 +926,8 @@ void FakeBackend::finishWrite(const QString &resolved, const WriteOptions &optio
     const bool applyTime = options.modified.isValid()
         && (has(Capability::SetModified) || has(Capability::SetModifiedOnUpload));
     node.modified = applyTime ? options.modified.toUTC() : QDateTime::currentDateTimeUtc();
+    if (has(Capability::ETags))
+        node.etag = "\"new\"";
 }
 
 Result FakeBackend::openWrite(const QString &path, const WriteOptions &options, WriteHandle **out)
@@ -947,6 +950,8 @@ Result FakeBackend::openWrite(const QString &path, const WriteOptions &options, 
 
 Result FakeServer::replaceAnswer() const
 {
+    if (afterReplace)
+        afterReplace();
     return loseReplaceAnswer ? Result(Error::ConnectionLost) : Result::success();
 }
 
@@ -976,7 +981,6 @@ Result FakeBackend::replaceKnown(QIODevice *source, const QString &path, const W
     if (node.etag != options.ifEtag)
         return Result(Error::TargetChanged, path, QStringLiteral("changed"));
     node.data = data;
-    node.etag = "\"new\"";
     finishWrite(path, options);
     return m_server->replaceAnswer();
 }

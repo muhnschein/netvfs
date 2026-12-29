@@ -215,7 +215,7 @@ fn version_option(key: &str, v: &OwnedVariant, known: &mut Version) -> Result<()
         "ifMtimeMs" => {
             known.mtime_ms = Some(int_option(key, v, MIN_TIME_MS, MAX_TIME_MS)?).filter(|ms| *ms != -1);
         }
-        _ => known.size = Some(int_option(key, v, 0, MAX_OFFSET)?),
+        _ => known.size = Some(int_option(key, v, -1, MAX_OFFSET)?).filter(|size| *size != -1),
     }
     Ok(())
 }

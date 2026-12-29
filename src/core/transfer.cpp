@@ -177,7 +177,7 @@ QString temporaryPath(const QString &target, const TransferPolicy &policy, qint6
     if (!policy.useTempName)
         return target;
     if (policy.tempName.isEmpty())
-        return policy.resume ? partName(target) : automaticPart(target, limit, !policy.onlyIf.isEmpty());
+        return policy.resume ? partName(target) : automaticPart(target, limit, false);
     return Paths::join(Paths::parent(target), policy.tempName);
 }
 
@@ -313,8 +313,7 @@ Result lookAtTarget(Backend *backend, const QString &target, RenameMode mode, qi
 
 Result lookAtVersion(Backend *backend, const QString &target, const FileVersion &expected, Entry *existing)
 {
-    const Result r = backend->capabilities().has(Capability::Symlinks) ? backend->lstat(target, existing)
-                                                                       : backend->stat(target, existing);
+    const Result r = backend->lstat(target, existing);
     if (r.error() == Error::NotFound) {
         return Result(Error::TargetChanged, QStringLiteral("%1 is gone from the server").arg(target),
                       QStringLiteral("deleted"));
@@ -449,14 +448,15 @@ Result upload(Backend *backend, QIODevice *source, qint64 size, const QString &f
         part = automaticPart(target, limit, true);
         r = writeFresh(backend, &reader, part, size, policy, ifEtag, progress);
     }
-    if (!ifEtag.isEmpty() && policy.written && r.error() != Error::TargetChanged) {
+    const bool allSent = r.ok() || reader.count() == size;
+    if (!ifEtag.isEmpty() && policy.written && allSent && r.error() != Error::TargetChanged) {
         policy.written->type = EntryType::File;
         policy.written->size = reader.count();
         policy.written->modified = policy.modified;
     }
     if (!r.ok()) {
         if (reader.opened() && !(r.error() == Error::AlreadyExists && ownsTemporaryName(policy)))
-            cleanupPartial(backend, part, policy, r);
+            cleanupPartial(backend, part, policy, progress && progress->canceled() ? Result(Error::Canceled) : r);
         return r;
     }
     const qint64 sent = base + reader.count();

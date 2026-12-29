@@ -214,8 +214,10 @@
       Stat of the file (not from List), with disposition "truncate": ifEtag
       (ay), or ifMtimeMs (x) and ifSize (x), or all three. Empty and -1 count as
       not given. Every part given must match; the "W/" of an etag is not
-      compared. Needs the right to rewrite the file (level "full" for a file
-      the app did not just create).
+      compared. Needs the right to rewrite the file: level "full", also for a
+      file the app created itself, once its first upload has ended. When fd is a
+      pipe, size is needed: a pipe that ends early is then a failed upload, not
+      a short file.
       - The new content reaches the file in one step at the end: a canceled or
         cut upload leaves the old content.
       - The file has another version, or is a folder: TargetChanged, "detail"
@@ -225,7 +227,9 @@
       - Capability "ConditionalReplace" of the location: the server itself
         compares as it replaces the file, no other client can come between.
         Without it the bridge looks right before it renames the new file over
-        the old one: a change in that moment is lost.
+        the old one: a change in between, the time of a few requests to the
+        server, is lost. The renamed file is a new one: permission bits are
+        kept, owner, access lists and hard links are not.
       - A change that leaves etag, date and size as they were is not seen. Dates
         have whole seconds on many servers. Nextcloud keeps the etag of a file
         replaced by one of the same size and date.
@@ -240,9 +244,11 @@
         call ends with TargetChanged, compare with the first call's version
         before calling it someone else's.
         Connection to the bridge lost: the same, with the mtimeMs (whole
-        seconds) and size of the call.
-      - A cut upload may leave a file "<name>.<8 hex digits>.partial" beside
-        it. -->
+        seconds) and size of the call. The date only tells where the server
+        takes one (capability "SetModifiedOnUpload"); elsewhere compare the
+        content before calling the file someone else's.
+      - A cut upload may leave a file "<name>.partial" or
+        "<name>.<8 hex digits>.partial" beside it. -->
     <method name="Upload">
       <arg name="loc" type="s" direction="in"/>
       <arg name="path" type="ay" direction="in"/>

@@ -103,6 +103,13 @@ impl Source {
         Ok(Self { file: Arc::new(file), fifo })
     }
 
+    pub fn check_length(&self, opts: &TransferOpts) -> Result<(), Fail> {
+        if self.fifo && opts.only_if.is_some() && opts.size < 0 {
+            return Err(Fail::args("A version needs size when the content comes from a pipe"));
+        }
+        Ok(())
+    }
+
     fn len(&self) -> u64 {
         self.file.metadata().map_or(0, |m| m.len())
     }
@@ -259,7 +266,12 @@ async fn upload(
             break;
         }
         match upload_step(env, job, cancel, src, (offset, done, length), &mut data).await {
-            Ok(0) => break,
+            Ok(0) => {
+                if opts.only_if.is_some() && length.is_some_and(|l| done < l) {
+                    outcome = Err(Fail::net(ErrorName::Internal, "Local file changed during upload"));
+                }
+                break;
+            }
             Ok(n) => done = done.saturating_add(n),
             Err(e) => {
                 outcome = Err(e);

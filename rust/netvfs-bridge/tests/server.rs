@@ -1341,9 +1341,13 @@ fn a_replacement_cut_short_leaves_the_old_version(h: &Harness) {
     block_on(async {
         let c = f.hello_client().await;
         let mut signals = c.signals();
-        let known = version_of(&c, b"/docs/a.txt").await.build();
+        let endless = version_of(&c, b"/docs/a.txt").await.build();
+        let known = version_of(&c, b"/docs/a.txt").await.int("size", 8192).build();
         for lost in [false, true] {
             let (reader, mut writer) = std::io::pipe().unwrap();
+            let fd = Fd::from(reader.as_fd());
+            let refused = c.proxy().upload(ACCOUNT_LOC, b"/docs/a.txt", fd, &endless).await;
+            assert_eq!(error_name(&refused).as_deref(), Some("org.freedesktop.DBus.Error.InvalidArgs"));
             let fd = Fd::from(reader.as_fd());
             let job = c.proxy().upload(ACCOUNT_LOC, b"/docs/a.txt", fd, &known).await.unwrap();
             writer.write_all(&[b'n'; 4096]).unwrap();

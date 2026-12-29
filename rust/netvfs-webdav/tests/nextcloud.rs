@@ -558,7 +558,7 @@ async fn nextcloud_replaces_a_known_version_only() {
     assert_eq!((e.name, e.detail.as_str()), (ErrorName::TargetChanged, "changed"));
     assert_eq!(content(&mut w, &path).await, b"second");
 
-    for (theirs, detail) in [(Some(b"theirs".to_vec()), "changed"), (None, "deleted")] {
+    for (theirs, detail) in [(Some(b"theirs, longer".to_vec()), "changed"), (None, "deleted")] {
         let etag = w.stat(path.as_bytes(), true, &c()).await.unwrap().etag;
         let mut data = Interrupted(&s, path.clone(), theirs.clone(), false);
         let e = w.upload(path.as_bytes(), &known(&etag), &mut data, &mut Quiet, &c()).await.unwrap_err();

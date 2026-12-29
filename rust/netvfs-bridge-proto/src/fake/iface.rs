@@ -577,6 +577,7 @@ impl Iface {
         };
         self.admit(&loc, &path, op)?;
         let file = transfer::Source::new(std::fs::File::from(std::os::fd::OwnedFd::from(fd)))?;
+        file.check_length(&opts)?;
         self.reach(&loc)?;
         self.start_job(&ctxt, Quota::Job, move |env, job, cancel| {
             transfer::run_upload(env, job, cancel, (loc, path, call), file, opts)

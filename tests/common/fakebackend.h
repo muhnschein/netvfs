@@ -9,6 +9,7 @@
 #include <QtCore/QStringList>
 
 #include <atomic>
+#include <functional>
 
 class QThread;
 
@@ -52,6 +53,7 @@ public:
     int chunkDelayMs = 0;
     bool reportSizeMismatch = false;
     bool loseReplaceAnswer = false;
+    std::function<void()> afterReplace;
 
     QHash<QString, Node> nodes;
     QStringList log;

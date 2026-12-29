@@ -231,6 +231,7 @@ mod tests {
                 "Locked",
                 "TooManyConnections",
                 "RateLimited",
+                "TargetChanged",
             ]
         );
         for n in ErrorName::ALL {

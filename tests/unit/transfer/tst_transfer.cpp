@@ -55,9 +55,31 @@ private:
 class CancelingProgress : public Progress
 {
 public:
-    void update(qint64 done, qint64) override { stop = done > 0; }
+    void update(qint64 done, qint64) override { stop = stop || (stopsItself && done > 0); }
     bool canceled() const override { return stop; }
     bool stop = false;
+    bool stopsItself = true;
+};
+
+class PipeCanceledWhileWaiting : public SequentialSource
+{
+public:
+    PipeCanceledWhileWaiting(Backend *backend, CancelingProgress *progress)
+        : SequentialSource("ne"), m_backend(backend), m_progress(progress) {}
+
+protected:
+    qint64 readData(char *data, qint64 maxSize) override
+    {
+        if (const qint64 n = SequentialSource::readData(data, maxSize); n > 0)
+            return n;
+        m_progress->stop = true;
+        m_backend->cancel();
+        return -1;
+    }
+
+private:
+    Backend *m_backend;
+    CancelingProgress *m_progress;
 };
 
 class InterferingProgress : public Progress
@@ -106,6 +128,7 @@ private:
     {
         if (serverChecks)
             server->capabilities.flags.insert(Capability::ConditionalReplace);
+        server->capabilities.flags.insert(Capability::ETags);
         server->addFile(QStringLiteral("dir/f"), data, OldTime, 0640);
         server->nodes[QStringLiteral("dir/f")].etag = "\"old\"";
         server->log.clear();
@@ -241,6 +264,7 @@ private slots:
     void aLinkIsNotReplaced()
     {
         addKnown(false);
+        server->capabilities.flags.remove(Capability::Symlinks);
         server->addSymlink(QStringLiteral("dir/link"), QStringLiteral("f"));
         SequentialSource source("newer");
         Transfer::TransferPolicy policy;
@@ -306,6 +330,20 @@ private slots:
         QCOMPARE(server->fileData(QStringLiteral("dir/f")), QByteArray("old"));
         QCOMPARE(inDir(), QStringList({ QStringLiteral("f") }));
         QVERIFY(server->log.filter(QStringLiteral("rename:")).isEmpty());
+        QCOMPARE(written.type, EntryType::Unknown);
+    }
+
+    void aCancelWhileThePipeIsEmptyLeavesNoPartialFile()
+    {
+        addKnown(false);
+        CancelingProgress progress;
+        progress.stopsItself = false;
+        PipeCanceledWhileWaiting source(backend.data(), &progress);
+        Transfer::TransferPolicy policy;
+        policy.onlyIf.size = 3;
+        QVERIFY(!Transfer::upload(backend.data(), &source, 5, QStringLiteral("dir/f"), &progress, policy).ok());
+        QCOMPARE(server->fileData(QStringLiteral("dir/f")), QByteArray("old"));
+        QCOMPARE(inDir(), QStringList({ QStringLiteral("f") }));
     }
 
     void aLostAnswerStillTellsTheVersionWritten_data() { addServerChecks(); }
@@ -335,14 +373,38 @@ private slots:
         QCOMPARE(written.size, qint64(5));
     }
 
+    void theEtagOfAVersionWrittenIsLeftOutWhenItMayBeSomeoneElses_data()
+    {
+        QTest::addColumn<bool>("serverChecks");
+        QTest::addColumn<QByteArray>("theirs");
+        QTest::newRow("bridge looks, unknown") << false << QByteArray();
+        QTest::newRow("bridge looks, another size") << false << QByteArray("theirs");
+        QTest::newRow("bridge looks, another date") << false << QByteArray("their");
+        QTest::newRow("server checks, unknown") << true << QByteArray();
+        QTest::newRow("server checks, another size") << true << QByteArray("theirs");
+        QTest::newRow("server checks, another date") << true << QByteArray("their");
+    }
+
     void theEtagOfAVersionWrittenIsLeftOutWhenItMayBeSomeoneElses()
     {
-        addKnown(true);
-        server->failOps.insert(QStringLiteral("stat:dir/f"), Result(Error::Timeout));
+        QFETCH(bool, serverChecks);
+        QFETCH(QByteArray, theirs);
+        addKnown(serverChecks);
+        if (theirs.isEmpty()) {
+            server->failOps.insert(QStringLiteral("stat:dir/f"), Result(Error::Timeout));
+        } else {
+            server->afterReplace = [this, theirs] {
+                FakeServer::Node &node = server->nodes[QStringLiteral("dir/f")];
+                node.data = theirs;
+                node.modified = theirs.size() == 5 ? OldTime : NewTime;
+                node.etag = "\"theirs\"";
+            };
+        }
         Entry written;
         QVERIFY(replaceKnown("newer", &written).ok());
         QCOMPARE(written.etag, QByteArray());
         QCOMPARE(written.size, qint64(5));
+        QCOMPARE(written.modified, NewTime);
     }
 
     void uploadViaPartAndRename()
