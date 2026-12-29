@@ -53,7 +53,7 @@ User tests RPMs on phone; that test judges feel, lag, real servers. Say exactly 
 
 - `git submodule update --init --depth 1` before first build (`vendor/host/buteo-syncfw`: host-only Buteo, `make HOST_BUTEO=0` uses system's).
 - Host deps (Ubuntu 24.04): `./tools/ci/install-host-deps.sh`, then `./tools/ci/cargo-tool.sh cargo-nextest 0.9.148`.
-- `make check` = Rust checks, C++ unit tests, bridge tests against built C ABI, interop suite (`tests/interop`, server containers: docker). CI adds `make check-packaging`, `make SANITIZE=1 check`, target tests under qemu, QML on SDK target (`tests/qmltarget/run-in-sdk.sh`).
+- `make check` = shellcheck, Rust checks, C++ unit tests, bridge tests against built C ABI, interop suite (`tests/interop`, server containers: docker). CI adds `make check-packaging`, `make SANITIZE=1 check`, target tests under qemu, QML on SDK target (`tests/qmltarget/run-in-sdk.sh`).
 - Rust interop tests without their server's env (set by `tests/interop/*/run.sh`) pass at once, saying skipped. Skipped ≠ passed: say which steps skipped. Missing optional tool = SKIP locally, FAIL in CI.
 - Iterating → run only what change touches: `cd rust && cargo nextest run -p netvfs-smb`, one C++ test binary from `build/tests`. Before every push: full `make check`. PR CI runs everything (docs-only PR: no build or test jobs, `tools/ci/changes.sh`). Push to `main`: RPMs, static checks, SonarQube, CodeQL only; its PR ran the rest on the same tree, so merge only a PR that holds latest `main`.
 - Local failure → rerun on untouched `main` before calling it environment.

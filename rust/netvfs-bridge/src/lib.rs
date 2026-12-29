@@ -5,7 +5,7 @@
 //!
 //! Backend side: [`locations`] holds locations, connection pools and the worker threads owning backend connections; [`jobs`] has the worker bodies.
 //!
-//! Platform: [`config`], [`log`], consent ([`consent`], [`prompt`]), settings handoff ([`handoff`]), accounts helper ([`accounts`]), known hosts ([`locations::knownhosts`]), UDisks2 drives ([`drives`]). `unsafe` is confined to `ffi` and `sys`.
+//! Platform: [`config`], [`log`], consent ([`consent`], [`prompt`]), settings handoff ([`handoff`]), accounts helper ([`accounts`]), UDisks2 drives ([`drives`]). `unsafe` is confined to `ffi` and `sys`.
 
 pub mod access;
 pub mod accounts;
@@ -55,7 +55,7 @@ pub fn trim_malloc() {
     sys::malloc::trim();
 }
 
-/// Serves one consumer until the idle exit: binds the listening socket of `deps`, runs the [`core`](crate::core) on a current-thread runtime of the calling thread. The C ABI must be loaded and `init`ed, its Qt loop running on the main thread. Success after idle exit or [`CoreLink::shutdown`]; failure if the socket cannot be bound or the runtime cannot start.
+/// Serves one consumer until the idle exit: binds the listening socket of `deps`, runs the [`core`] on a current-thread runtime of the calling thread. The C ABI must be loaded and `init`ed, its Qt loop running on the main thread. Success after idle exit or [`CoreLink::shutdown`]; failure if the socket cannot be bound or the runtime cannot start.
 #[must_use = "the exit code of the bridge process"]
 pub fn serve(config: Config, deps: Deps) -> ExitCode {
     let runtime = match tokio::runtime::Builder::new_current_thread().enable_all().build() {

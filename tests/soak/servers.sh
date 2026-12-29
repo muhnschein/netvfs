@@ -13,8 +13,7 @@ cleanup() {
             docker logs "$prefix-$c" 2>&1 | tail -n 20 || true
         done
     fi
-    ids=$(docker ps -aq --filter "name=^$prefix-")
-    [ -z "$ids" ] || docker rm -f $ids >/dev/null 2>&1 || true
+    docker ps -aq --filter "name=^$prefix-" | xargs -r docker rm -f >/dev/null 2>&1 || true
     docker run --rm -v "$work:/w" netvfs-ftps-proftpd:1.3.8 sh -c 'rm -rf /w/ftp /w/dav' >/dev/null 2>&1 || true
     rm -rf "$work"
 }

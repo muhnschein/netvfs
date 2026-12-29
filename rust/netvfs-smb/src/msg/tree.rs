@@ -1,14 +1,14 @@
 // SPDX-License-Identifier: LGPL-2.1-or-later
-//! TREE_CONNECT (MS-SMB2 2.2.9, 2.2.10).
+//! `TREE_CONNECT` (MS-SMB2 2.2.9, 2.2.10).
 
 use super::{HEADER_LEN, body_reader};
 use crate::error::Result;
 use crate::names::utf16le;
 use crate::wire::{Writer, to_u16};
 
-/// Share flags of a TREE_CONNECT response.
+/// Share flags of a `TREE_CONNECT` response.
 pub mod share_flags {
-    /// SMB2_SHAREFLAG_ENCRYPT_DATA.
+    /// `SMB2_SHAREFLAG_ENCRYPT_DATA`.
     pub const ENCRYPT_DATA: u32 = 0x0000_8000;
 }
 
@@ -20,7 +20,7 @@ pub mod share_type {
     pub const PIPE: u8 = 0x02;
 }
 
-/// TREE_CONNECT request body for `\\server\share`, given as UTF-16.
+/// `TREE_CONNECT` request body for `\\server\share`, given as UTF-16.
 ///
 /// # Errors
 /// Path longer than a 16-bit length.
@@ -31,21 +31,21 @@ pub fn request(unc: &[u16]) -> Result<Vec<u8>> {
     Ok(w.into_vec())
 }
 
-/// TREE_CONNECT response body.
+/// `TREE_CONNECT` response body.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct TreeConnectResponse {
-    /// ShareType.
+    /// `ShareType`.
     pub share_type: u8,
-    /// ShareFlags.
+    /// `ShareFlags`.
     pub share_flags: u32,
     /// Capabilities.
     pub capabilities: u32,
-    /// MaximalAccess.
+    /// `MaximalAccess`.
     pub maximal_access: u32,
 }
 
 impl TreeConnectResponse {
-    /// Decodes a TREE_CONNECT response message.
+    /// Decodes a `TREE_CONNECT` response message.
     ///
     /// # Errors
     /// Malformed body.

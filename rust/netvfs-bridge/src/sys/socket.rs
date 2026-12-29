@@ -111,7 +111,7 @@ pub fn shutdown_write(socket: BorrowedFd<'_>) -> io::Result<()> {
 }
 
 #[cfg(test)]
-#[allow(clippy::assertions_on_result_states, clippy::indexing_slicing, reason = "tests")]
+#[allow(clippy::indexing_slicing, reason = "tests")]
 mod tests {
     use super::*;
     use std::io::{Read as _, Write as _};
@@ -214,8 +214,8 @@ mod tests {
     #[test]
     fn non_sockets_are_errors() {
         let (read, write) = io::pipe().unwrap();
-        assert!(recv_with_fds(read.as_fd(), &mut [0_u8; 4]).is_err());
-        assert!(send_with_fds(write.as_fd(), b"x", &[]).is_err());
-        assert!(shutdown_write(write.as_fd()).is_err());
+        recv_with_fds(read.as_fd(), &mut [0_u8; 4]).unwrap_err();
+        send_with_fds(write.as_fd(), b"x", &[]).unwrap_err();
+        shutdown_write(write.as_fd()).unwrap_err();
     }
 }

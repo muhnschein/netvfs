@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: LGPL-2.1-or-later
 //! Telling the user that a consumer asks for access to the accounts. The notification decides nothing: tapping it opens the request in Settings, where the user chooses per account.
 //!
-//! [`NotificationPrompt`] posts an `org.freedesktop.Notifications` notification "<DisplayName> wants to use your accounts" in the system's language with only the `default` action, reported through `ActionInvoked`. Unverified on device: lipstick on Sailfish OS 5.2 emitting `ActionInvoked` for a tap to a process owning no bus name; Settings › Accounts › App access always works.
+//! [`NotificationPrompt`] posts an `org.freedesktop.Notifications` notification `<DisplayName> wants to use your accounts` in the system's language with only the `default` action, reported through `ActionInvoked`. Unverified on device: lipstick on Sailfish OS 5.2 emitting `ActionInvoked` for a tap to a process owning no bus name; Settings › Accounts › App access always works.
 
 use crate::Status;
 use crate::ffi::AccessRequest;

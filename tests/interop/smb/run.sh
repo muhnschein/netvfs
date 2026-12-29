@@ -26,8 +26,7 @@ fi
 
 cleanup() {
     [ "$keep" = 0 ] || return 0
-    ids=$(docker ps -aq --filter "name=^${prefix}-")
-    [ -z "$ids" ] || docker rm -f $ids >/dev/null 2>&1 || true
+    docker ps -aq --filter "name=^${prefix}-" | xargs -r docker rm -f >/dev/null 2>&1 || true
     rm -rf "$work"
 }
 trap cleanup EXIT

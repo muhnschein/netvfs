@@ -20,8 +20,7 @@ tmp=$(mktemp -d)
 started=""
 finish() {
     for prefix in $started; do
-        ids=$(docker ps -aq --filter "name=^$prefix-")
-        [ -z "$ids" ] || docker rm -f $ids >/dev/null 2>&1 || true
+        docker ps -aq --filter "name=^$prefix-" | xargs -r docker rm -f >/dev/null 2>&1 || true
     done
     [ -z "${smb_work:-}" ] || rm -rf "$smb_work"
     [ -z "${webdav_work:-}" ] || rm -rf "$webdav_work" 2>/dev/null || true
@@ -43,12 +42,13 @@ changed_since() {
 }
 
 use_ffi_libs() {
-    lib=$(cd "$1" && pwd)/lib
+    libs=$(cd "$1" && pwd)
+    lib=$libs/lib
     export NETVFS_BRIDGE_FFI="$lib/netvfs/libnetvfs-bridge-ffi.so"
     export NETVFS_BRIDGE_FFI_FAKE="$lib/libnetvfs-bridge-ffi-fake.so"
     export NETVFS_BACKEND_PATH="$lib/netvfs/test-backends"
-    export NETVFS_RS_LIB="$(cd "$1" && pwd)/rust-target/rs-test/libnetvfs_rs.so"
-    export NETVFS_TRANSLATIONS="$(cd "$1" && pwd)/translations"
+    export NETVFS_RS_LIB="$libs/rust-target/rs-test/libnetvfs_rs.so"
+    export NETVFS_TRANSLATIONS="$libs/translations"
     export QT_QPA_PLATFORM=offscreen
 }
 
@@ -141,13 +141,11 @@ diff | crate)
     target=$1
     shard=
     [ $# -lt 2 ] || use_ffi_libs "$2"
-    [ $# -lt 3 ] || shard="--shard=$3 --sharding=round-robin"
+    [ $# -lt 3 ] || shard=$3
     if [ "$mode" = diff ]; then
         changed_since "$target" || exit 0
-        select="--in-diff $tmp/diff --workspace"
         packages=$(sed -n 's|^+++ b/\(netvfs-[a-z-]*\)/.*|\1|p' "$tmp/diff" | sort -u)
     else
-        select="--package $target"
         packages=$target
     fi
     work=$tmp
@@ -156,9 +154,15 @@ diff | crate)
         interop_servers "$package" "$work"
     done
     cd "$root/rust"
+    if [ "$mode" = diff ]; then
+        set -- --in-diff "$tmp/diff" --workspace
+    else
+        set -- --package "$target"
+    fi
+    [ -z "$shard" ] || set -- "$@" "--shard=$shard" --sharding=round-robin
     status=0
-    cargo mutants --in-place $select --all-features \
-        --test-tool nextest --no-shuffle --timeout-multiplier 3 $shard || status=$?
+    cargo mutants --in-place "$@" --all-features \
+        --test-tool nextest --no-shuffle --timeout-multiplier 3 || status=$?
     case "$status" in
         0 | 2 | 3) ;;
         *) exit "$status" ;;
@@ -175,15 +179,16 @@ interop)
     scope=$2
     shard=$3
     shift 3
-    select="--package $package"
+    command=$*
+    set -- --package "$package"
     if [ "$scope" != all ]; then
         changed_since "$scope" || exit 0
-        select="$select --in-diff $tmp/diff"
+        set -- "$@" --in-diff "$tmp/diff"
     fi
     cd "$root/rust"
-    cargo mutants --list --json --diff $select --all-features \
+    cargo mutants --list --json --diff "$@" --all-features \
         --shard="$shard" --sharding=round-robin > "$tmp/mutants.json"
-    python3 "$root/tools/ci/rust-mutants-command.py" "$tmp/mutants.json" "$*"
+    python3 "$root/tools/ci/rust-mutants-command.py" "$tmp/mutants.json" "$command"
     ;;
 *)
     usage

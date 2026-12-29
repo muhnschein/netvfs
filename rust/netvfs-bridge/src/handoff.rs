@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: LGPL-2.1-or-later
-//! Settings handoff: `OpenAccountSettings`, `AddAccount`, `OpenStorageSettings`, and the tapped request notification (`OpenAccessRequest`) call the platform's settings D-Bus interface on the session bus, as the table in `handoff.conf` (QSettings INI syntax) says:
+//! Settings handoff: `OpenAccountSettings`, `AddAccount`, `OpenStorageSettings`, and the tapped request notification (`OpenAccessRequest`) call the platform's settings D-Bus interface on the session bus, as the table in `handoff.conf` (`QSettings` INI syntax) says:
 //!
 //! ```ini
 //! [OpenAccountSettings]

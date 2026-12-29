@@ -2,9 +2,9 @@
 //! One SMB connection with one session: message ids, credit window, integrity rules, and two tasks (one writes frames, one reads them and hands each response to its waiting request).
 //!
 //! Integrity rules, applied to every received message before use:
-//! - Before the session has keys (NEGOTIATE, SESSION_SETUP) nothing can be checked; the preauth hash binds those messages to the keys.
-//! - A request that went encrypted must be answered in a TRANSFORM_HEADER that authenticates, errors and interim responses too.
-//! - A signed request must be answered signed with a valid AES-CMAC signature, except by an interim STATUS_PENDING response (MS-SMB2 3.2.5.1.3).
+//! - Before the session has keys (NEGOTIATE, `SESSION_SETUP`) nothing can be checked; the preauth hash binds those messages to the keys.
+//! - A request that went encrypted must be answered in a `TRANSFORM_HEADER` that authenticates, errors and interim responses too.
+//! - A signed request must be answered signed with a valid AES-CMAC signature, except by an interim `STATUS_PENDING` response (MS-SMB2 3.2.5.1.3).
 //! - A protected message must name the session.
 //! - A compressed frame (0xFC 'SMB') is refused: compression is never offered.
 //! - A response must answer an outstanding request by message id and command; a replayed response finds none.
@@ -52,25 +52,25 @@ pub const CLOSED: &str = "the connection was closed";
 /// How a request is protected, and so how its response must be.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Protect {
-    /// NEGOTIATE, SESSION_SETUP, a guest session.
+    /// NEGOTIATE, `SESSION_SETUP`, a guest session.
     None,
     /// AES-CMAC signature.
     Sign,
-    /// TRANSFORM_HEADER with AES-GCM.
+    /// `TRANSFORM_HEADER` with AES-GCM.
     Encrypt,
 }
 
 /// Where a request goes: a tree (0: the session itself) and whether the tree wants encryption.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Target {
-    /// TreeId.
+    /// `TreeId`.
     pub tree_id: u32,
     /// Requests on it are encrypted whatever the session does.
     pub encrypt: bool,
 }
 
 impl Target {
-    /// Session-level requests (ECHO, LOGOFF, TREE_CONNECT).
+    /// Session-level requests (ECHO, LOGOFF, `TREE_CONNECT`).
     pub const SESSION: Self = Self { tree_id: 0, encrypt: false };
 }
 
@@ -136,7 +136,7 @@ impl Response {
         self.header.status
     }
 
-    /// `Ok` for STATUS_SUCCESS, else the status (after checking that an
+    /// `Ok` for `STATUS_SUCCESS`, else the status (after checking that an
     /// error response has a well-formed ERROR body).
     ///
     /// # Errors
@@ -145,7 +145,7 @@ impl Response {
         self.expect(&[]).map(drop)
     }
 
-    /// The status when it is STATUS_SUCCESS or one of `accepted` (whose
+    /// The status when it is `STATUS_SUCCESS` or one of `accepted` (whose
     /// bodies the caller decodes); else as [`Self::ok`].
     ///
     /// # Errors
@@ -543,12 +543,12 @@ impl Conn {
         st.multi_credit = multi_credit;
     }
 
-    /// The SessionId the next requests carry (SESSION_SETUP rounds).
+    /// The `SessionId` the next requests carry (`SESSION_SETUP` rounds).
     pub fn set_session_id(&self, id: u64) {
         self.0.lock().session_id = id;
     }
 
-    /// The session's SessionId.
+    /// The session's `SessionId`.
     #[must_use]
     pub fn session_id(&self) -> u64 {
         self.0.lock().session_id
@@ -610,7 +610,7 @@ impl Conn {
         self.0.lock().usable()
     }
 
-    /// Whether the server answered a request on tree `tree_id` with STATUS_NETWORK_NAME_DELETED.
+    /// Whether the server answered a request on tree `tree_id` with `STATUS_NETWORK_NAME_DELETED`.
     #[must_use]
     pub fn tree_gone(&self, tree_id: u32) -> bool {
         self.0.lock().gone_trees.contains(&tree_id)

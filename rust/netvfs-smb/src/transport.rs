@@ -14,7 +14,7 @@ use crate::wire::from_u32;
 /// Largest frame the format can express.
 pub const MAX_FRAME_FORMAT: usize = 0x00FF_FFFF;
 /// The receive cap until NEGOTIATE has told the server's sizes: enough for
-/// a NEGOTIATE response and SESSION_SETUP tokens.
+/// a NEGOTIATE response and `SESSION_SETUP` tokens.
 pub const INITIAL_MAX_FRAME: usize = 64 * 1024;
 /// The SMB port.
 pub const DEFAULT_PORT: u16 = 445;

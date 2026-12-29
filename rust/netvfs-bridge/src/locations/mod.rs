@@ -131,7 +131,6 @@ impl fmt::Debug for WorkerEvents {
 }
 
 #[cfg(test)]
-#[allow(clippy::assertions_on_result_states, reason = "tests")]
 mod tests {
     use super::*;
     use netvfs_bridge_proto::ErrorName;

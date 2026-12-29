@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: LGPL-2.1-or-later
-#![allow(clippy::assertions_on_result_states, clippy::arithmetic_side_effects)]
+#![allow(clippy::arithmetic_side_effects)]
 
 use super::{
     Duration, ErrorName, ListenAddress, Listener, PathBuf, PeerChecker, SessionId, UnixStream, bind, io,

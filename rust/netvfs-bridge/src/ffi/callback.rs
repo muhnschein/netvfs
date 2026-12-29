@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: LGPL-2.1-or-later
-//! Callbacks from C++ into Rust. Every trampoline runs its Rust code through [`enter`]: a panic is caught there and never unwinds into C++; the trampoline returns its "stop" value (0, -1 or `NVB_ID_CANCEL`), every later call of the same context returns it at once, and the call that passed the context reports the panic as an `Internal` [`Status`]. (Release builds abort on a panic.) While a callback runs, the `Conn` and `Handle` methods of this thread refuse to run, see [`active`].
+//! Callbacks from C++ into Rust. Every trampoline runs its Rust code through `enter`: a panic is caught there and never unwinds into C++; the trampoline returns its "stop" value (0, -1 or `NVB_ID_CANCEL`), every later call of the same context returns it at once, and the call that passed the context reports the panic as an `Internal` [`Status`]. (Release builds abort on a panic.) While a callback runs, the `Conn` and `Handle` methods of this thread refuse to run, see [`active`].
 
 use super::Ffi;
 use super::marshal::{self, Identity, PromptRequest};

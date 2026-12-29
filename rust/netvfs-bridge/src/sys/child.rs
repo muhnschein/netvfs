@@ -40,7 +40,6 @@ fn move_to(fd: RawFd, target: RawFd) -> io::Result<()> {
 }
 
 #[cfg(test)]
-#[allow(clippy::assertions_on_result_states, reason = "tests")]
 mod tests {
     use super::*;
     use std::os::unix::net::UnixStream;

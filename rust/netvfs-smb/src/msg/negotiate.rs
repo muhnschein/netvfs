@@ -11,13 +11,13 @@ pub const DIALECT_311: u16 = 0x0311;
 
 /// Negotiate context types.
 pub mod ctx {
-    /// SMB2_PREAUTH_INTEGRITY_CAPABILITIES.
+    /// `SMB2_PREAUTH_INTEGRITY_CAPABILITIES`.
     pub const PREAUTH_INTEGRITY: u16 = 0x0001;
-    /// SMB2_ENCRYPTION_CAPABILITIES.
+    /// `SMB2_ENCRYPTION_CAPABILITIES`.
     pub const ENCRYPTION: u16 = 0x0002;
-    /// SMB2_COMPRESSION_CAPABILITIES.
+    /// `SMB2_COMPRESSION_CAPABILITIES`.
     pub const COMPRESSION: u16 = 0x0003;
-    /// SMB2_SIGNING_CAPABILITIES.
+    /// `SMB2_SIGNING_CAPABILITIES`.
     pub const SIGNING: u16 = 0x0008;
 }
 
@@ -60,7 +60,7 @@ const MAX_DIALECTS: usize = 8;
 /// One negotiate context.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct NegContext {
-    /// ContextType.
+    /// `ContextType`.
     pub kind: u16,
     /// Data.
     pub data: Vec<u8>,
@@ -69,11 +69,11 @@ pub struct NegContext {
 /// NEGOTIATE request body.
 #[derive(Debug, Clone)]
 pub struct NegotiateRequest {
-    /// SecurityMode.
+    /// `SecurityMode`.
     pub security_mode: u16,
     /// Capabilities.
     pub capabilities: u32,
-    /// ClientGuid.
+    /// `ClientGuid`.
     pub client_guid: [u8; 16],
     /// Dialects.
     pub dialects: Vec<u16>,
@@ -116,7 +116,7 @@ impl NegotiateRequest {
     }
 }
 
-/// Builds the PREAUTH_INTEGRITY context: SHA-512 with a 32-byte salt.
+/// Builds the `PREAUTH_INTEGRITY` context: SHA-512 with a 32-byte salt.
 #[must_use]
 pub fn preauth_context(salt: &[u8; 32]) -> NegContext {
     let mut w = Writer::new();
@@ -148,19 +148,19 @@ pub fn signing_context() -> NegContext {
 /// NEGOTIATE response body.
 #[derive(Debug, Clone)]
 pub struct NegotiateResponse {
-    /// SecurityMode.
+    /// `SecurityMode`.
     pub security_mode: u16,
-    /// DialectRevision.
+    /// `DialectRevision`.
     pub dialect: u16,
-    /// ServerGuid.
+    /// `ServerGuid`.
     pub server_guid: [u8; 16],
     /// Capabilities.
     pub capabilities: u32,
-    /// MaxTransactSize.
+    /// `MaxTransactSize`.
     pub max_transact: u32,
-    /// MaxReadSize.
+    /// `MaxReadSize`.
     pub max_read: u32,
-    /// MaxWriteSize.
+    /// `MaxWriteSize`.
     pub max_write: u32,
     /// Length of the security buffer (GSS hint; unused).
     pub security_buffer_len: usize,
@@ -238,7 +238,7 @@ pub fn u16_list(data: &[u8]) -> Result<Vec<u16>> {
     (0..n).map(|_| r.u16()).collect()
 }
 
-/// PREAUTH_INTEGRITY context data: (hash algorithms, salt length).
+/// `PREAUTH_INTEGRITY` context data: (hash algorithms, salt length).
 ///
 /// # Errors
 /// Truncated data.

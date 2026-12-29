@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: LGPL-2.1-or-later
-#![allow(clippy::assertions_on_result_states, clippy::arithmetic_side_effects)]
+#![allow(clippy::arithmetic_side_effects)]
 
 use super::{
     Endian, FrameSize, LimitedRead, MAX_MESSAGE_BYTES, MAX_MESSAGE_FDS, Message, ReadHalf, frame_size, io,
@@ -54,9 +54,9 @@ fn frame_sizes() {
     let huge = *b"l\x01\x00\x01\xff\xff\xff\xff\x00\x00\x00\x00\xff\xff\xff\xff";
     assert_eq!(frame_size(&huge).unwrap().total, 0x1_0000_0010 + 0xffff_ffff);
 
-    assert!(frame_size(&little[..15]).is_err());
-    assert!(frame_size(&little[..12]).is_err());
-    assert!(frame_size(&[]).is_err());
+    frame_size(&little[..15]).unwrap_err();
+    frame_size(&little[..12]).unwrap_err();
+    frame_size(&[]).unwrap_err();
     let mut other = little;
     other[0] = b'x';
     assert_eq!(frame_size(&other).unwrap_err().kind(), io::ErrorKind::InvalidData);
@@ -101,7 +101,7 @@ async fn reads_messages_up_to_the_limit() {
         MAX_MESSAGE_BYTES - call_with_bytes(0).data().len()
     );
     drop(sender.await.unwrap());
-    assert!(receive(&mut reader, &mut Vec::new()).await.is_err());
+    receive(&mut reader, &mut Vec::new()).await.unwrap_err();
 }
 
 #[tokio::test]
@@ -160,7 +160,7 @@ async fn continues_from_the_handshake_bytes() {
 async fn refuses_garbage_and_end_of_stream() {
     let (mut reader, mut write, _spare) = reader();
     write.sendmsg(b"x\x01\x00\x01\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00", &[]).await.unwrap();
-    assert!(receive(&mut reader, &mut Vec::new()).await.is_err());
+    receive(&mut reader, &mut Vec::new()).await.unwrap_err();
 
     let (mut reader, mut write, _spare) = self::reader();
     write
@@ -170,7 +170,7 @@ async fn refuses_garbage_and_end_of_stream() {
         )
         .await
         .unwrap();
-    assert!(receive(&mut reader, &mut Vec::new()).await.is_err());
+    receive(&mut reader, &mut Vec::new()).await.unwrap_err();
 
     let (mut reader, mut write, _spare) = self::reader();
     let msg = call_with_bytes(10);

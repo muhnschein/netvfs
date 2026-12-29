@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: LGPL-2.1-or-later
-#![allow(clippy::assertions_on_result_states, clippy::arithmetic_side_effects)]
+#![allow(clippy::arithmetic_side_effects)]
 
 use super::{Arc, Duration, EventSink, Pending, SessionId, StdUnixStream, UnixStream, run};
 use crate::server::encode::OutSignal;
@@ -266,7 +266,7 @@ async fn flow_control_bounded() {
         let growth = resident_bytes().saturating_sub(before);
         assert!(growth < 16 << 20, "resident set grew by {growth} bytes");
     }
-    assert!(finished.try_recv().is_err());
+    finished.try_recv().unwrap_err();
 
     let canceled = Instant::now();
     cancel.store(true, Ordering::SeqCst);
@@ -315,5 +315,5 @@ async fn a_failed_handshake_reports_only_dropped() {
     drop(client);
     tokio::time::timeout(WAIT, session).await.unwrap().unwrap();
     assert!(matches!(seen.try_recv(), Ok(Seen::Dropped)));
-    assert!(seen.try_recv().is_err());
+    seen.try_recv().unwrap_err();
 }

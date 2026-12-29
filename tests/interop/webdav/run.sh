@@ -29,6 +29,10 @@ cleanup() {
 trap cleanup EXIT
 trap 'exit 1' INT TERM
 
+ec_request() {
+    openssl req -newkey ec -pkeyopt ec_paramgen_curve:P-256 -nodes "$@" 2>/dev/null
+}
+
 port() {
     docker port "$prefix-apache" "$1/tcp" | head -n 1 | sed 's/.*://'
 }
@@ -37,15 +41,14 @@ if [ "$reuse" = 0 ]; then
     certs=$work/certs
     mkdir -p "$certs" "$work/dav"
     chmod 777 "$work/dav"
-    ec="-newkey ec -pkeyopt ec_paramgen_curve:P-256 -nodes"
-    openssl req -x509 $ec -keyout "$certs/ca.key" -out "$certs/ca.crt" -days 2 -subj "/CN=netvfs interop CA" \
-        -addext basicConstraints=critical,CA:TRUE -addext keyUsage=critical,keyCertSign 2>/dev/null
-    openssl req $ec -keyout "$certs/signed.key" -out "$certs/signed.csr" -subj "/CN=localhost" 2>/dev/null
+    ec_request -x509 -keyout "$certs/ca.key" -out "$certs/ca.crt" -days 2 -subj "/CN=netvfs interop CA" \
+        -addext basicConstraints=critical,CA:TRUE -addext keyUsage=critical,keyCertSign
+    ec_request -keyout "$certs/signed.key" -out "$certs/signed.csr" -subj "/CN=localhost"
     printf 'subjectAltName=DNS:localhost\nextendedKeyUsage=serverAuth\n' > "$certs/signed.ext"
     openssl x509 -req -in "$certs/signed.csr" -CA "$certs/ca.crt" -CAkey "$certs/ca.key" -CAcreateserial \
         -days 2 -extfile "$certs/signed.ext" -out "$certs/signed.crt" 2>/dev/null
-    openssl req -x509 $ec -keyout "$certs/self.key" -out "$certs/self.crt" -days 2 -subj "/CN=localhost" \
-        -addext subjectAltName=DNS:localhost 2>/dev/null
+    ec_request -x509 -keyout "$certs/self.key" -out "$certs/self.crt" -days 2 -subj "/CN=localhost" \
+        -addext subjectAltName=DNS:localhost
     openssl x509 -in "$certs/ca.crt" -outform der -out "$certs/ca.der"
     openssl x509 -in "$certs/self.crt" -outform der -out "$certs/self.der"
     chmod 644 "$certs"/*

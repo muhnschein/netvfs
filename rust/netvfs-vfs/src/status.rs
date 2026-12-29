@@ -196,7 +196,6 @@ impl fmt::Display for Status {
 impl std::error::Error for Status {}
 
 #[cfg(test)]
-#[allow(clippy::assertions_on_result_states, reason = "tests")]
 mod tests {
     use super::*;
 

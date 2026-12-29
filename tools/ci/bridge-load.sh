@@ -12,8 +12,7 @@ prefixes=""
 works=""
 finish() {
     for prefix in $prefixes; do
-        ids=$(docker ps -aq --filter "name=^$prefix")
-        [ -z "$ids" ] || docker rm -f $ids >/dev/null 2>&1 || true
+        docker ps -aq --filter "name=^$prefix" | xargs -r docker rm -f >/dev/null 2>&1 || true
     done
     for work in $works; do
         rm -rf "$work" 2>/dev/null || true

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: LGPL-2.1-or-later
-//! The share list of server mode: NetrShareEnum level 1 (MS-SRVS 3.1.4.8) on the `srvsvc` pipe of IPC$, over connection-oriented DCE/RPC (C706 chapter 12, MS-RPCE 2.2.2) with NDR (C706 chapter 14).
+//! The share list of server mode: `NetrShareEnum` level 1 (MS-SRVS 3.1.4.8) on the `srvsvc` pipe of IPC$, over connection-oriented DCE/RPC (C706 chapter 12, MS-RPCE 2.2.2) with NDR (C706 chapter 14).
 //!
 //! PDU and NDR decoders are pure functions of bytes (fuzz target `ndr_share_enum`). Every count is checked against the bytes left before allocating; reply capped at [`MAX_STUB`] bytes and [`MAX_SHARES`] entries.
 
@@ -26,11 +26,11 @@ pub const MAX_STUB: usize = 1024 * 1024;
 pub const MAX_SHARES: usize = 4096;
 /// UTF-16 units of one string of the reply.
 pub const MAX_STRING_UNITS: usize = 1024;
-/// SHARE_INFO_1 remarks are kept to this many characters.
+/// `SHARE_INFO_1` remarks are kept to this many characters.
 pub const MAX_REMARK: usize = 256;
-/// SHARE_INFO_1 shi1_type: the low byte is the kind (MS-SRVS 2.2.2.4).
+/// `SHARE_INFO_1` `shi1_type`: the low byte is the kind (MS-SRVS 2.2.2.4).
 pub const SHARE_TYPE_MASK: u32 = 0xff;
-/// STYPE_DISKTREE.
+/// `STYPE_DISKTREE`.
 pub const SHARE_TYPE_DISK: u32 = 0;
 
 const PTYPE_REQUEST: u8 = 0;
@@ -60,14 +60,14 @@ const SRVSVC: Syntax =
 const NDR: Syntax =
     ([0x04, 0x5d, 0x88, 0x8a, 0xeb, 0x1c, 0xc9, 0x11, 0x9f, 0xe8, 0x08, 0x00, 0x2b, 0x10, 0x48, 0x60], 2);
 
-/// One SHARE_INFO_1 entry.
+/// One `SHARE_INFO_1` entry.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ShareInfo {
-    /// shi1_netname.
+    /// `shi1_netname`.
     pub name: String,
-    /// shi1_type.
+    /// `shi1_type`.
     pub share_type: u32,
-    /// shi1_remark, cleaned (at most [`MAX_REMARK`] characters).
+    /// `shi1_remark`, cleaned (at most [`MAX_REMARK`] characters).
     pub remark: String,
 }
 
@@ -127,7 +127,7 @@ fn ndr_string(w: &mut Writer, text: &str) -> Result<()> {
     Ok(())
 }
 
-/// NetrShareEnum(`\\host`, level 1, no limit).
+/// `NetrShareEnum`(`\\host`, level 1, no limit).
 ///
 /// # Errors
 /// A server name too long for the PDU.
@@ -198,7 +198,7 @@ fn refused(pdu: &[u8], c: &Common, what: &str) -> Error {
     protocol(format!("RPC PDU type {} in reply to the {what}", c.ptype))
 }
 
-/// Checks a bind_ack (C706 12.6.4.4): the call, one fragment, srvsvc
+/// Checks a `bind_ack` (C706 12.6.4.4): the call, one fragment, srvsvc
 /// accepted with NDR.
 ///
 /// # Errors
@@ -272,7 +272,7 @@ impl Reassembly {
     /// # Errors
     /// Bytes after the last fragment, a fault, a fragment of another call
     /// or out of order, a stub above [`MAX_STUB`], more than
-    /// [`MAX_READ_TOTAL`] bytes in all (fragments with little stub each).
+    /// `MAX_READ_TOTAL` bytes in all (fragments with little stub each).
     pub fn feed(&mut self, data: &[u8]) -> Result<()> {
         if self.done && !data.is_empty() {
             return Err(protocol("data after the last RPC fragment"));
@@ -355,7 +355,7 @@ impl Ndr<'_> {
 
 type RawShare = (Option<Vec<u16>>, u32, Option<Vec<u16>>);
 
-/// Decodes the stub of a NetrShareEnum level 1 response (MS-SRVS
+/// Decodes the stub of a `NetrShareEnum` level 1 response (MS-SRVS
 /// 2.2.4.38, 3.1.4.8). Entries whose name is not a usable share name are
 /// left out.
 ///

@@ -37,7 +37,7 @@ pub enum Address {
 }
 
 /// Where the session bus may listen, likeliest first. A set-id process uses only the fixed sockets
-/// in its uid's runtime folder (ignores `DBUS_SESSION_BUS_ADDRESS`, as GLib does); otherwise the
+/// in its uid's runtime folder (ignores `DBUS_SESSION_BUS_ADDRESS`, as `GLib` does); otherwise the
 /// first unix address of `DBUS_SESSION_BUS_ADDRESS`, else those sockets in `$XDG_RUNTIME_DIR`.
 #[must_use]
 pub fn session_bus(set_id: bool, runtime_dir: &Path) -> Vec<Address> {

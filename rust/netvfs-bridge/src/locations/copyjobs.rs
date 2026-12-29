@@ -199,7 +199,7 @@ fn run_copy<B: Backend>(
 }
 
 #[cfg(test)]
-#[allow(clippy::assertions_on_result_states, clippy::arithmetic_side_effects, reason = "tests")]
+#[allow(clippy::arithmetic_side_effects, reason = "tests")]
 mod tests {
     use super::*;
     use crate::locations::mock::{Mock, MockConn, spec, status, task};
@@ -323,12 +323,12 @@ mod tests {
         assert_eq!(done(&mut rx).1.unwrap_err().name, ErrorName::AuthFailed);
         jobs.finish(id, &mut pools);
         assert_eq!(mock.count("establish"), 3);
-        assert!(seen.try_recv().is_err());
+        seen.try_recv().unwrap_err();
         mock.fail_create(status(ErrorName::Unsupported));
         let id = jobs.start(&mut pools, spec("a", "h"), spec("b", "i"), task(), body(&tx, Ok(()))).unwrap();
         assert_eq!(done(&mut rx).1.unwrap_err().name, ErrorName::Unsupported);
         jobs.finish(id, &mut pools);
-        assert!(seen.try_recv().is_err());
+        seen.try_recv().unwrap_err();
         assert_eq!(pools.hosts().hosts_in_use(), 0);
         assert_eq!(mock.live(), 0);
         let (mock, mut pools, mut jobs, mut rx) = self::jobs(4);
@@ -372,7 +372,7 @@ mod tests {
         let id = jobs.start(&mut pools, spec("a", "h"), spec("b", "i"), t, body(&tx, Ok(()))).unwrap();
         assert_eq!(done(&mut rx).1.unwrap_err().name, ErrorName::Canceled);
         jobs.finish(id, &mut pools);
-        assert!(seen.try_recv().is_err());
+        seen.try_recv().unwrap_err();
 
         let id = jobs
             .start(

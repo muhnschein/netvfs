@@ -2,11 +2,11 @@
 //! SMB 3.1.1 crypto glue. Only module that imports a RustCrypto crate or the OS random generator (`tools/ci/check-crypto-fence.sh`). Holds no primitive, table or constant-time code of its own: hashing, HMAC, CMAC, AES-GCM and every tag comparison are RustCrypto's.
 //!
 //! What MS-SMB2 mandates on top, nothing else:
-//! - [`PreauthHash`]: H = SHA-512(H ‖ message) over NEGOTIATE and SESSION_SETUP (MS-SMB2 3.2.5.2, 3.2.5.3.1).
+//! - [`PreauthHash`]: H = SHA-512(H ‖ message) over NEGOTIATE and `SESSION_SETUP` (MS-SMB2 3.2.5.2, 3.2.5.3.1).
 //! - [`kdf`]: SP800-108 counter mode, HMAC-SHA256, one block (MS-SMB2 3.1.4.2).
 //! - [`SigningKey`]: AES-128-CMAC over the message with the signature field zeroed; comparison is `cmac`'s `verify_slice` (`subtle`), never `==` (MS-SMB2 3.1.4.1).
-//! - [`SealKey`], [`OpenKey`]: AES-128/256-GCM in a TRANSFORM_HEADER; nonce = 64-bit per-session counter ‖ 4 random bytes; AAD = header bytes 20..52; tag in the header's Signature field (MS-SMB2 2.2.41, 3.1.4.3).
-//! - [`random`]: OS generator, for nonce salt, ClientGuid, preauth salt.
+//! - [`SealKey`], [`OpenKey`]: AES-128/256-GCM in a `TRANSFORM_HEADER`; nonce = 64-bit per-session counter ‖ 4 random bytes; AAD = header bytes 20..52; tag in the header's Signature field (MS-SMB2 2.2.41, 3.1.4.3).
+//! - [`random`]: OS generator, for nonce salt, `ClientGuid`, preauth salt.
 
 use std::fmt;
 use std::ops::Range;
@@ -26,9 +26,9 @@ pub const LABEL_SIGNING: &[u8] = b"SMBSigningKey\0";
 pub const LABEL_C2S_CIPHER: &[u8] = b"SMBC2SCipherKey\0";
 /// Label of the server-to-client cipher key.
 pub const LABEL_S2C_CIPHER: &[u8] = b"SMBS2CCipherKey\0";
-/// Size of the SMB2 TRANSFORM_HEADER.
+/// Size of the SMB2 `TRANSFORM_HEADER`.
 pub const TRANSFORM_HEADER_LEN: usize = 52;
-/// ProtocolId of a TRANSFORM_HEADER.
+/// `ProtocolId` of a `TRANSFORM_HEADER`.
 pub const TRANSFORM_PROTOCOL_ID: [u8; 4] = [0xFD, b'S', b'M', b'B'];
 
 const SIGNATURE: Range<usize> = 48..64;
@@ -47,9 +47,9 @@ pub enum CryptoError {
     BadSignature,
     /// AES-GCM tag mismatch: key, nonce, AAD, tag or ciphertext altered.
     Unauthentic,
-    /// TRANSFORM_HEADER malformed.
+    /// `TRANSFORM_HEADER` malformed.
     Malformed(&'static str),
-    /// TRANSFORM_HEADER for a session we do not have.
+    /// `TRANSFORM_HEADER` for a session we do not have.
     WrongSession,
     /// The nonce counter is used up; the session must end.
     NonceExhausted,
@@ -231,7 +231,7 @@ impl SigningKey {
             .map_err(|_invalid_length| CryptoError::KeyLength)
     }
 
-    /// Signs one SMB2 message in place: zeroes the Signature field, AES-CMAC over the whole message (header with SMB2_FLAGS_SIGNED set, then body), stores it.
+    /// Signs one SMB2 message in place: zeroes the Signature field, AES-CMAC over the whole message (header with `SMB2_FLAGS_SIGNED` set, then body), stores it.
     ///
     /// # Errors
     /// [`CryptoError::ShortMessage`] if `msg` has no complete header.
@@ -356,7 +356,7 @@ impl SealKey {
         self.key.cipher()
     }
 
-    /// Wraps `msg` (one SMB2 message or compound chain, unsigned) in a TRANSFORM_HEADER with the next nonce.
+    /// Wraps `msg` (one SMB2 message or compound chain, unsigned) in a `TRANSFORM_HEADER` with the next nonce.
     ///
     /// # Errors
     /// [`CryptoError::NonceExhausted`] once the counter is used up: the
@@ -415,7 +415,7 @@ impl OpenKey {
         Ok(Self { key: GcmKey::from_bytes(cipher, key)?, session_id })
     }
 
-    /// Checks and decrypts one TRANSFORM_HEADER frame. Before decryption refuses a short frame, wrong ProtocolId, Flags other than "encrypted", foreign session id, OriginalMessageSize not matching the frame; then GCM verifies the tag over the AAD (header bytes 20..52) and ciphertext.
+    /// Checks and decrypts one `TRANSFORM_HEADER` frame. Before decryption refuses a short frame, wrong `ProtocolId`, Flags other than "encrypted", foreign session id, `OriginalMessageSize` not matching the frame; then GCM verifies the tag over the AAD (header bytes 20..52) and ciphertext.
     ///
     /// # Errors
     /// See [`CryptoError`]; no plaintext is returned unless the tag verifies.

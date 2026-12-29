@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: LGPL-2.1-or-later
-#![allow(clippy::assertions_on_result_states, clippy::arithmetic_side_effects)]
+#![allow(clippy::arithmetic_side_effects)]
 
 use super::{
     AttributeChanges, Call, CheckItem, CopyOpts, DECODE_MAX_ELEMENTS, Disposition, ErrorName, Lane, MAX_ID,
@@ -118,10 +118,10 @@ fn check_takes_folders_with_the_version_known() {
     assert_eq!(message_of(Vec::new()), "Check takes 1 to 1024 folders");
     let item = (p, none, -1i64);
     assert_eq!(message_of(vec![item; super::MAX_CHECK_ITEMS + 1]), "Check takes 1 to 1024 folders");
-    assert!(validate("Check", &(LOC, vec![(none, none, -1i64); super::MAX_CHECK_ITEMS], "")).is_ok());
+    validate("Check", &(LOC, vec![(none, none, -1i64); super::MAX_CHECK_ITEMS], "")).unwrap();
     let long = vec![b'e'; super::MAX_CHECK_ETAG + 1];
     assert_eq!(message_of(vec![(p, &long[..], -1)]), "Etag too long");
-    assert!(validate("Check", &(LOC, vec![(p, &long[1..], -1i64)], "")).is_ok());
+    validate("Check", &(LOC, vec![(p, &long[1..], -1i64)], "")).unwrap();
     assert_eq!(message_of(vec![(p, none, MIN_TIME_MS - 1)]), "Modification time out of range");
     assert_eq!(message_of(vec![(p, none, MAX_TIME_MS + 1)]), "Modification time out of range");
     for edge in [MIN_TIME_MS, -2, 0, MAX_TIME_MS] {
@@ -150,7 +150,7 @@ fn search_takes_a_text_and_a_limit() {
     let message_of = |text: &str| validate("Search", &(LOC, p, text, none())).unwrap_err().message;
     assert_eq!(message_of(""), "Search needs a text");
     assert_eq!(message_of(&"x".repeat(257)), "Argument 2 is too long");
-    assert!(validate("Search", &(LOC, p, "x".repeat(256), none())).is_ok());
+    validate("Search", &(LOC, p, "x".repeat(256), none())).unwrap();
     let unknown = validate("Search", &(LOC, p, "x", map(&[("depth", Variant::from(1i64))]))).unwrap_err();
     assert_eq!(unknown.message, "Unknown option \"depth\"");
     assert_eq!(error("Search", &(LOC, &b"docs/../etc"[..], "x", none())), ErrorName::InvalidName);
@@ -173,7 +173,7 @@ fn signatures_and_counts() {
     assert_eq!(error("Download", &(LOC, b"a".as_slice(), 5i32, none())), ErrorName::ProtocolError);
     let fd = null_fd();
     let with_fd = message("Download", &(LOC, b"a".as_slice(), Fd::from(fd.as_fd()), none()));
-    assert!(Message::from_parts(with_fd.data().to_vec(), &mut vec![]).is_err());
+    Message::from_parts(with_fd.data().to_vec(), &mut vec![]).unwrap_err();
     let mut bytes = message("Hello", &("x",)).data().to_vec();
     let at = bytes.len() - 2;
     assert_eq!(bytes[at], b'x');
@@ -396,8 +396,8 @@ fn tree_options() {
         |pairs: &[(&str, Variant<'_>)]| validate("Walk", &(LOC, p, map(pairs))).unwrap_err().message;
     assert_eq!(walk_err(&[("maxDepth", Variant::from(5000i32))]), "Option \"maxDepth\" is out of range");
     assert_eq!(walk_err(&[("maxDepth", Variant::from(-2i32))]), "Option \"maxDepth\" is out of range");
-    assert!(validate("Walk", &(LOC, p, map(&[("maxDepth", Variant::from(4096i32))]))).is_ok());
-    assert!(validate("Walk", &(LOC, p, map(&[("maxDepth", Variant::from(-1i32))]))).is_ok());
+    validate("Walk", &(LOC, p, map(&[("maxDepth", Variant::from(4096i32))]))).unwrap();
+    validate("Walk", &(LOC, p, map(&[("maxDepth", Variant::from(-1i32))]))).unwrap();
     assert_eq!(
         walk_err(&[("followSymlinks", Variant::from(1i32))]),
         "Option \"followSymlinks\" must be a boolean"
@@ -459,7 +459,7 @@ fn lanes_and_links() {
     assert_eq!(target_err(b"").name, ErrorName::InvalidName);
     assert_eq!(target_err(b"a\0").message, "Invalid link target");
     assert_eq!(target_err(&[b'a'; MAX_PATH + 1]).name, ErrorName::InvalidName);
-    assert!(validate("MakeSymlink", &(LOC, &[b'a'; MAX_PATH][..], b"l".as_slice())).is_ok());
+    validate("MakeSymlink", &(LOC, &[b'a'; MAX_PATH][..], b"l".as_slice())).unwrap();
 }
 
 #[test]
@@ -505,7 +505,7 @@ fn identifiers() {
     assert_eq!(error("Disconnect", &("a b",)), ErrorName::ProtocolError);
     assert_eq!(location_id("account:1".to_owned()).unwrap().as_str(), "account:1");
     assert_eq!(lane_hint("", Lane::Bulk).unwrap(), Lane::Bulk);
-    assert!(validate("Hello", &("é".repeat(256),)).is_ok());
+    validate("Hello", &("é".repeat(256),)).unwrap();
     assert_eq!(validate("Hello", &("x".repeat(257),)).unwrap_err().message, "Argument 1 is too long");
     assert_eq!(validate("Hello", &("😀".repeat(129),)).unwrap_err().message, "Argument 1 is too long");
 }
@@ -527,7 +527,7 @@ fn a_check_of_1024_folders_with_200_byte_paths_is_accepted() {
     let path = [b"/".as_slice(), &[b'a'; 199]].concat();
     let items = vec![(path, Vec::<u8>::new(), -1i64); super::MAX_CHECK_ITEMS];
     assert!(message("Check", &(LOC, &items, "")).body().len() > MAX_CALL_BODY);
-    assert!(validate("Check", &(LOC, items, "")).is_ok());
+    validate("Check", &(LOC, items, "")).unwrap();
 }
 
 #[test]
@@ -541,7 +541,7 @@ fn a_check_body_may_take_up_to_one_mib() {
         item.1 = vec![b'e'; 8];
     }
     assert_eq!(size(&items), below);
-    assert!(validate("Check", &(LOC, &items, "")).is_ok());
+    validate("Check", &(LOC, &items, "")).unwrap();
     items[padded].1 = vec![b'e'; 8];
     assert_eq!(size(&items), netvfs_bridge_proto::limits::MAX_CHECK_BODY + 5);
     let over = validate("Check", &(LOC, items, "")).unwrap_err();
@@ -580,7 +580,7 @@ fn variant_depth_and_element_limits() {
     for _ in 0..5 {
         ok_variant = Variant::Variant(Box::new(ok_variant));
     }
-    assert!(validate("SetAttributes", &(LOC, p, opts(ok_variant))).is_ok());
+    validate("SetAttributes", &(LOC, p, opts(ok_variant))).unwrap();
     let many = Variant::from(vec![1i32; DECODE_MAX_ELEMENTS + 1]);
     assert_eq!(validate("SetAttributes", &(LOC, p, opts(many))).unwrap_err().message, "Argument too complex");
     let fits = Variant::from(vec![1i32; DECODE_MAX_ELEMENTS]);

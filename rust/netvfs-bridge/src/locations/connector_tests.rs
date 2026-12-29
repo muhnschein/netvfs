@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: LGPL-2.1-or-later
-#![allow(clippy::assertions_on_result_states, clippy::arithmetic_side_effects)]
+#![allow(clippy::arithmetic_side_effects)]
 
 use super::{
     AccountAccess, AtomicBool, Attention, Duration, ErrorName, EstablishError, Instant, Ordering, Params,
@@ -9,6 +9,7 @@ use std::thread;
 
 const HANG_GUARD: Duration = Duration::from_secs(10);
 
+#[allow(clippy::disallowed_methods)]
 fn stays_blocked<T>(waiter: &thread::ScopedJoinHandle<'_, T>) -> bool {
     thread::sleep(WAIT_SLICE * 2);
     !waiter.is_finished()
@@ -22,15 +23,15 @@ fn wait_on_a_thread<T: Send>(
 ) -> (Waited<T>, Duration, mpsc::Receiver<T>) {
     thread::scope(|s| {
         let (entered, entering) = mpsc::channel();
-        let waiter = s.spawn(move || {
+        let thread = s.spawn(move || {
             entered.send(()).unwrap();
             (wait_for(&rx, cancel, timeout), rx)
         });
         entering.recv().unwrap();
-        let blocked = stays_blocked(&waiter);
+        let blocked = stays_blocked(&thread);
         let stepped = Instant::now();
         step();
-        let (waited, rx) = waiter.join().unwrap();
+        let (waited, rx) = thread.join().unwrap();
         let after = stepped.elapsed();
         assert!(blocked, "the wait ended before the step");
         (waited, after, rx)

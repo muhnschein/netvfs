@@ -80,7 +80,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           persist-credentials: false
-      - run: ./tools/ci/apt-install.sh gdb rpm
+      - run: ./tools/ci/apt-install.sh gdb rpm shellcheck
       - run: ./tools/ci/apt-install-selftest.sh
       - run: ./tools/ci/changes-selftest.sh
       - run: ./tools/ci/codeql-query-tests-selftest.sh
@@ -98,6 +98,7 @@ jobs:
       - run: make check-comments
       - run: make check-waits
       - run: make check-changelog
+      - run: make check-shell
 
   check:
     name: Build and test (host)

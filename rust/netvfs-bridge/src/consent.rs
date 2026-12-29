@@ -438,6 +438,7 @@ mod tests {
     }
 
     #[test]
+    #[allow(clippy::disallowed_methods)]
     fn writes_wait_and_change_nothing_while_the_lock_is_held() {
         let dir = TempDir::new();
         let store = ConsentStore::new(dir.join("bridge.conf"));

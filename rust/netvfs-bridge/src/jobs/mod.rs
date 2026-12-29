@@ -96,7 +96,6 @@ fn count(n: i64) -> OwnedVariant {
 
 #[cfg(test)]
 mod tests {
-    #![allow(clippy::assertions_on_result_states)]
     use super::*;
     use crate::locations::mock::{Mock, MockConn, Seen, recv, reporting, spec, task};
     use crate::locations::state::StateSignal;

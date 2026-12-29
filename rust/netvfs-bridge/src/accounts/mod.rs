@@ -167,7 +167,7 @@ impl ConnectionParams {
 }
 
 /// The answer to `list`.
-#[derive(Debug, Clone, Default, PartialEq)]
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct Listing {
     /// The Files accounts.
     pub accounts: Vec<AccountLocation>,

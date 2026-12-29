@@ -7,8 +7,7 @@
     clippy::print_stdout,
     clippy::indexing_slicing,
     clippy::arithmetic_side_effects,
-    clippy::too_many_lines,
-    clippy::assertions_on_result_states
+    clippy::too_many_lines
 )]
 
 #[path = "../../netvfs-vfs/tests/wait/mod.rs"]
@@ -301,7 +300,7 @@ fn accounts(rig: &mut Rig, host_key: Option<&str>, ids: &[i32]) -> Vec<String> {
     })));
     let locs: Vec<String> = ids.iter().map(|id| format!("account:{id}")).collect();
     for loc in &locs {
-        assert!(rig.book.ensure_pool(loc, true, |p| p == "fake").is_ok());
+        rig.book.ensure_pool(loc, true, |p| p == "fake").unwrap();
     }
     locs
 }
@@ -342,6 +341,7 @@ fn wrap<R: Send + 'static>(
 }
 
 #[track_caller]
+#[allow(clippy::panic_in_result_fn)]
 fn get<R>(rig: &mut Rig, rx: &mpsc::Receiver<Result<R, Status>>) -> Result<R, Status> {
     let deadline = Instant::now() + Duration::from_secs(20);
     loop {

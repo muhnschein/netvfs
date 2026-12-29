@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: LGPL-2.1-or-later
-#![allow(clippy::assertions_on_result_states, clippy::arithmetic_side_effects)]
+#![allow(clippy::arithmetic_side_effects)]
 
 use super::flow::{Link, Outgoing};
 use super::{
@@ -73,7 +73,7 @@ fn ok_replies_to_the_call() {
     assert_eq!(message.header().reply_serial(), NonZeroU32::new(41));
     assert_eq!(message.header().destination().unwrap().as_str(), ":1.5");
     assert_eq!(message.body().deserialize::<(String,)>().unwrap().0, "granted");
-    assert!(slot.rx.try_recv().is_err());
+    slot.rx.try_recv().unwrap_err();
 
     let plain = Message::method_call(OBJECT_PATH, "Close").build(&(1u32,)).unwrap();
     let reply = ReplyTo::new(&plain, find_method("Close").unwrap(), slot.outbox.clone()).unwrap();
@@ -91,7 +91,7 @@ fn a_reply_of_the_wrong_signature_is_internal() {
         error_of(&sent(&mut slot)),
         ("org.netvfs.Error.Internal".to_owned(), "Cannot encode the reply".to_owned())
     );
-    assert!(slot.rx.try_recv().is_err());
+    slot.rx.try_recv().unwrap_err();
 }
 
 #[test]
@@ -130,7 +130,7 @@ fn dropped_unanswered_is_internal() {
         ("org.netvfs.Error.Internal".to_owned(), "The request was dropped".to_owned())
     );
     assert_eq!(message.header().reply_serial(), NonZeroU32::new(5));
-    assert!(slot.rx.try_recv().is_err());
+    slot.rx.try_recv().unwrap_err();
 }
 
 #[test]
@@ -141,7 +141,7 @@ fn no_reply_expected_sends_nothing() {
     reply_to(&slot, "Stat", 3, true).fail(&Status::invalid_args("x"));
     reply_to(&slot, "Stat", 4, true).refuse(&Status::invalid_args("x"));
     drop(reply_to(&slot, "Stat", 5, true));
-    assert!(slot.rx.try_recv().is_err());
+    slot.rx.try_recv().unwrap_err();
     assert!(no_reply_expected(&call("Stat", 6, true)));
     assert!(!no_reply_expected(&call("Stat", 6, false)));
 }
@@ -153,7 +153,7 @@ fn a_closed_session_drops_replies() {
     slot.outbox.close();
     reply.ok(&Reply::Text("x".to_owned()));
     drop(reply_to(&slot, "Stat", 2, false));
-    assert!(slot.rx.try_recv().is_err());
+    slot.rx.try_recv().unwrap_err();
 }
 
 #[test]

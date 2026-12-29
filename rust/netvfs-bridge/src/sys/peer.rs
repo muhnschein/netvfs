@@ -63,7 +63,6 @@ pub fn clock_ticks_per_second() -> Option<i64> {
 }
 
 #[cfg(test)]
-#[allow(clippy::assertions_on_result_states, reason = "tests")]
 mod tests {
     use super::*;
     use std::os::fd::AsFd as _;
@@ -80,7 +79,7 @@ mod tests {
     #[test]
     fn credentials_of_a_non_socket_fail() {
         let file = std::fs::File::open("/dev/null").unwrap();
-        assert!(credentials(file.as_fd()).is_err());
+        credentials(file.as_fd()).unwrap_err();
     }
 
     #[test]

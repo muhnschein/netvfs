@@ -70,7 +70,7 @@ pub fn search<S: Searcher + ?Sized, E: FnMut(Vec<WireWalkItem>, usize) -> bool>(
 
 #[cfg(test)]
 mod tests {
-    #![allow(clippy::assertions_on_result_states, clippy::arithmetic_side_effects, clippy::indexing_slicing)]
+    #![allow(clippy::arithmetic_side_effects, clippy::indexing_slicing)]
     use super::*;
     use netvfs_bridge_proto::ErrorName;
     use netvfs_bridge_proto::wire::entry_kind;
@@ -125,7 +125,7 @@ mod tests {
     fn found_entries_carry_their_path_and_own_name() {
         let mut found = Found(entries(), Vec::new(), None);
         let (outcome, items) = run(&mut found, false);
-        assert!(outcome.result.is_ok());
+        outcome.result.as_ref().unwrap();
         assert_eq!(found.1, [(b"docs".to_vec(), "tax".to_owned(), 7)]);
         let seen: Vec<(&[u8], &[u8], u8)> =
             items.iter().map(|i| (i.path.as_slice(), i.entry.name.as_slice(), i.entry.kind)).collect();

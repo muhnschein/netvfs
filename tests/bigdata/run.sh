@@ -14,8 +14,7 @@ containers=""
 
 finish() {
     for prefix in $containers; do
-        ids=$(docker ps -aq --filter "name=^$prefix")
-        [ -z "$ids" ] || docker rm -f $ids >/dev/null 2>&1 || true
+        docker ps -aq --filter "name=^$prefix" | xargs -r docker rm -f >/dev/null 2>&1 || true
     done
     if [ -n "${NETVFS_INTEROP_WEBDAV_WORK:-}" ]; then
         docker run --rm -v "$NETVFS_INTEROP_WEBDAV_WORK:/w" netvfs-webdav-apache:2.4 rm -rf /w/dav >/dev/null 2>&1 || true
@@ -83,4 +82,4 @@ if [ -n "${GITHUB_STEP_SUMMARY:-}" ]; then
         sed -n 's/^bigdata: \([a-z0-9_]*\) took \([0-9.]*\) s$/| \1 | \2 |/p' "$tmp/test.log"
     } >> "$GITHUB_STEP_SUMMARY"
 fi
-exit $status
+exit "$status"

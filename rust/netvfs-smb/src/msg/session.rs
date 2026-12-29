@@ -1,26 +1,26 @@
 // SPDX-License-Identifier: LGPL-2.1-or-later
-//! SESSION_SETUP (MS-SMB2 2.2.5, 2.2.6), and the four-byte bodies of LOGOFF
-//! (2.2.7, 2.2.8), TREE_DISCONNECT (2.2.11, 2.2.12), CANCEL (2.2.30) and
+//! `SESSION_SETUP` (MS-SMB2 2.2.5, 2.2.6), and the four-byte bodies of LOGOFF
+//! (2.2.7, 2.2.8), `TREE_DISCONNECT` (2.2.11, 2.2.12), CANCEL (2.2.30) and
 //! ECHO (2.2.28, 2.2.29).
 
 use super::{HEADER_LEN, body_reader};
 use crate::error::{Result, protocol};
 use crate::wire::{Writer, slice_at, to_u16};
 
-/// Session flags of a SESSION_SETUP response.
+/// Session flags of a `SESSION_SETUP` response.
 pub mod session_flags {
-    /// SMB2_SESSION_FLAG_IS_GUEST.
+    /// `SMB2_SESSION_FLAG_IS_GUEST`.
     pub const IS_GUEST: u16 = 0x0001;
-    /// SMB2_SESSION_FLAG_IS_NULL.
+    /// `SMB2_SESSION_FLAG_IS_NULL`.
     pub const IS_NULL: u16 = 0x0002;
-    /// SMB2_SESSION_FLAG_ENCRYPT_DATA.
+    /// `SMB2_SESSION_FLAG_ENCRYPT_DATA`.
     pub const ENCRYPT_DATA: u16 = 0x0004;
 }
 
 /// Largest token accepted from the server (NTLM and SPNEGO tokens: few hundred bytes).
 pub const MAX_TOKEN: usize = 48_000;
 
-/// SESSION_SETUP request body. Flags (binding) are always 0: no multichannel.
+/// `SESSION_SETUP` request body. Flags (binding) are always 0: no multichannel.
 ///
 /// # Errors
 /// Token longer than a 16-bit length.
@@ -38,17 +38,17 @@ pub fn setup_request(security_mode: u8, token: &[u8]) -> Result<Vec<u8>> {
     Ok(w.into_vec())
 }
 
-/// SESSION_SETUP response body.
+/// `SESSION_SETUP` response body.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct SetupResponse {
-    /// SessionFlags.
+    /// `SessionFlags`.
     pub session_flags: u16,
     /// Security token (may be empty).
     pub token: Vec<u8>,
 }
 
 impl SetupResponse {
-    /// Decodes a SESSION_SETUP response message.
+    /// Decodes a `SESSION_SETUP` response message.
     ///
     /// # Errors
     /// Malformed body, token outside the message or above [`MAX_TOKEN`].
@@ -65,18 +65,18 @@ impl SetupResponse {
     }
 }
 
-/// The request body of LOGOFF, TREE_DISCONNECT, CANCEL and ECHO
-/// (StructureSize 4, Reserved).
+/// The request body of LOGOFF, `TREE_DISCONNECT`, CANCEL and ECHO
+/// (`StructureSize` 4, Reserved).
 #[must_use]
 pub fn four_byte_request() -> Vec<u8> {
     vec![4, 0, 0, 0]
 }
 
-/// Checks a LOGOFF, TREE_DISCONNECT or ECHO response body (StructureSize
+/// Checks a LOGOFF, `TREE_DISCONNECT` or ECHO response body (`StructureSize`
 /// 4).
 ///
 /// # Errors
-/// Wrong StructureSize.
+/// Wrong `StructureSize`.
 pub fn check_four_byte_response(msg: &[u8], what: &str) -> Result<()> {
     body_reader(msg, 4, what).map(|_| ())
 }

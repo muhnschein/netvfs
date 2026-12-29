@@ -318,8 +318,8 @@ impl Rig {
                 assert_eq!((name.as_str(), got.len()), (NEW, SIZE), "an upload without error is whole");
             } else {
                 let kind = if name == NEW { "file" } else { "stray file" };
-                let size = if got.len() == SIZE { "whole" } else { "cut" };
-                row = format!("{row}, a {size} {kind} stays");
+                let extent = if got.len() == SIZE { "whole" } else { "cut" };
+                row = format!("{row}, a {extent} {kind} stays");
             }
             assert_eq!(name_of(self.conn.proxy().remove_file(&self.loc, &self.path(name)).await), "Ok");
         }

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: LGPL-2.1-or-later
-#![allow(clippy::assertions_on_result_states, clippy::arithmetic_side_effects)]
+#![allow(clippy::arithmetic_side_effects)]
 
 use super::{
     Arc, AtomicUsize, Attempts, ErrorName, Handles, Lane, Ordering, Phase, Probing, StateTracker,
@@ -233,8 +233,8 @@ fn stop_wakes_an_item_waiting_for_flow_budget() {
     w.post(
         running,
         Box::new(move |_turn: Turn<'_, Mock>| {
-            assert!(tx.send(None).is_ok());
-            assert!(tx.send(Some(waiting.acquire(1, &flag))).is_ok());
+            tx.send(None).unwrap();
+            tx.send(Some(waiting.acquire(1, &flag))).unwrap();
             Ok(())
         }),
     );
@@ -587,6 +587,7 @@ fn one_refused_sign_in_answers_every_waiting_item_and_the_next_ones() {
 }
 
 #[test]
+#[allow(clippy::disallowed_methods)]
 fn a_slow_failed_attempt_is_held_and_a_quick_one_is_not() {
     let mock = Mock::new();
     let (w, tracker, _signal) = tracked(&mock);
@@ -729,8 +730,8 @@ fn a_read_lost_on_a_reused_connection_runs_once_more_on_a_new_one() {
     assert_eq!([recv(&rx), recv(&rx)], [Seen::Conn(1), Seen::Conn(2)]);
     assert_eq!(finished(&done), None);
     wait_idle(&w);
-    assert!(rx.try_recv().is_err());
-    assert!(done.try_recv().is_err());
+    rx.try_recv().unwrap_err();
+    done.try_recv().unwrap_err();
     assert_eq!(mock.count("free 1"), 1);
     assert_eq!(mock.count("create"), 2);
 }
@@ -744,7 +745,7 @@ fn a_read_lost_twice_fails_after_the_second_try() {
     assert_eq!([recv(&rx), recv(&rx)], [Seen::Conn(1), Seen::Conn(2)]);
     assert_eq!(finished(&done), Some(ErrorName::ConnectionLost));
     wait_idle(&w);
-    assert!(rx.try_recv().is_err());
+    rx.try_recv().unwrap_err();
     assert_eq!(mock.count("create"), 2);
 }
 
@@ -758,7 +759,7 @@ fn a_read_lost_on_a_new_connection_is_not_run_again() {
     assert_eq!(recv(&rx), Seen::Conn(1));
     assert_eq!(finished(&done), Some(ErrorName::ConnectionLost));
     wait_idle(&w);
-    assert!(rx.try_recv().is_err());
+    rx.try_recv().unwrap_err();
     assert_eq!(mock.count("create"), 1);
 }
 
@@ -771,7 +772,7 @@ fn a_read_that_already_reached_the_consumer_is_not_run_again() {
     assert_eq!(recv(&rx), Seen::Conn(1));
     assert_eq!(finished(&done), Some(ErrorName::ConnectionLost));
     wait_idle(&w);
-    assert!(rx.try_recv().is_err());
+    rx.try_recv().unwrap_err();
     assert_eq!(mock.count("create"), 1);
 }
 
@@ -784,7 +785,7 @@ fn a_read_failing_otherwise_than_connection_lost_is_not_run_again() {
     assert_eq!(recv(&rx), Seen::Conn(1));
     assert_eq!(finished(&done), Some(ErrorName::Timeout));
     wait_idle(&w);
-    assert!(rx.try_recv().is_err());
+    rx.try_recv().unwrap_err();
     assert_eq!(mock.count("create"), 1);
 }
 

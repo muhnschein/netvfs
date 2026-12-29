@@ -601,8 +601,8 @@ async fn signal_step(
         .map_err(|_e| format!("signal {signal} never arrived"))?
         .map_err(|e| format!("signal {signal}: {e}"))?;
     match find_signal(signal) {
-        Some(want) if want != sig => {
-            return Err(format!("signal {signal} carried ({sig}), the contract says ({want})"));
+        Some(declared) if declared != sig => {
+            return Err(format!("signal {signal} carried ({sig}), the contract says ({declared})"));
         }
         Some(_) => {}
         None => return Err(format!("signal {signal} is not in the contract")),
