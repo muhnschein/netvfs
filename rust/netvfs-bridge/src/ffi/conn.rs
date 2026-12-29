@@ -967,6 +967,14 @@ mod tests {
     use netvfs_bridge_proto::ErrorName;
 
     #[test]
+    fn a_version_leaves_out_what_the_server_does_not_tell() {
+        let of = |mtime_ms, size| version(&WireEntry { mtime_ms, size, ..WireEntry::default() });
+        let version = |mtime_ms, size| Version { etag: Vec::new(), mtime_ms, size };
+        assert_eq!(of(-1, -1), version(None, None));
+        assert_eq!(of(1, 0), version(Some(1), Some(0)));
+    }
+
+    #[test]
     fn phases() {
         assert_eq!(Phase::from_raw(NVB_PHASE_CONNECT), Phase::Connect);
         assert_eq!(Phase::from_raw(NVB_PHASE_IDENTITY), Phase::Identity);

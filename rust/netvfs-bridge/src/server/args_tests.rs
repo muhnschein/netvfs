@@ -654,3 +654,16 @@ fn a_version_to_replace_is_an_etag_or_a_date_with_a_size() {
     let download = validate("Download", &(LOC, &b"a"[..], Fd::from(file.as_fd()), map(&[etag(1)])));
     assert_eq!(download.unwrap_err().message, "Unknown option \"ifEtag\"");
 }
+
+#[test]
+fn a_version_through_a_pipe_needs_a_size() {
+    let (pipe, _writer) = std::io::pipe().unwrap();
+    let upload = |size: i64| {
+        let truncate = ("disposition", Variant::from("truncate"));
+        let opts = map(&[truncate, ("ifEtag", Variant::from(b"e".to_vec())), ("size", Variant::from(size))]);
+        validate("Upload", &(LOC, &b"a"[..], Fd::from(pipe.as_fd()), opts)).map(drop)
+    };
+    assert!(upload(0).is_ok());
+    let refused = upload(-1).unwrap_err().message;
+    assert_eq!(refused, "A version needs size when the content comes from a pipe");
+}
