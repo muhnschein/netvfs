@@ -443,8 +443,8 @@
   {
     "name": "the target is not looked at first",
     "file": "src/core/transfer.cpp",
-    "search": "    if (policy.checkTarget) {",
-    "replace": "    if (false) {",
+    "search": "    } else if (policy->checkTarget) {",
+    "replace": "    } else if (false) {",
     "test": "build/tests/unit/ops/tst_ops"
   },
   {
