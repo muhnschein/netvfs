@@ -246,8 +246,10 @@
         may have happened. Stat the file: has it that size and date, it did; has
         it still the old version, it did not, and the same call may be repeated;
         else someone else changed it. Old and new version of the same size and
-        date (whole seconds): only the content tells. The error without them:
-        not replaced.
+        date (whole seconds): only the content tells. Is it gone, someone
+        deleted it or the server failed halfway (some WebDAV servers delete the
+        old file, then move the new one): the new content is then in the
+        ".partial" named below. The error without them: not replaced.
         A server may finish the lost replacement a little later: if the repeated
         call ends with TargetChanged, compare with the first call's version
         before calling it someone else's.

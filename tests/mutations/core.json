@@ -462,6 +462,27 @@
     "test": "build/tests/unit/transfer/tst_transfer"
   },
   {
+    "name": "only copy left on the server deleted",
+    "file": "src/core/transfer.cpp",
+    "search": "    if (!r.ok() && !lostTarget(backend, target, policy, r))",
+    "replace": "    if (!r.ok())",
+    "test": "build/tests/unit/transfer/tst_transfer"
+  },
+  {
+    "name": "temporary file kept after someone deleted the known version",
+    "file": "src/core/transfer.cpp",
+    "search": " && cause.error() != Error::TargetChanged\n",
+    "replace": "\n",
+    "test": "build/tests/unit/transfer/tst_transfer"
+  },
+  {
+    "name": "temporary file kept whenever a known version is not replaced",
+    "file": "src/core/transfer.cpp",
+    "search": "\n        && backend->lstat(target, &there).error() == Error::NotFound;",
+    "replace": ";",
+    "test": "build/tests/unit/transfer/tst_transfer"
+  },
+  {
     "name": "known version replaced in two steps",
     "file": "src/core/transfer.cpp",
     "search": "        if (ifEtag->isEmpty() && !backend->capabilities().has(Capability::AtomicReplace))",

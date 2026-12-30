@@ -414,6 +414,13 @@ Result prepareTarget(Backend *backend, const QString &target, TransferPolicy *po
     return r;
 }
 
+bool lostTarget(Backend *backend, const QString &target, const TransferPolicy &policy, const Result &cause)
+{
+    Entry there;
+    return !policy.onlyIf.isEmpty() && cause.error() != Error::TargetChanged
+        && backend->lstat(target, &there).error() == Error::NotFound;
+}
+
 void tellReplaced(const TransferPolicy &policy, const Result &r, qint64 sent, qint64 size)
 {
     if (const bool allSent = r.ok() || sent == size;
@@ -480,7 +487,7 @@ Result upload(Backend *backend, QIODevice *source, qint64 size, const QString &f
     }
 
     r = commitUpload(backend, part, target, sent, policy, keptMode);
-    if (!r.ok())
+    if (!r.ok() && !lostTarget(backend, target, policy, r))
         cleanupPartial(backend, part, policy, r);
     return r;
 }

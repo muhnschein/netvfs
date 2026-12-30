@@ -112,6 +112,16 @@ private:
     std::function<void()> m_act;
 };
 
+class HalfMovingBackend : public FakeBackend
+{
+public:
+    Result rename(const QString &, const QString &to, RenameMode) override
+    {
+        FakeServer::instance()->nodes.remove(to);
+        return Result(Error::ProtocolError);
+    }
+};
+
 const QDateTime OldTime = QDateTime::fromMSecsSinceEpoch(1700000000000, Qt::UTC);
 const QDateTime NewTime = QDateTime::fromMSecsSinceEpoch(1700000500000, Qt::UTC);
 
@@ -288,6 +298,18 @@ private slots:
                  Error::Unsupported);
         QCOMPARE(server->fileData(QStringLiteral("dir/f")), QByteArray("old"));
         QCOMPARE(server->node(QStringLiteral("dir/link")).type, EntryType::Symlink);
+    }
+
+    void theNewContentIsKeptWhenTheServerLosesTheOldInAFailedReplacement()
+    {
+        addKnown(false);
+        backend.reset(new HalfMovingBackend);
+        QVERIFY(establish(backend.data(), ConnectionParams(), Credentials(QStringLiteral("user"), "secret")).ok());
+        Entry written;
+        QCOMPARE(replaceKnown("newer", &written).error(), Error::ProtocolError);
+        QCOMPARE(inDir(), QStringList({ QStringLiteral("f.partial") }));
+        QCOMPARE(server->fileData(QStringLiteral("dir/f.partial")), QByteArray("newer"));
+        QCOMPARE(written.size, qint64(5));
     }
 
     void nothingIsSentWhereAFileCannotBeReplacedInOneStep()
