@@ -290,6 +290,26 @@ private slots:
         QCOMPARE(server->node(QStringLiteral("dir/link")).type, EntryType::Symlink);
     }
 
+    void nothingIsSentWhereAFileCannotBeReplacedInOneStep()
+    {
+        addKnown(false);
+        server->capabilities.flags.remove(Capability::AtomicReplace);
+        Entry written;
+        QCOMPARE(replaceKnown("newer", &written).error(), Error::Unsupported);
+        QCOMPARE(server->log, QStringList({ QStringLiteral("lstat:dir/f") }));
+        QCOMPARE(server->fileData(QStringLiteral("dir/f")), QByteArray("old"));
+        QCOMPARE(inDir(), QStringList({ QStringLiteral("f") }));
+        QCOMPARE(written.type, EntryType::Unknown);
+    }
+
+    void aServerThatChecksItselfNeedsNoRenameInOneStep()
+    {
+        addKnown(true);
+        server->capabilities.flags.remove(Capability::AtomicReplace);
+        QVERIFY(replaceKnown("newer", nullptr).ok());
+        QCOMPARE(server->fileData(QStringLiteral("dir/f")), QByteArray("newer"));
+    }
+
     void aFileThatChangesDuringTheUploadStaysAsItIs_data()
     {
         QTest::addColumn<bool>("serverChecks");

@@ -196,7 +196,15 @@ async fn sign_in_sends_basic_credentials() {
     assert_eq!(last.path, b"/");
     assert_eq!(
         w.capabilities().names(),
-        ["ETags", "NativeNoReplace", "ReadHandles", "RecursiveDelete", "ServerCopy", "ServerCopyRecursive"]
+        [
+            "AtomicReplace",
+            "ETags",
+            "NativeNoReplace",
+            "ReadHandles",
+            "RecursiveDelete",
+            "ServerCopy",
+            "ServerCopyRecursive"
+        ]
     );
     fake.with(|s| s.quota = Some(("-3", "20")));
     w.connect(&params(&fake, &[]), &c).await.unwrap();
@@ -230,6 +238,7 @@ async fn owncloud_and_nextcloud_folders_have_etags_that_cover_what_is_below() {
     assert_eq!(
         w.capabilities().names(),
         [
+            "AtomicReplace",
             "DeepETags",
             "ETags",
             "NativeNoReplace",

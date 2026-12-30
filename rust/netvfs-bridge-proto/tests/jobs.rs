@@ -593,6 +593,19 @@ async fn a_known_version_is_replaced_and_the_new_one_told() {
 }
 
 #[tokio::test]
+async fn a_known_version_stays_where_it_cannot_be_replaced_in_one_step() {
+    let (fake, conn, mut signals) = setup().await;
+    for (flag, error) in [("Symlinks", "Unsupported"), ("AtomicReplace", ""), ("ConditionalReplace", "")] {
+        fake.set_capabilities("account:1", &[flag], &[], 255);
+        fake.put_file("account:1", b"doc", b"old");
+        let known = seen(&conn).await.build();
+        assert_eq!(replace(&conn, &mut signals, b"newer", &known).await.0, error, "{flag}");
+        let left: &[u8] = if error.is_empty() { b"newer" } else { b"old" };
+        assert_eq!(fake.file("account:1", b"doc").unwrap(), left, "{flag}");
+    }
+}
+
+#[tokio::test]
 async fn a_weak_etag_is_the_same_version_as_its_strong_one() {
     let (fake, conn, mut signals) = setup().await;
     fake.set_deep_etags("account:1", true);

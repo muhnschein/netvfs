@@ -8,7 +8,9 @@ use super::tree::{Tree, Version, below};
 use crate::access::{self, After};
 use crate::errors::ErrorName;
 use crate::limits::MAX_LIST_BATCH;
-use crate::wire::{WireCheckItem, WireCheckResult, WireEntry, WireWalkItem, check_changed, entry_kind};
+use crate::wire::{
+    WireCapabilities, WireCheckItem, WireCheckResult, WireEntry, WireWalkItem, check_changed, entry_kind,
+};
 use std::collections::HashMap;
 use std::fs::File;
 use std::io::Read;
@@ -250,7 +252,15 @@ async fn upload(
     failure: Option<JobFailure>,
 ) -> Result<Extra, Fail> {
     let (loc, path) = target;
-    let at = env.shared.with(|s| upload_start(s.tree_mut(loc), path, opts))?;
+    let at = env.shared.with(|s| {
+        let at = upload_start(s.tree_mut(loc), path, opts)?;
+        let in_one_step =
+            |c: &WireCapabilities| c.flags.iter().any(|f| f == "AtomicReplace" || f == "ConditionalReplace");
+        if opts.only_if.is_some() && !s.caps.get(loc).is_none_or(in_one_step) {
+            return Err(Fail::net(ErrorName::Unsupported, "The server cannot replace a file in one step"));
+        }
+        Ok(at)
+    })?;
     let offset = u64::try_from(opts.offset).unwrap_or(0);
     let size = u64::try_from(opts.size).ok();
     let length = match (src.fifo, size) {

@@ -398,6 +398,8 @@ Result prepareTarget(Backend *backend, const QString &target, TransferPolicy *po
             return r;
         if (backend->capabilities().has(Capability::ConditionalReplace))
             *ifEtag = existing.etag;
+        if (ifEtag->isEmpty() && !backend->capabilities().has(Capability::AtomicReplace))
+            return Result(Error::Unsupported, QStringLiteral("The server cannot replace a file in one step"));
         *keptMode = keptModeOf(backend, existing);
         policy->commitMode = RenameMode::Replace;
         policy->useTempName = ifEtag->isEmpty();

@@ -913,9 +913,10 @@ impl Webdav {
     }
 }
 
-const fn capabilities() -> [Capability; 12] {
+const fn capabilities() -> [Capability; 13] {
     [
         Capability::AtomicPut,
+        Capability::AtomicReplace,
         Capability::ConditionalReplace,
         Capability::DeepETags,
         Capability::SetModifiedOnUpload,

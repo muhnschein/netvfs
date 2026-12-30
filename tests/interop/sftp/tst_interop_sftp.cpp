@@ -878,6 +878,19 @@ private slots:
             QVERIFY2(r.ok(), qPrintable(r.toString()));
         }
         QCOMPARE(exec(server, QStringLiteral("cat /home/alice/netvfs-it/st17/same.txt")), QByteArray("second version"));
+
+        Entry known;
+        QVERIFY(b->stat(QStringLiteral("netvfs-it/st17/same.txt"), &known).ok());
+        Transfer::TransferPolicy policy;
+        policy.onlyIf = Transfer::FileVersion { QByteArray(), known.modified, known.size };
+        QByteArray data = "third version";
+        QBuffer buffer(&data);
+        QVERIFY(buffer.open(QIODevice::ReadOnly));
+        QCOMPARE(Transfer::upload(b.get(), &buffer, data.size(), QStringLiteral("netvfs-it/st17/same.txt"), nullptr, policy)
+                     .error(),
+                 Error::Unsupported);
+        QCOMPARE(exec(server, QStringLiteral("cd /home/alice/netvfs-it/st17; cat same.txt; ls -A | grep -c 'same\\|replaced'")),
+                 QByteArray("second version1\n"));
     }
 
     void subsystemRefused()

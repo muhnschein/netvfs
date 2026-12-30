@@ -223,7 +223,10 @@
       - The file has another version, or is a folder: TargetChanged, "detail"
         "changed". It is gone: TargetChanged, "detail" "deleted". Looked at
         before anything is sent and again at the end; nothing is changed.
-      - It is a symbolic link: Unsupported.
+      - It is a symbolic link: Unsupported, nothing is changed. The same where
+        the location has neither "ConditionalReplace" nor "AtomicReplace" (some
+        old SFTP servers): replacing takes two steps there, a connection lost
+        between them would leave no file under its name.
       - Capability "ConditionalReplace" of the location: the server itself
         compares as it replaces the file, no other client can come between.
         Without it the bridge looks right before it renames the new file over
@@ -236,12 +239,14 @@
         file that is written again within the same second, so give all three
         parts where Stat has them.
       - JobFinished, extra "size" (x), "mtimeMs" (x) and "etag" (ay): the new
-        version. "etag" is left out when the server has none or when it may
-        already be someone else's.
+        version. "etag" is left out when the server has none or when size or
+        date already are someone else's.
       - JobFinished with another error and "size" and "mtimeMs": the replacement
         may have happened. Stat the file: has it that size and date, it did; has
         it still the old version, it did not, and the same call may be repeated;
-        else someone else changed it. The error without them: not replaced.
+        else someone else changed it. Old and new version of the same size and
+        date (whole seconds): only the content tells. The error without them:
+        not replaced.
         A server may finish the lost replacement a little later: if the repeated
         call ends with TargetChanged, compare with the first call's version
         before calling it someone else's.

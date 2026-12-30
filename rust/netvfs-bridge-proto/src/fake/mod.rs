@@ -35,6 +35,7 @@ pub const DEFAULT_CAPS: &[&str] = &[
     "ReadHandles",
     "EfficientRanges",
     "WriteResume",
+    "AtomicReplace",
     "ServerCopy",
     "SpaceInfo",
     "Checksums",

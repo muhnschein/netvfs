@@ -462,6 +462,20 @@
     "test": "build/tests/unit/transfer/tst_transfer"
   },
   {
+    "name": "known version replaced in two steps",
+    "file": "src/core/transfer.cpp",
+    "search": "        if (ifEtag->isEmpty() && !backend->capabilities().has(Capability::AtomicReplace))",
+    "replace": "        if (false)",
+    "test": "build/tests/unit/transfer/tst_transfer"
+  },
+  {
+    "name": "known version refused where the server checks",
+    "file": "src/core/transfer.cpp",
+    "search": "        if (ifEtag->isEmpty() && !backend->capabilities().has(Capability::AtomicReplace))",
+    "replace": "        if (!backend->capabilities().has(Capability::AtomicReplace))",
+    "test": "build/tests/unit/transfer/tst_transfer"
+  },
+  {
     "name": "known version not looked at before sending",
     "file": "src/core/transfer.cpp",
     "search": "        r = lookAtVersion(backend, target, policy->onlyIf, &existing);\n        if (!r.ok())\n            return r;",

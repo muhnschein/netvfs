@@ -147,7 +147,7 @@ capabilities! {
     WriteResume,
     /// A write is atomic: no temporary name needed.
     AtomicPut,
-    /// `rename(Replace)` is atomic.
+    /// `rename(Replace)` is one request: a lost connection leaves the old file or the new one.
     AtomicReplace,
     /// `rename(NoReplace)` is enforced by the server.
     NativeNoReplace,
