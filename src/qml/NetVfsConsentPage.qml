@@ -19,9 +19,9 @@ Page {
             consents.reload()
         } else if (status === PageStatus.Active && openRequest && !_requested) {
             _requested = true
-            var pending = consents.firstPending()
-            if (pending !== "") {
-                pageStack.push(requestDialog, { consumerId: pending })
+            var requested = consents.requested()
+            if (requested !== "") {
+                pageStack.push(requestDialog, { consumerId: requested })
             }
         }
     }

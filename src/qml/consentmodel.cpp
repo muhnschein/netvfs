@@ -2,12 +2,36 @@
 #include "consentmodel.h"
 #include "accessmodel.h"
 
+#include <QtCore/QDateTime>
 #include <QtCore/QFile>
 #include <QtCore/QFileInfo>
+#include <QtCore/QStandardPaths>
+
+#include <algorithm>
 
 using namespace NetVfs;
 
 namespace NetVfsUi {
+
+namespace {
+
+QVector<ConsumerInfo> installedConsumers()
+{
+    QVector<ConsumerInfo> consumers = ConsentStore::consumers();
+    consumers.erase(std::remove_if(consumers.begin(), consumers.end(),
+                                   [](const ConsumerInfo &consumer) { return !QFile::exists(consumer.executable); }),
+                    consumers.end());
+    return consumers;
+}
+
+qint64 lastRequestMs(const QString &id)
+{
+    const QFileInfo folder(QStandardPaths::writableLocation(QStandardPaths::GenericCacheLocation)
+                           + QStringLiteral("/netvfs/bridge/") + id);
+    return folder.exists() ? folder.lastModified().toMSecsSinceEpoch() : 0;
+}
+
+}
 
 ConsentModel::ConsentModel(QObject *parent)
     : QAbstractListModel(parent)
@@ -63,7 +87,7 @@ void ConsentModel::reload()
 {
     const int before = count();
     beginResetModel();
-    m_consumers = ConsentStore::consumers();
+    m_consumers = installedConsumers();
     const ConsentStore store = m_storePath.isEmpty() ? ConsentStore() : ConsentStore(m_storePath);
     const QVector<FilesAccount> accounts = filesAccounts();
     m_pending.clear();
@@ -74,10 +98,18 @@ void ConsentModel::reload()
         emit countChanged();
 }
 
-QString ConsentModel::firstPending() const
+QString ConsentModel::requested() const
 {
-    const auto row = int(m_pending.indexOf(true));
-    return row < 0 ? QString() : m_consumers.at(row).id;
+    QString id;
+    qint64 newest = -1;
+    for (int row = 0; row < count(); ++row) {
+        const QString &candidate = m_consumers.at(row).id;
+        if (const qint64 asked = m_pending.at(row) ? lastRequestMs(candidate) : -1; asked > newest) {
+            newest = asked;
+            id = candidate;
+        }
+    }
+    return id;
 }
 
 QString ConsentModel::iconOf(const QString &executable, const QString &iconsDir)

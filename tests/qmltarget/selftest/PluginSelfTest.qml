@@ -53,7 +53,7 @@ Item {
         check(!NetVfsHelpers.serviceAllowed(NetVfsHelpers.makeParams("smb", "nas", "", "",
                                                                      { "security_profile": "guest", "share": "s" }),
                                             "backup"), "serviceAllowed")
-        check(consents.count >= 0 && typeof consents.firstPending() === "string", "NetVfsConsentModel")
+        check(consents.count >= 0 && typeof consents.requested() === "string", "NetVfsConsentModel")
         check(access.count >= 0 && access.autoSave === false && access.newAccounts !== "", "NetVfsAccessModel")
     }
 }
