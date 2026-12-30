@@ -1,5 +1,10 @@
 // SPDX-License-Identifier: LGPL-2.1-or-later
-#![allow(clippy::arithmetic_side_effects, clippy::missing_panics_doc, missing_docs)]
+#![allow(
+    clippy::arithmetic_side_effects,
+    clippy::disallowed_methods,
+    clippy::missing_panics_doc,
+    missing_docs
+)]
 
 use super::TaskContext;
 use super::spec::{Attention, LocationSpec};

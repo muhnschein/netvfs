@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: LGPL-2.1-or-later
 //! netvfs-accounts: the bridge's only access to the accounts database, installed setgid
 //! `privileged`. One request per run; the answer goes to stdout in the format netvfs-bridge reads.
-//! No Qt, GLib or libaccounts: SQLite plus a small session-bus client. Confined set-id or not,
+//! No Qt, `GLib` or libaccounts: `SQLite` plus a small session-bus client. Confined set-id or not,
 //! so tests run confined too.
 
 pub mod db;

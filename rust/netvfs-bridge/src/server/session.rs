@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: LGPL-2.1-or-later
-//! One consumer connection after the peer check: p2p handshake, then a reader (zbus `MessageStream` → [`dispatch`] → [`Event::Call`]) and a writer ([`flow::run_writer`]).
+//! One consumer connection after the peer check: p2p handshake, then a reader (zbus `MessageStream` → [`dispatch`] → [`Event::Call`]) and a writer (`flow::run_writer`).
 //!
 //! The message stream is created by `Builder::build_message_stream` before zbus's socket reader starts: a stream made from the finished connection would miss a call pipelined right after the handshake.
 //! zbus queues at most [`MAX_QUEUED_INBOUND`] messages.

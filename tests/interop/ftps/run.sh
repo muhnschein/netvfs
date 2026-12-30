@@ -52,7 +52,7 @@ if [ "$keep" = 1 ]; then
 fi
 echo "proftpd: $(docker exec "$prefix" proftpd -v 2>&1 | head -n 1)"
 
-export NETVFS_INTEROP_FTPS_PORT=$port NETVFS_INTEROP_FTPS_PASSWORD=$password
+export NETVFS_INTEROP_FTPS_PORT="$port" NETVFS_INTEROP_FTPS_PASSWORD="$password"
 export UBSAN_OPTIONS="${UBSAN_OPTIONS:+$UBSAN_OPTIONS:}print_stacktrace=1:halt_on_error=1"
 export NETVFS_BACKEND_PATH="$build/lib/netvfs/backends"
 export NETVFS_RS_LIB="$build/lib/netvfs/libnetvfs-rs.so"

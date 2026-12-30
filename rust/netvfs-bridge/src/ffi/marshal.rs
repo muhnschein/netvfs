@@ -113,7 +113,7 @@ fn text(bytes: &[u8]) -> String {
 /// The texts of `r`, fit for D-Bus strings.
 ///
 /// # Safety
-/// The bytes `r` points to are valid (as for [`slice`]).
+/// The bytes `r` points to are valid (as for [`slice()`]).
 #[must_use]
 pub unsafe fn access_request(r: &NvbAccessRequest) -> AccessRequest {
     // SAFETY: forwarded contract, for each text.
@@ -159,7 +159,7 @@ unsafe fn texts(ptr: *const NvbBytes, n: usize) -> Vec<String> {
 /// A value; `None` for a kind this build does not know.
 ///
 /// # Safety
-/// The bytes and items `v` points to are valid (as for [`slice`]).
+/// The bytes and items `v` points to are valid (as for [`slice()`]).
 #[must_use]
 pub unsafe fn value(v: &NvbValue) -> Option<Value> {
     // SAFETY: forwarded contract, for each arm.
@@ -178,7 +178,7 @@ pub unsafe fn value(v: &NvbValue) -> Option<Value> {
 /// A map; values of unknown kinds are left out.
 ///
 /// # Safety
-/// `ptr`/`n` as for [`items`], each key and value as for [`slice`].
+/// `ptr`/`n` as for [`items`], each key and value as for [`slice()`].
 #[must_use]
 pub unsafe fn value_map(ptr: *const NvbKv, n: usize) -> ValueMap {
     // SAFETY: forwarded contract.
@@ -194,7 +194,7 @@ pub unsafe fn value_map(ptr: *const NvbKv, n: usize) -> ValueMap {
 /// Connection parameters.
 ///
 /// # Safety
-/// Everything `p` points to is valid (as for [`slice`] and [`items`]).
+/// Everything `p` points to is valid (as for [`slice()`] and [`items`]).
 #[must_use]
 pub unsafe fn params(p: &NvbParams) -> Params {
     // SAFETY: forwarded contract.
@@ -214,7 +214,7 @@ pub unsafe fn params(p: &NvbParams) -> Params {
 /// An entry in wire form: `owner`, `group` and `contentType` lossy UTF-8 without NUL.
 ///
 /// # Safety
-/// Everything `e` points to is valid (as for [`slice`]).
+/// Everything `e` points to is valid (as for [`slice()`]).
 #[must_use]
 pub unsafe fn entry(e: &NvbEntry) -> WireEntry {
     // SAFETY: forwarded contract.
@@ -242,7 +242,7 @@ pub unsafe fn entry(e: &NvbEntry) -> WireEntry {
 /// A server identity.
 ///
 /// # Safety
-/// Everything `i` points to is valid (as for [`slice`] and [`items`]).
+/// Everything `i` points to is valid (as for [`slice()`] and [`items`]).
 #[must_use]
 pub unsafe fn identity(i: &NvbIdentity) -> Identity {
     // SAFETY: forwarded contract.
@@ -260,7 +260,7 @@ pub unsafe fn identity(i: &NvbIdentity) -> Identity {
 /// Capabilities in wire form.
 ///
 /// # Safety
-/// Everything `c` points to is valid (as for [`slice`] and [`items`]).
+/// Everything `c` points to is valid (as for [`slice()`] and [`items`]).
 #[must_use]
 pub unsafe fn capabilities(c: &NvbCapabilities) -> WireCapabilities {
     // SAFETY: forwarded contract.
@@ -276,7 +276,7 @@ pub unsafe fn capabilities(c: &NvbCapabilities) -> WireCapabilities {
 /// A discovered server.
 ///
 /// # Safety
-/// Everything `n` points to is valid (as for [`slice`]).
+/// Everything `n` points to is valid (as for [`slice()`]).
 #[must_use]
 pub unsafe fn nearby(n: &NvbNearby) -> FoundServer {
     // SAFETY: forwarded contract.
@@ -291,7 +291,7 @@ pub unsafe fn nearby(n: &NvbNearby) -> FoundServer {
 /// A prompt.
 ///
 /// # Safety
-/// `p.text` as for [`slice`].
+/// `p.text` as for [`slice()`].
 #[must_use]
 pub unsafe fn prompt(p: &NvbPrompt) -> Prompt {
     // SAFETY: forwarded contract.
@@ -302,7 +302,7 @@ pub unsafe fn prompt(p: &NvbPrompt) -> Prompt {
 /// name in front of the message.
 ///
 /// # Safety
-/// Everything `e` points to is valid (as for [`slice`]).
+/// Everything `e` points to is valid (as for [`slice()`]).
 #[must_use]
 pub unsafe fn status(e: &NvbError) -> Status {
     // SAFETY: forwarded contract.

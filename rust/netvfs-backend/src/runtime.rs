@@ -98,18 +98,18 @@ mod tests {
         let (polled, started) = std::sync::mpsc::channel();
         let t = std::thread::spawn(move || {
             started.recv().unwrap();
-            let canceled = Instant::now();
+            let cut_at = Instant::now();
             canceler.cancel();
-            canceled
+            cut_at
         });
         let r = run(&token, async move {
             polled.send(()).unwrap();
             std::future::pending::<Result<(), Status>>().await
         });
         let returned = Instant::now();
-        let canceled = t.join().unwrap();
+        let cut_at = t.join().unwrap();
         assert_eq!(r, Err(Status::canceled()));
-        let after = returned.duration_since(canceled);
+        let after = returned.duration_since(cut_at);
         assert!(after >= GRACE, "{after:?}");
     }
 

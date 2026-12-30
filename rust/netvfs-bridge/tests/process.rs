@@ -5,8 +5,7 @@
     clippy::expect_used,
     clippy::panic,
     clippy::print_stdout,
-    clippy::arithmetic_side_effects,
-    clippy::assertions_on_result_states
+    clippy::arithmetic_side_effects
 )]
 
 use netvfs_bridge::accounts::watch;

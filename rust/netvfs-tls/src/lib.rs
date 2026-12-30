@@ -30,13 +30,13 @@ use tokio::net::TcpStream;
 use tokio_rustls::TlsConnector;
 pub use tokio_rustls::client::TlsStream;
 
-/// `ServerIdentity::algorithm` of a TLS identity: the key is a DER SubjectPublicKeyInfo.
+/// `ServerIdentity::algorithm` of a TLS identity: the key is a DER `SubjectPublicKeyInfo`.
 pub const ALGORITHM: &str = "tls-spki-sha256";
 
 /// The certificate of the last handshake.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Seen {
-    /// DER SubjectPublicKeyInfo of the leaf.
+    /// DER `SubjectPublicKeyInfo` of the leaf.
     pub spki: Vec<u8>,
     /// Chain and host name verified against the trust anchors.
     pub system_trusted: bool,
@@ -75,7 +75,7 @@ impl Verifier {
     }
 }
 
-/// The DER SubjectPublicKeyInfo of DER X.509 certificate `cert` of any version, extensions unread.
+/// The DER `SubjectPublicKeyInfo` of DER X.509 certificate `cert` of any version, extensions unread.
 #[must_use]
 pub fn cert_spki(cert: &[u8]) -> Option<&[u8]> {
     let mut reader = SliceReader::new(cert).ok()?;

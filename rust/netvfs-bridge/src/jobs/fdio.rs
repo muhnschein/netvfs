@@ -179,7 +179,6 @@ fn write_chunks(
 }
 
 #[cfg(test)]
-#[allow(clippy::assertions_on_result_states, reason = "tests")]
 mod tests {
     use super::*;
     use crate::jobs::fd::{FdAccess, check_transfer_fd};
@@ -194,6 +193,7 @@ mod tests {
 
     const HANG_GUARD: Duration = Duration::from_secs(10);
 
+    #[allow(clippy::disallowed_methods)]
     fn stays_blocked_until_canceled<T: Send>(canceled: &AtomicBool, call: impl FnOnce() -> T + Send) -> T {
         thread::scope(|s| {
             let (entered, entering) = mpsc::channel();

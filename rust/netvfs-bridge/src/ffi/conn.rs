@@ -627,7 +627,7 @@ impl Conn {
         self.ffi().check(error)
     }
 
-    /// `Backend::copy` (ServerCopy).
+    /// `Backend::copy` (`ServerCopy`).
     ///
     /// # Errors
     /// The backend's failure.

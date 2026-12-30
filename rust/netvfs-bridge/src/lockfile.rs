@@ -29,6 +29,7 @@ impl LockFile {
     ///
     /// # Errors
     /// `TimedOut` if someone else holds it throughout; an I/O error if the file cannot be created.
+    #[allow(clippy::disallowed_methods, reason = "QLockFile holders give no signal")]
     pub fn lock(path: &Path, timeout: Duration) -> io::Result<Self> {
         let deadline = Instant::now().checked_add(timeout);
         let mut pause = FIRST_PAUSE;
@@ -208,6 +209,7 @@ mod tests {
     }
 
     #[test]
+    #[allow(clippy::disallowed_methods)]
     fn waits_and_does_not_lock_before_a_release() {
         let dir = TempDir::new();
         let path = dir.join("l");

@@ -155,11 +155,11 @@ impl StateTracker {
 
     /// An attempt begun at `started` failed at `now` with `status`.
     pub fn failed(&self, status: &Status, started: Instant, now: Instant) {
-        let hold = match status.name {
+        let pause = match status.name {
             ErrorName::AuthFailed => Some(REFUSED_SIGN_IN_HOLD),
             _ => (now.saturating_duration_since(started) >= SLOW_ATTEMPT).then_some(FAILED_CONNECT_HOLD),
         };
-        let held = hold.and_then(|hold| now.checked_add(hold)).map(|until| (status.clone(), until));
+        let held = pause.and_then(|pause| now.checked_add(pause)).map(|until| (status.clone(), until));
         self.set(LastAttempt { failure: Some(status.name), held });
     }
 

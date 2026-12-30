@@ -88,8 +88,8 @@ impl FakeBridge {
         let (client, server) = UnixStream::pair()?;
         let serving = self.serve_stream(server);
         let connecting = Connection::from_stream(client);
-        let (served, connected) = futures_lite::future::zip(serving, connecting).await;
-        served?;
+        let (handshake, connected) = futures_lite::future::zip(serving, connecting).await;
+        handshake?;
         connected
     }
 
@@ -556,10 +556,10 @@ pub(crate) mod tests {
         let fake = FakeBridge::new();
         let (client, server) = UnixStream::pair().unwrap();
         let session = fake.shared.new_session();
-        let (served, conn) =
+        let (session_end, conn) =
             futures_lite::future::zip(fake.serve_session(server, &session), Connection::from_stream(client))
                 .await;
-        let (_served, conn) = (served.unwrap(), conn.unwrap());
+        let (_served, conn) = (session_end.unwrap(), conn.unwrap());
         let mut signals = conn.signals();
         conn.proxy().hello("test").await.unwrap();
         fake.set_network("cellular").await;

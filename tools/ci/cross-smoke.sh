@@ -42,8 +42,10 @@ c.commit()
 PY
 
 for request in "list" "files 1" "files 2" "files 3"; do
-    ACCOUNTS=$work/accounts "$host_helper" $request > "$work/host.out" 2> /dev/null || true
-    ACCOUNTS=$work/accounts "$qemu" -L "$sdk/sysroot" "$target_helper" $request \
+    set --
+    for word in $request; do set -- "$@" "$word"; done
+    ACCOUNTS=$work/accounts "$host_helper" "$@" > "$work/host.out" 2> /dev/null || true
+    ACCOUNTS=$work/accounts "$qemu" -L "$sdk/sysroot" "$target_helper" "$@" \
         > "$work/target.out" 2> /dev/null || true
     if ! cmp -s "$work/host.out" "$work/target.out"; then
         echo "cross-smoke: '$request' differs between the host and the target build"

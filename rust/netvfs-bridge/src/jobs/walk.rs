@@ -74,7 +74,7 @@ pub fn walk_batches(outbox: &Outbox, job: u32) -> impl FnMut(Vec<WireWalkItem>, 
 
 #[cfg(test)]
 mod tests {
-    #![allow(clippy::assertions_on_result_states, clippy::arithmetic_side_effects)]
+    #![allow(clippy::arithmetic_side_effects)]
     use super::*;
     use crate::server::SessionId;
     use crate::server::flow::{Link, outbox};
@@ -130,7 +130,7 @@ mod tests {
             },
             visit_n(1100),
         );
-        assert!(outcome.result.is_ok());
+        outcome.result.as_ref().unwrap();
         assert_eq!(i64::try_from(&outcome.extra["entries"]).unwrap(), 1100);
         assert_eq!(sizes, [512, 512, 76]);
         let (path, bytes, name) = first.unwrap();

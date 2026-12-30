@@ -4,3 +4,7 @@ allow-panic-in-tests = true
 allow-indexing-slicing-in-tests = true
 allow-dbg-in-tests = false
 allow-print-in-tests = true
+doc-valid-idents = ["NTLMv2", "RustCrypto", "UDisks2", "WebDAV", ".."]
+disallowed-methods = [
+    { path = "std::thread::sleep", reason = "wait on a condition, not the clock" },
+]

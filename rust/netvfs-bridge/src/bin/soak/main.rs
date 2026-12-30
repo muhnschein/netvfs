@@ -277,8 +277,8 @@ async fn soak_with(
     client.conn.close().await;
     let since = Instant::now();
     report.idle_exit = Some(match bridge.wait_exit(IDLE_EXIT_GUARD).await {
-        Some(status) if status.success() => format!("exit 0 after {} s", since.elapsed().as_secs()),
-        Some(status) => return Err(format!("netvfs-bridge ended with {status} instead of an idle exit")),
+        Some(exit) if exit.success() => format!("exit 0 after {} s", since.elapsed().as_secs()),
+        Some(exit) => return Err(format!("netvfs-bridge ended with {exit} instead of an idle exit")),
         None => return Err(format!("no idle exit within {IDLE_EXIT_GUARD:?} of the last client leaving")),
     });
     Ok(())

@@ -14,7 +14,7 @@ use crate::msg::file::{
 use crate::names::{is_entry_name, wtf8_from_utf16};
 use crate::status::NtStatus;
 
-/// OutputBufferLength of QUERY_DIRECTORY: one credit.
+/// `OutputBufferLength` of `QUERY_DIRECTORY`: one credit.
 pub const DIR_BUFFER: usize = 65_536;
 const FS_INFO_BUFFER: usize = 32;
 const MAX_BYTES: u64 = i64::MAX.unsigned_abs();
@@ -26,9 +26,9 @@ pub const MAX_ENTRIES: usize = 200_000;
 pub struct Info {
     /// Its times.
     pub times: Times,
-    /// EndofFile.
+    /// `EndofFile`.
     pub size: u64,
-    /// FileAttributes.
+    /// `FileAttributes`.
     pub attributes: u32,
     /// The reparse tag, where the server said it (directory listings).
     pub reparse_tag: Option<u32>,
@@ -129,7 +129,7 @@ fn listed(d: &DirEntry) -> Info {
     }
 }
 
-/// The entry of a QUERY_DIRECTORY record.
+/// The entry of a `QUERY_DIRECTORY` record.
 #[must_use]
 pub fn dir_entry(d: &DirEntry) -> Entry {
     listed(d).entry(wtf8_from_utf16(&d.name))
@@ -166,7 +166,7 @@ fn local(name: ErrorName, message: &str) -> Error {
     Error::Local(Status::new(name, message))
 }
 
-/// The entry at `path` (CREATE for attributes, CLOSE), what a link there points to; a reparse point with its tag (a second chain with QUERY_INFO FileAttributeTagInformation; tag withheld: none). A reparse point the server can't follow, such as a special file, is described itself.
+/// The entry at `path` (CREATE for attributes, CLOSE), what a link there points to; a reparse point with its tag (a second chain with `QUERY_INFO` `FileAttributeTagInformation`; tag withheld: none). A reparse point the server can't follow, such as a special file, is described itself.
 ///
 /// # Errors
 /// The server's refusal, the connection's failures.
@@ -179,7 +179,7 @@ pub async fn stat(conn: &Conn, target: Target, path: &[u16], cancel: &CancelToke
     }
 }
 
-/// The entry at `path` itself, a link rather than what it points to (FILE_OPEN_REPARSE_POINT), with its tag; with `links`, a folder that is or may be a linked one too (`TARGET_UNKNOWN` where it may).
+/// The entry at `path` itself, a link rather than what it points to (`FILE_OPEN_REPARSE_POINT`), with its tag; with `links`, a folder that is or may be a linked one too (`TARGET_UNKNOWN` where it may).
 ///
 /// # Errors
 /// The server's refusal, the connection's failures.
@@ -347,7 +347,7 @@ pub async fn remove_dir(conn: &Conn, target: Target, path: &[u16], cancel: &Canc
     }
 }
 
-/// `from` (a link itself, never what it points to) to `to` on one tree. Without `replace` the server refuses an existing target (NativeNoReplace); with it a file is replaced atomically (ReplaceIfExists, AtomicReplace), a folder never.
+/// `from` (a link itself, never what it points to) to `to` on one tree. Without `replace` the server refuses an existing target (`NativeNoReplace`); with it a file is replaced atomically (`ReplaceIfExists`, `AtomicReplace`), a folder never.
 ///
 /// # Errors
 /// As described, the server's refusal, the connection's failures.
@@ -411,7 +411,7 @@ pub async fn set_times(
     chain_ok(&conn.compound(target, chain, cancel).await?)
 }
 
-/// FileFsFullSizeInformation of the volume `path` is on.
+/// `FileFsFullSizeInformation` of the volume `path` is on.
 ///
 /// # Errors
 /// The server's refusal, the connection's failures.

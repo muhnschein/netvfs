@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: LGPL-2.1-or-later
-#![allow(clippy::assertions_on_result_states, clippy::arithmetic_side_effects)]
+#![allow(clippy::arithmetic_side_effects)]
 
 use super::{
     Arc, AtomicBool, FlowBudget, Link, MAX_QUEUED, Ordering, OutSignal, SessionId, UnixStream, mpsc, outbox,
@@ -42,6 +42,7 @@ fn acquire_on_thread(
     rx
 }
 
+#[allow(clippy::disallowed_methods)]
 fn early_if_not_waiting(rx: &mut mpsc::UnboundedReceiver<(bool, Instant)>) -> Option<(bool, Instant)> {
     thread::sleep(Duration::from_millis(60));
     rx.try_recv().ok()
@@ -169,7 +170,7 @@ fn outbox_queues_until_closed() {
     assert!(!outbox.send_streamed(&small(5), 9));
     assert_eq!(outbox.flow().in_flight(), 0);
     assert_eq!(*link.queued.borrow(), queued);
-    assert!(rx.try_recv().is_err());
+    rx.try_recv().unwrap_err();
 }
 
 #[test]
@@ -185,7 +186,7 @@ fn outbox_without_writer() {
     let (outbox, mut rx) = super::outbox(SID, link, 100);
     assert!(!outbox.stream(&small(3), 30, &AtomicBool::new(true)));
     assert_eq!(outbox.flow().in_flight(), 0);
-    assert!(rx.try_recv().is_err());
+    rx.try_recv().unwrap_err();
 }
 
 #[tokio::test]
@@ -196,7 +197,7 @@ async fn room_and_closed_waits() {
     }
     tokio::time::timeout(Duration::from_secs(1), link.wait_for_room()).await.unwrap();
     link.queued_add();
-    assert!(tokio::time::timeout(Duration::from_millis(50), link.wait_for_room()).await.is_err());
+    tokio::time::timeout(Duration::from_millis(50), link.wait_for_room()).await.unwrap_err();
     let waiter = {
         let link = Arc::clone(&link);
         tokio::spawn(async move { link.wait_for_room().await })

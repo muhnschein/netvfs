@@ -6,8 +6,7 @@
     clippy::panic,
     clippy::indexing_slicing,
     clippy::arithmetic_side_effects,
-    clippy::too_many_lines,
-    clippy::assertions_on_result_states
+    clippy::too_many_lines
 )]
 
 #[path = "../../netvfs-vfs/tests/wait/mod.rs"]
@@ -164,7 +163,7 @@ fn hello_first(h: &Harness) {
         assert_eq!(error_name(&early), name(ErrorName::ProtocolError));
         assert_eq!(c.proxy().hello("t").await.unwrap(), env!("CARGO_PKG_VERSION"));
         assert_eq!(c.proxy().get_consent().await.unwrap(), "decided");
-        assert!(c.proxy().hello("t").await.is_ok());
+        c.proxy().hello("t").await.unwrap();
         assert_eq!(f.prompt.state().shown, 0);
     });
 }
@@ -330,7 +329,7 @@ fn a_failed_account_listing_keeps_the_last_accounts(h: &Harness) {
         f.accounts.state().list_fails = true;
         f.accounts_changed();
         assert!(wait_for(WAIT, || f.accounts.state().failed_lists >= 1).await);
-        assert!(c.proxy().stat(ACCOUNT_LOC, b"/", true, "").await.is_ok());
+        c.proxy().stat(ACCOUNT_LOC, b"/", true, "").await.unwrap();
         assert_eq!(c.proxy().list_locations().await.unwrap().len(), 1);
         {
             let mut state = f.accounts.state();
@@ -355,7 +354,7 @@ fn no_account_is_called_gone_before_the_first_listing(h: &Harness) {
         let mut signals = c.signals();
         f.accounts.state().list_fails = false;
         assert!(wait_signal(&mut signals, WAIT, is_locations_changed).await.is_some());
-        assert!(c.proxy().stat(ACCOUNT_LOC, b"/", true, "").await.is_ok());
+        c.proxy().stat(ACCOUNT_LOC, b"/", true, "").await.unwrap();
     });
 }
 
@@ -997,7 +996,7 @@ fn idle_exit(h: &Harness) {
         assert_eq!(f.wait_exit(Duration::from_secs(5)).await, Some(ExitCode::SUCCESS));
         assert!(started.elapsed() >= Duration::from_millis(250), "{:?}", started.elapsed());
         assert!(f.probe().counters().await.is_none());
-        assert!(netvfs_bridge_proto::connect(&f.socket).await.is_err());
+        netvfs_bridge_proto::connect(&f.socket).await.unwrap_err();
     });
 }
 
@@ -1199,7 +1198,7 @@ fn request_limit(h: &Harness) {
         let after = probe.wait_until(Duration::from_secs(5), |n| n.requests == 0).await.unwrap();
         assert_eq!(after.requests, 0);
         for p in pending {
-            assert!(p.await.unwrap().is_err());
+            p.await.unwrap().unwrap_err();
         }
     });
 }
@@ -1718,7 +1717,7 @@ fn peer_check_refuses(h: &Harness) {
     let f = Fixture::start(h, Setup { executable: Some("/bin/sh".to_owned()), ..Setup::default() });
     block_on(async {
         if let Ok(c) = netvfs_bridge_proto::connect(&f.socket).await {
-            assert!(c.proxy().hello("x").await.is_err());
+            c.proxy().hello("x").await.unwrap_err();
         }
         let counters = f.probe().counters().await.unwrap();
         assert_eq!(counters.sessions, 0);

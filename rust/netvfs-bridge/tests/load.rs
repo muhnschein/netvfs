@@ -10,8 +10,7 @@
     clippy::cast_possible_truncation,
     clippy::cast_possible_wrap,
     clippy::cast_sign_loss,
-    clippy::too_many_lines,
-    clippy::assertions_on_result_states
+    clippy::too_many_lines
 )]
 
 use futures_lite::StreamExt as _;

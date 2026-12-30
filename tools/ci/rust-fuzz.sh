@@ -10,10 +10,10 @@ pick() {
     k=${1%/*}
     n=${1#*/}
     case "$k$n" in "" | *[!0-9]*) usage ;; esac
-    [ "$1" = "$k/$n" ] && [ "$k" -lt "$n" ] || usage
+    if [ "$1" != "$k/$n" ] || [ "$k" -ge "$n" ]; then usage; fi
     awk -v k="$k" -v n="$n" '(NR - 1) % n == k'
 }
-[ $# -ge 1 ] && [ $# -le 3 ] || usage
+if [ $# -lt 1 ] || [ $# -gt 3 ]; then usage; fi
 if [ "$1" = --pick ]; then
     [ $# -eq 2 ] || usage
     pick "$2"

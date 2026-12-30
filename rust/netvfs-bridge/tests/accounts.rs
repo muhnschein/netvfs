@@ -122,6 +122,7 @@ async fn directory_attention() {
     assert!(fixture.dir.path().exists());
 }
 
+#[allow(clippy::panic_in_result_fn)]
 fn fake_status(table: &std::path::Path, arguments: &[&str]) -> Result<(), String> {
     let output =
         std::process::Command::new(FAKE).args(arguments).env("NETVFS_FAKE_ACCOUNTS", table).output().unwrap();

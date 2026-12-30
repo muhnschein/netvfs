@@ -317,7 +317,7 @@ pub fn decode(packet: &[u8]) -> Result<Message, Malformed> {
 }
 
 #[cfg(test)]
-#[allow(clippy::arithmetic_side_effects, clippy::assertions_on_result_states)]
+#[allow(clippy::arithmetic_side_effects)]
 mod tests {
     use super::*;
 
@@ -498,7 +498,7 @@ mod tests {
             assert_eq!(rejects(&vec![0; size]), "packet size out of range", "{size} bytes");
         }
         assert_eq!(decode(&[0; HEADER_SIZE]).unwrap(), Message { id: 0, flags: 0, records: Vec::new() });
-        assert!(decode(&[0; MAX_PACKET_SIZE]).is_ok());
+        decode(&[0; MAX_PACKET_SIZE]).unwrap();
     }
 
     #[test]
@@ -611,7 +611,7 @@ mod tests {
     #[test]
     fn rejects_every_truncation_of_a_valid_packet() {
         let full = avahi_response();
-        assert!(decode(&full).is_ok());
+        decode(&full).unwrap();
         for len in 0..full.len() {
             assert!(decode(&full[..len]).is_err(), "prefix of {len} bytes accepted");
         }

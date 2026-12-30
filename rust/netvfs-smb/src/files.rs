@@ -22,7 +22,7 @@ use crate::status::NtStatus;
 pub const MAX_IN_FLIGHT: usize = 4 * 1024 * 1024;
 /// The largest chunk.
 pub const MAX_CHUNK: usize = 1024 * 1024;
-/// Bytes written between two FLUSHes, so that a slow disk answers each in time.
+/// Bytes written between two `FLUSHes`, so that a slow disk answers each in time.
 pub const SYNC_EVERY: u64 = 64 * 1024 * 1024;
 const CANCELED_CLOSE_WAIT: Duration = Duration::from_millis(500);
 

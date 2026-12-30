@@ -22,7 +22,8 @@ fail() {
     status=1
 }
 
-rpms=$(ls RPMS/*.rpm | grep -v -e debuginfo -e debugsource)
+rpms=$(find RPMS -maxdepth 1 -name '*.rpm' ! -name '*debuginfo*' ! -name '*debugsource*' | sort)
+[ -n "$rpms" ] || { echo "no RPMs in RPMS"; exit 1; }
 rpm_of() {
     package=$1
     for candidate in $rpms; do
@@ -77,7 +78,7 @@ if ! rpm -qp --requires "$main_rpm" | grep -q '^libQt5Network\.so\.5'; then
     fail "netvfs does not require libQt5Network.so.5"
 fi
 
-languages=$(ls translations/netvfs-*.ts | wc -l)
+languages=$(find translations -maxdepth 1 -name 'netvfs-*.ts' | wc -l)
 shipped_languages=$(rpm -qpl "$main_rpm" | grep -c '^/usr/share/translations/netvfs-.*\.qm$' || true)
 if [ "$languages" -eq 0 ] || [ "$shipped_languages" -ne "$languages" ]; then
     fail "netvfs ships $shipped_languages language catalogues, not $languages"
@@ -125,16 +126,19 @@ else
         *) fail "libnetvfs-smb.so is not a plugin of libnetvfs-rs.so" ;;
     esac
     rs_core=$(find "$work/main" -name 'libnetvfs.so.*' -type f | head -n 1)
-    sh tools/ci/check-rs-lib.sh "$work/main$rs_path" "$target_glibc" "$rs_path" $rs_plugins "$rs_core" \
+    set --
+    for plugin in $rs_plugins; do set -- "$@" "$plugin"; done
+    sh tools/ci/check-rs-lib.sh "$work/main$rs_path" "$target_glibc" "$rs_path" "$@" "$rs_core" \
         || fail "libnetvfs-rs.so: see above"
 fi
 
-for file in $(find "$work/main" -type f); do
+find "$work/main" -type f > "$work/files"
+while IFS= read -r file; do
     [ "$(head -c 4 "$file" | od -An -c | tr -d ' ')" = '177ELF' ] || continue
     if readelf -d "$file" | grep -E '\(NEEDED\).*\[lib(ssh|crypto)\.so'; then
         fail "${file#"$work/main"} links libssh or libcrypto"
     fi
-done
+done < "$work/files"
 
 stale=$(mktemp -d "$HOME/stale.XXXXXX")
 cat >"$stale/stale.spec" <<'EOF'
@@ -155,18 +159,24 @@ stale
 EOF
 rpmbuild --quiet --define "_topdir $stale" --target aarch64 -bb "$stale/stale.spec" >/dev/null
 sb2 -t "$TARGET" -m sdk-install -R zypper --non-interactive in --allow-unsigned-rpm "$stale"/RPMS/*/*.rpm
-phone_rpms=$(for r in $rpms; do [ "$(rpm -qp --qf '%{NAME}' "$r")" = netvfs-devel ] || echo "$r"; done)
-if ! sb2 -t "$TARGET" -m sdk-install -R zypper --non-interactive in --allow-unsigned-rpm $phone_rpms; then
+set --
+for r in $rpms; do [ "$(rpm -qp --qf '%{NAME}' "$r")" = netvfs-devel ] || set -- "$@" "$r"; done
+if ! sb2 -t "$TARGET" -m sdk-install -R zypper --non-interactive in --allow-unsigned-rpm "$@"; then
     fail "update fails over netvfs-devel from an older release"
 elif sb2 -t "$TARGET" rpm -q netvfs-devel >/dev/null; then
     fail "update keeps netvfs-devel from an older release"
 fi
 
-sb2 -t "$TARGET" -m sdk-install -R zypper --non-interactive in --allow-unsigned-rpm $rpms
-names=$(for r in $rpms; do rpm -qp --qf '%{NAME} ' "$r"; done)
-for file in $(sb2 -t "$TARGET" rpm -ql $names); do
+set --
+for r in $rpms; do set -- "$@" "$r"; done
+sb2 -t "$TARGET" -m sdk-install -R zypper --non-interactive in --allow-unsigned-rpm "$@"
+set --
+for r in $rpms; do set -- "$@" "$(rpm -qp --qf '%{NAME}' "$r")"; done
+for file in $(sb2 -t "$TARGET" rpm -ql "$@"); do
     installed=$target_root$file
-    [ -f "$installed" ] && [ ! -L "$installed" ] || continue
+    if [ ! -f "$installed" ] || [ -L "$installed" ]; then
+        continue
+    fi
     [ "$(head -c 4 "$installed" | od -An -c | tr -d ' ')" = '177ELF' ] || continue
     if sb2 -t "$TARGET" ldd "$file" | grep 'not found'; then
         fail "unresolved libraries in $file"
@@ -176,4 +186,4 @@ for file in $(sb2 -t "$TARGET" rpm -ql $names); do
     fi
 done
 rm -rf "$work" "$stale"
-exit $status
+exit "$status"

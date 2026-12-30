@@ -322,7 +322,7 @@ pub struct ServerIdentity {
     pub kind: IdentityKind,
     /// Key algorithm (`ssh-ed25519`, `tls-spki-sha256`).
     pub algorithm: String,
-    /// SSH: the key blob; TLS: DER SubjectPublicKeyInfo.
+    /// SSH: the key blob; TLS: DER `SubjectPublicKeyInfo`.
     pub public_key: Vec<u8>,
     /// `SHA256:` and unpadded base64; empty lets C++ compute it.
     pub fingerprint: String,

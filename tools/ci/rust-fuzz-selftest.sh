@@ -4,7 +4,7 @@ set -u
 
 root=$(CDPATH='' cd -- "$(dirname -- "$0")/../.." && pwd)
 script="$root/tools/ci/rust-fuzz.sh"
-targets=$(ls "$root/rust/fuzz/fuzz_targets" | sed 's/\.rs$//')
+targets=$(find "$root/rust/fuzz/fuzz_targets" -name '*.rs' -printf '%f\n' | sed 's/\.rs$//' | sort)
 status=0
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT

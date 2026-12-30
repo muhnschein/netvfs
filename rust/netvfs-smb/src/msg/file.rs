@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: LGPL-2.1-or-later
-//! File commands: CREATE, CLOSE, FLUSH, READ, WRITE, IOCTL, QUERY_DIRECTORY (FileIdBothDirectoryInformation, MS-FSCC 2.4.17), QUERY_INFO (FileFsFullSizeInformation, MS-FSCC 2.5.4; FileAttributeTagInformation, MS-FSCC 2.4.6), SET_INFO (FileBasicInformation, FileRenameInformation, FileDispositionInformation).
+//! File commands: CREATE, CLOSE, FLUSH, READ, WRITE, IOCTL, `QUERY_DIRECTORY` (`FileIdBothDirectoryInformation`, MS-FSCC 2.4.17), `QUERY_INFO` (`FileFsFullSizeInformation`, MS-FSCC 2.5.4; `FileAttributeTagInformation`, MS-FSCC 2.4.6), `SET_INFO` (`FileBasicInformation`, `FileRenameInformation`, `FileDispositionInformation`).
 
 use super::body_reader;
 use crate::error::{Result, protocol};
@@ -13,15 +13,15 @@ pub const RELATED_FILE_ID: FileId = [0xFF; 16];
 
 /// Access mask bits (MS-SMB2 2.2.13.1).
 pub mod access {
-    /// FILE_READ_DATA / FILE_LIST_DIRECTORY.
+    /// `FILE_READ_DATA` / `FILE_LIST_DIRECTORY`.
     pub const READ_DATA: u32 = 0x0000_0001;
-    /// FILE_WRITE_DATA / FILE_ADD_FILE.
+    /// `FILE_WRITE_DATA` / `FILE_ADD_FILE`.
     pub const WRITE_DATA: u32 = 0x0000_0002;
-    /// FILE_APPEND_DATA / FILE_ADD_SUBDIRECTORY.
+    /// `FILE_APPEND_DATA` / `FILE_ADD_SUBDIRECTORY`.
     pub const APPEND_DATA: u32 = 0x0000_0004;
-    /// FILE_READ_ATTRIBUTES.
+    /// `FILE_READ_ATTRIBUTES`.
     pub const READ_ATTRIBUTES: u32 = 0x0000_0080;
-    /// FILE_WRITE_ATTRIBUTES.
+    /// `FILE_WRITE_ATTRIBUTES`.
     pub const WRITE_ATTRIBUTES: u32 = 0x0000_0100;
     /// DELETE.
     pub const DELETE: u32 = 0x0001_0000;
@@ -29,73 +29,73 @@ pub mod access {
     pub const SYNCHRONIZE: u32 = 0x0010_0000;
 }
 
-/// CreateDisposition values.
+/// `CreateDisposition` values.
 pub mod disposition {
-    /// FILE_OPEN: open an existing file.
+    /// `FILE_OPEN`: open an existing file.
     pub const OPEN: u32 = 1;
-    /// FILE_CREATE: fail if it exists.
+    /// `FILE_CREATE`: fail if it exists.
     pub const CREATE: u32 = 2;
-    /// FILE_OVERWRITE_IF: create or truncate.
+    /// `FILE_OVERWRITE_IF`: create or truncate.
     pub const OVERWRITE_IF: u32 = 5;
 }
 
-/// CreateOptions bits.
+/// `CreateOptions` bits.
 pub mod options {
-    /// FILE_DIRECTORY_FILE: the object must be a folder.
+    /// `FILE_DIRECTORY_FILE`: the object must be a folder.
     pub const DIRECTORY: u32 = 0x0000_0001;
-    /// FILE_NON_DIRECTORY_FILE: the object must not be a folder.
+    /// `FILE_NON_DIRECTORY_FILE`: the object must not be a folder.
     pub const NON_DIRECTORY: u32 = 0x0000_0040;
-    /// FILE_OPEN_REPARSE_POINT: open a link itself, not what it points to.
+    /// `FILE_OPEN_REPARSE_POINT`: open a link itself, not what it points to.
     pub const OPEN_REPARSE_POINT: u32 = 0x0020_0000;
 }
 
-/// FileAttributes bits (MS-FSCC 2.6).
+/// `FileAttributes` bits (MS-FSCC 2.6).
 pub mod attributes {
-    /// FILE_ATTRIBUTE_READONLY.
+    /// `FILE_ATTRIBUTE_READONLY`.
     pub const READONLY: u32 = 0x0000_0001;
-    /// FILE_ATTRIBUTE_HIDDEN.
+    /// `FILE_ATTRIBUTE_HIDDEN`.
     pub const HIDDEN: u32 = 0x0000_0002;
-    /// FILE_ATTRIBUTE_SYSTEM.
+    /// `FILE_ATTRIBUTE_SYSTEM`.
     pub const SYSTEM: u32 = 0x0000_0004;
-    /// FILE_ATTRIBUTE_DIRECTORY.
+    /// `FILE_ATTRIBUTE_DIRECTORY`.
     pub const DIRECTORY: u32 = 0x0000_0010;
-    /// FILE_ATTRIBUTE_NORMAL.
+    /// `FILE_ATTRIBUTE_NORMAL`.
     pub const NORMAL: u32 = 0x0000_0080;
-    /// FILE_ATTRIBUTE_REPARSE_POINT.
+    /// `FILE_ATTRIBUTE_REPARSE_POINT`.
     pub const REPARSE_POINT: u32 = 0x0000_0400;
 }
 
 /// Reparse tags (MS-FSCC 2.1.2.1).
 pub mod reparse {
-    /// IO_REPARSE_TAG_MOUNT_POINT: a junction, which the server follows.
+    /// `IO_REPARSE_TAG_MOUNT_POINT`: a junction, which the server follows.
     pub const MOUNT_POINT: u32 = 0xA000_0003;
     /// Bit of tags that name another file.
     pub const NAME_SURROGATE: u32 = 0x2000_0000;
-    /// Tags of special files (NFS, AF_UNIX, LX_FIFO, LX_CHR, LX_BLK).
+    /// Tags of special files (NFS, `AF_UNIX`, `LX_FIFO`, `LX_CHR`, `LX_BLK`).
     pub const SPECIAL_FILES: [u32; 5] = [0x8000_0014, 0x8000_0023, 0x8000_0024, 0x8000_0025, 0x8000_0026];
 }
 
-/// FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE.
+/// `FILE_SHARE_READ` | `FILE_SHARE_WRITE` | `FILE_SHARE_DELETE`.
 pub const SHARE_ALL: u32 = 0x7;
-/// FSCTL_PIPE_TRANSCEIVE (MS-FSCC 2.3.49).
+/// `FSCTL_PIPE_TRANSCEIVE` (MS-FSCC 2.3.49).
 pub const FSCTL_PIPE_TRANSCEIVE: u32 = 0x0011_C017;
 /// The longest path accepted in a CREATE or rename, in UTF-16 units (the field is 16 bits of bytes).
 pub const MAX_PATH_UNITS: usize = 32_767;
 /// Names in directory entries are at most this long (bytes of UTF-16): 255 units with headroom.
 pub const MAX_NAME_BYTES: usize = 1024;
-/// QUERY_DIRECTORY entries accepted per response.
+/// `QUERY_DIRECTORY` entries accepted per response.
 pub const MAX_ENTRIES: usize = 4096;
 
 /// The four FILETIME stamps of a file (100 ns since 1601; 0: none).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub struct Times {
-    /// CreationTime.
+    /// `CreationTime`.
     pub creation: u64,
-    /// LastAccessTime.
+    /// `LastAccessTime`.
     pub last_access: u64,
-    /// LastWriteTime.
+    /// `LastWriteTime`.
     pub last_write: u64,
-    /// ChangeTime.
+    /// `ChangeTime`.
     pub change: u64,
 }
 
@@ -126,13 +126,13 @@ pub fn filetime_of_ms(ms: i64) -> Option<u64> {
 pub struct Create<'a> {
     /// The path from the share root, `\`-separated, UTF-16.
     pub name: &'a [u16],
-    /// DesiredAccess.
+    /// `DesiredAccess`.
     pub access: u32,
-    /// FileAttributes of a new file.
+    /// `FileAttributes` of a new file.
     pub attributes: u32,
-    /// CreateDisposition.
+    /// `CreateDisposition`.
     pub disposition: u32,
-    /// CreateOptions.
+    /// `CreateOptions`.
     pub options: u32,
 }
 
@@ -176,11 +176,11 @@ impl Create<'_> {
 pub struct Created {
     /// The times.
     pub times: Times,
-    /// EndofFile.
+    /// `EndofFile`.
     pub end_of_file: u64,
-    /// FileAttributes.
+    /// `FileAttributes`.
     pub attributes: u32,
-    /// FileId.
+    /// `FileId`.
     pub file_id: FileId,
 }
 
@@ -218,7 +218,7 @@ pub fn close_request(file_id: &FileId) -> Vec<u8> {
 /// Checks a CLOSE response.
 ///
 /// # Errors
-/// Another StructureSize or a short body.
+/// Another `StructureSize` or a short body.
 pub fn check_close_response(msg: &[u8]) -> Result<()> {
     body_reader(msg, 60, "CLOSE response")?.skip(58)
 }
@@ -231,10 +231,10 @@ pub fn flush_request(file_id: &FileId) -> Vec<u8> {
     w.into_vec()
 }
 
-/// Checks a FLUSH response (StructureSize 4).
+/// Checks a FLUSH response (`StructureSize` 4).
 ///
 /// # Errors
-/// Another StructureSize or a short body.
+/// Another `StructureSize` or a short body.
 pub fn check_flush_response(msg: &[u8]) -> Result<()> {
     body_reader(msg, 4, "FLUSH response")?.skip(2)
 }
@@ -281,7 +281,7 @@ pub fn read_response(msg: &[u8], requested: usize) -> Result<&[u8]> {
     slice_at(msg, offset, len)
 }
 
-/// WRITE request body with `data` (DataOffset right after the 48 fixed bytes).
+/// WRITE request body with `data` (`DataOffset` right after the 48 fixed bytes).
 ///
 /// # Errors
 /// More data than 32 bits can count.
@@ -356,7 +356,7 @@ pub fn ioctl_response(msg: &[u8], max_output: usize) -> Result<&[u8]> {
     slice_at(msg, offset, len)
 }
 
-/// QUERY_DIRECTORY request body (FileIdBothDirectoryInformation, `*`).
+/// `QUERY_DIRECTORY` request body (`FileIdBothDirectoryInformation`, `*`).
 ///
 /// # Errors
 /// An output length above 32 bits.
@@ -381,18 +381,18 @@ pub struct DirEntry {
     pub name: Vec<u16>,
     /// The times.
     pub times: Times,
-    /// EndOfFile.
+    /// `EndOfFile`.
     pub size: u64,
-    /// FileAttributes.
+    /// `FileAttributes`.
     pub attributes: u32,
-    /// EaSize: the reparse tag when `attributes` has REPARSE_POINT.
+    /// `EaSize`: the reparse tag when `attributes` has `REPARSE_POINT`.
     pub ea_size: u32,
-    /// FileId, 0 where the server has none.
+    /// `FileId`, 0 where the server has none.
     pub file_id: u64,
 }
 
-/// The entries of a QUERY_DIRECTORY response; `max_out` is the
-/// OutputBufferLength asked for.
+/// The entries of a `QUERY_DIRECTORY` response; `max_out` is the
+/// `OutputBufferLength` asked for.
 ///
 /// # Errors
 /// A malformed body or entries: see [`parse_id_both_directory`].
@@ -406,11 +406,11 @@ pub fn query_directory_response(msg: &[u8], max_out: usize) -> Result<Vec<DirEnt
     parse_id_both_directory(slice_at(msg, offset, len)?)
 }
 
-/// Parses FileIdBothDirectoryInformation entries (MS-FSCC 2.4.17).
+/// Parses `FileIdBothDirectoryInformation` entries (MS-FSCC 2.4.17).
 ///
 /// # Errors
 /// An entry or name outside the buffer, an odd or too long name, an
-/// unaligned NextEntryOffset or one that does not move past the entry, more
+/// unaligned `NextEntryOffset` or one that does not move past the entry, more
 /// than [`MAX_ENTRIES`] entries.
 pub fn parse_id_both_directory(buf: &[u8]) -> Result<Vec<DirEntry>> {
     const FILE_ID: usize = 96;
@@ -448,7 +448,7 @@ pub fn parse_id_both_directory(buf: &[u8]) -> Result<Vec<DirEntry>> {
     }
 }
 
-/// QUERY_INFO request body for a file system information class.
+/// `QUERY_INFO` request body for a file system information class.
 ///
 /// # Errors
 /// An output length above 32 bits.
@@ -456,7 +456,7 @@ pub fn query_fs_info_request(file_id: &FileId, class: u8, out_len: usize) -> Res
     query_info_request(file_id, 2, class, out_len)
 }
 
-/// QUERY_INFO request body for a file information class.
+/// `QUERY_INFO` request body for a file information class.
 ///
 /// # Errors
 /// An output length above 32 bits.
@@ -470,12 +470,12 @@ fn query_info_request(file_id: &FileId, info_type: u8, class: u8, out_len: usize
     Ok(w.into_vec())
 }
 
-/// FileAttributeTagInformation.
+/// `FileAttributeTagInformation`.
 pub const ATTRIBUTE_TAG_INFORMATION: u8 = 35;
-/// Size of FileAttributeTagInformation.
+/// Size of `FileAttributeTagInformation`.
 pub const ATTRIBUTE_TAG_LEN: usize = 8;
 
-/// The ReparseTag of a FileAttributeTagInformation (MS-FSCC 2.4.6) QUERY_INFO response.
+/// The `ReparseTag` of a `FileAttributeTagInformation` (MS-FSCC 2.4.6) `QUERY_INFO` response.
 ///
 /// # Errors
 /// A malformed body or buffer.
@@ -488,13 +488,13 @@ pub fn attribute_tag_response(msg: &[u8]) -> Result<u32> {
     b.u32()
 }
 
-/// FileFsObjectIdInformation.
+/// `FileFsObjectIdInformation`.
 pub const FS_OBJECT_ID_INFORMATION: u8 = 8;
-/// Size of FileFsObjectIdInformation.
+/// Size of `FileFsObjectIdInformation`.
 pub const FS_OBJECT_ID_LEN: usize = 64;
 const SAMBA_MAGIC: u32 = 0x536D_4261;
 
-/// Whether a FileFsObjectIdInformation (MS-FSCC 2.5.6) QUERY_INFO response is Samba's: its ExtendedInfo starts with Samba's magic number.
+/// Whether a `FileFsObjectIdInformation` (MS-FSCC 2.5.6) `QUERY_INFO` response is Samba's: its `ExtendedInfo` starts with Samba's magic number.
 #[must_use]
 pub fn is_samba_object_id(msg: &[u8]) -> bool {
     let magic = || -> Result<u32> {
@@ -508,21 +508,21 @@ pub fn is_samba_object_id(msg: &[u8]) -> bool {
     magic().is_ok_and(|magic| magic == SAMBA_MAGIC)
 }
 
-/// FileFsFullSizeInformation.
+/// `FileFsFullSizeInformation`.
 pub const FS_FULL_SIZE_INFORMATION: u8 = 7;
 
-/// FileFsFullSizeInformation (MS-FSCC 2.5.4).
+/// `FileFsFullSizeInformation` (MS-FSCC 2.5.4).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct FsFullSize {
-    /// TotalAllocationUnits.
+    /// `TotalAllocationUnits`.
     pub total_units: u64,
-    /// CallerAvailableAllocationUnits.
+    /// `CallerAvailableAllocationUnits`.
     pub caller_available_units: u64,
-    /// SectorsPerAllocationUnit × BytesPerSector.
+    /// `SectorsPerAllocationUnit` × `BytesPerSector`.
     pub unit_bytes: u64,
 }
 
-/// FileFsFullSizeInformation of a QUERY_INFO response.
+/// `FileFsFullSizeInformation` of a `QUERY_INFO` response.
 ///
 /// # Errors
 /// A malformed body or buffer.
@@ -542,7 +542,7 @@ pub fn fs_full_size_response(msg: &[u8]) -> Result<FsFullSize> {
     Ok(FsFullSize { total_units, caller_available_units, unit_bytes: sectors.saturating_mul(bytes) })
 }
 
-/// SET_INFO request body: `buffer` for a file information class.
+/// `SET_INFO` request body: `buffer` for a file information class.
 ///
 /// # Errors
 /// A buffer above 32 bits.
@@ -552,22 +552,22 @@ pub fn set_info_request(file_id: &FileId, class: u8, buffer: &[u8]) -> Result<Ve
     Ok(w.into_vec())
 }
 
-/// Checks a SET_INFO response (StructureSize 2).
+/// Checks a `SET_INFO` response (`StructureSize` 2).
 ///
 /// # Errors
-/// Another StructureSize.
+/// Another `StructureSize`.
 pub fn check_set_info_response(msg: &[u8]) -> Result<()> {
     body_reader(msg, 2, "SET_INFO response").map(|_| ())
 }
 
-/// FileBasicInformation.
+/// `FileBasicInformation`.
 pub const BASIC_INFORMATION: u8 = 4;
-/// FileRenameInformation.
+/// `FileRenameInformation`.
 pub const RENAME_INFORMATION: u8 = 10;
-/// FileDispositionInformation.
+/// `FileDispositionInformation`.
 pub const DISPOSITION_INFORMATION: u8 = 13;
 
-/// FileBasicInformation that sets the last write and last access times
+/// `FileBasicInformation` that sets the last write and last access times
 /// given and leaves everything else (0: unchanged).
 #[must_use]
 pub fn basic_information(last_write: Option<u64>, last_access: Option<u64>) -> Vec<u8> {
@@ -576,7 +576,7 @@ pub fn basic_information(last_write: Option<u64>, last_access: Option<u64>) -> V
     w.into_vec()
 }
 
-/// FileRenameInformation (the SMB2 form): the new path from the share root.
+/// `FileRenameInformation` (the SMB2 form): the new path from the share root.
 ///
 /// # Errors
 /// A path longer than [`MAX_PATH_UNITS`].
@@ -590,7 +590,7 @@ pub fn rename_information(target: &[u16], replace: bool) -> Result<Vec<u8>> {
     Ok(w.into_vec())
 }
 
-/// FileDispositionInformation with DeletePending set.
+/// `FileDispositionInformation` with `DeletePending` set.
 #[must_use]
 pub fn delete_on_close() -> Vec<u8> {
     vec![1]

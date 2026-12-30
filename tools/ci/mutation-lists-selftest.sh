@@ -11,7 +11,7 @@ status=0
 says() {
     local want=$1 why=$2 files=$3 got
     [[ "$want" = all ]] && want=${all#lists=}
-    got=$("$script" --classify ${4:-} <<<"$files")
+    got=$("$script" --classify ${4:+"$4"} <<<"$files")
     if [[ "$got" = "lists=$want" ]]; then
         echo "selftest: ok   $why"
     else
@@ -92,8 +92,9 @@ grouped '[]' "no list makes no job"
 grouped '["cli"]' "one list makes one job" cli
 grouped '["bridge","smb ops"]' "the long bridge list gets a job of its own" ops bridge smb
 grouped '["bridge","new"]' "an unmeasured list still gets a job" new bridge
+read -ra every_list < <(python3 -c 'import json,sys;print(*json.loads(sys.argv[1][6:]))' "$all")
 grouped '["bridge","smb ops cli","accounts buteo helper sftp local","qml rs discovery ffi core url packaging"]' \
-    "all lists share four jobs" $(python3 -c 'import json,sys;print(*json.loads(sys.argv[1][6:]))' "$all")
+    "all lists share four jobs" "${every_list[@]}"
 got=$(EVENT=schedule "$script" 2>/dev/null | sed -n 2p)
 members=$(python3 -c 'import json,sys;print(json.dumps(sorted(" ".join(json.loads(sys.argv[1][7:])).split()),separators=(",",":")))' "$got")
 if [[ "lists=$members" = "$all" ]]; then
@@ -130,7 +131,7 @@ drives true "an edit to the job that picks the lists runs them" 's/^        run:
 drives true "an edit above the jobs runs the lists" 's/^  MUTANTS_VERSION: .*/  MUTANTS_VERSION: 1.0.0/'
 drives true "a mutation job that is gone runs the lists" '/^  mutation:$/,/^  rust-mutants:$/{/^  rust-mutants:$/!d}'
 
-count=$(ls "$root"/tests/mutations/*.json | wc -l)
+count=$(find "$root/tests/mutations" -name '*.json' | wc -l)
 if [[ $(python3 -c 'import json,sys;print(len(json.loads(sys.argv[1][6:])))' "$all") -eq "$count" ]]; then
     echo "selftest: ok   --all names every list"
 else

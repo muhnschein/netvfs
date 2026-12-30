@@ -163,7 +163,7 @@ impl Fake {
     }
 
     /// The next call of `op` (`connect`, `list`, `stat`, …) fails once with
-    /// `error` (message "Injected <name>").
+    /// `error` (message `Injected <name>`).
     pub fn fail_op(&self, op: &str, error: ErrorName) {
         // SAFETY: see above.
         unsafe { (self.t.fail_op)(b(op.as_bytes()), b(error.as_str().as_bytes())) }

@@ -49,7 +49,7 @@ fn echo() -> SocketAddr {
 }
 
 fn sender(len: usize) -> (SocketAddr, mpsc::Receiver<Vec<u8>>) {
-    let (heard, hears) = mpsc::channel();
+    let (heard, received) = mpsc::channel();
     let addr = upstream(move |mut stream| {
         if stream.write_all(&pattern(len)).is_err() {
             return;
@@ -65,7 +65,7 @@ fn sender(len: usize) -> (SocketAddr, mpsc::Receiver<Vec<u8>>) {
         }
         heard.send(Vec::new()).unwrap();
     });
-    (addr, hears)
+    (addr, received)
 }
 
 fn answerer(len: usize) -> SocketAddr {

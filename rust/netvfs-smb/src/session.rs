@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: LGPL-2.1-or-later
-//! Sign-in (NEGOTIATE, SESSION_SETUP) and session-level requests: TREE_CONNECT, TREE_DISCONNECT, ECHO.
+//! Sign-in (NEGOTIATE, `SESSION_SETUP`) and session-level requests: `TREE_CONNECT`, `TREE_DISCONNECT`, ECHO.
 //!
-//! Session keys come from the NTLM session key and the preauth hash of every NEGOTIATE and SESSION_SETUP message. The final SESSION_SETUP response must be signed with them (MS-SMB2 3.2.5.3.1): proves the server knows the password.
+//! Session keys come from the NTLM session key and the preauth hash of every NEGOTIATE and `SESSION_SETUP` message. The final `SESSION_SETUP` response must be signed with them (MS-SMB2 3.2.5.3.1): proves the server knows the password.
 
 use std::time::Duration;
 
@@ -40,18 +40,18 @@ pub struct Session {
     pub conn: Conn,
     /// The outcome of NEGOTIATE.
     pub negotiated: Negotiated,
-    /// SessionFlags of the final SESSION_SETUP response.
+    /// `SessionFlags` of the final `SESSION_SETUP` response.
     pub flags: u16,
 }
 
 /// A connected share.
 #[derive(Debug)]
 pub struct Tree {
-    /// TreeId.
+    /// `TreeId`.
     pub id: u32,
-    /// The share demands encryption (ENCRYPT_DATA).
+    /// The share demands encryption (`ENCRYPT_DATA`).
     pub encrypt: bool,
-    /// ShareType.
+    /// `ShareType`.
     pub share_type: u8,
     /// What is known of its links, on Samba.
     pub links: Option<Links>,
@@ -68,12 +68,12 @@ impl Tree {
 /// The ciphers offered, in order of preference.
 pub const CIPHERS: [Cipher; 2] = [Cipher::Aes128Gcm, Cipher::Aes256Gcm];
 
-/// Signs in on `stream`: NEGOTIATE, then SESSION_SETUP as `account` under
+/// Signs in on `stream`: NEGOTIATE, then `SESSION_SETUP` as `account` under
 /// `profile`. `host` names the server in the NTLM target (`cifs/<host>`).
 ///
 /// # Errors
-/// A refusal of the profile's terms is [`Error::Policy`](crate::error::Error::Policy); the server's
-/// refusals are [`Error::Status`](crate::error::Error::Status).
+/// A refusal of the profile's terms is [`Error::Policy`]; the server's
+/// refusals are [`Error::Status`].
 pub async fn sign_in(
     stream: TcpStream,
     profile: Profile,
@@ -209,11 +209,11 @@ fn finish(
     Ok(flags)
 }
 
-/// TREE_CONNECT to `\\host\share`.
+/// `TREE_CONNECT` to `\\host\share`.
 ///
 /// # Errors
-/// [`Error::Status`](crate::error::Error::Status) (BAD_NETWORK_NAME for an unknown share), or
-/// [`Error::Policy`](crate::error::Error::Policy) for a share that wants encryption the session cannot
+/// [`Error::Status`] (`BAD_NETWORK_NAME` for an unknown share), or
+/// [`Error::Policy`] for a share that wants encryption the session cannot
 /// do.
 pub async fn tree_connect(conn: &Conn, host: &str, share: &str, cancel: &CancelToken) -> Result<Tree> {
     let unc: Vec<u16> = format!(r"\\{host}\{share}").encode_utf16().collect();
@@ -231,7 +231,7 @@ pub async fn tree_connect(conn: &Conn, host: &str, share: &str, cancel: &CancelT
     Ok(Tree { id: resp.header.tree_id, encrypt, share_type: tc.share_type, links: None })
 }
 
-/// TREE_DISCONNECT.
+/// `TREE_DISCONNECT`.
 ///
 /// # Errors
 /// The server's refusal, the connection's failures.

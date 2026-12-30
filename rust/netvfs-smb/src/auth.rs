@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: LGPL-2.1-or-later
-//! SESSION_SETUP security tokens.
+//! `SESSION_SETUP` security tokens.
 //!
 //! - Users: SPNEGO and NTLMv2 by `sspi`'s `Negotiate` package limited to NTLM (`package_list = "ntlm"`: no Kerberos, no KDC lookup, no krb5.conf or environment reads). Tokens pass through; sspi does the NTLMv2 response, MIC, mechListMIC (and verifies the server's), session key.
 //! - Guest profile: NTLMSSP anonymous (MS-NLMP 3.1.5.1.2), built here: no key, no crypto (empty NT response, one zero byte LM response). sspi refuses an empty user name.
@@ -47,7 +47,7 @@ impl fmt::Debug for Account {
 /// Result of one authentication step.
 #[derive(Debug)]
 pub enum Step {
-    /// Send this token in the next SESSION_SETUP request.
+    /// Send this token in the next `SESSION_SETUP` request.
     Continue(Vec<u8>),
     /// The mechanism is done on our side.
     Done,
@@ -85,7 +85,7 @@ impl Authenticator {
         }
     }
 
-    /// Processes a server token from a STATUS_MORE_PROCESSING_REQUIRED response.
+    /// Processes a server token from a `STATUS_MORE_PROCESSING_REQUIRED` response.
     ///
     /// # Errors
     /// Malformed token, NTLM failure.
@@ -103,7 +103,7 @@ impl Authenticator {
         }
     }
 
-    /// Processes the token of the final STATUS_SUCCESS response. For NTLM in SPNEGO this
+    /// Processes the token of the final `STATUS_SUCCESS` response. For NTLM in SPNEGO this
     /// verifies the server's mechListMIC. Without one (ksmbd) the token must still say "accepted":
     /// NTLM is the only mechanism offered, so there is no choice to protect.
     ///
@@ -257,9 +257,9 @@ impl NtlmSpnego {
 /// Progress of the anonymous exchange.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum AnonymousState {
-    /// NEGOTIATE_MESSAGE sent.
+    /// `NEGOTIATE_MESSAGE` sent.
     SentNegotiate,
-    /// AUTHENTICATE_MESSAGE sent.
+    /// `AUTHENTICATE_MESSAGE` sent.
     SentAuthenticate,
 }
 

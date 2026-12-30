@@ -50,7 +50,6 @@ pub fn adopt_listener(fd: OwnedFd) -> io::Result<UnixListener> {
 }
 
 #[cfg(test)]
-#[allow(clippy::assertions_on_result_states, reason = "tests")]
 mod tests {
     use super::*;
     use std::os::fd::{AsRawFd as _, IntoRawFd as _};
@@ -89,7 +88,7 @@ mod tests {
         let flags = unsafe { libc::fcntl(owned.as_raw_fd(), libc::F_GETFD) };
         assert_eq!(flags & libc::FD_CLOEXEC, libc::FD_CLOEXEC);
         drop(owned);
-        assert!(take_fd(NEVER_OPEN).is_err());
+        take_fd(NEVER_OPEN).unwrap_err();
         let raw = std::fs::File::open("/dev/null").unwrap().into_raw_fd();
         let owned = take_fd(raw).unwrap();
         // SAFETY: test only; descriptor owned by the test.
