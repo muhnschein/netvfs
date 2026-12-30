@@ -224,9 +224,10 @@
         "changed". It is gone: TargetChanged, "detail" "deleted". Looked at
         before anything is sent and again at the end; nothing is changed.
       - It is a symbolic link: Unsupported, nothing is changed. The same where
-        the location has neither "ConditionalReplace" nor "AtomicReplace" (some
-        old SFTP servers): replacing takes two steps there, a connection lost
-        between them would leave no file under its name.
+        the location has neither "ConditionalReplace" nor "AtomicReplace" (SFTP
+        servers without posix-rename@openssh.com, such as SFTPGo): replacing
+        takes two steps there, a connection lost between them would leave no
+        file under its name.
       - Capability "ConditionalReplace" of the location: the server itself
         compares as it replaces the file, no other client can come between.
         Without it the bridge looks right before it renames the new file over

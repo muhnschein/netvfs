@@ -1236,6 +1236,14 @@ void TestConformance::replaceKnownVersion()
     const Transfer::FileVersion first = version();
     QVERIFY(!first.isEmpty());
     Entry written;
+    if (!has(Capability::AtomicReplace) && !has(Capability::ConditionalReplace)) {
+        QCOMPARE(replace(first, "second one", &written, nullptr), Result(Error::Unsupported));
+        QCOMPARE(content(), QByteArray("first"));
+        QVector<Entry> only;
+        QCOMPARE(m_backend->list(m_dir, &only), Result::success());
+        QCOMPARE(only.size(), 1);
+        return;
+    }
     QCOMPARE(replace(first, "second one", &written, nullptr), Result::success());
     QCOMPARE(content(), QByteArray("second one"));
     const Transfer::FileVersion second = version();
