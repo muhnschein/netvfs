@@ -227,6 +227,7 @@ nvb_upload_opts uploadOptionsOf(const WriteOptions &options)
     out.expected_size = write.expected_size;
     out.has_mtime = write.has_mtime;
     out.mtime_ms = write.mtime_ms;
+    out.if_etag = view(options.ifEtag);
     return out;
 }
 

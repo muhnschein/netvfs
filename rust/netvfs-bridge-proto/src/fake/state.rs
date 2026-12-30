@@ -135,6 +135,8 @@ pub struct JobFailure {
     pub retry_after_ms: Option<u64>,
     /// How many jobs fail; `None` every one.
     pub remaining: Option<u32>,
+    /// Whether an upload is in place all the same, as when only the server's answer got lost.
+    pub landed: bool,
 }
 
 impl JobFailure {
@@ -149,7 +151,15 @@ impl JobFailure {
             detail: None,
             retry_after_ms: None,
             remaining: Some(1),
+            landed: false,
         }
+    }
+
+    /// The upload is in place all the same: only the server's answer got lost.
+    #[must_use]
+    pub const fn landed(mut self) -> Self {
+        self.landed = true;
+        self
     }
 
     /// Adds `detail` and `retryAfterMs`.
@@ -349,6 +359,7 @@ impl Default for State {
                 crate::methods::FEATURE_NETWORK.to_owned(),
                 crate::methods::FEATURE_CHECK.to_owned(),
                 crate::methods::FEATURE_SEARCH.to_owned(),
+                crate::methods::FEATURE_REPLACE_IF_UNCHANGED.to_owned(),
             ]),
             network: "wifi".to_owned(),
             drives: Vec::new(),

@@ -231,8 +231,7 @@ fn props(s: &State, path: &[u8], node: &Node, quota: Option<(&str, &str)>) -> St
             p.push_str("<d:resourcetype/>");
             p.push_str(&format!("<d:getcontentlength>{}</d:getcontentlength>", data.len()));
             p.push_str("<d:getcontenttype>application/octet-stream</d:getcontenttype>");
-            let sum: u64 = data.iter().map(|b| u64::from(*b)).sum();
-            p.push_str(&format!("<d:getetag>\"{}.{sum}\"</d:getetag>", data.len()));
+            p.push_str(&format!("<d:getetag>{}</d:getetag>", etag_of(data)));
         }
     }
     let modified = s.modified.get(path).map_or_else(
@@ -490,9 +489,31 @@ fn get(s: &State, k: &[u8], headers: &HeaderMap) -> Answer {
     }
 }
 
+pub fn etag_of(data: &[u8]) -> String {
+    let sum: u64 = data.iter().map(|b| u64::from(*b)).sum();
+    format!("\"{sum}\"")
+}
+
+fn tagged_etag(condition: &HeaderValue) -> Option<(Vec<u8>, &str)> {
+    let (path, etag) = condition.to_str().ok()?.strip_prefix('<')?.split_once("> ([")?;
+    Some((key(&href_path(path.as_bytes())?), etag.strip_suffix("])")?))
+}
+
+fn refused_by_if(s: &State, headers: &HeaderMap) -> Option<StatusCode> {
+    let Some((path, etag)) = tagged_etag(headers.get("if")?) else { return Some(StatusCode::BAD_REQUEST) };
+    match s.tree.get(&path) {
+        None => Some(StatusCode::NOT_FOUND),
+        Some(Node::File(data)) if etag_of(data) == etag => None,
+        Some(_) => Some(StatusCode::PRECONDITION_FAILED),
+    }
+}
+
 fn assemble(s: &mut State, staging: &[u8], target: Vec<u8>, headers: &HeaderMap) -> Answer {
     if s.tree.get(staging) != Some(&Node::Dir) {
         return answer(StatusCode::NOT_FOUND, "");
+    }
+    if let Some(code) = refused_by_if(s, headers) {
+        return answer(code, "");
     }
     let prefix = [staging, b"/"].concat();
     let mut data = Vec::new();

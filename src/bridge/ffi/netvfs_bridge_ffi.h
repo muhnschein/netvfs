@@ -206,7 +206,15 @@ typedef struct nvb_upload_opts {
     int64_t expected_size;
     uint8_t has_mtime;
     int64_t mtime_ms;
+    nvb_bytes if_etag;
 } nvb_upload_opts;
+
+typedef struct nvb_version {
+    nvb_bytes etag;
+    uint8_t has_mtime;
+    int64_t mtime_ms;
+    int64_t size;
+} nvb_version;
 
 typedef struct nvb_nearby {
     nvb_bytes name;
@@ -297,6 +305,9 @@ typedef struct nvb_ffi {
     nvb_error *(*access_request)(nvb_bytes translations, nvb_bytes app_name,
                                  nvb_access_request **out);
     nvb_error *(*conn_keep_alive)(nvb_conn *conn);
+    nvb_error *(*conn_replace)(nvb_conn *conn, nvb_bytes path, const nvb_upload_opts *opts,
+                               const nvb_version *only_if, const nvb_io *io,
+                               const nvb_progress *progress, nvb_entry **written);
 } nvb_ffi;
 
 typedef const nvb_ffi *(*nvb_ffi_get_fn)(void);

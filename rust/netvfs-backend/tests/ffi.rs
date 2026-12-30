@@ -232,6 +232,7 @@ fn truncate() -> NvbUploadOpts {
         expected_size: -1,
         has_mtime: 0,
         mtime_ms: 0,
+        if_etag: NvbBytes::EMPTY,
     }
 }
 
@@ -1112,6 +1113,14 @@ fn uploads_and_downloads() {
         "AlreadyExists"
     );
     assert_eq!(opened, 0);
+    let known = NvbUploadOpts { if_etag: b(b"\"1\""), ..truncate() };
+    assert_eq!(
+        name(res(unsafe {
+            (t().upload)(c.0, b(b"opts"), &raw const known, &raw const io_seq, ptr::null(), ptr::null_mut())
+        })),
+        "Unsupported"
+    );
+    assert_eq!(c.get(b"opts").unwrap(), b"options");
     let mut l = Local { data: b"+more".to_vec(), ..Local::default() };
     let io_more = io(&mut l);
     let resume = NvbUploadOpts { disposition: NVB_DISPOSITION_RESUME, resume_offset: 7, ..truncate() };

@@ -150,6 +150,8 @@ pub const FEATURE_NETWORK: &str = "network";
 pub const FEATURE_CHECK: &str = "check";
 /// `GetFeatures`: `Search`, for locations with the `Search` capability.
 pub const FEATURE_SEARCH: &str = "search";
+/// `GetFeatures`: `Upload` options `ifEtag`, `ifMtimeMs` and `ifSize`, error `TargetChanged`.
+pub const FEATURE_REPLACE_IF_UNCHANGED: &str = "replace-if-unchanged";
 
 /// The method called `name`.
 #[must_use]

@@ -5,6 +5,7 @@ use crate::limits::MAX_PATH;
 use crate::wire::{WireEntry, entry_flags};
 use sha2::Digest as _;
 use std::collections::BTreeMap;
+use zbus::wire::Variant;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct TreeError {
@@ -144,6 +145,36 @@ impl Default for Tree {
     }
 }
 
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct Version {
+    pub etag: Vec<u8>,
+    pub mtime_ms: Option<i64>,
+    pub size: Option<i64>,
+}
+
+impl Version {
+    pub fn of(now: WireEntry) -> Self {
+        Self { etag: now.etag, mtime_ms: Some(now.mtime_ms), size: Some(now.size) }
+    }
+
+    pub fn extra(&self) -> impl Iterator<Item = (String, Variant<'static>)> {
+        let etag = (!self.etag.is_empty()).then(|| Variant::from(self.etag.clone()));
+        let values = [
+            ("etag", etag),
+            ("mtimeMs", self.mtime_ms.map(Variant::from)),
+            ("size", self.size.map(Variant::from)),
+        ];
+        values.into_iter().filter_map(|(key, value)| Some((key.to_owned(), value?)))
+    }
+
+    pub fn matches(&self, now: &WireEntry) -> bool {
+        let strong = |etag: &[u8]| etag.strip_prefix(b"W/").unwrap_or(etag).to_vec();
+        (self.etag.is_empty() || strong(&self.etag) == strong(&now.etag))
+            && self.mtime_ms.is_none_or(|ms| ms == now.mtime_ms)
+            && self.size.is_none_or(|size| size == now.size)
+    }
+}
+
 impl Tree {
     #[must_use]
     pub fn node(&self, path: &[u8]) -> Option<&Node> {
@@ -214,6 +245,9 @@ impl Tree {
                 e.size = i64::try_from(data.len()).unwrap_or(i64::MAX);
                 e.mtime_ms = *mtime_ms;
                 e.mode = *mode;
+                if self.deep_etags {
+                    e.etag = format!("\"{:x}-{mtime_ms:x}\"", data.len()).into_bytes();
+                }
             }
             Node::Dir { mtime_ms, mode } => {
                 e.mtime_ms = *mtime_ms;

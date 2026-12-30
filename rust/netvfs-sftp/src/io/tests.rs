@@ -1010,7 +1010,7 @@ async fn long_writes_are_synced_every_64_mib() {
     let replacing = WriteOptions { disposition: Disposition::Truncate, ..WriteOptions::default() };
     let resumed =
         WriteOptions { disposition: Disposition::Resume, resume_offset: 3, ..WriteOptions::default() };
-    for (options, start) in [(replacing, 0), (resumed, 3)] {
+    for (options, start) in [(replacing.clone(), 0), (resumed, 3)] {
         fake.file("/home/u/f", &b"abc"[..start]);
         let mut h = writer(&fake, &remote, b"/home/u/f", &options, chunk).await;
         h.write(&vec![7; (2 * PIECES + 1) * PIECE], &cancel()).await.unwrap();

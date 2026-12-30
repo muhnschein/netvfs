@@ -96,6 +96,12 @@ const TESTS: &[(&str, Test)] = &[
     ("request_limit", request_limit),
     ("job_limit", job_limit),
     ("upload_and_download_regular", upload_and_download_regular),
+    ("only_a_known_version_is_replaced", only_a_known_version_is_replaced),
+    ("a_replacement_cut_short_leaves_the_old_version", a_replacement_cut_short_leaves_the_old_version),
+    (
+        "replacing_a_known_version_needs_the_right_to_rewrite",
+        replacing_a_known_version_needs_the_right_to_rewrite,
+    ),
     ("transfer_through_pipes", transfer_through_pipes),
     ("fd_validation", fd_validation),
     ("walk_remove_tree_copy_across", walk_remove_tree_copy_across),
@@ -1276,6 +1282,104 @@ fn upload_and_download_regular(h: &Harness) {
     });
 }
 
+async fn names_in(c: &Connection, dir: &[u8]) -> Vec<Vec<u8>> {
+    let mut signals = c.signals();
+    let request = c.proxy().list(ACCOUNT_LOC, dir, "", 0).await.unwrap();
+    let mut names = Vec::new();
+    loop {
+        match wait_signal(&mut signals, WAIT, |_| true).await.unwrap() {
+            Signal::ListBatch { req, entries } if req == request => {
+                names.extend(entries.into_iter().map(|e| e.name));
+            }
+            Signal::ListDone { req, error, .. } if req == request => {
+                assert_eq!(error, "");
+                return names;
+            }
+            _ => {}
+        }
+    }
+}
+
+async fn version_of(c: &Connection, path: &[u8]) -> OptsBuilder {
+    let now = c.proxy().stat(ACCOUNT_LOC, path, false, "").await.unwrap();
+    OptsBuilder::new().str("disposition", "truncate").int("ifMtimeMs", now.mtime_ms).int("ifSize", now.size)
+}
+
+fn only_a_known_version_is_replaced(h: &Harness) {
+    let f = Fixture::new(h, Consent::all(FULL));
+    h.fake.add_file(b"/docs/a.txt", b"old");
+    let dir = TempDir::new();
+    let local = File::open(temp_file(&dir, "a.txt", b"newer")).unwrap();
+    block_on(async {
+        let c = f.hello_client().await;
+        let mut signals = c.signals();
+        let known = version_of(&c, b"/docs/a.txt").await.int("mtimeMs", 1_600_000_000_000).build();
+        let upload = || c.proxy().upload(ACCOUNT_LOC, b"/docs/a.txt", Fd::from(local.as_fd()), &known);
+        let (error, message, extra) = finished(&mut signals, upload().await.unwrap()).await;
+        assert_eq!(error, "", "{message}");
+        let written = (count(&extra, "bytes"), count(&extra, "size"), count(&extra, "mtimeMs"));
+        assert_eq!(written, (5, 5, 1_600_000_000_000));
+        assert!(!extra.contains_key("etag"), "{extra:?}");
+        assert_eq!(h.fake.file_data(b"/docs/a.txt").as_deref(), Some(&b"newer"[..]));
+
+        let (error, _, extra) = finished(&mut signals, upload().await.unwrap()).await;
+        assert_eq!(error, "TargetChanged");
+        assert_eq!(value_str(&extra["detail"]).as_deref(), Some("changed"));
+        assert!(!extra.contains_key("size"), "{extra:?}");
+        c.proxy().remove_file(ACCOUNT_LOC, b"/docs/a.txt").await.unwrap();
+        let (error, _, extra) = finished(&mut signals, upload().await.unwrap()).await;
+        assert_eq!(error, "TargetChanged");
+        assert_eq!(value_str(&extra["detail"]).as_deref(), Some("deleted"));
+        assert_eq!(h.fake.file_data(b"/docs/a.txt"), None);
+    });
+}
+
+fn a_replacement_cut_short_leaves_the_old_version(h: &Harness) {
+    let f = Fixture::new(h, Consent::all(FULL));
+    h.fake.add_file(b"/docs/a.txt", b"old");
+    block_on(async {
+        let c = f.hello_client().await;
+        let mut signals = c.signals();
+        let endless = version_of(&c, b"/docs/a.txt").await.build();
+        let known = version_of(&c, b"/docs/a.txt").await.int("size", 8192).build();
+        for lost in [false, true] {
+            let (reader, mut writer) = std::io::pipe().unwrap();
+            let fd = Fd::from(reader.as_fd());
+            let refused = c.proxy().upload(ACCOUNT_LOC, b"/docs/a.txt", fd, &endless).await;
+            assert_eq!(error_name(&refused).as_deref(), Some("org.freedesktop.DBus.Error.InvalidArgs"));
+            let fd = Fd::from(reader.as_fd());
+            let job = c.proxy().upload(ACCOUNT_LOC, b"/docs/a.txt", fd, &known).await.unwrap();
+            writer.write_all(&[b'n'; 4096]).unwrap();
+            wait_signal(&mut signals, WAIT, |s| matches!(s, Signal::JobProgress { .. })).await.unwrap();
+            if lost {
+                let other = f.hello_client().await;
+                drop((c, writer));
+                assert_eq!(f.probe().wait_until(WAIT, |n| n.jobs == 0).await.unwrap().jobs, 0);
+                assert_eq!(names_in(&other, b"/docs").await, [b"a.txt"]);
+                break;
+            }
+            c.proxy().cancel(job).await.unwrap();
+            assert_eq!(finished(&mut signals, job).await.0, "Canceled");
+            assert_eq!(names_in(&c, b"/docs").await, [b"a.txt"]);
+        }
+        assert_eq!(h.fake.file_data(b"/docs/a.txt").as_deref(), Some(&b"old"[..]));
+    });
+}
+
+fn replacing_a_known_version_needs_the_right_to_rewrite(h: &Harness) {
+    let f = Fixture::new(h, at(Level::ReadAdd));
+    h.fake.add_file(b"/docs/a.txt", b"old");
+    block_on(async {
+        let c = f.hello_client().await;
+        let mut signals = c.signals();
+        let known = version_of(&c, b"/docs/a.txt").await.build();
+        let refused = name(ErrorName::PermissionDenied).unwrap();
+        let refused = refused.trim_start_matches("org.netvfs.Error.");
+        assert_eq!(put(&c, &mut signals, b"/docs/a.txt", b"newer", &known).await, refused);
+        assert_eq!(h.fake.file_data(b"/docs/a.txt").as_deref(), Some(&b"old"[..]));
+    });
+}
+
 fn transfer_through_pipes(h: &Harness) {
     let f = Fixture::new(h, Consent::all(FULL));
     block_on(async {
@@ -1723,7 +1827,10 @@ fn handoff(h: &Harness) {
             name(ErrorName::Unsupported)
         );
         assert_eq!(error_name(&c.proxy().add_account("smb").await), name(ErrorName::Unsupported));
-        assert_eq!(c.proxy().get_features().await.unwrap(), ["drives", "network", "check", "search"]);
+        assert_eq!(
+            c.proxy().get_features().await.unwrap(),
+            ["drives", "network", "check", "search", "replace-if-unchanged"]
+        );
         assert_eq!(error_name(&c.proxy().open_storage_settings().await), name(ErrorName::Unsupported));
         assert_eq!(f.launcher.calls().len(), 0);
     });
@@ -1746,7 +1853,7 @@ fn storage_settings(h: &Harness) {
             c.proxy().hello("t").await.unwrap();
             assert_eq!(
                 c.proxy().get_features().await.unwrap(),
-                ["storage-settings", "drives", "network", "check", "search"]
+                ["storage-settings", "drives", "network", "check", "search", "replace-if-unchanged"]
             );
             c.proxy().open_storage_settings().await.unwrap();
             let calls = f.launcher.calls();
@@ -1798,7 +1905,10 @@ fn drives(h: &Harness) {
         assert!(wait_signal(&mut signals, WAIT, |s| matches!(s, Signal::DrivesChanged)).await.is_some());
         let heard = wait_signal(&mut quiet_signals, Duration::from_millis(200), |_| true).await;
         assert!(heard.is_none(), "{heard:?}");
-        assert_eq!(c.proxy().get_features().await.unwrap(), ["drives", "network", "check", "search"]);
+        assert_eq!(
+            c.proxy().get_features().await.unwrap(),
+            ["drives", "network", "check", "search", "replace-if-unchanged"]
+        );
     });
 }
 

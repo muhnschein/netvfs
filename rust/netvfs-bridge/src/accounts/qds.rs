@@ -516,7 +516,7 @@ mod tests {
         assert_eq!(status(header(1, None)), Err("Canceled".into()));
         assert_eq!(status(header(23, Some("m"))), Err("RateLimited: m".into()));
         let malformed = Err("ProtocolError: netvfs-accounts gave a malformed answer".into());
-        assert_eq!(status(header(24, None)), malformed);
+        assert_eq!(status(header(25, None)), malformed);
         assert_eq!(status(header(-1, None)), malformed);
         let mut odd = header(9, None).into_bytes();
         let at = odd.len() - 4;

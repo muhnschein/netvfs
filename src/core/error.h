@@ -34,7 +34,8 @@ enum class Error {
     ReadOnlyFilesystem,
     Locked,
     TooManyConnections,
-    RateLimited
+    RateLimited,
+    TargetChanged
 };
 
 NETVFS_EXPORT QString errorName(Error error);

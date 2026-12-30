@@ -14,7 +14,7 @@ use netvfs_vfs::{
     ErrorName, ExactSource, ListOptions, ListSink, NoHandle, Params, Progress, Prompter, RenameMode,
     ServerIdentity, Sink, Source, Status, WriteOptions, Zeroizing,
 };
-use std::collections::HashMap;
+use std::collections::{BTreeSet, HashMap};
 use std::time::{Duration, Instant};
 
 /// Explicit FTPS shares the FTP port.
@@ -744,8 +744,12 @@ impl Backend for Ftps {
 
     fn capabilities(&self) -> Capabilities {
         match &self.state {
-            State::Ready(ftp) if ftp.mfmt => {
-                Capabilities { flags: [Capability::SetModifiedOnUpload].into(), ..Capabilities::default() }
+            State::Ready(ftp) => {
+                let mut flags = BTreeSet::from([Capability::AtomicReplace]);
+                if ftp.mfmt {
+                    flags.insert(Capability::SetModifiedOnUpload);
+                }
+                Capabilities { flags, ..Capabilities::default() }
             }
             _ => Capabilities::default(),
         }

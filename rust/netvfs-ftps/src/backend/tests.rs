@@ -1137,7 +1137,7 @@ async fn an_upload_to_a_server_with_mfmt_sets_the_modification_time_after_the_da
     let fake = Fake::start(Cert::Trusted).await;
     fake.with(|s| s.features.push("MFMT"));
     let mut f = signed_in(&fake).await;
-    assert_eq!(f.capabilities().names(), ["SetModifiedOnUpload"]);
+    assert_eq!(f.capabilities().names(), ["AtomicReplace", "SetModifiedOnUpload"]);
     let c = CancelToken::new();
     f.upload(b"/f", &dated(1_700_000_000_500), &mut Data(b"x".to_vec(), 0, 0), &mut Moves::default(), &c)
         .await
@@ -1158,7 +1158,7 @@ async fn an_upload_to_a_server_with_mfmt_sets_the_modification_time_after_the_da
 async fn a_server_without_mfmt_hears_no_modification_time() {
     let fake = Fake::start(Cert::Trusted).await;
     let mut f = signed_in(&fake).await;
-    assert_eq!(f.capabilities(), Capabilities::default());
+    assert_eq!(f.capabilities().names(), ["AtomicReplace"]);
     f.upload(
         b"/f",
         &dated(1_700_000_000_000),

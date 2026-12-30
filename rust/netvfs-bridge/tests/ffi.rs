@@ -18,7 +18,7 @@ use netvfs_bridge::ffi::fake::{self, Fake};
 use netvfs_bridge::ffi::{
     Attributes, Conn, Discovery, EstablishError, EstablishHooks, Ffi, Identity, IdentityKind, LoadError,
     Params, Phase, Progress, PromptRequest, ReadAt, Reply, Secret, TreeCounts, UploadOptions, Value, Verdict,
-    WalkOptions, WriteAt, library_path, take_orphan_panics,
+    Version, WalkOptions, WriteAt, library_path, take_orphan_panics,
 };
 use netvfs_bridge_proto::{ErrorName, WireEntry, entry_flags, entry_kind};
 use std::panic::{AssertUnwindSafe, catch_unwind};
@@ -53,6 +53,7 @@ const TESTS: &[(&str, Test)] = &[
     ("metadata_and_namespace", metadata_and_namespace),
     ("handles_read_eof", handles_read_eof),
     ("upload_download_via_io", upload_download_via_io),
+    ("replace_a_known_version", replace_a_known_version),
     ("cancel_from_other_thread_during_list", cancel_from_other_thread_during_list),
     ("copy_across_two_conns", copy_across_two_conns),
     ("url_parse_format", url_parse_format),
@@ -822,6 +823,34 @@ fn upload_download_via_io(env: &Env) {
     let mut fifo = Memory::default();
     conn.download(b"/r", (0, -1), &mut fifo, (true, 0), None).unwrap();
     assert_eq!(fifo.data, b"abctail");
+}
+
+fn replace_a_known_version(env: &Env) {
+    let f = env.fake;
+    f.add_file(b"/doc", b"old");
+    let mut conn = connected(env);
+    let mtime = conn.stat(b"/doc", true).unwrap().mtime_ms;
+    let options = UploadOptions::Truncate { mode: None, expected_size: Some(5), mtime_ms: Some(5000) };
+    let mut replace = |known: &Version| {
+        let mut source = Memory { data: b"newer".to_vec(), ..Memory::default() };
+        conn.replace(b"/doc", (&options, known), &mut source, (false, 5), None)
+    };
+    let same = Version { etag: Vec::new(), mtime_ms: Some(mtime), size: Some(3) };
+    for other in [
+        Version { etag: b"other".to_vec(), ..same.clone() },
+        Version { mtime_ms: Some(mtime + 1), ..same.clone() },
+        Version { size: Some(4), ..same.clone() },
+    ] {
+        let (written, result) = replace(&other);
+        assert_eq!((written, name_of(&result)), (None, Some(ErrorName::TargetChanged)), "{other:?}");
+        assert_eq!(f.file_data(b"/doc").unwrap(), b"old");
+    }
+    let (written, result) = replace(&same);
+    result.unwrap();
+    assert_eq!(written, Some(Version { etag: Vec::new(), mtime_ms: Some(5000), size: Some(5) }));
+    assert_eq!(f.file_data(b"/doc").unwrap(), b"newer");
+    let (_, result) = replace(&Version { etag: Vec::new(), mtime_ms: Some(5000), size: None });
+    result.unwrap();
 }
 
 fn cancel_from_other_thread_during_list(env: &Env) {

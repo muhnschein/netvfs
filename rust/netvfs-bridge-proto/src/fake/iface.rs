@@ -9,7 +9,9 @@ use super::tree::{Tree, TreeError};
 use crate::access::{self, After, Level, Op, Verdict};
 use crate::errors::ErrorName;
 use crate::limits::{MAX_HANDLES, MAX_PATH, RETRY_AFTER_MS, max_body};
-use crate::methods::{FEATURE_STORAGE_SETTINGS, Lane, OBJECT_PATH, find_method};
+use crate::methods::{
+    FEATURE_REPLACE_IF_UNCHANGED, FEATURE_STORAGE_SETTINGS, Lane, OBJECT_PATH, find_method,
+};
 use crate::wire::{
     WireCapabilities, WireCheckItem, WireCheckResult, WireDrive, WireEntry, WireLocation, WireNearby,
     WireWalkItem, location_state,
@@ -189,6 +191,10 @@ impl Iface {
 
     fn after<T>(&self, loc: &str, path: &[u8], call: After, result: &Result<T, Fail>) {
         self.shared.with(|s| s.after_call(loc, path, call, result.as_ref().err().map(Fail::bare)));
+    }
+
+    fn offers(&self, feature: &str) -> bool {
+        self.shared.with(|s| s.features.iter().flatten().any(|f| f == feature))
     }
 
     fn reach(&self, loc: &str) -> Result<(), Fail> {
@@ -560,6 +566,9 @@ impl Iface {
     ) -> Result<u32, Fail> {
         let loc = args::location(&loc)?;
         let path = args::path(&path)?;
+        if !self.offers(FEATURE_REPLACE_IF_UNCHANGED) {
+            args::without_versions(&opts)?;
+        }
         let opts = args::transfer_opts(&opts, true)?;
         self.begin("Upload", Some(opts.lane), &loc).await?;
         let (op, call) = match opts.disposition {
@@ -568,6 +577,7 @@ impl Iface {
         };
         self.admit(&loc, &path, op)?;
         let file = transfer::Source::new(std::fs::File::from(std::os::fd::OwnedFd::from(fd)))?;
+        file.check_length(&opts)?;
         self.reach(&loc)?;
         self.start_job(&ctxt, Quota::Job, move |env, job, cancel| {
             transfer::run_upload(env, job, cancel, (loc, path, call), file, opts)
@@ -702,7 +712,7 @@ impl Iface {
 
     async fn open_storage_settings(&self) -> Result<(), Fail> {
         self.begin("OpenStorageSettings", None, "").await?;
-        if !self.shared.with(|s| s.features.iter().flatten().any(|f| f == FEATURE_STORAGE_SETTINGS)) {
+        if !self.offers(FEATURE_STORAGE_SETTINGS) {
             return Err(Fail::net(ErrorName::Unsupported, "No settings handoff is configured"));
         }
         self.shared.with(|s| s.handoffs.push("storage".to_owned()));

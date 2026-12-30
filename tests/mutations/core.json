@@ -16,8 +16,8 @@
   {
     "name": "part not removed after failed upload",
     "file": "src/core/transfer.cpp",
-    "search": "    if (const Result r = backend->removeFile(path); !r.ok() && r.error() != Error::NotFound)",
-    "replace": "    Q_UNUSED(path)\n    if (const Result r = Result(); !r.ok() && r.error() != Error::NotFound)",
+    "search": "    Result r = cause.error() == Error::Canceled ? cause : backend->removeFile(path);",
+    "replace": "    Result r = cause.error() == Error::Canceled ? cause : Result();",
     "test": "build/tests/unit/transfer/tst_transfer"
   },
   {
@@ -429,7 +429,7 @@
   {
     "name": "#329 cleanup after a cancel runs without its budget",
     "file": "src/core/transfer.cpp",
-    "search": "        budget = std::make_unique<CancelLater>(backend);\n        if (!budget->start())\n            return;\n",
+    "search": "        if (CancelLater budget(backend); budget.start())\n",
     "replace": "",
     "test": "timeout 120 build/tests/unit/ops/tst_ops"
   },
@@ -452,6 +452,132 @@
     "file": "src/core/transfer.cpp",
     "search": "reader.opened() && !(r.error() == Error::AlreadyExists && ownsTemporaryName(policy))",
     "replace": "!(r.error() == Error::AlreadyExists && ownsTemporaryName(policy))",
+    "test": "build/tests/unit/transfer/tst_transfer"
+  },
+  {
+    "name": "known version not looked at again before the rename",
+    "file": "src/core/transfer.cpp",
+    "search": "            r = lookAtVersion(backend, target, policy.onlyIf, &existing);\n            entry.etag.clear();",
+    "replace": "            entry.etag.clear();",
+    "test": "build/tests/unit/transfer/tst_transfer"
+  },
+  {
+    "name": "only copy left on the server deleted",
+    "file": "src/core/transfer.cpp",
+    "search": "    if (!r.ok() && !lostTarget(backend, target, policy, r))",
+    "replace": "    if (!r.ok())",
+    "test": "build/tests/unit/transfer/tst_transfer"
+  },
+  {
+    "name": "temporary file kept after someone deleted the known version",
+    "file": "src/core/transfer.cpp",
+    "search": " && cause.error() != Error::TargetChanged\n",
+    "replace": "\n",
+    "test": "build/tests/unit/transfer/tst_transfer"
+  },
+  {
+    "name": "temporary file kept whenever a known version is not replaced",
+    "file": "src/core/transfer.cpp",
+    "search": "\n        && backend->lstat(target, &there).error() == Error::NotFound;",
+    "replace": ";",
+    "test": "build/tests/unit/transfer/tst_transfer"
+  },
+  {
+    "name": "known version replaced in two steps",
+    "file": "src/core/transfer.cpp",
+    "search": "        if (ifEtag->isEmpty() && !backend->capabilities().has(Capability::AtomicReplace))",
+    "replace": "        if (false)",
+    "test": "build/tests/unit/transfer/tst_transfer"
+  },
+  {
+    "name": "known version refused where the server checks",
+    "file": "src/core/transfer.cpp",
+    "search": "        if (ifEtag->isEmpty() && !backend->capabilities().has(Capability::AtomicReplace))",
+    "replace": "        if (!backend->capabilities().has(Capability::AtomicReplace))",
+    "test": "build/tests/unit/transfer/tst_transfer"
+  },
+  {
+    "name": "known version not looked at before sending",
+    "file": "src/core/transfer.cpp",
+    "search": "        r = lookAtVersion(backend, target, policy->onlyIf, &existing);\n        if (!r.ok())\n            return r;",
+    "replace": "        r = lookAtVersion(backend, target, policy->onlyIf, &existing);\n        r = Result::success();",
+    "test": "build/tests/unit/transfer/tst_transfer"
+  },
+  {
+    "name": "size of a known version not compared",
+    "file": "src/core/transfer.cpp",
+    "search": " && (size < 0 || size == entry.size)",
+    "replace": "",
+    "test": "build/tests/unit/transfer/tst_transfer"
+  },
+  {
+    "name": "date of a known version not compared",
+    "file": "src/core/transfer.cpp",
+    "search": "\n        && (!modified.isValid() || modified == entry.modified)",
+    "replace": "\n       ",
+    "test": "build/tests/unit/transfer/tst_transfer"
+  },
+  {
+    "name": "weak etag taken for another version",
+    "file": "src/core/transfer.cpp",
+    "search": "return etag.startsWith(\"W/\") ? etag.mid(2) : etag;",
+    "replace": "return etag;",
+    "test": "build/tests/unit/transfer/tst_transfer"
+  },
+  {
+    "name": "link replaced instead of refused",
+    "file": "src/core/transfer.cpp",
+    "search": "    const Result r = backend->lstat(target, existing);\n    if (r.error() == Error::NotFound) {\n        return Result(Error::TargetChanged",
+    "replace": "    const Result r = backend->stat(target, existing);\n    if (r.error() == Error::NotFound) {\n        return Result(Error::TargetChanged",
+    "test": "build/tests/unit/transfer/tst_transfer"
+  },
+  {
+    "name": "server not told the known version",
+    "file": "src/core/transfer.cpp",
+    "search": "            *ifEtag = existing.etag;",
+    "replace": "            ifEtag->clear();",
+    "test": "build/tests/unit/transfer/tst_transfer"
+  },
+  {
+    "name": "etag of someone else's version returned",
+    "file": "src/core/transfer.cpp",
+    "search": "backend->stat(target, &now).ok() && now.size == own.size && now.modified == own.modified;",
+    "replace": "backend->stat(target, &now).ok();",
+    "test": "build/tests/unit/transfer/tst_transfer"
+  },
+  {
+    "name": "etag of the temporary file returned",
+    "file": "src/core/transfer.cpp",
+    "search": "            entry.etag.clear();\n",
+    "replace": "",
+    "test": "build/tests/unit/transfer/tst_transfer"
+  },
+  {
+    "name": "version told although nothing was replaced",
+    "file": "src/core/transfer.cpp",
+    "search": "    if (const bool allSent = r.ok() || sent == size;",
+    "replace": "    if (const bool allSent = true;",
+    "test": "build/tests/unit/transfer/tst_transfer"
+  },
+  {
+    "name": "date of a version written keeps milliseconds",
+    "file": "src/core/transfer.cpp",
+    "search": "            policy->modified = wholeSeconds(policy->modified);",
+    "replace": "            policy->modified = policy->modified.isValid() ? policy->modified : QDateTime::currentDateTimeUtc();",
+    "test": "build/tests/unit/transfer/tst_transfer"
+  },
+  {
+    "name": "part left behind when the cancel comes during the clean-up",
+    "file": "src/core/transfer.cpp",
+    "search": "    Result r = cause.error() == Error::Canceled ? cause : backend->removeFile(path);\n    if (r.error() == Error::Canceled) {",
+    "replace": "    Result r = cause.error() == Error::Canceled ? cause : backend->removeFile(path);\n    if (cause.error() == Error::Canceled) {",
+    "test": "build/tests/unit/transfer/tst_transfer"
+  },
+  {
+    "name": "permission bits lost when a known version is replaced",
+    "file": "src/core/transfer.cpp",
+    "search": "        *keptMode = keptModeOf(backend, existing);\n",
+    "replace": "",
     "test": "build/tests/unit/transfer/tst_transfer"
   }
 ]

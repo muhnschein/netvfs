@@ -4,11 +4,13 @@ use super::args::{CopyOpts, Disposition, TransferOpts, WalkOpts};
 use super::fail::Fail;
 use super::iface::Iface;
 use super::state::{JobFailure, Session, Shared};
-use super::tree::{Tree, below};
+use super::tree::{Tree, Version, below};
 use crate::access::{self, After};
 use crate::errors::ErrorName;
 use crate::limits::MAX_LIST_BATCH;
-use crate::wire::{WireCheckItem, WireCheckResult, WireEntry, WireWalkItem, check_changed, entry_kind};
+use crate::wire::{
+    WireCapabilities, WireCheckItem, WireCheckResult, WireEntry, WireWalkItem, check_changed, entry_kind,
+};
 use std::collections::HashMap;
 use std::fs::File;
 use std::io::Read;
@@ -101,6 +103,13 @@ impl Source {
             ));
         }
         Ok(Self { file: Arc::new(file), fifo })
+    }
+
+    pub fn check_length(&self, opts: &TransferOpts) -> Result<(), Fail> {
+        if self.fifo && opts.only_if.is_some() && opts.size < 0 {
+            return Err(Fail::args("A version needs size when the content comes from a pipe"));
+        }
+        Ok(())
     }
 
     fn len(&self) -> u64 {
@@ -197,7 +206,24 @@ pub(super) async fn run_upload(
     env.finish(job, result).await;
 }
 
+fn still(tree: &Tree, path: &[u8], known: &Version) -> Result<(), Fail> {
+    let changed = |message: &str, detail: &str| {
+        Err(Fail::net(ErrorName::TargetChanged, message).with_detail(Some(detail.to_owned()), None))
+    };
+    match tree.stat(path, false) {
+        Err(_) => changed("The file is gone from the server", "deleted"),
+        Ok(now) if now.kind == entry_kind::SYMLINK => Err(Fail::net(ErrorName::Unsupported, "A link")),
+        Ok(now) if now.kind != entry_kind::FILE || !known.matches(&now) => {
+            changed("The file changed on the server", "changed")
+        }
+        Ok(_) => Ok(()),
+    }
+}
+
 fn upload_start(tree: &Tree, path: &[u8], opts: &TransferOpts) -> Result<usize, Fail> {
+    if let Some(known) = &opts.only_if {
+        still(tree, path, known)?;
+    }
     let existing = tree.node(path).is_some();
     match opts.disposition {
         Disposition::Create if existing => Err(Fail::net(ErrorName::AlreadyExists, "The destination exists")),
@@ -226,7 +252,15 @@ async fn upload(
     failure: Option<JobFailure>,
 ) -> Result<Extra, Fail> {
     let (loc, path) = target;
-    let at = env.shared.with(|s| upload_start(s.tree_mut(loc), path, opts))?;
+    let at = env.shared.with(|s| {
+        let at = upload_start(s.tree_mut(loc), path, opts)?;
+        let in_one_step =
+            |c: &WireCapabilities| c.flags.iter().any(|f| f == "AtomicReplace" || f == "ConditionalReplace");
+        if opts.only_if.is_some() && !s.caps.get(loc).is_none_or(in_one_step) {
+            return Err(Fail::net(ErrorName::Unsupported, "The server cannot replace a file in one step"));
+        }
+        Ok(at)
+    })?;
     let offset = u64::try_from(opts.offset).unwrap_or(0);
     let size = u64::try_from(opts.size).ok();
     let length = match (src.fifo, size) {
@@ -237,12 +271,17 @@ async fn upload(
     let mut done = 0u64;
     let mut outcome = Ok(());
     loop {
-        if let Some(f) = failure.as_ref().filter(|f| done >= f.after_bytes) {
+        if let Some(f) = failure.as_ref().filter(|f| !f.landed && done >= f.after_bytes) {
             outcome = Err(job_fail(f));
             break;
         }
         match upload_step(env, job, cancel, src, (offset, done, length), &mut data).await {
-            Ok(0) => break,
+            Ok(0) => {
+                if opts.only_if.is_some() && length.is_some_and(|l| done < l) {
+                    outcome = Err(Fail::net(ErrorName::Internal, "Local file changed during upload"));
+                }
+                break;
+            }
             Ok(n) => done = done.saturating_add(n),
             Err(e) => {
                 outcome = Err(e);
@@ -250,8 +289,33 @@ async fn upload(
             }
         }
     }
+    let mut extra = bytes_extra(done);
+    if let Some(known) = &opts.only_if {
+        let all = length.is_none_or(|l| done >= l);
+        let written = env.shared.with(|s| {
+            let tree = s.tree_mut(loc);
+            let own = Version {
+                etag: Vec::new(),
+                mtime_ms: Some(opts.mtime_ms.unwrap_or(tree.now_ms)),
+                size: i64::try_from(done).ok(),
+            };
+            outcome.map_err(|e| if all { e.with_written(own) } else { e })?;
+            still(tree, path, known)?;
+            tree.write_file(path, at, &data, opts.mtime_ms)?;
+            Ok::<_, Fail>(Version::of(tree.stat(path, false)?))
+        })?;
+        if let Some(f) = failure.as_ref().filter(|f| f.landed) {
+            return Err(job_fail(f).with_written(Version { etag: Vec::new(), ..written }));
+        }
+        extra.extend(written.extra());
+        return Ok(extra);
+    }
     env.shared.with(|s| s.tree_mut(loc).write_file(path, at, &data, opts.mtime_ms))?;
-    outcome.map(|()| bytes_extra(done))
+    outcome?;
+    match failure.as_ref().filter(|f| f.landed) {
+        Some(f) => Err(job_fail(f)),
+        None => Ok(extra),
+    }
 }
 
 async fn upload_step(

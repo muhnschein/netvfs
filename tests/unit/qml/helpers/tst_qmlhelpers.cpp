@@ -542,14 +542,15 @@ private slots:
     void errorTexts()
     {
         QSet<QString> texts;
-        const int last = static_cast<int>(Error::RateLimited);
+        const int last = static_cast<int>(Error::TargetChanged);
         for (int i = static_cast<int>(Error::Canceled); i <= last; ++i) {
             const QString text = NetVfsUi::userErrorText(static_cast<Error>(i));
             QVERIFY2(!text.isEmpty() && !text.startsWith(QStringLiteral("settings-accounts-")),
                      qPrintable(errorName(static_cast<Error>(i))));
             texts.insert(text);
         }
-        QCOMPARE(texts.size(), last);
+        QCOMPARE(texts.size(), last - 1);
+        QCOMPARE(NetVfsUi::userErrorText(Error::TargetChanged), NetVfsUi::userErrorText(Error::Internal));
         QCOMPARE(NetVfsUi::userErrorText(Error::None), QString());
         QCOMPARE(NetVfsUi::userErrorText(Error::AuthFailed),
                  QStringLiteral("Could not sign in. Check your username and password or key."));

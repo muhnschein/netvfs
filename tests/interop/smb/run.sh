@@ -248,18 +248,18 @@ cat > "$work/conformance.json" <<JSON
     "secretEnv": "NETVFS_CONFORMANCE_SECRET",
     "baseDir": "conformance", "hostPath": "$work/conf-data/conformance",
     "stallProxy": { "host": "$proxy", "port": 4458 },
-    "restart": "docker exec $prefix-conf pkill -f 'smbd: client'" },
+    "restart": "docker exec $prefix-conf pkill -KILL -f 'smbd: client'" },
   { "name": "smb-server", "provider": "smb", "host": "$conf", "user": "backup",
     "options": { "shares": "backup", "security_profile": "strict" },
     "secretEnv": "NETVFS_CONFORMANCE_SECRET",
     "baseDir": "/backup/conformance-server", "hostPath": "$work/conf-data/conformance-server",
     "stallProxy": { "host": "$proxy", "port": 4460 },
-    "restart": "docker exec $prefix-conf pkill -f 'smbd: client'" },
+    "restart": "docker exec $prefix-conf pkill -KILL -f 'smbd: client'" },
   { "name": "smb-fruit", "provider": "smb", "host": "$fruit", "user": "backup",
     "options": { "share": "backup", "security_profile": "strict" },
     "secretEnv": "NETVFS_CONFORMANCE_SECRET",
     "baseDir": "conformance", "hostPath": "$work/fruit-data/conformance",
-    "restart": "docker exec $prefix-fruit pkill -f 'smbd: client'" }
+    "restart": "docker exec $prefix-fruit pkill -KILL -f 'smbd: client'" }
 ] }
 JSON
 (umask 000 && NETVFS_CONFORMANCE_SECRET="$password" NETVFS_CONFORMANCE_CONFIG="$work/conformance.json" \

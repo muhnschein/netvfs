@@ -42,7 +42,8 @@
     </signal>
     <!-- XB-19: what the bridge offers besides the methods of netvfs 0.4, as
       names: "storage-settings" (OpenStorageSettings opens Settings > Storage),
-      "drives" (ListDrives, Mount, Unmount, DrivesChanged; XB-20). Consumers
+      "drives" (ListDrives, Mount, Unmount, DrivesChanged; XB-20),
+      "replace-if-unchanged" (Upload over a known version only). Consumers
       ignore names they do not know; an older bridge answers
       org.freedesktop.DBus.Error.UnknownMethod, which means none. Needs no
       consent. -->
@@ -205,6 +206,59 @@
     </method>
 
     <!-- Jobs -->
+    <!-- opts of Upload: offset (x), size (x, -1: all), lane (s), disposition
+      (s: "create", "truncate" or "resume"), createMode (i), mtimeMs (x).
+
+      With "replace-if-unchanged" (GetFeatures; an older bridge answers
+      InvalidArgs and changes nothing) also the version to replace, taken from a
+      Stat of the file (not from List), with disposition "truncate": ifEtag
+      (ay), or ifMtimeMs (x) and ifSize (x), or all three. Empty and -1 count as
+      not given. Every part given must match; the "W/" of an etag is not
+      compared. Needs the right to rewrite the file: level "full", also for a
+      file the app created itself, once its first upload has ended. When fd is a
+      pipe, size is needed: a pipe that ends early is then a failed upload, not
+      a short file.
+      - The new content reaches the file in one step at the end: a canceled or
+        cut upload leaves the old content.
+      - The file has another version, or is a folder: TargetChanged, "detail"
+        "changed". It is gone: TargetChanged, "detail" "deleted". Looked at
+        before anything is sent and again at the end; nothing is changed.
+      - It is a symbolic link: Unsupported, nothing is changed. The same where
+        the location has neither "ConditionalReplace" nor "AtomicReplace" (SFTP
+        servers without posix-rename@openssh.com, such as SFTPGo): replacing
+        takes two steps there, a connection lost between them would leave no
+        file under its name.
+      - Capability "ConditionalReplace" of the location: the server itself
+        compares as it replaces the file, no other client can come between.
+        Without it the bridge looks right before it renames the new file over
+        the old one: a change in between, the time of a few requests to the
+        server, is lost. The renamed file is a new one: permission bits are
+        kept where the server reports them (SMB does not), owner, access lists
+        and hard links are not.
+      - A change that leaves etag, date and size as they were is not seen. Dates
+        have whole seconds on many servers. Nextcloud can keep the etag of a
+        file that is written again within the same second, so give all three
+        parts where Stat has them.
+      - JobFinished, extra "size" (x), "mtimeMs" (x) and "etag" (ay): the new
+        version. "etag" is left out when the server has none or when size or
+        date already are someone else's.
+      - JobFinished with another error and "size" and "mtimeMs": the replacement
+        may have happened. Stat the file: has it that size and date, it did; has
+        it still the old version, it did not, and the same call may be repeated;
+        else someone else changed it. Old and new version of the same size and
+        date (whole seconds): only the content tells. Is it gone, someone
+        deleted it or the server failed halfway (some WebDAV servers delete the
+        old file, then move the new one): the new content is then in the
+        ".partial" named below. The error without them: not replaced.
+        A server may finish the lost replacement a little later: if the repeated
+        call ends with TargetChanged, compare with the first call's version
+        before calling it someone else's.
+        Connection to the bridge lost: the same, with the mtimeMs (whole
+        seconds) and size of the call. The date only tells where the server
+        takes one (capability "SetModifiedOnUpload"); elsewhere compare the
+        content before calling the file someone else's.
+      - A cut upload may leave a file "<name>.partial" or
+        "<name>.<8 hex digits>.partial" beside it. -->
     <method name="Upload">
       <arg name="loc" type="s" direction="in"/>
       <arg name="path" type="ay" direction="in"/>

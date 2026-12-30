@@ -23,7 +23,7 @@ struct CapabilityName {
     const char *name;
 };
 
-constexpr std::array<CapabilityName, 23> capabilityNames = { {
+constexpr std::array<CapabilityName, 24> capabilityNames = { {
     { Capability::Symlinks, "Symlinks" },
     { Capability::Hardlinks, "Hardlinks" },
     { Capability::PosixModes, "PosixModes" },
@@ -47,9 +47,10 @@ constexpr std::array<CapabilityName, 23> capabilityNames = { {
     { Capability::ETags, "ETags" },
     { Capability::DeepETags, "DeepETags" },
     { Capability::Search, "Search" },
+    { Capability::ConditionalReplace, "ConditionalReplace" },
 } };
-static_assert(capabilityNames.size() == static_cast<std::size_t>(Capability::Search) + 1
-                  && capabilityNames.back().capability == Capability::Search,
+static_assert(capabilityNames.size() == static_cast<std::size_t>(Capability::ConditionalReplace) + 1
+                  && capabilityNames.back().capability == Capability::ConditionalReplace,
               "one name per capability");
 }
 

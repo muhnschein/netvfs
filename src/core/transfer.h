@@ -11,6 +11,17 @@ namespace NetVfs::Transfer {
 // Called by a backend once a file at the upload's destination counts as its own.
 NETVFS_EXPORT void uploadOpened(QIODevice *source);
 NETVFS_EXPORT QString partName(const QString &path);
+// The version of a file seen earlier. Every part set must match; an etag's "W/" is not compared (Apache
+// drops it once a file is a second old).
+struct NETVFS_EXPORT FileVersion {
+    QByteArray etag;
+    QDateTime modified;
+    qint64 size = -1;
+
+    bool isEmpty() const;
+    bool matches(const Entry &entry) const;
+};
+
 // Defaults are the backup policy: "<name>.partial" temporary, size verification, Replace on commit,
 // files 0600.
 struct TransferPolicy {
@@ -27,6 +38,14 @@ struct TransferPolicy {
     // Looks at the target before anything is sent: a folder, or under NoReplace any entry, is
     // AlreadyExists; a replaced file's permission bits go to the new one instead of createMode.
     bool checkTarget = false;
+    // Replaces the target only while it still has this version, else TargetChanged (detail "changed" or
+    // "deleted") and the target stays as it is; a link is Unsupported. Looked at before anything is
+    // sent, then by the server itself (ConditionalReplace) or right before the rename. Temporary name,
+    // commitMode and permission bits as with checkTarget.
+    FileVersion onlyIf;
+    // With onlyIf: the version written. Set on success, and on a failure that may have come after the
+    // replacement; else left alone.
+    Entry *written = nullptr;
 };
 
 // Free-space check, upload to the temporary name, size check against bytes sent, rename to

@@ -28,7 +28,7 @@ pub use callback::{
 };
 pub use conn::{
     Attributes, CancelHandle, Conn, EstablishError, Handle, Phase, Secret, Space, TreeCounts, UploadOptions,
-    WalkOptions,
+    Version, WalkOptions,
 };
 pub use discovery::{Discovery, FoundServer};
 pub use loader::LoadError;
