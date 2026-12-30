@@ -82,6 +82,21 @@ private:
     CancelingProgress *m_progress;
 };
 
+class CanceledWhileRemoving : public FakeBackend
+{
+public:
+    Result removeFile(const QString &path) override
+    {
+        if (!m_done)
+            cancel();
+        m_done = true;
+        return FakeBackend::removeFile(path);
+    }
+
+private:
+    bool m_done = false;
+};
+
 class InterferingProgress : public Progress
 {
 public:
@@ -342,6 +357,20 @@ private slots:
         Transfer::TransferPolicy policy;
         policy.onlyIf.size = 3;
         QVERIFY(!Transfer::upload(backend.data(), &source, 5, QStringLiteral("dir/f"), &progress, policy).ok());
+        QCOMPARE(server->fileData(QStringLiteral("dir/f")), QByteArray("old"));
+        QCOMPARE(inDir(), QStringList({ QStringLiteral("f") }));
+    }
+
+    void aCancelDuringTheCleanUpLeavesNoPartialFile()
+    {
+        addKnown(false);
+        CanceledWhileRemoving late;
+        QVERIFY(establish(&late, ConnectionParams(), Credentials(QStringLiteral("user"), "secret")).ok());
+        SequentialSource source("ne");
+        Transfer::TransferPolicy policy;
+        policy.onlyIf.size = 3;
+        QCOMPARE(Transfer::upload(&late, &source, 5, QStringLiteral("dir/f"), nullptr, policy).error(),
+                 Error::Internal);
         QCOMPARE(server->fileData(QStringLiteral("dir/f")), QByteArray("old"));
         QCOMPARE(inDir(), QStringList({ QStringLiteral("f") }));
     }

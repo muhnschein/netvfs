@@ -16,8 +16,8 @@
   {
     "name": "part not removed after failed upload",
     "file": "src/core/transfer.cpp",
-    "search": "    if (const Result r = backend->removeFile(path); !r.ok() && r.error() != Error::NotFound)",
-    "replace": "    Q_UNUSED(path)\n    if (const Result r = Result(); !r.ok() && r.error() != Error::NotFound)",
+    "search": "    Result r = cause.error() == Error::Canceled ? cause : backend->removeFile(path);",
+    "replace": "    Result r = cause.error() == Error::Canceled ? cause : Result();",
     "test": "build/tests/unit/transfer/tst_transfer"
   },
   {
@@ -429,7 +429,7 @@
   {
     "name": "#329 cleanup after a cancel runs without its budget",
     "file": "src/core/transfer.cpp",
-    "search": "        budget = std::make_unique<CancelLater>(backend);\n        if (!budget->start())\n            return;\n",
+    "search": "        CancelLater budget(backend);\n        if (!budget.start())\n            return;\n",
     "replace": "",
     "test": "timeout 120 build/tests/unit/ops/tst_ops"
   },
@@ -532,10 +532,10 @@
     "test": "build/tests/unit/transfer/tst_transfer"
   },
   {
-    "name": "part left behind after a cancel on an empty pipe",
+    "name": "part left behind when the cancel comes during the clean-up",
     "file": "src/core/transfer.cpp",
-    "search": "progress && progress->canceled() ? Result(Error::Canceled) : r);",
-    "replace": "r);",
+    "search": "    Result r = cause.error() == Error::Canceled ? cause : backend->removeFile(path);\n    if (r.error() == Error::Canceled) {",
+    "replace": "    Result r = cause.error() == Error::Canceled ? cause : backend->removeFile(path);\n    if (cause.error() == Error::Canceled) {",
     "test": "build/tests/unit/transfer/tst_transfer"
   },
   {

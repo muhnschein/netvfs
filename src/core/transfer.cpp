@@ -106,14 +106,15 @@ private:
 
 void removeQuietly(Backend *backend, const QString &path, const Result &cause)
 {
-    std::unique_ptr<CancelLater> budget;
-    if (cause.error() == Error::Canceled) {
+    Result r = cause.error() == Error::Canceled ? cause : backend->removeFile(path);
+    if (r.error() == Error::Canceled) {
         backend->resetCancel();
-        budget = std::make_unique<CancelLater>(backend);
-        if (!budget->start())
+        CancelLater budget(backend);
+        if (!budget.start())
             return;
+        r = backend->removeFile(path);
     }
-    if (const Result r = backend->removeFile(path); !r.ok() && r.error() != Error::NotFound)
+    if (!r.ok() && r.error() != Error::NotFound)
         logRemovalFailure("partial file", r);
 }
 
@@ -467,7 +468,7 @@ Result upload(Backend *backend, QIODevice *source, qint64 size, const QString &f
         tellReplaced(policy, r, reader.count(), size);
     if (!r.ok()) {
         if (reader.opened() && !(r.error() == Error::AlreadyExists && ownsTemporaryName(policy)))
-            cleanupPartial(backend, part, policy, progress && progress->canceled() ? Result(Error::Canceled) : r);
+            cleanupPartial(backend, part, policy, r);
         return r;
     }
     const qint64 sent = base + reader.count();
