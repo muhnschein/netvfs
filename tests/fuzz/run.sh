@@ -27,18 +27,19 @@ qt_modules() {
 build() {
     b_src=$1
     b_out=$2
-    b_extra=""
-    for s in $(directive sources "$b_src"); do b_extra="$b_extra $root/$s"; done
-    b_includes=""
-    for i in $(directive includes "$b_src"); do b_includes="$b_includes -I$root/$i"; done
-    b_pkgs=$(qt_modules "$b_src")
-    $CXX -std=gnu++17 -g -O1 -fPIC -fno-omit-frame-pointer \
+    set --
+    for m in $(qt_modules "$b_src"); do set -- "$@" "$m"; done
+    b_cflags=$(pkg-config --cflags "$@")
+    b_libs=$(pkg-config --libs "$@")
+    set -- -I"$root/src/core"
+    for i in $(directive includes "$b_src"); do set -- "$@" "-I$root/$i"; done
+    for flag in $b_cflags; do set -- "$@" "$flag"; done
+    set -- "$@" "$b_src"
+    for s in $(directive sources "$b_src"); do set -- "$@" "$root/$s"; done
+    for flag in $b_libs; do set -- "$@" "$flag"; done
+    "$CXX" -std=gnu++17 -g -O1 -fPIC -fno-omit-frame-pointer \
         -fsanitize=fuzzer,address,undefined -fno-sanitize-recover=undefined \
-        -DNETVFS_BUILD_CORE -I"$root/src/core" $b_includes \
-        $(pkg-config --cflags $b_pkgs) \
-        "$b_src" $b_extra \
-        $(pkg-config --libs $b_pkgs) \
-        -o "$out/$b_out"
+        -DNETVFS_BUILD_CORE "$@" -o "$out/$b_out"
 }
 
 status=0
@@ -53,13 +54,13 @@ for src in "$here"/fuzz_*.cpp; do
     build "$src" "$stem"
     seeds="$here/corpus/$name"
     mkdir -p "$out/work/$name" "$seeds"
-    options="-max_total_time=$budget -max_len=${FUZZ_MAX_LEN:-4096} -timeout=10 -rss_limit_mb=2048 -print_final_stats=1"
-    options="$options -artifact_prefix=$out/artifacts/$name-"
-    [ -f "$here/dict/$name.dict" ] && options="$options -dict=$here/dict/$name.dict"
+    set -- "-max_total_time=$budget" "-max_len=${FUZZ_MAX_LEN:-4096}" -timeout=10 -rss_limit_mb=2048 \
+        -print_final_stats=1 "-artifact_prefix=$out/artifacts/$name-"
+    [ ! -f "$here/dict/$name.dict" ] || set -- "$@" "-dict=$here/dict/$name.dict"
     echo "== $name: fuzzing for ${budget}s"
     if ! ASAN_OPTIONS=${ASAN_OPTIONS:-detect_leaks=1:abort_on_error=0} \
          UBSAN_OPTIONS=${UBSAN_OPTIONS:-print_stacktrace=1:halt_on_error=1} \
-         "$out/$stem" $options "$out/work/$name" "$seeds"; then
+         "$out/$stem" "$@" "$out/work/$name" "$seeds"; then
         echo "== $name: FAILED, reproducers in $out/artifacts" >&2
         status=1
         continue
@@ -71,4 +72,4 @@ for src in "$here"/fuzz_*.cpp; do
     rm -rf "$out/work/$name"
     mv "$out/work/$name.min" "$out/work/$name"
 done
-exit $status
+exit "$status"

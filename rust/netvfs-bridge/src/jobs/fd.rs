@@ -69,7 +69,6 @@ pub fn check_transfer_fd(fd: RawFd, need: FdAccess) -> Result<FdInfo, Status> {
 }
 
 #[cfg(test)]
-#[allow(clippy::assertions_on_result_states, reason = "tests")]
 mod tests {
     use super::*;
     use crate::test_support::write_file;
@@ -118,8 +117,8 @@ mod tests {
         );
 
         let rw = OpenOptions::new().read(true).write(true).open(&path).unwrap();
-        assert!(check_transfer_fd(rw.as_raw_fd(), FdAccess::Read).is_ok());
-        assert!(check_transfer_fd(rw.as_raw_fd(), FdAccess::Write).is_ok());
+        check_transfer_fd(rw.as_raw_fd(), FdAccess::Read).unwrap();
+        check_transfer_fd(rw.as_raw_fd(), FdAccess::Write).unwrap();
 
         let append = OpenOptions::new().append(true).open(&path).unwrap();
         assert_eq!(
@@ -127,7 +126,7 @@ mod tests {
             denied("The file is open for appending")
         );
         let rw_append = OpenOptions::new().read(true).append(true).open(&path).unwrap();
-        assert!(check_transfer_fd(rw_append.as_raw_fd(), FdAccess::Read).is_ok());
+        check_transfer_fd(rw_append.as_raw_fd(), FdAccess::Read).unwrap();
 
         let opath = OpenOptions::new().read(true).custom_flags(libc::O_PATH).open(&path).unwrap();
         assert_eq!(
@@ -158,7 +157,7 @@ mod tests {
         let w_append =
             OpenOptions::new().append(true).open(format!("/proc/self/fd/{}", w.as_raw_fd())).unwrap();
         assert_ne!(fd::status_flags(w_append.as_raw_fd()).unwrap() & libc::O_APPEND, 0);
-        assert!(check_transfer_fd(w_append.as_raw_fd(), FdAccess::Write).is_ok());
+        check_transfer_fd(w_append.as_raw_fd(), FdAccess::Write).unwrap();
 
         assert_eq!(name(check_transfer_fd(-1, FdAccess::Read)), denied("No file descriptor"));
         assert_eq!(name(check_transfer_fd(9999, FdAccess::Read)), denied("Invalid file descriptor"));

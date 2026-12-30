@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: LGPL-2.1-or-later
-#![allow(clippy::assertions_on_result_states, clippy::arithmetic_side_effects, clippy::indexing_slicing)]
+#![allow(clippy::arithmetic_side_effects, clippy::indexing_slicing)]
 use super::{Folders, RESULT_FIXED_BYTES, Reach, changed, check, result_wire_size};
 use crate::jobs::JobOutcome;
 use crate::jobs::batch::entry_wire_size;
@@ -106,7 +106,7 @@ fn only_changed_folders_are_listed_in_the_order_asked() {
     let mut tree = Tree::default().folder("a", "", OLD, 2).folder("b", "", OLD, 2).folder("c", "x", OLD, 1);
     let items = [item("a", "", Some(OLD)), item("b", "", Some(OLD - 5)), item("c", "x", None)];
     let (outcome, results) = run(&mut tree, &items, &Reach::Everything);
-    assert!(outcome.result.is_ok());
+    outcome.result.as_ref().unwrap();
     assert_eq!((extra(&outcome, "folders"), extra(&outcome, "listed")), (3, 1));
     assert_eq!(tree.lists, [b"b".to_vec()]);
     let summary: Vec<(u32, bool, usize)> =
@@ -121,7 +121,7 @@ fn a_missing_folder_is_reported_and_the_rest_checked() {
     let mut tree = Tree::default().folder("b", "", OLD, 0);
     let (outcome, results) =
         run(&mut tree, &[item("gone", "", None), item("b", "", None)], &Reach::Everything);
-    assert!(outcome.result.is_ok());
+    outcome.result.as_ref().unwrap();
     assert_eq!(extra(&outcome, "folders"), 2);
     assert_eq!((results[0].error.as_str(), results[0].listed), ("NotFound", false));
     assert_eq!((results[1].error.as_str(), results[1].listed), ("", true));
@@ -131,7 +131,7 @@ fn a_missing_folder_is_reported_and_the_rest_checked() {
 fn a_long_listing_spans_results_and_add_access_sees_folders_only() {
     let mut tree = Tree::default().folder("big", "", OLD, 1200);
     let (outcome, results) = run(&mut tree, &[item("big", "", None)], &Reach::Everything);
-    assert!(outcome.result.is_ok());
+    outcome.result.as_ref().unwrap();
     let sizes: Vec<usize> = results.iter().map(|r| r.children.len()).collect();
     assert_eq!(sizes, [512, 512, 177]);
     assert!(results.iter().all(|r| r.index == 0 && r.listed));
@@ -150,7 +150,7 @@ fn a_file_is_refused_where_only_folders_may_be_seen() {
     let refusal = Status::new(ErrorName::PermissionDenied, "add only");
     let items = [item("f.txt", "", None), item("d", "", None)];
     let (outcome, results) = run(&mut tree, &items, &Reach::FoldersOnly(refusal));
-    assert!(outcome.result.is_ok());
+    outcome.result.as_ref().unwrap();
     assert_eq!((extra(&outcome, "folders"), extra(&outcome, "listed")), (2, 1));
     assert_eq!(tree.lists, [b"d".to_vec()]);
     assert_eq!(
@@ -178,7 +178,7 @@ fn a_listing_of_large_entries_is_cut_by_bytes() {
     assert_eq!(entry_wire_size(&kids[0]), 8192);
     tree.folders.insert(b"big".to_vec(), (WireEntry::unknown(b"big", entry_kind::DIRECTORY), kids));
     let (outcome, results) = run(&mut tree, &[item("big", "", None)], &Reach::Everything);
-    assert!(outcome.result.is_ok());
+    outcome.result.as_ref().unwrap();
     let sizes: Vec<usize> = results.iter().map(|r| r.children.len()).collect();
     assert_eq!(sizes, [64, 36], "half a batch of bytes per result, the limit itself included");
 }
@@ -215,7 +215,7 @@ fn results_go_out_in_batches_and_a_stop_ends_the_job() {
             true
         },
     );
-    assert!(outcome.result.is_ok());
+    outcome.result.as_ref().unwrap();
     assert_eq!(sizes, [64, 36]);
     let mut calls = 0;
     let outcome = check(
@@ -324,7 +324,7 @@ fn a_lost_connection_ends_the_check() {
 fn a_folder_that_fails_while_listing_fails_alone_after_what_was_sent() {
     let mut failing = Failing { list: Some((600, ErrorName::ProtocolError)), ..Failing::default() };
     let (outcome, results) = run_failing(&mut failing, &["/a", "/b"]);
-    assert!(outcome.result.is_ok());
+    outcome.result.as_ref().unwrap();
     assert_eq!((extra(&outcome, "folders"), extra(&outcome, "listed")), (2, 1));
     let summary: Vec<(u32, &str, bool, usize)> =
         results.iter().map(|r| (r.index, r.error.as_str(), r.listed, r.children.len())).collect();

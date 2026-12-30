@@ -65,6 +65,7 @@ struct Fail {
     detail: String,
 }
 
+#[allow(clippy::panic_in_result_fn)]
 fn res(e: *mut NvbError) -> Result<(), Fail> {
     if e.is_null() {
         return Ok(());
@@ -461,6 +462,7 @@ impl Conn {
         r.map(|()| data)
     }
 
+    #[allow(clippy::panic_in_result_fn)]
     fn open_read(&self, path: &[u8]) -> Result<(*mut NvrRead, i64), Fail> {
         let mut h = ptr::null_mut();
         let mut size = -7;
@@ -469,6 +471,7 @@ impl Conn {
         Ok((h, size))
     }
 
+    #[allow(clippy::panic_in_result_fn)]
     fn open_write(&self, path: &[u8], o: &NvrWriteOpts) -> Result<*mut NvrWrite, Fail> {
         let mut h = ptr::dangling_mut();
         let r = res(unsafe { (t().open_write)(self.0, b(path), ptr::from_ref(o), &raw mut h) });

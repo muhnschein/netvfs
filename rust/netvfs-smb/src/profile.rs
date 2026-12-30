@@ -6,7 +6,7 @@ use netvfs_vfs::{ErrorName, Status};
 /// A security profile, option `security_profile`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub enum Profile {
-    /// Signing, and encryption of every request after SESSION_SETUP.
+    /// Signing, and encryption of every request after `SESSION_SETUP`.
     #[default]
     Strict,
     /// Signing; encryption where server marks session or share for it.
@@ -49,7 +49,7 @@ impl Profile {
         !matches!(self, Self::Guest)
     }
 
-    /// Every request after SESSION_SETUP is encrypted.
+    /// Every request after `SESSION_SETUP` is encrypted.
     #[must_use]
     pub const fn encrypts(self) -> bool {
         matches!(self, Self::Strict)

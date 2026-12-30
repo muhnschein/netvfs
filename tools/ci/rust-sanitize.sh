@@ -5,12 +5,13 @@ toolchain=$1
 root=$(cd "$(dirname "$0")/../.." && pwd)
 llvm=$(rustc +"$toolchain" -vV | sed -n 's/^LLVM version: \([0-9]*\).*/\1/p')
 if [ $# -ge 2 ]; then
-    lib=$(cd "$2" && pwd)/lib
+    libs=$(cd "$2" && pwd)
+    lib=$libs/lib
     export NETVFS_BRIDGE_FFI="$lib/netvfs/libnetvfs-bridge-ffi.so"
     export NETVFS_BRIDGE_FFI_FAKE="$lib/libnetvfs-bridge-ffi-fake.so"
     export NETVFS_BACKEND_PATH="$lib/netvfs/test-backends"
-    export NETVFS_RS_LIB="$(cd "$2" && pwd)/rust-target/rs-test/libnetvfs_rs.so"
-    export NETVFS_TRANSLATIONS="$(cd "$2" && pwd)/translations"
+    export NETVFS_RS_LIB="$libs/rust-target/rs-test/libnetvfs_rs.so"
+    export NETVFS_TRANSLATIONS="$libs/translations"
     export QT_QPA_PLATFORM=offscreen
     for so in "$NETVFS_BRIDGE_FFI" "$NETVFS_BRIDGE_FFI_FAKE" "$NETVFS_BACKEND_PATH/libnetvfs-fake.so" \
         "$lib/libnetvfs.so" "$lib/libnetvfstest.so"; do

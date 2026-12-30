@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: LGPL-2.1-or-later
-//! Bridge core: one task on the runtime thread owning all bridge state, lock-free, fed by one channel of [`Event`]s.
+//! Bridge core: one task on the runtime thread owning all bridge state, lock-free, fed by one channel of `Event`s.
 
 mod admin;
 mod drives;
@@ -208,11 +208,11 @@ async fn system_services(
     stop_on_sigterm(link.clone());
     let bus = session_bus().await;
     let mut changes = AccountChanges::subscribe(bus.as_ref()).await;
-    let changed = link.clone();
+    let accounts_changed = link.clone();
     tokio::task::spawn_local(async move {
         loop {
             changes.next().await;
-            if !changed.accounts_changed() {
+            if !accounts_changed.accounts_changed() {
                 break;
             }
         }
@@ -514,10 +514,10 @@ pub(crate) async fn run(config: Config, deps: Deps) -> ExitCode {
 }
 
 fn watch_consent_file(config: &Config, tx: &mpsc::UnboundedSender<Event>) -> Rc<Cell<bool>> {
-    let watched = Rc::new(Cell::new(false));
+    let active = Rc::new(Cell::new(false));
     match ConsentWatcher::new(&config.consent_file) {
         Ok(mut watcher) => {
-            let (tx, flag) = (tx.clone(), Rc::clone(&watched));
+            let (tx, flag) = (tx.clone(), Rc::clone(&active));
             flag.set(true);
             tokio::task::spawn_local(async move {
                 loop {
@@ -534,7 +534,7 @@ fn watch_consent_file(config: &Config, tx: &mpsc::UnboundedSender<Event>) -> Rc<
         }
         Err(e) => crate::log::warning(format_args!("Consent changes are read before each call: {e}")),
     }
-    watched
+    active
 }
 
 impl Core {

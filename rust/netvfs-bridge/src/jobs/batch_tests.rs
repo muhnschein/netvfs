@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: LGPL-2.1-or-later
-#![allow(clippy::assertions_on_result_states, clippy::arithmetic_side_effects)]
+#![allow(clippy::arithmetic_side_effects)]
 
 use super::{
     Batcher, ENTRY_FIXED_BYTES, FlowBudget, MAX_LIST_BATCH_BYTES, Ordering, Status, WireEntry, WireWalkItem,
@@ -16,6 +16,7 @@ fn entry(name: &str) -> WireEntry {
     WireEntry::unknown(name.as_bytes(), 1)
 }
 
+#[allow(clippy::disallowed_methods)]
 fn cancel_delayed(flag: Arc<AtomicBool>) -> std::thread::JoinHandle<()> {
     std::thread::spawn(move || {
         std::thread::sleep(std::time::Duration::from_millis(50));
@@ -222,13 +223,11 @@ fn drain_flushes_the_rest_and_keeps_failures() {
         &budget,
         &cancel,
     );
-    assert!(
-        drain(&mut b, |b| {
-            assert!(b.add(5));
-            Ok(())
-        })
-        .is_ok()
-    );
+    drain(&mut b, |b| {
+        assert!(b.add(5));
+        Ok(())
+    })
+    .unwrap();
     let failure = drain(&mut b, |b| {
         assert!(b.add(6));
         Err(Status::new(ErrorName::NotFound, "gone"))

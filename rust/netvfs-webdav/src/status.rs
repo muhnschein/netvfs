@@ -29,7 +29,7 @@ pub fn retry_after_ms(headers: &HeaderMap, now: SystemTime) -> Option<i64> {
     i64::try_from(wait.min(MAX_RETRY_AFTER).as_millis()).ok()
 }
 
-/// Whether `e` is a 400 or 500 answer: what Apache mod_dav gives for a path below a file and a MOVE into a missing
+/// Whether `e` is a 400 or 500 answer: what Apache `mod_dav` gives for a path below a file and a MOVE into a missing
 /// folder.
 #[must_use]
 pub fn unresolved(e: &Status) -> bool {

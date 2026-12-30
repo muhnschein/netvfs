@@ -383,16 +383,16 @@ async fn put(
         }
     };
     let answer = {
-        let mut send = pin!(http.send(req));
+        let mut response = pin!(http.send(req));
         let mut feed = pin!(feed);
-        let mut fed = false;
+        let mut body_done = false;
         loop {
             tokio::select! {
                 biased;
-                answer = &mut send => break answer,
-                result = &mut feed, if !fed => {
+                answer = &mut response => break answer,
+                result = &mut feed, if !body_done => {
                     result?;
-                    fed = true;
+                    body_done = true;
                 }
             }
         }

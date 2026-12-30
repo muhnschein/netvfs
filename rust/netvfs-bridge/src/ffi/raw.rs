@@ -106,7 +106,7 @@ pub struct NvbFfi {
     pub conn_make_symlink: unsafe extern "C" fn(*mut NvbConn, NvbBytes, NvbBytes) -> *mut NvbError,
     /// `Backend::makeHardlink`.
     pub conn_make_hardlink: unsafe extern "C" fn(*mut NvbConn, NvbBytes, NvbBytes) -> *mut NvbError,
-    /// `Backend::copy` (ServerCopy).
+    /// `Backend::copy` (`ServerCopy`).
     pub conn_copy: unsafe extern "C" fn(*mut NvbConn, NvbBytes, NvbBytes, i32, i32) -> *mut NvbError,
     /// `Backend::openRead`.
     pub conn_open_read:

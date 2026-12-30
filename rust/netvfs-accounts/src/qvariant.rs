@@ -66,7 +66,7 @@ impl Value {
 }
 
 /// The low 32 bits of `v` as a C `int` takes them: how Qt cuts a wider
-/// number, and how SQLite's `sqlite3_column_int` cuts an id.
+/// number, and how `SQLite`'s `sqlite3_column_int` cuts an id.
 #[must_use]
 pub fn cut_to_int(v: i64) -> i32 {
     let [b0, b1, b2, b3, ..] = v.to_le_bytes();

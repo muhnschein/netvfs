@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: LGPL-2.1-or-later
-#![allow(clippy::assertions_on_result_states, clippy::arithmetic_side_effects)]
+#![allow(clippy::arithmetic_side_effects)]
 
 use super::{
     BRIDGE_VERSION, ErrorName, HashMap, INTERFACE, INVALID_ARGS, Message, OBJECT_PATH, OutSignal,
@@ -135,7 +135,7 @@ fn error_reply_name_message_extra() {
     let (_, extra): (String, HashMap<String, OwnedVariant>) = retry_only.body().deserialize().unwrap();
     assert_eq!(extra.len(), 1);
     assert_eq!(value_i64(&extra["retryAfterMs"]), Some(0));
-    assert!(error_reply(&call(8).header(), "not an error name", &status).is_err());
+    error_reply(&call(8).header(), "not an error name", &status).unwrap_err();
 
     assert_eq!(error_name(&Status::invalid_args("x"), true), INVALID_ARGS);
     assert_eq!(error_name(&Status::new(ErrorName::Unsupported, "x"), true), UNKNOWN_METHOD);

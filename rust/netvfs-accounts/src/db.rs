@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: LGPL-2.1-or-later
-//! `accounts.db` of libaccounts-glib, read and written with SQLite directly.
+//! `accounts.db` of libaccounts-glib, read and written with `SQLite` directly.
 //! Tables: `Accounts(id, name, provider, enabled)`, `Services(id, name, display, provider, type)`,
 //! `Settings(account, service, key, type, value)`. Service 0 = account's global settings; a
 //! service's `enabled` flag is its setting `enabled`. Keys are bytes, Latin-1 in libaccounts-qt.
@@ -248,7 +248,7 @@ impl Database {
     /// created.
     ///
     /// # Errors
-    /// File or folder unreachable, or SQLite cannot open it.
+    /// File or folder unreachable, or `SQLite` cannot open it.
     pub fn open(path: &Path, writable: bool) -> Result<Self, Unusable> {
         match fs::metadata(path) {
             Ok(_) => {}
@@ -272,7 +272,7 @@ impl Database {
     /// `ag_manager_list_by_service_type`: accounts of a provider with a service of `service_type`.
     ///
     /// # Errors
-    /// SQLite fails.
+    /// `SQLite` fails.
     pub fn accounts_with_service_type(&self, service_type: &str) -> Result<Vec<i64>, Unusable> {
         let Some(c) = &self.connection else { return Ok(Vec::new()) };
         let mut statement = c.prepare(
@@ -285,7 +285,7 @@ impl Database {
     /// The account `id`, if it exists.
     ///
     /// # Errors
-    /// SQLite fails.
+    /// `SQLite` fails.
     pub fn account(&self, id: i64) -> Result<Option<AccountRow>, Unusable> {
         let Some(c) = &self.connection else { return Ok(None) };
         Ok(c.query_row(
@@ -306,7 +306,7 @@ impl Database {
     /// Id of service `name` in `Services`. A missing service has no settings.
     ///
     /// # Errors
-    /// SQLite fails.
+    /// `SQLite` fails.
     pub fn service_id(&self, name: &str) -> Result<Option<i64>, Unusable> {
         let Some(c) = &self.connection else { return Ok(None) };
         Ok(c.query_row("SELECT id FROM Services WHERE name = ?1", [name], |row| row.get(0)).optional()?)
@@ -315,7 +315,7 @@ impl Database {
     /// Settings of `account` for `service` (0: global).
     ///
     /// # Errors
-    /// SQLite fails.
+    /// `SQLite` fails.
     pub fn settings(&self, account: i64, service: i64) -> Result<Vec<Setting>, Unusable> {
         let Some(c) = &self.connection else { return Ok(Vec::new()) };
         let mut statement =
@@ -332,7 +332,7 @@ impl Database {
     /// Writes global settings of `account` in one exclusive transaction, as `ag_account_store`.
     ///
     /// # Errors
-    /// No database, or SQLite fails.
+    /// No database, or `SQLite` fails.
     pub fn store_global(&mut self, account: i64, settings: &[NewSetting]) -> Result<(), Unusable> {
         let Some(c) = &mut self.connection else { return Err(Unusable("no accounts database".into())) };
         let transaction = c.transaction_with_behavior(TransactionBehavior::Exclusive)?;
@@ -352,7 +352,7 @@ impl Database {
     /// of accounts with Files count, and only the keys the mark is made of.
     ///
     /// # Errors
-    /// SQLite fails.
+    /// `SQLite` fails.
     pub fn has_old_marks(&self) -> Result<bool, Unusable> {
         let Some(c) = &self.connection else { return Ok(false) };
         let query = format!("SELECT EXISTS (SELECT 1 FROM Settings WHERE {OLD_MARK})");
@@ -362,7 +362,7 @@ impl Database {
     /// Deletes the marks [`Database::has_old_marks`] finds.
     ///
     /// # Errors
-    /// SQLite fails.
+    /// `SQLite` fails.
     pub fn delete_old_marks(&mut self) -> Result<(), Unusable> {
         if let Some(c) = &self.connection {
             c.execute(&format!("DELETE FROM Settings WHERE {OLD_MARK}"), OLD_MARK_KEYS)?;

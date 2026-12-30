@@ -40,7 +40,7 @@ else
 RUST_ENV =
 endif
 
-.PHONY: all host-buteo configure check check-comments check-waits check-changelog check-rust check-rust-ffi check-unit check-interop check-packaging \
+.PHONY: all host-buteo configure check check-comments check-waits check-changelog check-shell check-rust check-rust-ffi check-unit check-interop check-packaging \
     translations coverage clean distclean
 
 all: configure
@@ -55,7 +55,7 @@ configure: host-buteo
 	mkdir -p $(BUILD_DIR)
 	cd $(BUILD_DIR) && $(QMAKE) -r $(CURDIR)/netvfs.pro $(QMAKE_ARGS)
 
-check: check-comments check-waits check-changelog check-rust check-unit check-rust-ffi check-interop
+check: check-comments check-waits check-changelog check-shell check-rust check-unit check-rust-ffi check-interop
 
 translations:
 	$(LUPDATE) -silent -locations none -no-obsolete src/qml accounts/ui src/bridge/ffi -ts translations/netvfs-*.ts
@@ -72,11 +72,21 @@ check-changelog:
 	python3 tools/changelog_test.py
 	python3 tools/changelog.py --check
 
+check-shell:
+	@if command -v shellcheck >/dev/null 2>&1; then \
+		git grep -lE '^#!/(usr/)?bin/(env )?(ba)?sh' -- ':!vendor' | xargs shellcheck; \
+	elif [ -n "$$GITHUB_ACTIONS" ]; then \
+		echo "check-shell: FAIL (shellcheck not installed)"; exit 1; \
+	else \
+		echo "check-shell: SKIP (shellcheck not installed)"; \
+	fi
+
 check-rust:
 	./tools/ci/check-lockfile.sh rust/Cargo.lock
 	./tools/ci/check-crypto-fence.sh
 	cd rust && $(CARGO) fmt --all -- --check
 	cd rust && $(CARGO) clippy --locked --workspace --all-targets $(RUST_FEATURES) -- -D warnings
+	cd rust && RUSTDOCFLAGS="-D warnings" $(CARGO) doc --locked --workspace --no-deps $(RUST_FEATURES)
 	cd rust && $(RUST_ENV) $(CARGO) nextest run --locked --workspace $(RUST_FEATURES) --profile $(NEXTEST_PROFILE) $(NEXTEST_ARGS)
 	cd rust && $(RUST_ENV) $(CARGO) test --locked --workspace --doc $(RUST_FEATURES)
 	cd rust && $(CARGO) +$(RUST_MSRV) check --locked --workspace --all-targets $(RUST_FEATURES)

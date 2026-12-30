@@ -24,11 +24,13 @@ for line in sys.stdin:
 
 profiles=$(find "$build/rust-coverage" -name '*.profraw')
 [ -n "$profiles" ] || { echo "rust-coverage.sh: no counters in $build/rust-coverage"; exit 1; }
-"$tools/llvm-profdata" merge -sparse $profiles -o "$build/rust-coverage.profdata"
+printf '%s\n' "$profiles" > "$build/rust-coverage.profiles"
+"$tools/llvm-profdata" merge -sparse --input-files="$build/rust-coverage.profiles" -o "$build/rust-coverage.profdata"
 first=${objects%% *}
-rest=$(for o in ${objects#* }; do printf -- '-object %s ' "$o"; done)
+set --
+for object in ${objects#* }; do set -- "$@" -object "$object"; done
 ignore='/\.cargo/|/rustc/|/vendor/|/tests/|/build/[^/]*/out/'
 "$tools/llvm-cov" export -format=lcov -instr-profile="$build/rust-coverage.profdata" \
-    -ignore-filename-regex="$ignore" "$first" $rest > "$build/rust-lcov.info"
+    -ignore-filename-regex="$ignore" "$first" "$@" > "$build/rust-lcov.info"
 "$tools/llvm-cov" report -instr-profile="$build/rust-coverage.profdata" \
-    -ignore-filename-regex="$ignore" "$first" $rest | tail -n 1
+    -ignore-filename-regex="$ignore" "$first" "$@" | tail -n 1

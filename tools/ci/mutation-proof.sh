@@ -10,8 +10,6 @@ case "${1:-}" in -*) usage ;; esac
 base=${1:-HEAD^1}
 root=$(cd "$(dirname "$0")/../.." && pwd)
 cd "$root"
-tools="tools/mutation-check.py tools/ci/mutation-lists.py tools/ci/mutation-proof.sh tools/ci/rust-mutants.sh
-rust/.cargo/mutants.toml"
 code_and_built_in_docs() {
     git diff "$base" HEAD -- . ':!*.md' && git diff "$base" HEAD -- 'vendor/*.md' 'rust/vendor/*.md'
 }
@@ -22,7 +20,8 @@ if ! change=$(code_and_built_in_docs | git patch-id --verbatim) || [ -z "$change
 fi
 key=$({
     echo "$change" | cut -d ' ' -f 1
-    git ls-tree HEAD -- $tools
+    git ls-tree HEAD -- tools/mutation-check.py tools/ci/mutation-lists.py tools/ci/mutation-proof.sh \
+        tools/ci/rust-mutants.sh rust/.cargo/mutants.toml
     printenv MUTANTS_VERSION || true
 } | sha256sum)
 echo "key=${key%% *}"

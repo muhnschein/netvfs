@@ -6,7 +6,10 @@ set -eu
 here=$(cd "$(dirname "$0")" && pwd)
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
-g++ -std=c++17 -fPIC -O1 -o "$work/qsg" "$here/qsettings-golden.cpp" $(pkg-config --cflags --libs Qt5Core)
+flags=$(pkg-config --cflags --libs Qt5Core)
+set --
+for flag in $flags; do set -- "$@" "$flag"; done
+g++ -std=c++17 -fPIC -O1 -o "$work/qsg" "$here/qsettings-golden.cpp" "$@"
 qsg="$work/qsg"
 
 rm -f "$here/bridge-qt.conf"

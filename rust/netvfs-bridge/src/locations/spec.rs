@@ -154,7 +154,6 @@ fn text(s: &str) -> OwnedVariant {
 }
 
 #[cfg(test)]
-#[allow(clippy::assertions_on_result_states, reason = "tests")]
 mod tests {
     use super::*;
     use crate::ffi::Value as Opt;

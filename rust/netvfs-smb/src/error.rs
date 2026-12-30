@@ -15,7 +15,7 @@ pub const SERVER_CLOSED: &str =
 pub const SESSION_REFUSED: &str = "the server refused the session; it may require a protocol version, cipher \
      or signing algorithm this device does not offer (SMB 3.1.1 with AES-GCM and AES-CMAC), or deny this \
      account the share";
-/// ACCESS_DENIED at TREE_CONNECT: Samba gives it for an account that may not
+/// `ACCESS_DENIED` at `TREE_CONNECT`: Samba gives it for an account that may not
 /// use the share and for a share that needs encryption the session lacks.
 pub const SHARE_REFUSED: &str = "the server refused the share: this account may not use it, or the server \
      and this device have no encryption cipher in common";
@@ -85,7 +85,7 @@ pub(crate) fn policy(msg: impl Into<String>) -> Error {
 /// Where a failure happened.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Phase {
-    /// NEGOTIATE, SESSION_SETUP, TREE_CONNECT.
+    /// NEGOTIATE, `SESSION_SETUP`, `TREE_CONNECT`.
     Setup,
     /// A request on an authenticated session.
     Established,

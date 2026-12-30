@@ -146,6 +146,7 @@ fn run(program: &Path, arguments: &[String], timeout: Duration) -> Result<Vec<u8
     }
 }
 
+#[allow(clippy::disallowed_methods, reason = "a child's exit has no event here")]
 fn wait_for_exit(child: &mut Child, timeout: Duration) -> Option<ExitStatus> {
     let deadline = Instant::now().checked_add(timeout)?;
     loop {

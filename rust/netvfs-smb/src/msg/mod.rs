@@ -16,11 +16,11 @@ use crate::wire::{Reader, Writer, from_u32};
 
 /// Size of the SMB2 sync/async header.
 pub const HEADER_LEN: usize = 64;
-/// ProtocolId of a plain SMB2 message.
+/// `ProtocolId` of a plain SMB2 message.
 pub const PROTOCOL_ID: [u8; 4] = [0xFE, b'S', b'M', b'B'];
-/// ProtocolId of a compression transform (never negotiated, always refused).
+/// `ProtocolId` of a compression transform (never negotiated, always refused).
 pub const COMPRESSED_PROTOCOL_ID: [u8; 4] = [0xFC, b'S', b'M', b'B'];
-/// MessageId of unsolicited notifications (OPLOCK_BREAK).
+/// `MessageId` of unsolicited notifications (`OPLOCK_BREAK`).
 pub const NOTIFICATION_MID: u64 = u64::MAX;
 /// Most elements accepted in one received compound chain.
 pub const MAX_CHAIN: usize = 16;
@@ -30,13 +30,13 @@ pub const MAX_CHAIN: usize = 16;
 pub enum Command {
     /// NEGOTIATE.
     Negotiate,
-    /// SESSION_SETUP.
+    /// `SESSION_SETUP`.
     SessionSetup,
     /// LOGOFF.
     Logoff,
-    /// TREE_CONNECT.
+    /// `TREE_CONNECT`.
     TreeConnect,
-    /// TREE_DISCONNECT.
+    /// `TREE_DISCONNECT`.
     TreeDisconnect,
     /// CREATE.
     Create,
@@ -54,13 +54,13 @@ pub enum Command {
     Cancel,
     /// ECHO.
     Echo,
-    /// QUERY_DIRECTORY.
+    /// `QUERY_DIRECTORY`.
     QueryDirectory,
-    /// QUERY_INFO.
+    /// `QUERY_INFO`.
     QueryInfo,
-    /// SET_INFO.
+    /// `SET_INFO`.
     SetInfo,
-    /// OPLOCK_BREAK (only ever received, and ignored).
+    /// `OPLOCK_BREAK` (only ever received, and ignored).
     OplockBreak,
 }
 
@@ -162,25 +162,25 @@ pub mod flags {
 /// A decoded SMB2 header.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Header {
-    /// CreditCharge.
+    /// `CreditCharge`.
     pub credit_charge: u16,
     /// Status (responses); ChannelSequence/Reserved in requests is 0.
     pub status: NtStatus,
     /// Command code.
     pub command: u16,
-    /// CreditRequest (requests) or CreditResponse (responses).
+    /// `CreditRequest` (requests) or `CreditResponse` (responses).
     pub credits: u16,
     /// Flags.
     pub flags: u32,
-    /// NextCommand (compound chains).
+    /// `NextCommand` (compound chains).
     pub next_command: u32,
-    /// MessageId.
+    /// `MessageId`.
     pub message_id: u64,
-    /// AsyncId of an async header, else `None`.
+    /// `AsyncId` of an async header, else `None`.
     pub async_id: Option<u64>,
-    /// TreeId of a sync header (0 in an async one).
+    /// `TreeId` of a sync header (0 in an async one).
     pub tree_id: u32,
-    /// SessionId.
+    /// `SessionId`.
     pub session_id: u64,
     /// Signature.
     pub signature: [u8; 16],
@@ -226,7 +226,7 @@ impl Header {
     /// Decodes the header at the start of `msg`.
     ///
     /// # Errors
-    /// A wrong ProtocolId or StructureSize, or a short message.
+    /// A wrong `ProtocolId` or `StructureSize`, or a short message.
     pub fn decode(msg: &[u8]) -> Result<Self> {
         let mut r = Reader::new(msg);
         if r.array::<4>()? != PROTOCOL_ID {
@@ -277,7 +277,7 @@ impl Header {
         self.flags & flags::SIGNED != 0
     }
 
-    /// An interim response: STATUS_PENDING in an async header.
+    /// An interim response: `STATUS_PENDING` in an async header.
     #[must_use]
     pub fn is_interim(&self) -> bool {
         self.status == NtStatus::PENDING && self.async_id.is_some()
@@ -303,7 +303,7 @@ pub(crate) fn body_reader<'a>(msg: &'a [u8], structure_size: u16, what: &str) ->
     Ok(r)
 }
 
-/// Checks an ERROR response body (MS-SMB2 2.2.2, StructureSize 9). Its data
+/// Checks an ERROR response body (MS-SMB2 2.2.2, `StructureSize` 9). Its data
 /// is never used.
 ///
 /// # Errors
@@ -319,7 +319,7 @@ pub fn check_error_response(msg: &[u8]) -> Result<()> {
 }
 
 /// The elements of a received chain: each starts at the previous one's
-/// NextCommand, which must leave room for a header, be 8-aligned and stay
+/// `NextCommand`, which must leave room for a header, be 8-aligned and stay
 /// inside the buffer. An element's range runs to the next element (its
 /// padding included, as it was signed) or to the end.
 ///

@@ -74,12 +74,11 @@ start() {
     instances=$3
     shift 3
     container="$prefix-$key"
-    publish=""
     for instance in $instances; do
-        publish="$publish -p 127.0.0.1::$(instance_port "$instance")"
+        set -- "$@" -p "127.0.0.1::$(instance_port "$instance")"
     done
     docker run -d --name "$container" -e TEST_PASSWORD="$password" -e TEST_OTP="$otp" -e INSTANCES="$instances" \
-        $publish "$@" "$image" >/dev/null
+        "$@" "$image" >/dev/null
     containers="$containers $container"
 }
 
@@ -353,8 +352,9 @@ fi
 if [ $# -eq 0 ]; then
     set +e
     (set -e; cli_check)
-    [ $? -eq 0 ] || status=1
+    checked=$?
     set -e
+    [ "$checked" -eq 0 ] || status=1
 fi
 if [ $# -eq 0 ] && [ -z "${NETVFS_INTEROP_CLI_ONLY:-}" ] && [ "${NETVFS_SFTP_CONFORMANCE:-1}" != 0 ] \
         && ! conformance; then

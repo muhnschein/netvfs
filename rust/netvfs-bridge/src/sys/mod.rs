@@ -33,7 +33,6 @@ fn socket_option_int(
 }
 
 #[cfg(test)]
-#[allow(clippy::assertions_on_result_states, reason = "tests")]
 mod tests {
     use super::*;
     use std::os::fd::AsFd as _;
@@ -43,9 +42,9 @@ mod tests {
     fn socket_options_and_errors() {
         let (a, _b) = UnixStream::pair().unwrap();
         assert_eq!(socket_option_int(a.as_fd(), libc::SOL_SOCKET, libc::SO_TYPE).unwrap(), libc::SOCK_STREAM);
-        assert!(socket_option_int(a.as_fd(), libc::SOL_SOCKET, 99_999).is_err());
+        socket_option_int(a.as_fd(), libc::SOL_SOCKET, 99_999).unwrap_err();
         assert_eq!(check(0).unwrap(), 0);
         assert_eq!(check(7).unwrap(), 7);
-        assert!(check(-1).is_err());
+        check(-1).unwrap_err();
     }
 }

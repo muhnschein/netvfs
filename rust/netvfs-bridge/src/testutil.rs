@@ -77,7 +77,7 @@ pub fn write_executable(path: &Path, body: &str) {
     assert!(status.success(), "cannot write {}: {status}, {written:?}", path.display());
 }
 
-/// Child process of a test. SIGKILLed and reaped on drop; the kernel kills it when the starting thread ends (`PR_SET_PDEATHSIG`). Start from the test's own thread.
+/// Child process of a test. `SIGKILLed` and reaped on drop; the kernel kills it when the starting thread ends (`PR_SET_PDEATHSIG`). Start from the test's own thread.
 #[derive(Debug)]
 pub struct TestChild(Child);
 

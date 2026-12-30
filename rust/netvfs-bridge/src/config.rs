@@ -14,7 +14,7 @@
 //!
 //! `Access` is the level the app asks for (`full`, `read-add`, `read`, `add`); missing or unknown: `read`. The user decides per account.
 //!
-//! is valid only when both readers accept it: the C++ reader (`ConsentStore::parseConsumerFile`, a strict line reader, not QSettings) and the systemd generator (`netvfs-bridge-generator.c`) that made the bridge's units. The bridge thus serves exactly the consumers the generator set up: same consumers folder checks (`NETVFS_CONSUMERS_DIR`), file inside it after resolving links, values within the generator's buffers, no control characters in `DisplayName`.
+//! is valid only when both readers accept it: the C++ reader (`ConsentStore::parseConsumerFile`, a strict line reader, not `QSettings`) and the systemd generator (`netvfs-bridge-generator.c`) that made the bridge's units. The bridge thus serves exactly the consumers the generator set up: same consumers folder checks (`NETVFS_CONSUMERS_DIR`), file inside it after resolving links, values within the generator's buffers, no control characters in `DisplayName`.
 
 use crate::consent::Level;
 use crate::status::Status;

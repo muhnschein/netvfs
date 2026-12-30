@@ -18,7 +18,7 @@ use crate::status::NtStatus;
 
 const DOT: u16 = 0x2E;
 const BACKSLASH: u16 = 0x5C;
-/// OutputBufferLength for `.` and `..` alone.
+/// `OutputBufferLength` for `.` and `..` alone.
 pub const DOTS_BUFFER: usize = 256;
 /// Folders looked into at once.
 pub const LOOKS: usize = 64;

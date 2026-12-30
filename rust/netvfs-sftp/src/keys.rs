@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: LGPL-2.1-or-later
 //! SSH key tools: generate an Ed25519 key, import Ed25519 and ECDSA keys from OpenSSH (bcrypt-encrypted or not),
 //! PKCS#8 (PBES2-encrypted or not) and SEC1 files, describe a stored key.
-//! RSA, DSA, security keys, certificates, PuTTY files and PEM files with legacy (MD5) encryption are refused, by
+//! RSA, DSA, security keys, certificates, `PuTTY` files and PEM files with legacy (MD5) encryption are refused, by
 //! armour where it names them, else right after decoding; no private-key operation runs on a refused key. So is a
 //! key whose passphrase protection would take minutes (or more memory than a phone has) to open, before the
 //! passphrase is asked for.
@@ -46,7 +46,7 @@ pub const MAX_SCRYPT_PARALLELISM: u16 = 4;
 pub const TOO_COSTLY_DETAIL: &str = "too costly";
 /// Detail of the refusal of a public key or certificate file.
 pub const PUBLIC_KEY_DETAIL: &str = "public key";
-/// Detail of the refusal of a PuTTY key file.
+/// Detail of the refusal of a `PuTTY` key file.
 pub const PUTTY_KEY_DETAIL: &str = "putty key";
 /// Detail of the refusal of a file that is no key.
 pub const NOT_A_KEY_DETAIL: &str = "not a key";

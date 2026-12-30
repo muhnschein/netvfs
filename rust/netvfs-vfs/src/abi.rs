@@ -453,7 +453,7 @@ pub type NvbPostFn = unsafe extern "C" fn(*mut c_void);
 #[cfg(all(test, target_pointer_width = "64"))]
 mod layout {
     //! Sizes and offsets as gcc gives them for the header on LP64
-    //! (x86_64 and aarch64).
+    //! (`x86_64` and aarch64).
     use super::*;
     use std::mem::{align_of, offset_of, size_of};
 

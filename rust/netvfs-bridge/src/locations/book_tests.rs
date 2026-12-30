@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: LGPL-2.1-or-later
-#![allow(clippy::assertions_on_result_states, clippy::arithmetic_side_effects)]
+#![allow(clippy::arithmetic_side_effects)]
 
 use super::{
     Arc, Duration, ErrorName, Instant, Lane, LocationBook, LocationSpec, PoolSet, Turn, WorkerId, no_backend,
@@ -105,7 +105,7 @@ fn pools_need_consent_a_visible_location_and_a_backend() {
     assert!(!book.has_pool("account:1"));
     assert_eq!(book.ensure_pool("account:1", true, available).unwrap().id, "account:1");
     assert!(book.has_pool("account:1"));
-    assert!(book.ensure_pool("account:1", true, |_| panic!("asked again")).is_ok());
+    book.ensure_pool("account:1", true, |_| panic!("asked again")).unwrap();
     assert_eq!(
         book.ensure_pool("account:1", false, available).unwrap_err().name,
         ErrorName::PermissionDenied
@@ -119,7 +119,7 @@ fn changed_and_removed_accounts_lose_their_pools() {
     let (_mock, mut book) = book();
     book.set_accounts(vec![account(1, "a"), account(2, "b"), account(3, "c"), account(4, "d")]);
     for id in ["account:1", "account:2", "account:3", "account:4"] {
-        assert!(book.ensure_pool(id, true, available).is_ok());
+        book.ensure_pool(id, true, available).unwrap();
     }
     let mut renamed = account(1, "a");
     renamed.name = "Renamed".into();
@@ -138,10 +138,10 @@ fn changed_and_removed_accounts_lose_their_pools() {
         ("user", |p| p.username = "v".into()),
     ];
     for (field, change) in changes {
-        assert!(book.ensure_pool("account:1", true, available).is_ok());
-        let mut changed = account(1, "a");
-        change(&mut changed.params);
-        book.set_accounts(vec![changed]);
+        book.ensure_pool("account:1", true, available).unwrap();
+        let mut edited = account(1, "a");
+        change(&mut edited.params);
+        book.set_accounts(vec![edited]);
         assert!(!book.has_pool("account:1"), "{field} changed");
         book.set_accounts(vec![account(1, "a")]);
     }
@@ -151,7 +151,7 @@ fn changed_and_removed_accounts_lose_their_pools() {
 fn identity_attention_keeps_the_pool_and_its_work() {
     let (mock, mut book) = book();
     book.set_accounts(vec![account(1, "a")]);
-    assert!(book.ensure_pool("account:1", true, available).is_ok());
+    book.ensure_pool("account:1", true, available).unwrap();
     let (tx, rx) = mpsc::channel();
     mock.hold_establish(true);
     book.submit("account:1", Lane::Interactive, task(), reporting(&tx, Ok(())));
@@ -169,7 +169,7 @@ fn identity_attention_keeps_the_pool_and_its_work() {
 fn revoking_forgets_everything() {
     let (_mock, mut book) = book();
     book.set_accounts(vec![account(1, "a")]);
-    assert!(book.ensure_pool("account:1", true, available).is_ok());
+    book.ensure_pool("account:1", true, available).unwrap();
     book.revoke();
     assert!(book.pools().iter().next().is_none());
     assert_eq!(ids(&book), ["account:1"], "accounts stay; the consumer cannot use them without consent");
@@ -179,7 +179,7 @@ fn revoking_forgets_everything() {
 fn work_runs_on_the_locations_connections() {
     let (mock, mut book) = book();
     book.set_accounts(vec![account(1, "a")]);
-    assert!(book.ensure_pool("account:1", true, available).is_ok());
+    book.ensure_pool("account:1", true, available).unwrap();
     let (tx, rx) = mpsc::channel();
     book.submit("account:1", Lane::Interactive, task(), reporting(&tx, Ok(())));
     assert_eq!(recv(&rx), Seen::Conn(1));
@@ -235,8 +235,8 @@ fn waiting_work_retries_once_a_connection_turns_idle() {
     });
     let mut book = LocationBook::new(PoolSet::new(Arc::clone(&mock), 1).with_idle_signal(signal));
     book.set_accounts(vec![account(1, "a"), account(2, "a")]);
-    assert!(book.ensure_pool("account:1", true, available).is_ok());
-    assert!(book.ensure_pool("account:2", true, available).is_ok());
+    book.ensure_pool("account:1", true, available).unwrap();
+    book.ensure_pool("account:2", true, available).unwrap();
     let (tx, rx) = mpsc::channel();
     let (go, wait) = mpsc::channel();
     book.submit("account:1", Lane::Bulk, task(), blocking(&tx, wait, Ok(())));
@@ -252,7 +252,7 @@ fn waiting_work_retries_once_a_connection_turns_idle() {
 fn kick_cancels_running_work_whose_flag_is_set() {
     let (mock, mut book) = book();
     book.set_accounts(vec![account(1, "a")]);
-    assert!(book.ensure_pool("account:1", true, available).is_ok());
+    book.ensure_pool("account:1", true, available).unwrap();
     let (tx, rx) = mpsc::channel();
     let (_go, wait) = mpsc::channel();
     let flagged = task();
@@ -274,7 +274,7 @@ fn states_of_what_list_locations_shows() {
     let of = |list: &[(&str, ConnectionState)]| -> Vec<(String, ConnectionState)> {
         list.iter().map(|(id, state)| ((*id).to_owned(), *state)).collect()
     };
-    assert!(book.ensure_pool("account:2", true, available).is_ok());
+    book.ensure_pool("account:2", true, available).unwrap();
     assert_eq!(states(&book), of(&[("account:1", Disconnected), ("account:2", Disconnected)]));
     let (tx, rx) = mpsc::channel();
     mock.hold_establish(true);

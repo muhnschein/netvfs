@@ -20,14 +20,14 @@ pub struct Offer {
     pub signing_required: bool,
     /// Ciphers in preference order; only GCM exists.
     pub ciphers: Vec<Cipher>,
-    /// ClientGuid.
+    /// `ClientGuid`.
     pub client_guid: [u8; 16],
     /// Preauth salt.
     pub salt: [u8; 32],
 }
 
 impl Offer {
-    /// A fresh offer with random ClientGuid and salt.
+    /// A fresh offer with random `ClientGuid` and salt.
     ///
     /// # Errors
     /// `Internal` when the OS random generator fails.
@@ -99,9 +99,9 @@ pub struct Negotiated {
     pub max_write: usize,
     /// Max transact size (clamped).
     pub max_transact: usize,
-    /// Multi-credit requests allowed (LARGE_MTU).
+    /// Multi-credit requests allowed (`LARGE_MTU`).
     pub multi_credit: bool,
-    /// ServerGuid.
+    /// `ServerGuid`.
     pub server_guid: [u8; 16],
 }
 

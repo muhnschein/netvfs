@@ -151,7 +151,7 @@ fn owned_directory(path: &Path, uid: u32) -> bool {
 }
 
 /// First in `main()` of a set-id process: removes variables not kept (returns names), sets HOME to
-/// the real uid's passwd home, sets a missing XDG_RUNTIME_DIR to /run/user/<uid> if that is the
+/// the real uid's passwd home, sets a missing `XDG_RUNTIME_DIR` to `/run/user/<uid>` if that is the
 /// uid's folder, soft core limit 0 (a core file would hold memory of group `privileged`). `None`
 /// without home folder.
 #[must_use]
@@ -263,7 +263,7 @@ pub mod landlock {
     pub const READ_ONLY: u64 = READ_FILE | READ_DIR;
     /// /dev/null: read and written.
     pub const NULL_DEVICE: u64 = READ_FILE | WRITE_FILE;
-    /// The database folder: SQLite creates, truncates and removes its -wal
+    /// The database folder: `SQLite` creates, truncates and removes its -wal
     /// and -shm files there.
     pub const READ_WRITE: u64 =
         READ_FILE | READ_DIR | WRITE_FILE | TRUNCATE | MAKE_REG | REMOVE_FILE | MAKE_DIR;
@@ -546,7 +546,7 @@ impl Filter {
     }
 
     /// With number loaded: EPERM for `nr` creating a file (flags in argument `flags`) whose mode
-    /// (argument `mode`) has any of `bits`. Without O_CREAT or O_TMPFILE the mode may be garbage.
+    /// (argument `mode`) has any of `bits`. Without `O_CREAT` or `O_TMPFILE` the mode may be garbage.
     pub fn deny_created_mode_bits(&mut self, nr: i64, flags: u32, mode: u32, bits: u32) {
         self.jump_number(nr, 0, 6);
         self.load_argument(flags);
@@ -704,7 +704,7 @@ pub fn syscall_filter(native_arch: u32) -> Filter {
     f
 }
 
-/// no_new_privs and a seccomp filter failing with EPERM: exec, ptrace, non-`AF_UNIX` sockets, new
+/// `no_new_privs` and a seccomp filter failing with EPERM: exec, ptrace, non-`AF_UNIX` sockets, new
 /// namespaces, mounts, modules, kexec, BPF, `io_uring`, userfaultfd, perf, keyrings, file handles,
 /// and any chmod/open/mkdir/mknod setting setuid or setgid (a leftover file of group `privileged`
 /// would hand the group to anyone). clone3 and openat2 fail with ENOSYS so glibc falls back to
