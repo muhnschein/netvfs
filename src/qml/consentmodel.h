@@ -29,7 +29,7 @@ public:
     QHash<int, QByteArray> roleNames() const override;
 
     Q_INVOKABLE void reload();
-    Q_INVOKABLE QString firstPending() const;
+    Q_INVOKABLE QString requested() const;
 
     static QString iconOf(const QString &executable, const QString &iconsDir = QString());
 

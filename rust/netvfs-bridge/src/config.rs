@@ -503,18 +503,30 @@ mod tests {
         for id in ["absolute", "escape", "mismatch", "newline", "specifier"] {
             assert_eq!(load_consumer(&env, id).unwrap_err().name, ErrorName::InvalidName, "{id}");
         }
-        let lautta = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../src/bridge/data/lautta.conf");
+    }
+
+    #[test]
+    fn shipped_consumers() {
+        let shipped = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../src/bridge/data");
         let dir = TempDir::new();
-        std::fs::copy(lautta, dir.join("lautta.conf")).unwrap();
+        let copied = ["alcedo", "lautta"].map(|id| {
+            let file = format!("{id}.conf");
+            std::fs::copy(shipped.join(&file), dir.join(&file)).unwrap();
+            load_consumer(&env_for(&dir), id).unwrap()
+        });
+        let consumer = |id: &str, display_name: &str, data_dir: &str| ConsumerInfo {
+            id: id.into(),
+            display_name: display_name.into(),
+            executable: format!("/usr/bin/harbour-{id}"),
+            data_dir: data_dir.into(),
+            access: Level::Full,
+        };
         assert_eq!(
-            load_consumer(&env_for(&dir), "lautta").unwrap(),
-            ConsumerInfo {
-                id: "lautta".into(),
-                display_name: "Lautta".into(),
-                executable: "/usr/bin/harbour-lautta".into(),
-                data_dir: ".local/share/org.netvfs/lautta".into(),
-                access: Level::Full,
-            }
+            copied,
+            [
+                consumer("alcedo", "Alcedo", ".local/share/io.github.muhnschein/alcedo"),
+                consumer("lautta", "Lautta", ".local/share/org.netvfs/lautta"),
+            ]
         );
     }
 

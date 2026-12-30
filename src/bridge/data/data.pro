@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: LGPL-2.1-or-later
 TEMPLATE = aux
 
-consumers.files = lautta.conf
+consumers.files = alcedo.conf lautta.conf
 consumers.path = /usr/share/netvfs/consumers
 
 handoff.files = handoff.conf

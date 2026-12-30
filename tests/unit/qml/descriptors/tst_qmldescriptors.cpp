@@ -16,6 +16,8 @@
 #include <QtCore/QTemporaryDir>
 #include <QtTest/QtTest>
 
+#include <utime.h>
+
 #include <functional>
 #include <memory>
 
@@ -97,6 +99,7 @@ class TestQmlDescriptors : public QObject
 private:
     QTemporaryDir consumersDir;
     QTemporaryDir configDir;
+    QTemporaryDir cacheDir;
     std::unique_ptr<Test::AccountsFixture> accounts;
     int firstAccount = 0;
     int secondAccount = 0;
@@ -114,7 +117,8 @@ private slots:
     {
         qputenv("NETVFS_PROVIDERS_DIR", DescriptorDir.toLocal8Bit());
         QVERIFY(Test::installEngineeringEnglish(this));
-        QVERIFY(consumersDir.isValid() && configDir.isValid());
+        QVERIFY(consumersDir.isValid() && configDir.isValid() && cacheDir.isValid());
+        qputenv("XDG_CACHE_HOME", cacheDir.path().toLocal8Bit());
         qputenv("NETVFS_CONSUMERS_DIR", consumersDir.path().toLocal8Bit());
         accounts = std::make_unique<Test::AccountsFixture>(QStringList { QStringLiteral("sftp") });
         QVERIFY(accounts->isValid());
@@ -500,11 +504,14 @@ private slots:
 
     void consumers()
     {
+        const QByteArray bin = consumersDir.path().toLocal8Bit();
+        writeFile(consumersDir.filePath(QStringLiteral("harbour-lautta")), "app");
+        writeFile(consumersDir.filePath(QStringLiteral("aaa")), "app");
         writeFile(consumersDir.filePath(QStringLiteral("lautta.conf")),
-                  "[Consumer]\nId=lautta\nDisplayName=Lautta\nExecutable=/usr/bin/harbour-lautta\n"
+                  "[Consumer]\nId=lautta\nDisplayName=Lautta\nExecutable=" + bin + "/harbour-lautta\n"
                   "DataDir=.local/share/org.netvfs/lautta\nAccess=read-add\n");
         writeFile(consumersDir.filePath(QStringLiteral("aaa.conf")),
-                  "[Consumer]\nId=aaa\nDisplayName=Aaa\nExecutable=/usr/bin/aaa\nDataDir=.local/share/aaa\n"
+                  "[Consumer]\nId=aaa\nDisplayName=Aaa\nExecutable=" + bin + "/aaa\nDataDir=.local/share/aaa\n"
                   "Access=everything\n");
         writeFile(consumersDir.filePath(QStringLiteral("mismatch.conf")),
                   "[Consumer]\nId=other\nDisplayName=X\nExecutable=/usr/bin/x\nDataDir=x\n");
@@ -650,24 +657,64 @@ private slots:
         QCOMPARE(model.data(model.index(1), role(Role::Pending)).toBool(), true);
         QVERIFY(!model.data(model.index(5), role(Role::Pending)).isValid());
         QVERIFY(!model.data(model.index(0), Qt::DecorationRole).isValid());
-        QCOMPARE(model.firstPending(), QStringLiteral("lautta"));
+        QCOMPARE(model.requested(), QStringLiteral("lautta"));
 
         QVERIFY(ConsentStore(path).setConsent(QStringLiteral("lautta"), decided));
         model.reload();
-        QCOMPARE(model.firstPending(), QString());
+        QCOMPARE(model.requested(), QString());
         decided.accounts.remove(secondAccount);
         QVERIFY(ConsentStore(path).setConsent(QStringLiteral("aaa"), decided));
         model.reload();
-        QCOMPARE(model.firstPending(), QStringLiteral("aaa"));
+        QCOMPARE(model.requested(), QStringLiteral("aaa"));
         QSignalSpy countChanged(&model, &NetVfsUi::ConsentModel::countChanged);
         QFile::rename(consumersDir.filePath(QStringLiteral("aaa.conf")), consumersDir.filePath(QStringLiteral("aaa.off")));
         model.reload();
         QCOMPARE(model.count(), 1);
         QCOMPARE(countChanged.count(), 1);
-        QCOMPARE(model.firstPending(), QString());
+        QCOMPARE(model.requested(), QString());
         model.reload();
         QCOMPARE(countChanged.count(), 1);
         QFile::rename(consumersDir.filePath(QStringLiteral("aaa.off")), consumersDir.filePath(QStringLiteral("aaa.conf")));
+    }
+
+    void appsNotInstalledAreNotOffered()
+    {
+        const QString app = consumersDir.filePath(QStringLiteral("aaa"));
+        NetVfsUi::ConsentModel model;
+        model.setStorePath(configDir.filePath(QStringLiteral("installed/bridge.conf")));
+        QCOMPARE(model.count(), 2);
+        QCOMPARE(model.requested(), QStringLiteral("aaa"));
+        QVERIFY(QFile::remove(app));
+        model.reload();
+        QCOMPARE(model.count(), 1);
+        QCOMPARE(model.data(model.index(0), Qt::DisplayRole).toString(), QStringLiteral("Lautta"));
+        QCOMPARE(model.requested(), QStringLiteral("lautta"));
+        writeFile(app, "app");
+    }
+
+    void requestOfTheAppThatAskedLast()
+    {
+        const QString path = configDir.filePath(QStringLiteral("asked/bridge.conf"));
+        const auto askedAt = [this](const char *id, time_t seconds) {
+            const QString folder = cacheDir.filePath(QStringLiteral("netvfs/bridge/") + QLatin1String(id));
+            const utimbuf times { seconds, seconds };
+            return QDir().mkpath(folder) && ::utime(QFile::encodeName(folder).constData(), &times) == 0;
+        };
+        NetVfsUi::ConsentModel model;
+        model.setStorePath(path);
+        QCOMPARE(model.requested(), QStringLiteral("aaa"));
+        QVERIFY(askedAt("lautta", 1000));
+        QCOMPARE(model.requested(), QStringLiteral("lautta"));
+        QVERIFY(askedAt("aaa", 2000));
+        QCOMPARE(model.requested(), QStringLiteral("aaa"));
+        QVERIFY(askedAt("lautta", 3000));
+        QCOMPARE(model.requested(), QStringLiteral("lautta"));
+        AppConsent decided;
+        decided.newAccounts = QStringLiteral("denied");
+        QVERIFY(ConsentStore(path).setConsent(QStringLiteral("lautta"), decided));
+        model.reload();
+        QCOMPARE(model.requested(), QStringLiteral("aaa"));
+        QVERIFY(QDir(cacheDir.filePath(QStringLiteral("netvfs"))).removeRecursively());
     }
 
     void accessModel()

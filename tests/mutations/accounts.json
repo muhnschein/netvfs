@@ -392,10 +392,24 @@
     "test": "dbus-run-session -- build/tests/unit/qml/descriptors/tst_qmldescriptors"
   },
   {
-    "name": "XB-6 first pending app wrong",
+    "name": "XB-6 decided app asked again",
     "file": "src/qml/consentmodel.cpp",
-    "search": "    const auto row = int(m_pending.indexOf(true));",
-    "replace": "    const auto row = int(m_pending.indexOf(false));",
+    "search": "m_pending.at(row) ? lastRequestMs(candidate) : -1",
+    "replace": "lastRequestMs(candidate)",
+    "test": "dbus-run-session -- build/tests/unit/qml/descriptors/tst_qmldescriptors"
+  },
+  {
+    "name": "request of the app that asked last ignored",
+    "file": "src/qml/consentmodel.cpp",
+    "search": "        if (const qint64 asked = m_pending.at(row) ? lastRequestMs(candidate) : -1;",
+    "replace": "        if (const qint64 asked = m_pending.at(row) ? 0 : -1;",
+    "test": "dbus-run-session -- build/tests/unit/qml/descriptors/tst_qmldescriptors"
+  },
+  {
+    "name": "app that is not installed offered",
+    "file": "src/qml/consentmodel.cpp",
+    "search": "m_consumers = installedConsumers();",
+    "replace": "m_consumers = ConsentStore::consumers();",
     "test": "dbus-run-session -- build/tests/unit/qml/descriptors/tst_qmldescriptors"
   },
   {

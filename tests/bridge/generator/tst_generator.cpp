@@ -84,7 +84,8 @@ private Q_SLOTS:
     void sameRulesAsLibrary_data();
     void sameRulesAsLibrary();
     void usageAndMissingFolder();
-    void shippedConsumer();
+    void shippedConsumers_data();
+    void shippedConsumers();
     void rendezvousCheck_data();
     void rendezvousCheck();
     void systemdAccepts();
@@ -221,14 +222,32 @@ void tst_Generator::usageAndMissingFolder()
     QCOMPARE(generate(Inputs, { QStringLiteral("/nonexistent/out") }).exitCode, 1);
 }
 
-void tst_Generator::shippedConsumer()
+void tst_Generator::shippedConsumers_data()
 {
+    QTest::addColumn<QString>("displayName");
+    QTest::addColumn<QString>("dataDir");
+    QTest::newRow("alcedo") << "Alcedo" << ".local/share/io.github.muhnschein/alcedo";
+    QTest::newRow("lautta") << "Lautta" << ".local/share/org.netvfs/lautta";
+}
+
+void tst_Generator::shippedConsumers()
+{
+    QFETCH(QString, displayName);
+    QFETCH(QString, dataDir);
+    const QString id = QString::fromLatin1(QTest::currentDataTag());
+    const QString shipped = QStringLiteral(NETVFS_SOURCE_DIR "/src/bridge/data");
     ConsumerInfo info;
-    QVERIFY(ConsentStore::parseConsumerFile(QStringLiteral(NETVFS_SOURCE_DIR "/src/bridge/data/lautta.conf"), &info).ok());
-    QCOMPARE(info.id, QStringLiteral("lautta"));
-    QCOMPARE(info.executable, QStringLiteral("/usr/bin/harbour-lautta"));
-    QVERIFY(readFile(Golden + QStringLiteral("/netvfs-bridge@lautta.service"))
-                .contains("ExecStart=/usr/libexec/netvfs/netvfs-bridge lautta\n"));
+    QVERIFY(ConsentStore::parseConsumerFile(QStringLiteral("%1/%2.conf").arg(shipped, id), &info).ok());
+    QCOMPARE(info.id, id);
+    QCOMPARE(info.displayName, displayName);
+    QCOMPARE(info.executable, QStringLiteral("/usr/bin/harbour-") + id);
+    QCOMPARE(info.access, QStringLiteral("full"));
+    QTemporaryDir out;
+    QCOMPARE(generate(shipped, { out.path() }).exitCode, 0);
+    QVERIFY(readFile(QStringLiteral("%1/netvfs-bridge@%2.socket").arg(out.path(), id))
+                .contains(QStringLiteral("ListenStream=%h/%1/netvfs/bridge.sock\n").arg(dataDir).toUtf8()));
+    QVERIFY(readFile(QStringLiteral("%1/netvfs-bridge@%2.service").arg(out.path(), id))
+                .contains(QStringLiteral("ExecStart=/usr/libexec/netvfs/netvfs-bridge %1\n").arg(id).toUtf8()));
 }
 
 void tst_Generator::rendezvousCheck_data()

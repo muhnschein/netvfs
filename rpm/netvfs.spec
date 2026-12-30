@@ -210,6 +210,7 @@ systemctl-user daemon-reload || :
 %attr(2755,root,privileged) %{_prefix}/libexec/netvfs/netvfs-accounts
 %{_prefix}/lib/systemd/user-generators/netvfs-bridge-generator
 %dir %{_datadir}/netvfs/consumers
+%{_datadir}/netvfs/consumers/alcedo.conf
 %{_datadir}/netvfs/consumers/lautta.conf
 %dir %{_datadir}/netvfs/bridge
 %config %{_datadir}/netvfs/bridge/handoff.conf
