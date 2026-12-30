@@ -109,10 +109,8 @@ void removeQuietly(Backend *backend, const QString &path, const Result &cause)
     Result r = cause.error() == Error::Canceled ? cause : backend->removeFile(path);
     if (r.error() == Error::Canceled) {
         backend->resetCancel();
-        CancelLater budget(backend);
-        if (!budget.start())
-            return;
-        r = backend->removeFile(path);
+        if (CancelLater budget(backend); budget.start())
+            r = backend->removeFile(path);
     }
     if (!r.ok() && r.error() != Error::NotFound)
         logRemovalFailure("partial file", r);

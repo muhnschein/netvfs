@@ -429,7 +429,7 @@
   {
     "name": "#329 cleanup after a cancel runs without its budget",
     "file": "src/core/transfer.cpp",
-    "search": "        CancelLater budget(backend);\n        if (!budget.start())\n            return;\n",
+    "search": "        if (CancelLater budget(backend); budget.start())\n",
     "replace": "",
     "test": "timeout 120 build/tests/unit/ops/tst_ops"
   },
