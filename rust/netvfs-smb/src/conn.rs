@@ -529,12 +529,6 @@ impl Conn {
         Self(shared)
     }
 
-    /// The request timeout.
-    #[must_use]
-    pub fn timeout(&self) -> Duration {
-        self.0.lock().timeout
-    }
-
     /// After NEGOTIATE: the largest frame accepted and whether requests may
     /// take several credits.
     pub fn set_limits(&self, max_frame: usize, multi_credit: bool) {
