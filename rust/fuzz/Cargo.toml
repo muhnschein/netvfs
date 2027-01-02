@@ -17,7 +17,7 @@ netvfs-bridge = { path = "../netvfs-bridge", features = ["testing"] }
 netvfs-bridge-proto = { path = "../netvfs-bridge-proto" }
 netvfs-smb = { path = "../netvfs-smb" }
 zeroize = "1"
-zbus = { version = "6.10", default-features = false, features = ["tokio", "p2p"] }
+zbus = { version = "6.12", default-features = false, features = ["tokio", "p2p"] }
 netvfs-sftp = { path = "../netvfs-sftp" }
 netvfs-vfs = { path = "../netvfs-vfs" }
 netvfs-webdav = { path = "../netvfs-webdav" }
